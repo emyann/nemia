@@ -26,7 +26,7 @@ import { startRun } from '../runner.ts';
 import { tickRun } from './tick.verb.ts';
 import { freshWorkingSet } from './working-set.verb.ts';
 import { runWith as runEngine } from '../runtime-client.ts';
-import { gitPlaceLayer, builtinGitPlace } from '../place/builtin.store.ts';
+import { gitPlaceLayer, builtinGitPlace } from '../place/builtin.verb.ts';
 import { PlaceService, type Place } from '../place/place.store.ts';
 import { addFactoryAt, attachWorkflowAt, hireAgentAt } from '../../testing.ts';
 import type { Env } from '../config/config.store.ts';

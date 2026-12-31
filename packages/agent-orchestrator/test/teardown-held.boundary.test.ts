@@ -22,7 +22,7 @@ import { storeConfigLayer } from '../src/config/root.store.ts';
 import { startRun, runWith as runEngine, gitPlaceLayer, withProposalsPass } from '../src/runner.ts';
 import { tickRun } from '../src/tick/tick.verb.ts';
 import { PlaceService } from '../src/place/place.store.ts';
-import { builtinGitPlace } from '../src/place/builtin.store.ts';
+import { builtinGitPlace } from '../src/place/builtin.verb.ts';
 import { RunDoor } from '../src/runs/runs.store.ts';
 import { TEARDOWN_AGAIN } from '../src/teardown/teardown.ts';
 import { teardownOnce } from '../src/teardown/teardown.verb.ts';

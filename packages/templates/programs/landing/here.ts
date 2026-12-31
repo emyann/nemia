@@ -5,6 +5,8 @@
  * when the program is stopped or leaves the factory.
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
+import fs from 'node:fs';
+import path from 'node:path';
 import type { Nemia } from '@nemia/sdk';
 
 /** Where a hook works: the folder its commands run in, what stops them, and what it was handed of the factory it serves. */
@@ -13,6 +15,8 @@ export type Here = {
   readonly signal: AbortSignal;
   readonly nemia: Nemia;
   readonly factory: string;
+  /** The program's state folder for the factory, which no session reaches. */
+  readonly stateDirectory: string;
   readonly log: (line: string) => void;
 };
 
@@ -23,6 +27,13 @@ export const here = () => {
   const at = place.getStore();
   if (at === undefined) throw new Error('no hook is at work here: call this within one (`within`)');
   return at;
+};
+
+/** The folder of the program's state that git's own files are kept in, made where it is not there. */
+export const stateFolder = () => {
+  const folder = path.join(here().stateDirectory, 'git');
+  fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
+  return fs.realpathSync(folder);
 };
 
 /**

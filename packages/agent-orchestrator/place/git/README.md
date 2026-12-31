@@ -181,8 +181,32 @@ is run or read as configuration (`host.ts`):
   refuse, naming the file and the command that puts it right (`strays.ts`).
 - **Tidying up packs no refs** (`gc.packRefs`, and `maintenance.pack-refs.enabled`, which newer git reads in its place).
 
-A session at work while git runs here can still put a link in place between the look and git's write, in what every session writes: the
-logs of the remote's branches and the folders of `objects`.
+The look can be raced: a session at work can put a link in place between it and git's write. So git writes behind a wall as well.
+
+### What it may write
+
+- **A git that may write runs behind the machine's wall** while it runs: bubblewrap on Linux, Seatbelt on macOS (`wall.ts`, decided by
+  `contracts/git-wall.contract.ts`, made by the runtime's `writesOnly`). The disk is read as the person reads it and the network is
+  open. It writes the repository, its worktree, the folder worktrees are cut in, and Nemia's own `<store>/git`. The repository's
+  `config` and `hooks` are kept from it. A link swapped in leads to a write the system refuses, and the refusal says so.
+- **A git that only reads starts bare**, as it did.
+- **A fetch is made in two halves** (`aside.ts`). ssh, a credential helper and a token's cache may write in the home, so the half that
+  signs in runs outside the wall, in a repository made aside in `<store>/git`, which no session reaches. The other half brings what it
+  got into the repository, behind the wall. The remote is asked first where its branch stands, and nothing is made aside where nothing
+  is new.
+- **gpg's agent is started first**, outside the wall, where the person signs commits with gpg (`signing.ts`).
+- **Where the machine makes no wall**, git runs as before, and the look for links is all that holds. `nemia doctor` says what to install.
+
+### What a git behind the wall cannot do
+
+Git behind the wall writes nothing in the home. Each of these stops there, and has its cure:
+
+| What stops | Why | The cure |
+| --- | --- | --- |
+| A credential cache that is not running (`git-credential-cache`), when git asks for a sign-in while it writes, as a partial clone does to download a file | its daemon would put its socket in the home | run `git fetch` in the repository yourself, which starts it, or use a helper that keeps nothing in a file of its own |
+| gpg, where neither its agent nor Nemia could start one, or where keys are kept by `keyboxd` | both put a socket in the home | `gpgconf --launch gpg-agent`, and `gpgconf --launch keyboxd` |
+| A filter that writes in the home, such as one with a cache there | a commit, a merge and a checkout run it behind the wall | point its cache inside the repository's `.git`, or at `$TMPDIR` |
+| A download over ssh by a filter or a partial clone (git LFS, `--filter=blob:none`), on Linux, where `/etc/ssh` includes a file | behind the wall root's files belong to no one the ssh client trusts | download first, outside: `git lfs fetch`, or `git fetch --refetch --no-filter` |
 
 Two things are left to the person. A command their own configuration names is run as written, so it must be no file a session writes, such as
 a filter that is a script of the worktree. And a session in a clone, or on macOS in a worktree, can make that `commondir`: the

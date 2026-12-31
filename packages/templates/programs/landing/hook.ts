@@ -12,6 +12,7 @@ import { SENT_BACK, type ServedRun, servedOf } from './served.ts';
 /** What a hook is handed by the SDK, as far as the landing reads it. */
 export type Handed = {
   readonly factory: string;
+  readonly stateDirectory: string;
   readonly nemia: Nemia;
   readonly signal: AbortSignal;
   readonly log: (line: string) => void;
@@ -82,7 +83,7 @@ export const answered = async <W extends Word>(
   folder: (served: ServedRun) => string | undefined,
   judge: (judging: Judging) => Promise<W | undefined>,
 ) => {
-  const { factory, nemia, signal, log, step, try: tried, was } = call;
+  const { factory, stateDirectory, nemia, signal, log, step, try: tried, was } = call;
   if (was.status === 'Unknown' && was.reason === SENT_BACK) return undefined;
   const served = servedOf(call.run);
   const id = served.metadata.name;
@@ -102,7 +103,9 @@ export const answered = async <W extends Word>(
   try {
     const cwd = folder(served);
     if (!cwd || !fs.existsSync(cwd)) throw new Unread(`the folder ${cwd ?? '(none)'} to read the repository in does not exist`);
-    const said = await within({ cwd, signal, nemia, factory, log }, () => judge({ served, step: step.name, tried, was, held }));
+    const said = await within({ cwd, signal, nemia, factory, stateDirectory, log }, () =>
+      judge({ served, step: step.name, tried, was, held }),
+    );
     if (told && said !== undefined && saysAs(was, said)) await put(said);
     return said;
   } catch (err) {

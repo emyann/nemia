@@ -23,7 +23,7 @@ function* heldBack(repo: string, branch: string, upstream: string, own: number) 
 }
 
 /** The verb's body. */
-export function* follow({ repo }: PlaceRequests['follow']) {
+export function* follow({ repo }: PlaceRequests['follow'], folder: () => string) {
   if (!isDirectory(repo))
     return refused(`${repo} is not a directory, so there is no checkout to follow its remote`) satisfies Reply<'follow'>;
   if ((yield* gitSays(repo, ['rev-parse', '--git-dir'])) === undefined)
@@ -41,7 +41,7 @@ export function* follow({ repo }: PlaceRequests['follow']) {
   const upstream = yield* upstreamOf(repo, branch);
   if (!upstream) return { state: 'no-upstream' } satisfies Reply<'follow'>;
   const { name } = upstream;
-  const failed = yield* unfetched(repo, upstream);
+  const failed = yield* unfetched(repo, upstream, folder());
   if (failed) return { state: 'unfetched', upstream: name, message: failed } satisfies Reply<'follow'>;
   const [own = 0, behind = 0] = (yield* git(repo, ['rev-list', '--left-right', '--count', `HEAD...${name}`])).split(/\s+/).map(Number);
   if (behind === 0) return { state: own === 0 ? 'up-to-date' : 'ahead', upstream: name } satisfies Reply<'follow'>;

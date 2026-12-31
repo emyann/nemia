@@ -16,7 +16,7 @@ import { scratch } from 'test-kit/scratch';
 import { Effect, type Layer } from 'effect';
 import type { DecideCommand } from 'objects';
 import { engine, runWith as runEngine } from '../runtime-client.ts';
-import { builtinGitPlace, gitPlaceLayer } from '../place/builtin.store.ts';
+import { builtinGitPlace, gitPlaceLayer } from '../place/builtin.verb.ts';
 import { PlaceService } from '../place/place.store.ts';
 import { storeConfigLayer } from '../config/root.store.ts';
 import { passStanding } from '../standing/standing.verb.ts';

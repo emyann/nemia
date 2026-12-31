@@ -20,7 +20,7 @@ import { placeOver } from './place-over.ts';
 import { startRun } from '../src/start/start.verb.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
 import { PlaceService } from '../src/place/place.store.ts';
-import { gitPlaceLayer, builtinGitPlace } from '../src/place/builtin.store.ts';
+import { gitPlaceLayer, builtinGitPlace } from '../src/place/builtin.verb.ts';
 
 import { Invalid } from '../src/refusal/refusal.ts';
 

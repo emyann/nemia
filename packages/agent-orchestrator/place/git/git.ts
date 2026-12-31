@@ -3,33 +3,36 @@
  * so one body serves both ways of asking. `answeredNow` runs each command with `spawnSync` and holds the process until the verb ends;
  * `answered` runs each off the event loop. Either way a command leads a process group of its own, the verb's deadline bounds the whole
  * of it, and a command still running at the deadline is stopped with everything it started: SIGTERM, on which git takes its locks away,
- * then SIGKILL after `STOP_GRACE_MS`. Each git is started as `host.ts` says, and a verb whose git may not be is refused in its words.
+ * then SIGKILL after `STOP_GRACE_MS`. Each git is started as `host.ts` says, behind the machine's wall where it may write, and a verb whose
+ * git may not be is refused in its words.
  */
 import { type ChildProcessWithoutNullStreams, spawn, spawnSync, type SpawnSyncOptionsWithBufferEncoding } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Exit } from 'effect';
 import { Malformed } from './asked.ts';
-import { hostGit, nestedOf } from './host.ts';
+import { asksWall, hostGit, nestedOf, type Typed } from './host.ts';
 import { looked, lookedNow } from './links.ts';
+import type { Machine, Walls } from './wall.ts';
 import { stopChild, stopGroup, stoppedWords, threwWords, unreadNow } from '../../src/place/place.store.ts';
 import type { PlaceAnswers, PlaceVerb } from '../../src/place/place.ts';
 
 /**
  * One command a verb wants run: the program, where, its arguments, what it reads on stdin, and the variables laid over the place's own
- * environment for it alone (`env`).
+ * environment for it alone (`env`); and of a git, whether its repository is one no session reaches (`aside`), so it starts bare.
  */
 export type Command = {
-  readonly cmd: 'git' | 'tar';
+  readonly cmd: 'git' | 'tar' | 'gpgconf';
   readonly cwd?: string;
   readonly args: readonly string[];
   readonly input?: string;
   readonly env?: Readonly<Record<string, string>>;
+  readonly aside?: boolean;
 };
 
 /**
  * How a command ended: its exit status or the signal that ended it, what it printed, its stdout as the bytes it wrote, and the error that
- * kept it from starting.
+ * kept it from starting; and whether the machine's wall was around it.
  */
 export type Ran = {
   readonly status: number | null;
@@ -37,6 +40,7 @@ export type Ran = {
   readonly stdout: Buffer;
   readonly stderr: string;
   readonly error?: Error;
+  readonly walled?: boolean;
 };
 
 /** A verb's body, or a part of one: it yields each command and returns `A`. */
@@ -59,22 +63,33 @@ export class Failed extends Error {
   readonly status: number | null;
   readonly stdout: string;
   readonly stderr: string;
+  /** Whether the machine's wall refused it a write. */
+  readonly kept: boolean;
   constructor(command: Command, ran: Ran) {
     super(ran.error?.message ?? `Command failed: ${command.cmd} ${command.args.join(' ')}\n${ran.stderr}`);
     this.status = ran.error ? null : ran.status;
     this.stdout = ran.stdout.toString('utf8');
     this.stderr = ran.stderr;
+    this.kept = ran.walled === true && REFUSED_WRITE.test(ran.stderr);
   }
 }
 
-/** The last lines a failed command wrote on stderr, or its exit status. */
+/** What the system says of a write the machine's wall refuses: bubblewrap mounts the disk read-only, and Seatbelt permits none. */
+const REFUSED_WRITE = process.platform === 'darwin' ? /Operation not permitted/ : /Read-only file system/;
+
+/** What is added to git's words where the wall refused it a write: what git may write, and what led it elsewhere. */
+export const KEPT_WORDS =
+  'git may write only this repository and its worktrees, and was stopped writing elsewhere: a link in the repository leads out of it, which a session may have left, or a program your git configuration names writes in another folder';
+
+/** The last lines a failed command wrote on stderr, or its exit status, and what stopped it where that was the machine's wall. */
 export function failedWords(err: unknown, lines = 4) {
   const { stderr, status } = err as { stderr?: unknown; status?: number | null };
   const said = (typeof stderr === 'string' ? stderr : '')
     .split('\n')
     .map((l) => l.trim())
     .filter(Boolean);
-  return said.length ? said.slice(-lines).join(' / ') : `it exited ${status ?? 'on a signal'}`;
+  const words = said.length ? said.slice(-lines).join(' / ') : `it exited ${status ?? 'on a signal'}`;
+  return err instanceof Failed && err.kept ? `${words} — ${KEPT_WORDS}` : words;
 }
 
 /** `command` run, and the bytes it printed; it throws `Failed` when it does not exit 0. */
@@ -192,22 +207,34 @@ export function readInclude(repo: string) {
 
 /**
  * What a way of asking is given: the verb's deadline, the grace a command stopped at it has to end on SIGTERM (`graceMs`), the
- * environment git runs in, and what to call for each process it starts.
+ * environment git runs in, what the machine gives its gits, and what to call for each process it starts.
  */
 export type Asked = {
   readonly deadlineMs: number;
   readonly graceMs: number;
   readonly env: NodeJS.ProcessEnv;
+  readonly machine: Machine;
   readonly started: () => void;
 };
 
-/**
- * How `command` is started: the environment it runs in, the place's own with its own variables laid over it, or why it may not be. It
- * yields the folders it wants listed first (`hostGit`).
- */
-function* startOf(command: Command, asked: Asked) {
-  const env = command.env ? { ...asked.env, ...command.env } : asked.env;
-  return command.cmd === 'git' ? yield* hostGit(env, command.cwd ?? process.cwd(), command.args) : { env, refused: undefined };
+/** How a command is started: the program, its arguments and the environment it runs in, and whether the wall is around it. */
+type Start = { readonly cmd: string; readonly args: readonly string[]; readonly env: NodeJS.ProcessEnv; readonly walled: boolean };
+
+/** `command` as it is typed: the environment is the place's own with its own variables laid over it. */
+const typedOf = ({ cwd = process.cwd(), args, env, aside }: Command, asked: Asked) =>
+  ({ cwd, args, aside, env: env ? { ...asked.env, ...env } : asked.env }) satisfies Typed;
+
+/** Whether `command` is a git that starts behind a wall where the machine makes one. */
+const wantsWall = (command: Command, asked: Asked) => command.cmd === 'git' && asksWall(typedOf(command, asked));
+
+/** A machine nobody asked, since the command starts bare on any. */
+const UNASKED: Walls = { kind: 'missing' };
+
+/** How `command` is started, or why it may not be. It yields the folders it wants listed first (`hostGit`). */
+function* startOf(command: Command, asked: Asked, wall: Walls) {
+  const typed = typedOf(command, asked);
+  if (command.cmd !== 'git') return { cmd: command.cmd, args: command.args, env: typed.env, walled: false };
+  return yield* hostGit(typed, asked.machine, wall);
 }
 
 /** `body` resumed with how its last command ended, or started with none. */
@@ -235,8 +262,8 @@ function endedBy<V extends PlaceVerb>(body: Asking<Reply<V>>, words: string) {
   return refused(words);
 }
 
-/** How a command run with `spawnSync` in `env` ended, and whether it was stopped at the deadline, and had to be killed. */
-function ranNow(command: Command, env: NodeJS.ProcessEnv, leftMs: number, asked: Asked) {
+/** How `command`, run with `spawnSync` as `start` says, ended, and whether it was stopped at the deadline, and had to be killed. */
+function ranNow(command: Command, { cmd, args, env, walled }: Start, leftMs: number, asked: Asked) {
   asked.started();
   const options: SpawnSyncOptionsWithBufferEncoding & { readonly detached: boolean } = {
     cwd: command.cwd,
@@ -249,7 +276,7 @@ function ranNow(command: Command, env: NodeJS.ProcessEnv, leftMs: number, asked:
     env,
     detached: true,
   };
-  const child = spawnSync(command.cmd, command.args, options);
+  const child = spawnSync(cmd, args, options);
   const timedOut = child.error !== undefined && 'code' in child.error && child.error.code === 'ETIMEDOUT';
   const ran = {
     status: child.status,
@@ -257,6 +284,7 @@ function ranNow(command: Command, env: NodeJS.ProcessEnv, leftMs: number, asked:
     stdout: child.stdout ?? Buffer.alloc(0),
     stderr: child.stderr?.toString('utf8') ?? '',
     error: child.error,
+    walled,
   };
   return { ran, timedOut, killed: timedOut && child.pid > 0 && stopGroup(child.pid, asked.graceMs) };
 }
@@ -273,9 +301,10 @@ export function answeredNow<V extends PlaceVerb>(verb: V, body: Asking<Reply<V>>
   for (;;) {
     if ('threw' in at) return unreadNow(verb, thrownWords(verb, at.threw));
     if (at.step.done) return outcomeOf(at.step.value);
-    const start = lookedNow(startOf(at.step.value, asked));
-    if (start.refused !== undefined) return endedBy(body, start.refused);
-    const { ran, timedOut, killed } = ranNow(at.step.value, start.env, until - performance.now(), asked);
+    const wall = wantsWall(at.step.value, asked) ? asked.machine.wallHeld() : UNASKED;
+    const start = lookedNow(startOf(at.step.value, asked, wall));
+    if ('refused' in start && start.refused !== undefined) return endedBy(body, start.refused);
+    const { ran, timedOut, killed } = ranNow(at.step.value, start, until - performance.now(), asked);
     if (timedOut) return unreadNow(verb, stoppedWords(asked.deadlineMs, killed, ran.stderr, asked.graceMs));
     at = moved(body, ran);
   }
@@ -284,10 +313,10 @@ export function answeredNow<V extends PlaceVerb>(verb: V, body: Asking<Reply<V>>
 /** What the command running now printed on stderr, and whether stopping it had to kill. */
 type Heard = { stderr: Buffer[]; killed: boolean };
 
-/** `command` started in `env` in a group of its own, handed its input, what it prints kept. */
-function startedChild(command: Command, env: NodeJS.ProcessEnv, asked: Asked, out: Buffer[], heard: Heard) {
+/** `command` started as `start` says in a group of its own, handed its input, what it prints kept. */
+function startedChild(command: Command, { cmd, args, env }: Start, asked: Asked, out: Buffer[], heard: Heard) {
   asked.started();
-  const child = spawn(command.cmd, command.args, { cwd: command.cwd, env, detached: true, stdio: 'pipe' });
+  const child = spawn(cmd, args, { cwd: command.cwd, env, detached: true, stdio: 'pipe' });
   heard.stderr = [];
   child.stdout.on('data', (chunk: Buffer) => out.push(chunk));
   child.stderr.on('data', (chunk: Buffer) => heard.stderr.push(chunk));
@@ -309,18 +338,23 @@ const ended = (child: ChildProcessWithoutNullStreams) =>
     });
   }) satisfies Effect.Effect<Pick<Ran, 'status' | 'signal' | 'error'>>;
 
-/** `command` run in `env` off the event loop: taken in a scope, and stopped with what it started when the scope closes before it ended. */
-const ranLater = (command: Command, env: NodeJS.ProcessEnv, asked: Asked, heard: Heard) =>
+/** `command` run as `start` says off the event loop: in a scope, and stopped with what it started when that closes before it ended. */
+const ranLater = (command: Command, start: Start, asked: Asked, heard: Heard) =>
   Effect.suspend(() => {
     const out: Buffer[] = [];
     return Effect.acquireRelease(
-      Effect.sync(() => startedChild(command, env, asked, out, heard)),
+      Effect.sync(() => startedChild(command, start, asked, out, heard)),
       (child, exit) =>
         Exit.isSuccess(exit) ? Effect.void : Effect.map(stopChild(child, asked.graceMs), (killed) => void (heard.killed = killed)),
     ).pipe(
       Effect.flatMap(ended),
       Effect.scoped,
-      Effect.map((end) => ({ ...end, stdout: Buffer.concat(out), stderr: Buffer.concat(heard.stderr).toString('utf8') })),
+      Effect.map((end) => ({
+        ...end,
+        stdout: Buffer.concat(out),
+        stderr: Buffer.concat(heard.stderr).toString('utf8'),
+        walled: start.walled,
+      })),
     );
   });
 
@@ -338,9 +372,10 @@ export const answered = <V extends PlaceVerb>(verb: V, make: () => Asking<Reply<
       for (;;) {
         if ('threw' in at) return unreadNow(verb, thrownWords(verb, at.threw));
         if (at.step.done) return outcomeOf(at.step.value);
-        const start = yield* looked(startOf(at.step.value, asked));
-        if (start.refused !== undefined) return endedBy(body, start.refused);
-        at = moved(body, yield* ranLater(at.step.value, start.env, asked, heard));
+        const wall = wantsWall(at.step.value, asked) ? yield* asked.machine.wall : UNASKED;
+        const start = yield* looked(startOf(at.step.value, asked, wall));
+        if ('refused' in start && start.refused !== undefined) return endedBy(body, start.refused);
+        at = moved(body, yield* ranLater(at.step.value, start, asked, heard));
       }
     });
     return run.pipe(

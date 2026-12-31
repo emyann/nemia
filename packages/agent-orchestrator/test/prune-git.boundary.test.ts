@@ -21,7 +21,7 @@ import { advanceRun, prune, startRun, runWith as runEngine, gitPlaceLayer } from
 import { freeingMany, judgingMany } from '../src/forget/prune/prune.verb.ts';
 import { PlaceService } from '../src/place/place.store.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
-import { builtinGitPlace } from '../src/place/builtin.store.ts';
+import { builtinGitPlace } from '../src/place/builtin.verb.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import type { Env } from '../src/config/config.store.ts';
 

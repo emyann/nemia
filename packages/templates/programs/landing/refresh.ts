@@ -23,10 +23,10 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { ENTERS_NONE, Refusal, git, pushTo, refuseStray, refuseStrayRemote, run, sharedOf, walled } from './command.ts';
+import { ENTERS_NONE, Refusal, agentStarted, git, refuseStray, refuseStrayRemote, run, sharedOf, walled } from './command.ts';
 import { here, toItsEnd } from './here.ts';
 import { inTurn } from './in-turn.ts';
-import { fetched } from './landing.ts';
+import { fetched, pushTo } from './landing.ts';
 import { MENDS } from './remedies.ts';
 import { LINK, strayBranch, strayHead } from './strays.ts';
 
@@ -244,6 +244,7 @@ async function pushed(at: string, a: Asked) {
     MENDS.strayHead(file, at, a.branch, to === LINK),
   );
   refuseStrayRemote(at, `\`${a.branch}\` is not pushed`);
+  await agentStarted(at);
   await gitAt(
     at,
     'the refreshed merge',

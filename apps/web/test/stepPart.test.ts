@@ -327,6 +327,16 @@ test('what a step left unnamed is counted off its totals, less each file named t
   const lost = { path: 'run.log', relativePath: 'run.log', state: 'lost', name: 'run.log', kind: 'text', size: 9 } as const;
   const left = (over: Partial<NonNullable<Step['products']>>, artifacts: StepArtifact[]) =>
     unnamedOf({ ...design(), files: [], products: { ...products, ...over }, closeout: closeout({ artifacts }) });
+  assert.equal(
+    left({ count: 1 }, [{ path: 'draft.md', relativePath: 'draft.md' }]).count,
+    0,
+    'a file named from the workspace that never arrived is counted by its folder, and is named',
+  );
+  assert.equal(
+    left({ count: 1 }, [{ path: '/work/make/draft.md', relativePath: 'draft.md' }]).count,
+    1,
+    "one named in a folder step's own folder is not of its files folder",
+  );
   assert.equal(left({}, [served('spec.md'), lost]).count, 1);
   assert.equal(
     left({}, [served('spec.md'), served('spec.md'), { path: '/tmp/x' }]).count,

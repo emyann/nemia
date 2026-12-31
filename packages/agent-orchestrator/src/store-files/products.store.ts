@@ -560,9 +560,9 @@ const goneWritten = (
 
 /**
  * One file opened, and its row made to say what became of it where it said kept and nothing is there (`fileOpened`): written where the run
- * and its folder are as they were read, and announced under the run; overtaken, the file is looked at again.
+ * and its folder are as they were read, and announced under the run; undefined where another write overtook it.
  */
-const openedAt = (home: string, marking: Marking, opening: Opening) =>
+const openedOnce = (home: string, marking: Marking, opening: Opening) =>
   Effect.gen(function* () {
     const { id, step, path } = opening;
     const ks = yield* marking.held;
@@ -581,11 +581,11 @@ const openedAt = (home: string, marking: Marking, opening: Opening) =>
     return (yield* goneWritten(marking, opening, at.run, at.folder.row, write)) ? openedAs(opened.said, null, from) : undefined;
   });
 
-/** `openedAt`, asked again each time another write overtook it. */
-const openedOnce = (home: string, marking: Marking, opening: Opening) =>
+/** `openedOnce`, asked again each time another write overtook it. */
+const openedAt = (home: string, marking: Marking, opening: Opening) =>
   Effect.gen(function* () {
-    let answer = yield* openedAt(home, marking, opening);
-    while (answer === undefined) answer = yield* openedAt(home, marking, opening);
+    let answer = yield* openedOnce(home, marking, opening);
+    while (answer === undefined) answer = yield* openedOnce(home, marking, opening);
     return answer;
   });
 
@@ -626,7 +626,7 @@ export const productMethods = (home: string, marking: Marking) => {
     top: (id, step) => topNow(home, id, step),
     now: (id, step, told) => from<readonly Product[], Refusal>((ks) => nowAt(home, ks, id, step, told), []),
     namedNow: (id, step, paths) => from<readonly ProductNamed[], never>((ks) => namedNowAt(home, ks, id, step, paths), []),
-    opened: (opening) => openedOnce(home, marking, opening),
+    opened: (opening) => openedAt(home, marking, opening),
     compared: (id, step, files) => comparedAt(marking, id, step, files),
   };
   return methods;

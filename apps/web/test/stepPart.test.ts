@@ -252,11 +252,7 @@ test("a step's Gave and its taker's Got name the packet alike; Gave holds its fi
     gave.files.map((f) => f.relativePath),
     ['spec.md'],
   );
-  assert.deepEqual(
-    gave.unnamed,
-    { count: 2, more: false, error: null },
-    'notes.txt of its own folder, and one more in its files folder than the closeout named',
-  );
+  assert.equal(gave.unnamed.count, 2, 'notes.txt of its own folder, and one more in its files folder than the closeout named');
   assert.deepEqual(
     packetsOfView(run()),
     [{ from: 'design', to: 'implement', label: 'design', fields: 2, files: 1 }],

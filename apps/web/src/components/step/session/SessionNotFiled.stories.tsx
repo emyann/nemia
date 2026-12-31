@@ -123,7 +123,7 @@ export const ReadBackNarrow: Story = { ...ReadBack, args: { run: KEPT_READ }, re
 export const BetweenTries: Story = {
   args: { run: BETWEEN },
   play: async ({ canvasElement, canvas }) => {
-    await expect(canvasElement.querySelector('[data-band="stopped"]')).toHaveTextContent('between two tries');
+    await expect(canvasElement.querySelector('[data-band="stopped"]')).toHaveTextContent('next try');
     await expect(canvas.queryByRole('textbox')).toBeNull();
     await fitsColumn(canvasElement);
   },

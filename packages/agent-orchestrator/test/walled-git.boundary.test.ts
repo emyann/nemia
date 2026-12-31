@@ -371,7 +371,7 @@ const keptOpen = (t: TestContext, files: readonly string[]) => {
 /** The repository's own checkout as a walled command is given it, where an install and `nemia exec` work. */
 const checkout = (t: TestContext, cloned?: (repo: string) => void) => {
   const at = worktreeCut(t, 'look', cloned);
-  const heard = gitPlace().askNow('beside', { workspace: at.repo, run: 'r-1' });
+  const heard = builtinGitPlace.askNow('beside', { workspace: at.repo, run: 'r-1' });
   assert.ok('answer' in heard, JSON.stringify(heard));
   return mounted({ ...at, workspace: at.repo, beside: heard.answer.beside });
 };

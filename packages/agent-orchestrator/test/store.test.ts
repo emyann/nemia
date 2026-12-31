@@ -67,7 +67,8 @@ import {
 } from '../src/runner.ts';
 import { decidedOf } from './screens.ts';
 import { typed as onHandler } from './typed.ts';
-import { inputsDir, runsDir } from '../src/record/record.store.ts';
+import { inputsDir } from '../src/record/record.store.ts';
+import { runsDir } from '../src/store-files/paths.store.ts';
 import { sayRun } from '../src/say/say.verb.ts';
 import { OWNER } from '../src/caller/caller.ts';
 import { Invalid, isRefusal, type Refusal } from '../src/refusal/refusal.ts';

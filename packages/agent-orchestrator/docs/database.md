@@ -4,6 +4,19 @@
 
 The store keeps its records in SQLite. Two files hold them, `<store>/db/state.db` and `<store>/db/audit.db`, and the same migrations lay out both. This page lists each table the migrations leave, with its columns, foreign keys and indexes.
 
+## What the store keeps, and where
+
+What Nemia keeps is of six classes. Who writes a thing decides its class, and its class decides where it lives.
+
+| Class | Who writes it | Where it lives | Tables |
+| --- | --- | --- | --- |
+| definition | A person, or an agent whose proposal a person approved | A file of its factory’s own files or of a repository, which git can hold. The store keeps an index of it. | `definitions` |
+| setting | A person, through the board or a command | A row of the database | `factories`, `access`, `servers` |
+| record | Nemia, of what it did and saw | A row of the database | `runs`, `tries`, `checks`, `changes`, `feed` |
+| product | A step of a run, for whoever reads its work | A file under `runs/<id>/artifacts/<step>`, with a row | `product_folders`, `products` |
+| byproduct | A step or a tool as it works, for itself alone | A folder of its run, such as its worktrees, its installs and its check logs. It has no row yet. |  |
+| upload | A person, who hands a file to Nemia | A file kept under its digest, with a row | `files` |
+
 ## Migrations
 
 | Id | Name |
@@ -21,6 +34,8 @@ The store keeps its records in SQLite. Two files hold them, `<store>/db/state.db
 | 23 | `read_indexes` |
 | 24 | `feed_folded` |
 | 25 | `activity_spans` |
+| 26 | `task_packs` |
+| 27 | `products` |
 
 ## access
 
@@ -466,6 +481,83 @@ The labels of the rows of the tables that select by label, one row for each labe
 | --- | --- | --- | --- |
 | `labels_selector_index` | `kind`, `key`, `value` | no |  |
 
+## packed_tasks
+
+Which pack holds the events of each packed task, one row for each, with how many they are, their bytes, the cursor of the first and what the disk measure reads of them.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `task` | TEXT | no |  | primary key |
+| `pack` | INTEGER | no |  |  |
+| `events` | INTEGER | no |  |  |
+| `first_cursor` | INTEGER | no |  |  |
+| `bytes` | INTEGER | no |  |  |
+| `summary` | TEXT | no |  |  |
+
+### Foreign keys
+
+| Columns | References | On delete |
+| --- | --- | --- |
+| `pack` | `task_packs` (`id`) | no action |
+| `task` | `tasks` (`id`) | cascade |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `packed_tasks_pack_index` | `pack` | no |  |
+
+## product_folders
+
+The files folders of each run’s steps, one row for each: which try and task it was last listed at, whether that try had ended, whether Nemia removed its files, and when it was listed, empty while it was not yet.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `id` | INTEGER | no |  | primary key, autoincrement |
+| `run` | TEXT | no |  |  |
+| `run_created` | INTEGER | no |  |  |
+| `step` | TEXT | no |  |  |
+| `factory` | TEXT | no |  |  |
+| `factory_created` | INTEGER | yes |  |  |
+| `try` | INTEGER | no |  |  |
+| `task` | TEXT | yes |  |  |
+| `ended` | INTEGER | no |  |  |
+| `checked` | INTEGER | no |  |  |
+| `removed` | INTEGER | no |  |  |
+| `removing` | INTEGER | yes |  |  |
+| `listed_at` | TEXT | yes |  |  |
+| `version` | INTEGER | no | 0 |  |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `sqlite_autoindex_product_folders_1` | `run`, `run_created`, `step` | yes |  |
+
+## products
+
+The files steps left, one row for each file of each folder, named by its step or not, with its size, when it was written and its state: kept, removed by Nemia, or lost.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `folder` | INTEGER | no |  | primary key (1) |
+| `path` | TEXT | no |  | primary key (2) |
+| `size` | INTEGER | yes |  |  |
+| `written_ms` | INTEGER | yes |  |  |
+| `state` | TEXT | no |  |  |
+
+### Foreign keys
+
+| Columns | References | On delete |
+| --- | --- | --- |
+| `folder` | `product_folders` (`id`) | cascade |
+
 ## proposal_objects
 
 The objects a proposal adds, changes or removes, in order, on each side of it.
@@ -733,6 +825,7 @@ The runs, one row for each: its record, the columns a list reads, its markers, i
 | `teardown_due` | INTEGER | yes |  |  |
 | `teardown` | TEXT | yes |  |  |
 | `lifted` | TEXT | yes |  |  |
+| `products_seen` | INTEGER | no | 0 |  |
 
 ### Indexes
 
@@ -743,6 +836,7 @@ The runs, one row for each: its record, the columns a list reads, its markers, i
 | `runs_namespace_finished_index` | `run_namespace`, `state`, `finished_ms`, `name` | no | `status IS NOT NULL` |
 | `runs_namespace_index` | `run_namespace`, `name` | no |  |
 | `runs_open` | `name` | no | `open = 1` |
+| `runs_products_due_index` | `open`, `name` | no | `revision > products_seen` |
 | `runs_stamps_index` | `namespace`, `name`, `stamp_revision` | no |  |
 | `runs_state_index` | `state`, `name` | no |  |
 | `runs_teardown_index` | `teardown_due` | no | `teardown_due IS NOT NULL` |
@@ -873,7 +967,7 @@ When the store last swept its old records, and the revision it swept up to.
 
 ## task_events
 
-The runtime's tasks' events, one row each in order, whose id is the cursor the engine's feed is read by.
+The runtime's tasks' events not packed yet, one row each in order, whose id is the cursor the engine's feed is read by. Those of a task that settled some days ago are in a pack.
 
 ### Columns
 
@@ -908,6 +1002,24 @@ The imports of the runtime's journal files into the task rows, each with its cou
 | `tasks` | INTEGER | no |  |  |
 | `events` | INTEGER | no |  |  |
 | `skipped` | INTEGER | no |  |  |
+
+## task_packs
+
+The packed events of settled tasks, one row for each pack, which holds those of several tasks compressed together, with the cursor of the last of them.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `id` | INTEGER | no |  | primary key, autoincrement |
+| `last_cursor` | INTEGER | no |  |  |
+| `doc` | BLOB | no |  |  |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `task_packs_cursor_index` | `last_cursor` | no |  |
 
 ## tasks
 

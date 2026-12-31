@@ -5,7 +5,7 @@
  * by a caller with `runWith`.
  */
 import { Cause, Effect, Exit } from 'effect';
-import { actorWords } from 'objects';
+import { actorWords, type Actor } from 'objects';
 import { EngineService, asked, type Engine } from '../runtime-client.ts';
 import { stepTaskId, tryOf, type Run, type SaidBefore } from '../record/record.ts';
 import { saidAhead, sayRefusal, type Said } from './say.ts';
@@ -51,7 +51,8 @@ export type SaidWho = { readonly caller: Caller };
  *
  * A step filed whose session has not begun, waiting for a slot for instance, has its words kept too, by the engine on its task (`ahead`),
  * and answered as `Kept` with that task: the session reads them in its brief as it begins. Words kept for a try whose session never began
- * go to the next try (`unheardFor`). Every word is recorded with who said it (`actorWords`), which the brief names.
+ * go to the next try (`unheardFor`). Every word is recorded with who said it, as data (`actorOf`), which the run's object serves, and in
+ * words (`actorWords`), which the brief names.
  *
  * Refused before the engine is asked, with what to do instead (`sayRefusal`): a step the run does not have, a `NotFound`; a cancelled
  * run, a pruned run's step not filed, a step whose tries are behind it with none filed now, and
@@ -77,13 +78,13 @@ export const sayRun = Effect.fn('say')(function* (id: string, stepName: string, 
         : new Conflict({ message: refused.message, details }),
     );
   }
-  const who = actorWords(actorOf(by.caller));
-  const before = saidAhead(run, stepName) ? yield* keptFor(run, stepName, text, { from, who }) : null;
+  const actor = actorOf(by.caller);
+  const before = saidAhead(run, stepName) ? yield* keptFor(run, stepName, text, { from, actor }) : null;
   if (before) return before;
   const filed = taskId || stepTaskId(run, stepName);
-  const said = yield* toldBy(e, filed, framedForStep(from, text), who);
+  const said = yield* toldBy(e, filed, framedForStep(from, text), actor);
   const told = { run, taskId: filed, try: tryOf(run, stepName), from };
-  if (said.ahead) return { ...told, kept: { at: said.at, text: said.text, by: who } } satisfies Kept;
+  if (said.ahead) return { ...told, kept: { at: said.at, text: said.text, by: actorWords(actor), actor } } satisfies Kept;
   return { ...told, said } satisfies Told;
 });
 
@@ -92,7 +93,7 @@ export const sayRun = Effect.fn('say')(function* (id: string, stepName: string, 
  * (`framedForStep`), for its first try's brief; null, nothing kept, where that try was filed since the run was read. Empty words are
  * refused `Invalid`, as the engine refuses them of a session, and nothing is kept.
  */
-const keptFor = Effect.fnUntraced(function* (run: Run, stepName: string, text: string, by: { from: Speaker; who: string }) {
+const keptFor = Effect.fnUntraced(function* (run: Run, stepName: string, text: string, by: { from: Speaker; actor: Actor }) {
   if (!text.trim())
     return yield* Effect.fail(
       new Invalid({
@@ -100,17 +101,17 @@ const keptFor = Effect.fnUntraced(function* (run: Run, stepName: string, text: s
         details: { kind: 'Run', name: run.id, causes: [{ reason: 'FieldValueRequired', field: 'text' }] },
       }),
     );
-  const kept = yield* (yield* RunDoor).said.put(RunId.read(run.id), stepName, framedForStep(by.from, text), by.who);
+  const kept = yield* (yield* RunDoor).said.put(RunId.read(run.id), stepName, framedForStep(by.from, text), by.actor);
   return kept && ({ run, try: 1, taskId: null, kept, from: by.from } satisfies Kept);
 });
 
 /**
- * The engine's `say` of `text` to the task `taskId`, said by `who`, in `nemia say`'s program: the `said` entry it journalled, or its
+ * The engine's `say` of `text` to the task `taskId`, said by `actor`, in `nemia say`'s program: the `said` entry it journalled, or its
  * refusal — the orchestrator's refusal `asked` died of (`isRefusal`), of the kind its code says — failed with as it is; anything else it
  * fails with, a failure to deliver among them, the program dies of.
  */
-const toldBy = (e: Engine, taskId: string, text: string, who: string) =>
-  Effect.exit(asked('say', e.say(taskId, text, { by: who }))).pipe(
+const toldBy = (e: Engine, taskId: string, text: string, actor: Actor) =>
+  Effect.exit(asked('say', e.say(taskId, text, { by: actorWords(actor), actor }))).pipe(
     Effect.flatMap((exit) => {
       if (Exit.isSuccess(exit)) return Effect.succeed(exit.value);
       const err = Cause.squash(exit.cause);

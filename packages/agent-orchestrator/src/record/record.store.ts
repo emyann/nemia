@@ -1,6 +1,6 @@
 /**
  * The run store under `$WF_ROOT`: a run's id and its record, the files a person owns beside it — its cancellation, its pruning, each ask,
- * approval and acceptance — and the directories a step's check stderr, artifacts and inputs are kept in, outside every workspace.
+ * approval and acceptance — and the directories a step's check stderr and inputs are kept in, outside every workspace.
  *
  * Beneath the verbs, as `retry/retry-ask.ts` is beneath `retry/retry.ts`: this file imports neither the engine nor a verb,
  * `runner.ts` re-exports what the package exports of it, and no pure file imports it (`test/boundary.test.ts`). Every path here is
@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Option, Result, Schema, type Effect } from 'effect';
 import { Actor, GATE_FILE_ANSWERS, GATE_FILE_CHANGES, refusedIn } from 'objects';
+import { fileReads } from '../file-reads/file-reads.store.ts';
 import { StoredActor } from '../caller/stored-actor.model.ts';
 import {
   BY_CAP,
@@ -34,6 +35,7 @@ import { personConditions, unconditioned, withConditions } from '../condition/co
 
 import { RETRY_MODES, TRY_CAUSES, upgradeAsk, upgradeTries, type RetryAsk } from '../retry/index.ts';
 import { inputsRoot } from './places.store.ts';
+import { runsDir } from '../store-files/paths.store.ts';
 import type { AsksRead, SaidBefore } from './record.ts';
 import type { RunDuty } from '../duty/index.ts';
 import { Invalid } from '../refusal/refusal.ts';
@@ -103,6 +105,7 @@ const StepRecordSchema = Kept({
   check: Schema.optional(Kept({ taskId: Schema.String })),
   tries: Schema.optional(Schema.mutable(Schema.Array(EarlierTrySchema))),
   handedOff: Schema.optional(Schema.String),
+  handOffRefused: Schema.optional(Kept({ taskId: Schema.String, message: Schema.String })),
   filesRead: Schema.optional(Kept({ taskId: Schema.String, lacked: Schema.Record(Schema.String, Schema.String) })),
   asksRead: Schema.optional(Kept({ taskId: Schema.String, refused: Schema.Record(Schema.String, Schema.String) })),
   gateFiles: Schema.optional(
@@ -233,7 +236,7 @@ export function firstRefusal(schema: Schema.ConstraintDecoder<unknown>, value: u
 export function readJson<S extends Schema.ConstraintDecoder<unknown>>(file: string, schema: S, fix: string) {
   let text: string;
   try {
-    text = fs.readFileSync(file, 'utf8');
+    text = fileReads.readFileSync(file, 'utf8');
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
     throw err;
@@ -340,11 +343,6 @@ const cancelledByRead = (value: unknown) => {
   return read === undefined ? {} : { cancelledBy: read };
 };
 
-/**
- * The folder of every run's record and the files beside it: `runs/` under the store's root.
- * @param home The store's root folder.
- */
-export const runsDir = (home: string) => path.join(home, 'runs');
 /** An ask as the Run door hands it to a reader: its name (`retry-<step>-<n>`, …), what it holds, and where a person finds it, its key. */
 export type AskEntry = { readonly name: string; readonly text: string; readonly where: string };
 
@@ -488,11 +486,19 @@ export function labelsIn(text: string) {
 
 /** A word said to a step before it was filed, as its record holds it. */
 const keptSaidIn = Schema.decodeUnknownOption(
-  Schema.fromJsonString(Schema.Struct({ step: Schema.String, at: Schema.String, text: Schema.String, by: Schema.optional(Schema.String) })),
+  Schema.fromJsonString(
+    Schema.Struct({
+      step: Schema.String,
+      at: Schema.String,
+      text: Schema.String,
+      by: Schema.optional(Schema.String),
+      actor: Schema.optional(Actor),
+    }),
+  ),
 );
 
 /**
- * Whether the text is a word kept for a step before it was filed, `{ step, at, text, by? }`: what an import takes as one.
+ * Whether the text is a word kept for a step before it was filed, `{ step, at, text, by?, actor? }`: what an import takes as one.
  * @param text What the file holds.
  */
 export const isSaid = (text: string) => Option.isSome(keptSaidIn(text));
@@ -998,20 +1004,6 @@ export const recordValue = ({
 }: Run) => JSON.stringify(unconditioned(unrouted(run)));
 
 /**
- * The directory the run makes for a step's files: screenshots, logs, reports — for the steps after it
- * and the person who decides.
- *
- * Beside the run's record, outside every workspace: a file written
- * into a worktree is committed by the next hand-off and rides the branch, and a gitignored one never
- * reaches the next step's worktree at all. `advance` makes it before it files the step, tells the step in
- * its brief (`artifactsContract`), and hands it to the step's check as `WF_ARTIFACTS`.
- * @param home The store's root folder.
- * @param run The run, by its id.
- * @param step The step's name.
- */
-export const artifactsDir = (home: string, run: Pick<Run, 'id'>, step: string) => path.join(runsDir(home), run.id, 'artifacts', step);
-
-/**
  * The directory `nemia start --input` copies a run's files into: the run's own, beside its artifacts and outside every workspace, so a file
  * a person gave the run reaches each step without riding a branch. Named on each brief (`inputsLine`) with the names on the record.
  *
@@ -1060,7 +1052,7 @@ export function statUnder(dir: string, rel: string) {
  * Whether a path is a directory, a link to one followed: false where nothing is there.
  * @param at The path.
  */
-export const isDirectory = (at: string) => Boolean(fs.statSync(at, { throwIfNoEntry: false })?.isDirectory());
+export const isDirectory = (at: string) => Boolean(fileReads.statSync(at, { throwIfNoEntry: false })?.isDirectory());
 
 /**
  * The files under a folder, each by its path in it, in name order: none where the folder is not there.

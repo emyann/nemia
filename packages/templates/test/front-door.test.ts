@@ -3,8 +3,8 @@
  * cards in the sprint and ready to work by sdlc's own labels (`sdlc/stage=sprint,sdlc/state=ready-to-work`), whatever else a card
  * carries — what that selector selects is `src/watch/selector.test.ts`'s, in the orchestrator; `front-door` loads with Iris hired into
  * its door and its answer — the door a judge whose fence writes nothing, since a judge that writes is refused at load — routing to
- * intake, build and quick by card nodes that start a run briefed by the card, to an answer, and to a card node that sends it back to the
- * backlog by `sdlc/stage=backlog`; every hire of the template names an agent of the team.
+ * intake, build, quick and research by card nodes that start a run briefed by the card, to an answer, and to a card node that
+ * sends it back to the backlog by `sdlc/stage=backlog`; every hire of the template names an agent of the team.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -74,7 +74,7 @@ test("the door's Routing names each of its routes, and the factory's rules route
   assert.ok(from >= 0 && to > from, 'door.md has its Routing, then what it changes');
   const routing = door.slice(from, to);
   assert.deepEqual(
-    ['intake', 'build', 'quick', 'answer', 'backlog'].filter((route) => !routing.includes(`- \`${route}\`: `)),
+    ['intake', 'build', 'quick', 'research', 'answer', 'backlog'].filter((route) => !routing.includes(`- \`${route}\`: `)),
     [],
   );
   assert.doesNotMatch(fs.readFileSync(path.join(COPY, 'RULES.md'), 'utf8'), /Routing/);
@@ -83,16 +83,17 @@ test("the door's Routing names each of its routes, and the factory's rules route
 test('front-door loads with Iris as its judge, routing by card nodes, an answer, and a card node that sends the card back to the backlog', () => {
   const steps = frontDoorOf('door');
   const of = (step: string) => steps.find((s) => s.name === step);
-  assert.deepEqual(steps.map((s) => s.name).sort(), ['answer', 'backlog', 'door', 'to-build', 'to-intake', 'to-quick']);
+  assert.deepEqual(steps.map((s) => s.name).sort(), ['answer', 'backlog', 'door', 'to-build', 'to-intake', 'to-quick', 'to-research']);
   assert.deepEqual([of('door')?.route, of('door')?.gate ?? false], [{ kind: 'judge' }, false]);
   assert.deepEqual(of('door')?.routes, {
     intake: ['to-intake'],
     build: ['to-build'],
     quick: ['to-quick'],
+    research: ['to-research'],
     answer: ['answer'],
     backlog: ['backlog'],
   });
-  for (const workflow of ['intake', 'build', 'quick'])
+  for (const workflow of ['intake', 'build', 'quick', 'research'])
     assert.deepEqual([of(`to-${workflow}`)?.workflow, of(`to-${workflow}`)?.brief], [workflow, 'card']);
   assert.deepEqual([of('backlog')?.kind, of('backlog')?.workflow, of('backlog')?.relabel], ['card', undefined, ['sdlc/stage=backlog']]);
 });

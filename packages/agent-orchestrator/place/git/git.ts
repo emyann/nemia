@@ -125,6 +125,12 @@ export const runBranch = (run: string, leaf: string) => `${runBranches(run)}${le
 /** The prefix every branch of `run` opens with, the run's id between two slashes after the product's short name. */
 export const runBranches = (run: string) => `wf/${run}/`;
 
+/** The folder of the branches of `run`, as a whole ref: what a session of the run writes, and no other's. */
+export const runRefs = (run: string) => `refs/heads/${runBranches(run).slice(0, -1)}`;
+
+/** The file that keeps a run's folder of branches there when git takes away its last one: git passes over a ref named as a lock. */
+export const HELD_REFS = 'nemia-held.lock';
+
 /** Whether `dir` is a directory, so that git is never run where it cannot start. */
 export const isDirectory = (dir: string) => fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory() ?? false;
 

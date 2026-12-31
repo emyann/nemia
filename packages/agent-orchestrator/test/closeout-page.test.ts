@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { closeoutNarrowed, type GateAsks } from 'objects';
-import { artifactsDir } from '../src/record/record.store.ts';
+import { artifactsDir } from '../src/store-files/paths.store.ts';
 import type { Views } from '../src/summary/reads.verb.ts';
 import type { Run } from '../src/run.ts';
 import type { StepSpec } from '../src/workflow.ts';
@@ -140,6 +140,20 @@ describe('closeoutIn: the shape of each field it serves', () => {
   test('a run frozen before shapes were kept serves none, and still reads', () => {
     const c = served({ ...STEP, output } as unknown as StepSpec);
     assert.equal(c.shapes, undefined);
+    assert.equal(c.output.pr, 'https://x.test/pr/1');
+  });
+  test('a step serves who asked for each field it serves, off its frozen output', () => {
+    const owners = {
+      pr: { by: 'agent', name: 'builder', file: 'builder.json' },
+      notes: { by: 'step', name: 'implement', file: 'o.json' },
+      replies: { by: 'step', name: 'implement', file: 'o.json' },
+    };
+    const c = served({ ...STEP, agent: { name: 'builder' }, output: { ...output, owners } } as unknown as StepSpec);
+    assert.deepEqual(c.owners, { pr: owners.pr, notes: owners.notes });
+  });
+  test('a run frozen before who asked was kept, its step with an agent, serves none, and still reads', () => {
+    const c = served({ ...STEP, agent: { name: 'builder' }, output } as unknown as StepSpec);
+    assert.equal('owners' in c, false);
     assert.equal(c.output.pr, 'https://x.test/pr/1');
   });
 });

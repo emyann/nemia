@@ -84,8 +84,11 @@ const stand = (t: { onTestFinished: (fn: () => void | Promise<void>) => void }, 
   const ops = claudeCodeOps({ root, claudeExecutable: STAND_IN, holdPollMs: 20, ...(holdMs ? { holdMs } : {}) });
   const engine: Built = builtEngine(Engine.layer({ root, harnesses: { claude: ops } }));
   const dirs = new Map<string, string>();
-  const file = async (plan: object, budgetUsd: number) => {
+  const file = async (plan: { id: string } & Record<string, unknown>, budgetUsd: number) => {
     const dir = scratch('ae-park-work-');
+    const project = path.join(CONFIG, 'projects', '-park');
+    fs.mkdirSync(project, { recursive: true });
+    fs.writeFileSync(path.join(project, `${plan.id}.jsonl`), '');
     const config = { budgetUsd, env: { STANDIN_DIR: dir, STANDIN_PLAN: JSON.stringify(plan), STANDIN_NO_BRIDGE: '1' } };
     const id = await Effect.runPromise(engine.file({ brief: 'work', cwd: dir, harness: 'claude', config }));
     dirs.set(id, dir);

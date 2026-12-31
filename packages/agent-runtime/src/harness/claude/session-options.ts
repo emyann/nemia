@@ -31,6 +31,7 @@ import {
 } from './vocabulary.ts';
 import { admittedFlags } from './admission.ts';
 import { memorylessSettings } from './memory.ts';
+import { keptTranscripts } from './retention.ts';
 import { claudeTelemetryEnv } from './telemetry.ts';
 import { CLAUDE_JOB_ENV } from './job-env.ts';
 import { withTokenHelpers } from '../mcp-token.ts';
@@ -223,8 +224,9 @@ const askedOf = (r: SpawnRequest) =>
  *   checkout's own `--output-dir` still resolves — no Chrome; `--setting-sources project`; Claude
  *   Code's own system prompt as the preset `claude_code`, which Claude Code has by default and the SDK leaves empty when
  *   unasked, with the agent's own prompt appended to it (`promptOf`) and not to nothing;
- * - the model, the effort, the context window as `Settings.autoCompactWindow` in those same settings (`sdk.d.ts:11125`), the closing
- *   statement's schema (`outputFormat`, handed on as it was given, unread), the session to resume, the worktree, and the spend cap;
+ * - the model, the effort, the context window as `Settings.autoCompactWindow` in those same settings (`sdk.d.ts:11125`), how long
+ *   transcripts are kept beside it (`keptTranscripts`), the closing statement's schema (`outputFormat`, handed on as it was given,
+ *   unread), the session to resume, the worktree, and the spend cap;
  * - the environment: the engine's own, its telemetry taken out (`withoutTelemetry`), with the session's config folder (`claudeFolderEnv`),
  *   its `env`, the values of its `secretEnv` (`SpawnRequest.secretEnv`), `CLAUDE_JOB_ENV` and the
  *   session's own telemetry laid over it, as a job's.
@@ -246,7 +248,8 @@ export const attachedOptions = (r: SpawnRequest) => {
     includePartialMessages: true,
     permissionMode: (c?.permissionMode ?? CLAUDE_DEFAULT_MODE) as Options['permissionMode'],
     settingSources: ['project'],
-    settings: windowed ? { ...settings, autoCompactWindow: window } : settings,
+    settings:
+      typeof settings === 'object' ? { ...settings, ...keptTranscripts(r), ...(windowed ? { autoCompactWindow: window } : {}) } : settings,
     /**
      * Inline settings ride the `initialize` request, which keeps a task's `config.claude.env` (laid in them) off Claude Code's command
      * line, where other users of the machine read it. Unset is deprecated since 0.3.345 (a future release defaults to this). A settings

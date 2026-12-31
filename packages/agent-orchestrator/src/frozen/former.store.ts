@@ -9,7 +9,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { runsDir } from '../record/record.store.ts';
+import { runsDir } from '../store-files/paths.store.ts';
 import { workflowFilesOf } from './files.store.ts';
 
 /**

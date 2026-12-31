@@ -5,6 +5,7 @@ import { AddSkill, AddSkillForm } from './AddSkill';
 import { factorySkillTableQuery, librarySkillChoicesQuery, type LibrarySkillChoice } from '../../lib/api/skills';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import { phone } from 'ui/stories/phone';
+import { floating } from '../../../.storybook/floating';
 
 /** The skills of the library the box offers: one of yours, with its words, and one of Nemia's own. */
 const SKILLS = [
@@ -22,6 +23,7 @@ const meta: Meta<typeof AddSkillForm> = {
   component: AddSkillForm,
   args: { skills: SKILLS, onAdd: fn(), onCancel: fn() },
   decorators: [
+    floating,
     (Story) => (
       <div className="max-w-[640px] p-4">
         <Story />

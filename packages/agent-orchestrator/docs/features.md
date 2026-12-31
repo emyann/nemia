@@ -2465,10 +2465,10 @@ and every write she proposes is asked of the person at a prompt, over Remote Con
 
 - **`nemia status`** (`src/nemia/status.verb.ts`, also `GET /api/nemia`) says where she is: her task's phase, how to reach her
   session (`claude attach <8 characters>`, measured, or the web link the session shows), each binding that names her, and any allow rule a
-  person gave her at a prompt, read from her folder's local settings. The keeper trusts her folder itself: it reads `trustedFolder` (the
+  person gave her at a prompt, read from the rules it keeps (`nemia/allows.json`). The keeper trusts her folder itself: it reads `trustedFolder` (the
   runtime's) each beat, and on a beat that owes her session and finds her folder not trusted (`untrusted`) it makes the folder and gives
   the trust (`trustFolder`, the runtime's), then files her in the same beat. That is safe because the folder is Nemia's own: the store
-  makes it and only Nemia writes it. No person runs a command for it. Only a refused write reaches a person: the keeper records its words,
+  makes it, and her session writes only `memory/` in it. No person runs a command for it. Only a refused write reaches a person: the keeper records its words,
   which name the fix (`$WF_ROOT/nemia/untrusted.json`, there only while it is refused), `nemia status` and `GET /api/nemia` answer them as
   `untrusted`, the board shows them beside her bindings and in its empty state, and `nemia doctor` lists them as the `nemia-folder` piece;
   the next beat that owes her session asks again. A factory's places are another matter: each is given its trust when a person adds it
@@ -2480,7 +2480,7 @@ and every write she proposes is asked of the person at a prompt, over Remote Con
   (`NEMIA_REST_AFTER`) her task put to rest. A task stopped or ended from outside is not filed again until the person speaks — the
   keeper never fights the person — and a message then gives a fresh one. Her task is long-lived (`restartPolicy: 'Always'`,
   `background: true`, Remote Control on), in `$WF_ROOT/nemia/`, at `permissionMode: auto`, with every factory's folders mounted
-  read-only and her memory writable; her instruction is written at filing, the shipped one followed by the person's custom one (a
+  read-only, her own folder read-only and her memory in it writable; her instruction is written at filing, the shipped one followed by the person's custom one (a
   change while she is kept is told, *Her custom instruction told*, below). At 5b
   her settings asked the person each write, through an askTools: list in her instruction and an Edit asked on each folder of the store
   but hers; card A replaced both (*at Semi-auto, only what waits on the person prompts*, below): her fence is derived from the command
@@ -2619,11 +2619,11 @@ fence is derived from the class, with no hand list in `nemia/agents/nemia.md`.
   requires; `classBreaks` refuses a read classed as a write and a write as a read, a flag in neither list, and a name a longer one's rule would override (`test/commands.test.ts`).
 - **Her fence** (`nemiaFence`, `src/admission/fence.ts`): a read, her own write and an answer allowed; a prompt asked; a setter asked
   set; `none` denied, with `wf` and `ae` denied by her definition and the store outside her folder denied (`storeDenies`), never asked.
-  A prompt the person allowed by its own rule in her folder's local settings is asked no more from her next filing (`widened`), and
+  A prompt the person allowed by its own rule, kept in `nemia/allows.json`, is asked no more from her next filing (`widened`), and
   `nemia status` lists it: an ask outranks an allow wherever each is written, so the keeper takes the ask out.
 - **Her admission** (`nemia admit`, `src/admission/`), the runtime's hook on her `Bash` calls: an approval, a round, an accept, any
   `--budget` and a retry of a step that waits on the person (`waitsOnPerson`, `src/retry/waits.ts`) are asked, whatever she types around
-  them; a retry that waits on no one runs. A hook's ask prompts over every allow, so a "don't ask again" never widens what waits.
+  them; a retry that waits on no one runs. A hook's ask prompts over every allow, so an Always allow never widens what waits.
 
 ## Shipped: roles replace the level
 
@@ -5889,3 +5889,22 @@ the line), `src/frontmatter/frontmatter.verb.test.ts`, `test/agents.test.ts`, `t
 the api's `src/agents/try.test.ts`.
 
 What it leaves: §15 to §17.
+
+## Shipped: a session moves only its own run's branches (2026-12-30)
+
+A walled session in a workspace cut for its run could move or delete any branch of the repository, the base and another run's included,
+itself or by leaving a ref that git on the host then wrote through.
+
+- **The grant is the run's**: `beside` is asked with `run` (`cutForRun`), and gives `refs/heads`, `packed-refs` and the checkout's `HEAD` to
+  read and `refs/heads/wf/<run>` to write; a session in the checkout itself writes its branches and no run's
+  (`contracts/git-access.contract.ts`).
+- **Git on the host writes through no ref that leads elsewhere** (`contracts/git-strays.contract.ts`, `place/git/strays.ts`): `handoff`,
+  `make`, `follow` and `fetch` refuse, and so do the landing's programs before a fetch, a push and the merge of the base
+  (`packages/templates/programs/landing/strays.ts`). It packs no refs, and `remove` deletes by `git update-ref`.
+- **A hand-off its place refuses is on the run**: `StepRecord.handOffRefused` holds why, the step reads `unsigned` with it in its note,
+  its next try is told it, and neither its check nor what follows is filed until the hand-off is made.
+
+Tested in `test/walled-git.boundary.test.ts`, `test/walled-grants.boundary.test.ts`, `test/git-place-verbs.boundary.test.ts`,
+`test/lifecycle.test.ts`, and the templates' `test/refresh.boundary.test.ts`.
+
+What it leaves: on Linux, `packed-refs` replaced on the host while a session works is held from that session no longer.

@@ -19,6 +19,7 @@ import {
   type Turn,
 } from '../src/lib/transcript.ts';
 import type { TranscriptEvent } from '../src/lib/api/steps.ts';
+import type { ShownSaid } from '../src/lib/transcript.ts';
 
 let clock = Date.parse('2026-09-13T08:00:00.000Z');
 const at = () => new Date((clock += 1000)).toISOString();
@@ -319,6 +320,9 @@ const shapes = (items: Item[]) => items.map((item) => (item.kind === 'own' ? `ow
 /** The one work turn of `items`. */
 const work = (items: Item[]) => items.find((item): item is Extract<Item, { kind: 'work' }> => item.kind === 'work')!;
 
+/** How the viewer's words said to a session at work are shown. */
+const YOURS = { who: { kind: 'you' }, stands: 'running', justSent: false } as const;
+
 describe("sessionItems: a step's session on the family's shape", () => {
   test('the adapter maps a step’s session onto the family’s shape: its brief, its words, its work, what it was told and its closeout', () => {
     const turns = withSaid(
@@ -334,7 +338,7 @@ describe("sessionItems: a step's session on the family's shape", () => {
         quiet('s2', 'Background session idle'),
         use('c', 'StructuredOutput', { outcome: 'blocked', summary: 'Stuck.' }),
       ]),
-      [{ at: new Date(clock + 1000).toISOString(), attempt: 1, text: 'Try the other file.', after: null, arrived: null }],
+      [{ at: new Date(clock + 1000).toISOString(), attempt: 1, text: 'Try the other file.', after: null, arrived: null, ...YOURS }],
     );
     const items = sessionItems(turns, 'implement', false);
     assert.deepEqual(shapes(items), ['own:brief', 'work', 'said', 'work', 'said', 'note', 'own:closeout', 'own:told']);
@@ -368,19 +372,30 @@ describe("sessionItems: a step's session on the family's shape", () => {
     const at = new Date(clock + 1000).toISOString();
     const heard = heardIn(
       [{ kind: 'system', id: 's1', at: new Date(clock + 2000).toISOString(), text: framed } as TranscriptEvent],
-      [{ at, attempt: 1, text: framed, after: null, from: { kind: 'agent', name: 'operator' }, words: 'Cut it.' }],
+      [
+        {
+          at,
+          attempt: 1,
+          text: framed,
+          after: null,
+          from: { kind: 'agent', name: 'operator' },
+          words: 'Cut it.',
+          ...YOURS,
+          who: { kind: 'agent', name: 'operator' },
+        } satisfies ShownSaid,
+      ],
     );
     assert.deepEqual(heard.events, [], 'its arrival is found on the words as the session was handed them');
     const told = sessionItems(
-      withSaid([], [...heard.said, { at: new Date(clock + 5000).toISOString(), attempt: 1, text: 'Widen it.', after: null }]),
+      withSaid([], [...heard.said, { at: new Date(clock + 5000).toISOString(), attempt: 1, text: 'Widen it.', after: null, ...YOURS }]),
       'implement',
       false,
     );
     assert.deepEqual(
-      told.map((item) => (item.kind === 'own' && item.own.what === 'told' ? [item.own.by, item.own.text] : null)),
+      told.map((item) => (item.kind === 'own' && item.own.what === 'told' ? [item.own.who, item.own.text] : null)),
       [
-        ['operator', 'Cut it.'],
-        [null, 'Widen it.'],
+        [{ kind: 'agent', name: 'operator' }, 'Cut it.'],
+        [{ kind: 'you' }, 'Widen it.'],
       ],
     );
   });

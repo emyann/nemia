@@ -104,10 +104,13 @@ describe("the chat's files: read back in order, a last line still being written 
     fs.mkdirSync(path.dirname(asksFile(dir)), { recursive: true });
     fs.appendFileSync(asksFile(dir), `${JSON.stringify({ id: 'call-1', at: '2026-10-15T12:00:00.000Z', questions: [question] })}\n`);
     const permission = { tool: 'Bash', command: 'git push', always: false, defaultToNo: true };
+    const saving = { tool: 'Bash', command: 'ls', always: true, defaultToNo: false, saves: ['Bash(ls *)'] };
     appendAsk(dir, { id: 'toolu-1', at: '2026-10-15T12:00:01.000Z', kind: 'permission', questions: [question], permission });
+    appendAsk(dir, { id: 'toolu-2', at: '2026-10-15T12:00:02.000Z', kind: 'permission', questions: [question], permission: saving });
     assert.deepEqual(readAsks(dir), [
       { id: 'call-1', at: '2026-10-15T12:00:00.000Z', kind: 'question', questions: [question] },
       { id: 'toolu-1', at: '2026-10-15T12:00:01.000Z', kind: 'permission', questions: [question], permission },
+      { id: 'toolu-2', at: '2026-10-15T12:00:02.000Z', kind: 'permission', questions: [question], permission: saving },
     ]);
   });
   test('REFUSED: an ask line of a kind the chat has no word for, naming the file and the line', () => {

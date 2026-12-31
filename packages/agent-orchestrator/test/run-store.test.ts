@@ -28,7 +28,8 @@ import { RUN_WALKS, aRun } from './run-walks.ts';
 import { RunId } from '../src/record/record.model.ts';
 import { mayFileOf } from '../src/tick/advance.verb.ts';
 import { resumePause, putPause } from '../src/pause/pause.store.ts';
-import { acceptanceIn, approvalIn, askIn, roundAskIn, runsDir } from '../src/record/record.store.ts';
+import { acceptanceIn, approvalIn, askIn, roundAskIn } from '../src/record/record.store.ts';
+import { runsDir } from '../src/store-files/paths.store.ts';
 import {
   askNames,
   askText,

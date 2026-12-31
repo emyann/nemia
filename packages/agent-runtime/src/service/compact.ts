@@ -1,6 +1,6 @@
 /**
- * The engine's `compact` verb, and what refuses it: each harness's captures of its ended sessions rewritten to what their readers read
- * (`RunnerOps.compact`), or counted.
+ * The engine's `compact` verb, and what refuses it: the output each harness keeps of its ended sessions reduced (`RunnerOps.compact`), each
+ * capture to what its readers read and the whole kept once, or counted.
  */
 import { REFUSAL_REASONS } from '../core/refusal-reasons.ts';
 import { Effect, Schema } from 'effect';
@@ -13,7 +13,10 @@ export class CompactRefused extends Schema.TaggedError<CompactRefused>()('Compac
   message: Schema.String,
 }) {}
 
-/** What `compact` did, or would do without `yes`, by harness: each harness that keeps less of an ended capture (`SessionsCompacted`). */
+/**
+ * What `compact` did, or would do without `yes`, by harness: each harness that reduces what it keeps of an ended session
+ * (`SessionsCompacted`).
+ */
 export type CompactReport = { compacted: boolean; harnesses: Record<string, SessionsCompacted> };
 
 /** Whether `args` are what `compact` takes: nothing, or one `{ yes }` whose `yes` is absent or a boolean, and no other key. */
@@ -29,7 +32,7 @@ const taken = (args: readonly unknown[]) => {
 
 /**
  * `compact` over `runners`, the engine's harnesses as the seam offers them: asks each harness with a `compact`, one after another,
- * to count its ended sessions' captures and what they would keep, or with `{ yes: true }` to rewrite them; a harness without it is
+ * to count its ended sessions' output and what it would take reduced, or with `{ yes: true }` to reduce it; a harness without it is
  * not asked. Refuses any argument but nothing or `{ yes }`, writing nothing; a harness's `RunnerError` fails the call.
  * @param runners The engine's harnesses, each by its name.
  */
@@ -40,7 +43,7 @@ export const compactVerbOf = (runners: Record<string, SeamOps>) =>
       return yield* Effect.fail(
         new CompactRefused({
           reason: 'BadArgument',
-          message: `takes nothing to count what the captures of ended sessions would keep, or \`{ yes: true }\` to rewrite them; it was handed ${args.map((a) => JSON.stringify(a)).join(', ')}: nothing was written.`,
+          message: `takes nothing to count what the output of ended sessions would take reduced, or \`{ yes: true }\` to reduce it; it was handed ${args.map((a) => JSON.stringify(a)).join(', ')}: nothing was written.`,
         }),
       );
     }

@@ -14,6 +14,7 @@ import { acceptAsk, roundAsk } from '../round/round.ts';
 import type { SpendOf } from '../status/status.ts';
 import type { StepSpec } from '../step/step.ts';
 import type { AssessRead } from '../tick/assess.ts';
+import { signoffWhy } from '../retry/index.ts';
 import { aRead, run, step, stopOf } from '../../test/assessed.ts';
 
 const said = (output?: object) =>
@@ -141,4 +142,16 @@ describe('every fix a stop offers is one the run takes, once its open arguments 
         assert.equal(refusalOf(read, filled as ServedAct), null, act.line);
       }
     });
+});
+
+test('a step whose work is not handed off stops on why, and so is its try refused while the run asks one itself', () => {
+  const why = "it is on another run's branch: switch it back";
+  const record = run({ implement: 't1', review: null });
+  record.steps.implement = { ...record.steps.implement, handOffRefused: { taskId: 't1', message: why } };
+  const over = { phaseOf: () => 'succeeded' as const, signedOff: () => said(), asked: () => true, verdictOf: () => undefined };
+  const stop = stopOf(aRead(ONE, record, over), 'implement');
+  assert.equal(stop?.reason, 'Unsigned');
+  assert.ok(stop.blocker.message.includes(why), stop.blocker.message);
+  const due = signoffWhy(record.steps.implement, 'no closeout');
+  assert.ok(due.includes(why), due);
 });

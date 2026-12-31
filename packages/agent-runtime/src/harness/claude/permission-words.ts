@@ -11,7 +11,10 @@ export const ASK_CUT =
 /** The choice that runs the call this once. */
 export const PERMISSION_ONCE = 'Allow once';
 
-/** The choice that runs the call and saves the rules the SDK suggested, so a call like it is not asked again. */
+/**
+ * The choice that runs the call and lets one like it run unasked: what the SDK suggested holds for the session, and the rules to keep for
+ * the next are said on the ask (`PermissionFacts.saves`).
+ */
 export const PERMISSION_ALWAYS = 'Always allow';
 
 /** The choice that refuses the call. */

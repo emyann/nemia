@@ -5,6 +5,8 @@
  * first byte (`<run>.stdout.4194310`), a byte's position being its place in all the run ever printed there. So a reader needs no index,
  * and a worker that dies between opening a part and removing an old one leaves one part more, which the next cut removes.
  *
+ * A stream of a run that has ended has no file of its own: it is read out of the log, by the order of the two there (`kept-once.ts`).
+ *
  * Plain, with no Effect, as the worker is.
  */
 import fs from 'node:fs';
@@ -12,18 +14,27 @@ import path from 'node:path';
 import { countRead } from '../../core/engine/tally.ts';
 import { outputKept } from '../../core/output-page.ts';
 import { lineEndIn, outputPartCut, type OutputPartBounds } from '../../core/output-part.ts';
+import { piecesOf, turnsAt, type StreamName } from './kept-once.ts';
 
 /** How many parts of an output are kept: the one being written, and the one before it. */
 const PARTS_KEPT = 2;
 
-/** A file of a run's output, a part included: the run's name, which holds no dot, then which output it is of. */
-const OUTPUT_FILE = /^([^.]*)\.(?:log|stdout|stderr)(?:\.[1-9][0-9]*)?$/;
+/**
+ * A file of a run's output, a part and the order of its streams included: the run's name, which holds no dot, then which output it is of.
+ */
+const OUTPUT_FILE = /^([^.]*)\.(?:(?:log|stdout|stderr)(?:\.[1-9][0-9]*)?|order)$/;
 
 /** What ends a later part's name: a position above 0. */
 const POSITION = /^[1-9][0-9]*$/;
 
-/** Where an output is kept: its file, or its first part's where it is `bounded`, written in parts. */
-export type KeptAt = { readonly file: string; readonly bounded: boolean };
+/** Where a stream is once its output is kept once: the run's log, the order of the streams in it, and which of the two it is. */
+type InLog = { readonly log: string; readonly order: string; readonly stream: StreamName };
+
+/**
+ * Where an output is kept: its file, or its first part's where it is `bounded`, written in parts; and, of a stream, where it is once that
+ * file has gone.
+ */
+export type KeptAt = { readonly file: string; readonly bounded: boolean; readonly inLog?: InLog };
 
 /** A part of an output: its file, and the position of its first byte. */
 export type OutputPart = { readonly file: string; readonly at: number };
@@ -165,25 +176,52 @@ const bytesAt = (open: readonly OpenPart[], at: number, length: number) => {
   return bytes.subarray(0, read);
 };
 
+/** What a read of an output is given: the positions of the first byte kept and of the end, and what reads bytes between them. */
+type KeptReader<A> = (held: { first: number; size: number }, bytes: (at: number, length: number) => Uint8Array) => A;
+
+/** What `read` answers of a stream read out of its run's log, `undefined` where there is no log, or no order that fits it. */
+const readInLog = <A>({ log, order, stream }: InLog, read: KeptReader<A>) => {
+  const open = partsOpened([{ file: log, at: 0 }]);
+  try {
+    const [whole] = open;
+    const turns = whole && turnsAt(order, whole.size);
+    if (whole === undefined || turns === undefined) return undefined;
+    const pieces = piecesOf(turns, stream);
+    const size = pieces.reduce((sum, piece) => sum + piece.length, 0);
+    return read({ first: 0, size }, (at, length) => {
+      const end = Math.min(size, at + length);
+      const bytes = Buffer.alloc(Math.max(0, end - at));
+      let done = 0;
+      for (const piece of pieces) {
+        const skip = at + done - piece.at;
+        if (skip < 0 || skip >= piece.length || at + done >= end) continue;
+        done += fs.readSync(whole.fd, bytes, done, Math.min(end - at - done, piece.length - skip), piece.from + skip);
+      }
+      countRead(done);
+      return bytes.subarray(0, done);
+    });
+  } finally {
+    partsClosed(open);
+  }
+};
+
 /**
  * What `read` answers of the output kept at `kept`, `undefined` where there is none: it is given the position of the first byte kept and of
  * the end, and what reads `length` bytes from a position between them. The parts are listed again where the newest was removed between the
- * listing and its opening.
+ * listing and its opening. A stream with no file of its own is looked for in its run's log after, never before: the order is in place
+ * before the file goes, so a read finds one of the two.
  * @param kept Where the output is kept.
  * @param read What to read of it.
  */
-export const keptRead = <A>(
-  kept: KeptAt,
-  read: (held: { first: number; size: number }, bytes: (at: number, length: number) => Uint8Array) => A,
-) => {
-  const { file, bounded } = kept;
+export const keptRead = <A>(kept: KeptAt, read: KeptReader<A>) => {
+  const { file, bounded, inLog } = kept;
   for (;;) {
     const parts = bounded ? partsListed(file) : [{ file, at: 0 }];
     const open = partsOpened(parts);
     const [first, last] = [open.at(0), open.at(-1)];
     if (first === undefined || last === undefined) {
       if (bounded && parts.length > 0) continue;
-      return undefined;
+      return inLog && readInLog(inLog, read);
     }
     try {
       return read({ first: first.at, size: last.at + last.size }, (at, length) => bytesAt(open, at, length));

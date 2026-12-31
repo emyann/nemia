@@ -6,16 +6,25 @@
  * Pure, so a node test proves the whole mapping without a browser (test/transcript.test.ts).
  */
 import type { ConversationItem, ConversationLine } from './conversation.ts';
-import { detailOf, tailStart, type FoldedTurn, type SystemTurn, type ThinkingTurn, type ToolCall, type Turn } from './transcript.ts';
+import {
+  detailOf,
+  tailStart,
+  type FoldedTurn,
+  type Shown,
+  type SystemTurn,
+  type ThinkingTurn,
+  type ToolCall,
+  type Turn,
+} from './transcript.ts';
 
 /**
  * What a step's session has that the family's turn shape has no arm for, carried on its `own` arm and drawn by the step's own parts
  * (`components/step/session/SessionOwn.tsx`): the brief it was told, folded to a line that opens; the words said to it, while it
- * ran or before it began (`ahead`); and its closeout.
+ * ran or before it began; and its closeout.
  */
 export type SessionOwn =
   | { what: 'brief'; text: string }
-  | { what: 'told'; at: string; attempt: number; text: string; arrived: string | null; ahead: boolean; by: string | null }
+  | ({ what: 'told'; at: string; attempt: number; text: string; arrived: string | null } & Shown)
   | { what: 'closeout'; call: ToolCall };
 
 /** The tool name a thought's line carries, and a line from the harness's: the two lines of a turn that called nothing. */
@@ -119,8 +128,9 @@ export function sessionItems(turns: readonly Turn[], who: string, live: boolean)
           attempt: turn.attempt,
           text: turn.text,
           arrived: turn.arrived,
-          ahead: turn.ahead,
-          by: turn.by,
+          who: turn.who,
+          stands: turn.stands,
+          justSent: turn.justSent,
         });
       case 'closeout':
         return own(turn.key, { what: 'closeout', call: turn.call });

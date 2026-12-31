@@ -1,9 +1,12 @@
 /**
  * The branch of a remote that a branch follows (git's upstream), and its fetch: what `follow` brings a checkout up to, `fetch` reads
  * alone and `locate` answers the base branch from. The remote is read with the machine's own credentials, and only the one branch of it;
- * a fetch moves git's record of the remote and no checkout.
+ * a fetch moves git's record of the remote and no checkout. None is made while a ref outside the branches leads to one (`strayUnder`),
+ * which the fetch would move.
  */
+import { sharedOf } from './host.ts';
 import { failedWords, gitSays, printed } from './git.ts';
+import { strayUnder } from './strays.ts';
 
 /** Git asks no one at a terminal for a credential: one the machine does not hold fails the fetch at once. */
 const NO_PROMPT = { GIT_TERMINAL_PROMPT: '0' };
@@ -31,6 +34,9 @@ export function* upstreamOf(repo: string, branch: string) {
  */
 export function* unfetched(repo: string, upstream: Upstream) {
   if (upstream.remote === '.') return undefined;
+  const shared = sharedOf(repo);
+  const strayed = shared && strayUnder(shared, 'refs', null, 'refs/heads');
+  if (strayed) return `${upstream.remote} was not read, so ${repo} was not brought up to ${upstream.name}: ${strayed}`;
   try {
     yield* printed({
       cmd: 'git',

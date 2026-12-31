@@ -192,6 +192,7 @@ erDiagram
     string branch "optional"
     object check "optional"
     TaskId handedOff FK "optional"
+    object handOffRefused "optional"
     object filesRead "optional"
     object asksRead "optional"
     object gateFiles "optional"

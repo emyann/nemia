@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { expect, waitFor, within } from 'storybook/test';
 import { AccessCard } from './AccessCard';
 import { holding } from 'ui/stories/held';
+import { buttonsRight } from '../../../.storybook/buttonsRight';
 import { saysPending } from '../../../.storybook/unread';
 import { FACTORY, factoryView, seeded } from '../../../.storybook/fixtures/proposals';
 
@@ -57,6 +58,7 @@ export const ChoosingEnforce: Story = {
     await userEvent.click(within(canvasElement).getByRole('radio', { name: /Enforce/ }));
     await waitFor(() => expect(document.body.querySelector('[data-access-dialog]')).not.toBeNull());
     await expect(within(canvasElement).getByRole('radio', { name: /Watch/ })).toBeChecked();
+    await buttonsRight(document.body.querySelector<HTMLElement>('[data-access-dialog]')!, ['Not now', 'Enforce']);
   },
 };
 

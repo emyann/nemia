@@ -935,11 +935,21 @@ fields in one order: the fields, what the last send was refused for, then the
 action's row, so a refusal stands where the person pressed. The row holds the
 form's one filled button, `Discard changes` once there is something to throw
 away, `Cancel` where the form stands in what closes, and a quiet line on what a
-send does. The row starts at the left, so `Cancel` stands after the button and
-never before it, in a dialog, a popover or a page alike; it is off only while the
-send is out. The button is outlined, not filled, where the page holds another
-filled press, or where the send writes nothing yet. Parts stand 20 px apart and fields
-16. Fields stand in one column where the form is narrow and in two or three where
+send does. `Cancel` is off only while a send is out. Where the buttons stand
+depends on the surface the form is in, never on the form:
+
+- **A page's form, or one inline in a page:** the action under the fields, at the
+  left, `Cancel` after it.
+- **A dialog, a popover, a side sheet, a floating surface (the grown surface):**
+  the buttons at the right, `Cancel` first and the action last, as Material's
+  dialogs place them.
+
+The surface tells `Form` which it is, so no form says it. `Discard changes` stands
+between the two, and in a floating surface the quiet line stands at the left.
+Where one row does not hold them, the line goes over the buttons, and the
+buttons wrap in their order. The button is outlined, not filled, where the page
+holds another filled press, or where the send writes nothing yet. Parts stand
+20 px apart and fields 16. Fields stand in one column where the form is narrow and in two or three where
 it has the room, by its own width and not the page's; one given `wide`, for a
 long line or a long text, takes the whole row. A form whose fields write as they are typed
 has no button.

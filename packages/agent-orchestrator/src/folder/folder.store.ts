@@ -9,8 +9,8 @@
  * (`docs/architecture.md`). It keeps `agentUsers`, which reads step files through `workflowsIn`, not agents. It finds no agent or skill
  * itself: a folder is parsed against those the Workflow door found (`loadWorkflowsWith`).
  */
-import fs from 'node:fs';
 import path from 'node:path';
+import { fileReads } from '../file-reads/file-reads.store.ts';
 import type { StepHeld } from '../../contracts/program-listen.contract.ts';
 import { needsDeclaredIn } from './needs.model.ts';
 import { firstPiece } from '../piece/piece.ts';
@@ -69,23 +69,23 @@ import { entriesOf } from '../skills/read.store.ts';
  * @param lists The models each harness lists as the store recorded them, which each step's model is judged against; undefined for none.
  */
 export function loadWorkflowsWith(dir: string, found: Found, fills?: Fills, lists?: ModelLists) {
-  if (!fs.existsSync(dir)) throw new WorkflowError([{ reason: 'FieldValueNotFound', message: `no workflow folder at ${dir}` }]);
+  if (!fileReads.existsSync(dir)) throw new WorkflowError([{ reason: 'FieldValueNotFound', message: `no workflow folder at ${dir}` }]);
   const agents = agentsFolderRefusal(dir);
   if (agents) throw new WorkflowError([folderCause(dir, agents)]);
-  const entries = fs.readdirSync(dir);
+  const entries = fileReads.readdirSync(dir);
   const files = stepFiles(entries);
   if (!files.length)
     throw new WorkflowError([{ reason: 'FieldValueRequired', message: `${dir} has no .md steps in it${noStepsBecause(dir, entries)}` }]);
 
   const read = (file: string) => {
     try {
-      return fs.readFileSync(path.resolve(dir, file), 'utf8');
+      return fileReads.readFileSync(path.resolve(dir, file), 'utf8');
     } catch {
       return undefined;
     }
   };
   return parseFolder(
-    files.map((f) => [path.basename(f, '.md'), fs.readFileSync(path.join(dir, f), 'utf8')]),
+    files.map((f) => [path.basename(f, '.md'), fileReads.readFileSync(path.join(dir, f), 'utf8')]),
     read,
     found.agents,
     found.skills,
@@ -103,7 +103,7 @@ export function loadWorkflowsWith(dir: string, found: Found, fills?: Fills, list
 export const startedPageBeside = (dir: string) => (workflow: string) => {
   if (workflow === '' || workflow.includes('/') || workflow.startsWith('.')) return undefined;
   try {
-    return fs.readFileSync(path.join(path.dirname(path.resolve(dir)), workflow, 'WORKFLOW.md'), 'utf8');
+    return fileReads.readFileSync(path.join(path.dirname(path.resolve(dir)), workflow, 'WORKFLOW.md'), 'utf8');
   } catch {
     return undefined;
   }
@@ -173,7 +173,7 @@ export function formerModesWritten(dir: string) {
 /** A file's text, or nothing for one that cannot be read: the load has said why. */
 const textAt = (at: string) => {
   try {
-    return fs.readFileSync(at, 'utf8');
+    return fileReads.readFileSync(at, 'utf8');
   } catch {
     return '';
   }
@@ -242,7 +242,7 @@ export const BUILTIN_STEPS = BUILTIN_WORKFLOW_NAMES.flatMap((workflow) =>
   stepFiles(entriesOf(path.join(BUILTIN_WORKFLOWS, workflow))).map((file) => ({ workflow, name: path.basename(file, '.md') })),
 ) satisfies readonly StepHeld[];
 
-const isFolder = (at: string) => Boolean(fs.statSync(at, { throwIfNoEntry: false })?.isDirectory());
+const isFolder = (at: string) => Boolean(fileReads.statSync(at, { throwIfNoEntry: false })?.isDirectory());
 
 /**
  * The folder `dir` as the Workflow door's id (`WorkflowDir`), or refused as a `WorkflowError` in `workflowDirRefusal`'s words: where a
@@ -317,10 +317,10 @@ export function agentUsers(workflowsDir: string, name: string) {
   const users: string[] = [];
   for (const workflow of workflowsIn(workflowsDir)) {
     const dir = path.join(workflowsDir, workflow);
-    for (const file of stepFiles(fs.readdirSync(dir))) {
+    for (const file of stepFiles(fileReads.readdirSync(dir))) {
       let text: string;
       try {
-        text = fs.readFileSync(path.join(dir, file), 'utf8');
+        text = fileReads.readFileSync(path.join(dir, file), 'utf8');
       } catch {
         continue;
       }
@@ -367,9 +367,9 @@ export function workflowSettings(dir: string) {
 /** The text of the page `WORKFLOW.md` of the folder `dir`, any case, frontmatter and all, without a leading byte order mark; or null. */
 function workflowPageText(dir: string) {
   try {
-    const page = fs.readdirSync(dir).filter(isWorkflowPage).sort()[0];
+    const page = fileReads.readdirSync(dir).filter(isWorkflowPage).sort()[0];
     if (!page) return null;
-    return fs.readFileSync(path.join(dir, page), 'utf8').replace(/^\u{FEFF}/u, '');
+    return fileReads.readFileSync(path.join(dir, page), 'utf8').replace(/^\u{FEFF}/u, '');
   } catch {
     return null;
   }

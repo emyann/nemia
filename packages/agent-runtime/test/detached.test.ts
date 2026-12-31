@@ -1455,6 +1455,25 @@ describe('the detached argv, whole, per harness: at shipped defaults, with every
         'answer the review',
       ],
     },
+    {
+      name: 'a resumed codex session with a home of its own is told to read its sign-in from the file there, before `resume`',
+      argv: () => codex.command({ name: 'ae/t/2', brief: 'the prompt', cwd: '/r', resumeFrom: 'abc-123', sessionFolder: '/run.own/codex' }),
+      cmd: 'codex',
+      args: [
+        'exec',
+        '--json',
+        '--skip-git-repo-check',
+        '-C',
+        '/r',
+        '-s',
+        'workspace-write',
+        '-c',
+        'cli_auth_credentials_store="file"',
+        'resume',
+        'abc-123',
+        'the prompt',
+      ],
+    },
   ];
   for (const row of golden)
     test(row.name, () => {
@@ -2778,14 +2797,23 @@ describe(
         resumeCostCarried: true,
       }) satisfies HarnessSpec;
     const runOn = (name: string) => JSON.parse(fs.readFileSync(runFileOf(dir, 'sh', name), 'utf8'));
-    s.test("the id a run resumed is kept on its run file only by a spec whose totals carry the parent's", async () => {
+    s.test("the id a run resumed is kept on its run file, its parent's totals only by a spec whose totals carry them", async () => {
       const own = root();
       const read = (carrying: HarnessSpec, name: string) =>
         Effect.runPromise(detachedOps(carrying, own).spawn({ ...req(name, own), resumeFrom: SESSION })).then(() =>
           JSON.parse(fs.readFileSync(runFileOf(own, carrying.name, name), 'utf8')),
         );
-      assert.equal((await read({ ...sh('true'), resumeCostCarried: true }, 'ae/w/1')).resumeFrom, SESSION);
-      assert.equal('resumeFrom' in (await read({ ...sh('true'), name: 'other' }, 'ae/w/2')), false);
+      const kept = [
+        await read({ ...sh('true'), resumeCostCarried: true }, 'ae/w/1'),
+        await read({ ...sh('true'), name: 'other' }, 'ae/w/2'),
+      ];
+      assert.deepEqual(
+        kept.map((run) => [run.resumeFrom, 'carried' in run]),
+        [
+          [SESSION, true],
+          [SESSION, false],
+        ],
+      );
     });
     s.test('a resumed spawn carries the totals of the latest run before it under the id, kept by its worker', async (sub) => {
       const t0 = Date.parse('2026-09-23T12:00:00Z');

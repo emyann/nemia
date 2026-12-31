@@ -157,7 +157,7 @@ callback port until the server reads `connected` — or until the person pastes 
 and hands to the held session's `mcpSubmitOAuthCallbackUrl` — and signs out through a `claude mcp add` then a `claude mcp remove --scope
 local`. Claude Code files that sign-in in its own credentials file, beside the account's login, and no walled session is granted the file: it is given
 a copy of the access token of each server its task names, by the same `headersHelper`, and of the login without its refresh token
-(`harness/claude/handed.ts`), and Claude Code, run outside the wall, refreshes them. A waiting sign-in of either road is cancelled by `mcpSignOut`, and read again by `mcpSignInState` on every load. The word held for a server's sign-in moves only by `signInMove` (`agent-runtime/src/service/sign-in-machine.ts`, proved by `contracts/mcp-sign-in.contract.ts`). No secret is
+(`harness/claude/handed.ts`), and Claude Code, run outside the wall, refreshes them. Codex's sign-in is copied the same way, without its refresh token, for a walled Codex session (`harness/codex/handed.ts`). A waiting sign-in of either road is cancelled by `mcpSignOut`, and read again by `mcpSignInState` on every load. The word held for a server's sign-in moves only by `signInMove` (`agent-runtime/src/service/sign-in-machine.ts`, proved by `contracts/mcp-sign-in.contract.ts`). No secret is
 shipped or stored: the api and the board carry a code or an address to open and a state word, never a secret or a token.
 
 **An account sign-in is four more engine verbs**, `harnessSignIn`, `harnessSignInState`, `harnessSignInCode` and `harnessSignInCancel` (`agent-runtime/src/service/harness-sign-in.ts`), for a harness whose declaration marks a sign-in fix `account`: Claude Code's own `/login`, driven through the SDK (`agent-runtime/src/harness/claude/login.ts`), whose address the board shows and whose one-time code the person pastes back, read by `claudeLoginCodeOf` (proved by `contracts/claude-login-code.contract.ts`) and kept nowhere. Its word moves by `signInMove` as a server's does, nothing journalled. Claude Code reads the token variable before a stored sign-in, so the orchestrator takes the kept token away when one connects (`dropKeptToken`, `agent-orchestrator/src/sign-in/account.verb.ts`), and refuses a start while the service's own environment sets it (`keptTokenOriginOf`, proved by `contracts/kept-token.contract.ts`). The api serves it under `readiness`, `admin`'s alone, and the MCP port offers none of it.
@@ -228,6 +228,11 @@ reads otherwise), the builtin rule in force while none is confirmed
 read off the run by a verb (`seenOf`, `src/admission/seen.verb.ts`), and admission gives unasked what the list allows in a run at
 `auto` (`nemia admit --auto <agent>`), naming no agent of its own.
 
+**The store's files are one layer's** (`src/store-files/`): it makes, opens, moves and removes the paths the store keeps, and what did so
+elsewhere before is a debt that only shrinks (`test/store-paths.baseline.ts`). What the store keeps is of six classes by who writes it, each
+living in one place (`FILE_CLASSES`, drawn in `packages/agent-orchestrator/docs/database.md`). A file a step leaves is a product, and has a
+row under the run: listed level-triggered by `productSweep`, its state moved by one function (`productMove`) and written by one store.
+
 **The daemon and its lease** are the orchestrator's (`src/daemon/`, `up` in `src/daemon/up.verb.ts`): one store takes one daemon, which
 holds `daemon.json` (its pid, `by` and the `url` an api serves at) and ticks. The api's process is that daemon unless started with
 `--no-tick` (`apps/api/src/main.ts`), and `wf up` is it on a machine that serves no board; each refuses the other while it ticks. A board
@@ -286,7 +291,10 @@ asks `forget` of every task its record names, and the tick asks again for one th
 What all of it takes on the disk is the runtime's to say, by task (`kept`, `agent-runtime/src/service/kept.ts`): the harness it was
 filed on, a task's journal, the bodies it is first to name, its sessions' output kept whole, its harness's other files, and the harness's own record of each session its journal names by id, never one
 found by its folder, where a person's own sessions live too. Which factory a task is of, and which output is a check's, are the orchestrator's (`withKept`,
-`src/disk/disk.ts`; `keptOf`, `src/disk/disk.verb.ts`). `forget` leaves a harness's record: once its task is forgotten no journal names it, and it is counted for no task.
+`src/disk/disk.ts`; `keptOf`, `src/disk/disk.verb.ts`). `forget` leaves a harness's record unless asked for it: once its task is forgotten no journal names it, and it is counted for no task.
+What a harness recorded of a session is removed by the runtime alone (`removeRecords`, `forget` with `records`, `strayRecords`,
+`agent-runtime/src/service/records.ts`), only from the harness folders a caller handed and the runtime's own, never from the machine user's;
+which finished tasks' records go, and when, is the caller's.
 
 **Logs and traces**: each layer logs and spans in its own words — the runtime its task, kind and attempt (`appendFields` in
 `agent-runtime/src/core/engine/journal.ts`), the orchestrator its run and step (`advancePass`, `forStep`); each spans the work it does, never an item it looks at and skips, which it
@@ -655,6 +663,10 @@ The sweeps `up` forks, none of them a controller:
 | `retain` | removes the installed releases no one needs | the timer alone: releases are folders, and the processes that run them are the machine's | `RETAIN_EVERY`, 5 min | `src/retention/retention.verb.ts` |
 | `tokenSweep` | deletes the records of session tokens whose sessions have ended | each run's end (the `finished` hub), and the timer for a try, a keeper session or a program that ended mid-run, or a run deleted | `TOKEN_SWEEP_EVERY`, 1 min | `src/token/sweep.verb.ts` |
 | `frozenSweep` | removes frozen content no run names, once past its grace | `nemia delete runs` (a `run_forgetting` row, announced at `/registry/run_forgetting/`), and the timer for a delete made in another process | `FROZEN_SWEEP_EVERY`, 10 min | `src/frozen/sweep.verb.ts` |
+| `productSweep` | lists the files steps left, a row for each, 8 runs a pass, those at work first | a write of a run or of what is published of its status (`/registry/runs/`, `/registry/runstatus/`), and the timer for one made in another process | 1 min | `src/store-files/products.verb.ts` |
+| `outputSweep` | keeps once the output of ended runs still kept twice, by the engine's `compact` in a process of its own | the timer alone: a worker keeps its own at its end, and what a killed one left writes no key | 10 min after the first pass, then 1 day | `src/engine-output/sweep.verb.ts` |
+| `journalPacking` | packs the journals of tasks settled more than three days ago | the timer alone: a journal is due by its age | `PACK_EVERY`, 1 hour | `src/task-events/pack.verb.ts` |
+| `ownTasksSweep` | forgets the tasks Nemia files for itself, of no run: an upgrade, a fix, a check turn and a server's install a week after it started, but for the three newest of each kind and one a page reads, and a program's once nothing names it | the timer alone: only time makes a job old, and a program's end writes no key it could wait for | `OWN_TASKS_EVERY`, 10 min | `src/forget/own/sweep.verb.ts` |
 | `releaseCheck` | asks for the newest release | the timer alone: it asks a server | 6 h | `src/release/check.verb.ts` |
 | `needs`, `readied` | reads the machine's needs and the store's readiness | the timer alone: a need is met on the machine, which no key says | `NEEDS_EVERY`, 1 min | `src/needs/sweep.verb.ts` |
 | `definitionSweep` | reads the definitions' files again for the index | the timer alone: it reads files a person edits by hand | 2 s | `src/keyspace/compact.verb.ts` |
@@ -873,7 +885,8 @@ and refuses the file, naming the release to open it with first, where a record o
 the daemon's pass counts it again; `0020_run_clock_recounted` gives each run's clock its wait on other runs (`runsMs`), keeps a finished
 run's clock in the `doc` of its `run_facts` row in place of `wall_ms`, and has the pass judge every run again; `0021_run_holds_lifted`
 adds from when to when each hold stood on a run to its row (`lifted`) and a wait on a card to its clock (`cardsMs`); `0024_feed_folded`
-adds the row the feed carries of the lines it dropped, none until it drops some. A file
+adds the row the feed carries of the lines it dropped, none until it drops some; `0026_task_packs` adds the packs of settled tasks'
+journals (`task_packs`, `packed_tasks`), empty until the daemon's sweep moves some there. A file
 of a migration below the baseline is refused `older` and one a newer release wrote `newer`, each by the Migrator's loader inside the
 Migrator's transaction, naming the command to type; a new migration is appended there, never an edit of one. A file that dropped its
 first table is rebuilt once (`VACUUM`), by the sweep's rule on free space: a quarter of it or more, and at least 10 MiB (`shrinkDue`).
@@ -924,7 +937,8 @@ taken in the transaction that writes it) and the inbox's cards and the tick's tr
 keyspace (`<kind>Records`), its memory stand-in the same code over a keyspace in memory (`STAND_INS`). A kind's files of before are
 imported by one decision (`src/keyspace/import.store.ts`, an `ImportKind` per kind: its folders, and for each file its key, where it is
 moved aside and how its text reads), each file the first time a process opens the keyspace after it, moved under `<root>/imported/` and
-never deleted; a file that does not read is left where it was. The keyspace is its owner's alone: `db/` is 0700 and `state.db` 0600. A
+never deleted; a file that does not read is left where it was. A pass of the tick asks for new files once for each kind
+(`importsAskedOnce`), so a file dropped during a pass is imported by the next one. The keyspace is its owner's alone: `db/` is 0700 and `state.db` 0600. A
 run's markers are rows of its own tables; the factory's record stays files until a card of its own moves it.
 
 **The Task door.** A task's journal is read and written through the runtime's `Journal` (`packages/agent-runtime/src/core/engine/journal.ts`),
@@ -940,6 +954,15 @@ of their code: the shape — a door per aggregate, its invariants refused at it,
 layers, and each keeps a runner of its own today (`test/door-walks.ts` above, `test/journal-walks.ts` and `test/engine-walks.ts` in the
 runtime). Hoisting one generic runner into `agent-runtime/testing`, which the orchestrator's doors would then take, is the candidate move.
 
+The orchestrator's store packs the journals of settled tasks (`src/task-events/pack.verb.ts`, a sweep of the daemon's, every hour): a task
+that settled more than three days ago, with nothing appended since, has its entries moved from `task_events` into a pack, a compressed
+row of several tasks' (`packs.store.ts`), in one transaction. When is `packDue`'s, proved by `contracts/pack-due.contract.ts`. Nothing is
+lost: `read` gives the packed entries and any row appended since as one journal, at the stamp it had, so a run judged again answers as it
+did. A packed entry has left the engine's feed, and a cursor from before the last one packed is answered `expired`. A forget writes each
+pack its tasks were in again without them, in its own transaction, so no text of a forgotten task is left. What the runtime's disk
+measure reads of a journal (`journalSummaryOf`) is kept beside each packed task and given back by `JournalOps.summaries`, so a new
+process opens no pack unless a reader asks for one of its tasks.
+
 Both shells are level-triggered, and wake on an event with a timer as backstop (*The controllers*, which states the rule once): a pass reads the world, decides and acts, and carries nothing between passes that the
 next could not read again. The one thing the orchestrator's tick keeps in memory is a cache under that rule, not beside
 it: the working set (`src/tick/working-set.verb.ts`), the runs not finished with what the daemon last read of each (its record, its stamp, what its pass advanced) — a run is read when a write names it, never listed with the rest. A run
@@ -953,6 +976,14 @@ within the pass that judged it — read by the run object, its sub-resources and
 and `runs finished` entries (`src/runlist/runlist.verb.ts`) answer through the same memo and keep nothing of their own. The api holds
 both for an app; `wf stats` and `wf get runs` keep none, and the api's tests read every answer from them afresh as well (`WF_VERIFY_REST`).
 The informer is a cache of a pure function, in memory only, which a restart rebuilds, and so is the api's memory of template readings (`TemplateReadings`, *The Template door*); the rows of a run's tries are derived rows of the keyspace, written by the pass as each try settles.
+
+What a reading request takes from the disk goes through one seat (`fileReads`, `packages/agent-orchestrator/src/file-reads/file-reads.store.ts`),
+in three layers. A **look** is a GET's or a HEAD's: it asks a path once by each call, its absence and its refusal included, and every later
+question of that request takes that answer (`lookedOnce`, `apps/api/src/layer.ts`). The **process** keeps a file's bytes and a folder's entries
+only while one `stat` of the path still marks what was read, and never on a mark younger than two seconds, so an edit by hand shows on the
+next request, one of the same size within the same tick included (`contracts/kept-file.contract.ts`). What is **builtin**, coming with the running
+code (its skills, workflows, servers and templates), is read once for the life of the process, since an upgrade starts another. A write, a
+daemon's pass and the CLI open no look and read the disk itself, but for what is builtin. `WF_VERIFY_REST` reads each kept answer afresh too, and refuses one that differs.
 
 ## The rules
 
@@ -1008,7 +1039,7 @@ A file at the top of `src/` is named in `PURE`, `STORE`, `VERB` or `CLIENT`.
   SQLite file), record/places.store.ts, skills/read.store.ts (where agents and skills are looked for, and the skills read there),
   meter/tally.store.ts (the pass's meter), whole-file/whole-file.store.ts (`writeWhole`, a file's text written to a hidden file beside
   it and renamed over it), process/alive.store.ts (`alive`, whether a pid is there, a refusal for want of permission counting as there)
-  and config/config.store.ts, and pace/pace.store.ts (the signal of the keys the store wrote), which import no store file; the keyspace imports the signal alone; config/root.store.ts, the store's
+  and config/config.store.ts, store-files/paths.store.ts (the paths the store keeps and what is done on them), and pace/pace.store.ts (the signal of the keys the store wrote), which import no store file; the keyspace imports the signal alone; config/root.store.ts, the store's
   root as the service a program is given, imports config.store.ts and nothing else. agents/read.store.ts (the
   agents read, and a person's custom instructions) imports only skills/read.store.ts; folder/folder.store.ts imports only
   agents/read.store.ts and skills/read.store.ts; record/record.store.ts imports only the bottom stores and folder.store.ts;

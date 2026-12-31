@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
+import { fileReads } from '../file-reads/file-reads.store.ts';
 import { wfRoot } from '../config/config.store.ts';
 import { NotFound } from '../refusal/refusal.ts';
 import { writeWhole } from '../whole-file/whole-file.store.ts';
@@ -24,7 +25,7 @@ const CALL_MS = 15_000;
 /** A path's real path, or undefined where it is not there. */
 const realOf = (at: string) => {
   try {
-    return fs.realpathSync(at);
+    return fileReads.realpathSync(at);
   } catch {
     return undefined;
   }
@@ -33,7 +34,7 @@ const realOf = (at: string) => {
 /** A file's text, or null where it is not there. */
 const textOf = (file: string) => {
   try {
-    return fs.readFileSync(file, 'utf8');
+    return fileReads.readFileSync(file, 'utf8');
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null;
     throw err;
@@ -76,7 +77,7 @@ function checkoutAbove(from: string) {
 /** The folder of the nearest `package.json` above `file`: the workspace the daemon's entry belongs to, which it runs in. */
 function workspaceOf(file: string, checkout: string) {
   for (let at = path.dirname(file); at.startsWith(checkout); at = path.dirname(at))
-    if (fs.existsSync(path.join(at, 'package.json'))) return at;
+    if (fileReads.existsSync(path.join(at, 'package.json'))) return at;
   return checkout;
 }
 
@@ -95,7 +96,7 @@ export function daemonEntry(from: string = PACKAGE) {
       details: { causes: [{ reason: 'FieldValueRequired', field: 'nemia.daemon' }] },
     });
   const entry = path.join(found.checkout, found.daemon);
-  if (!fs.existsSync(entry))
+  if (!fileReads.existsSync(entry))
     throw new NotFound({
       message: `nemia service: ${found.checkout}/package.json names the daemon ${found.daemon}, which is not there: name the api's src/main.ts.`,
       details: { causes: [{ reason: 'FieldValueNotFound', field: 'nemia.daemon' }] },

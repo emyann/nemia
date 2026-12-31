@@ -27,7 +27,13 @@ export async function forwarded(repo: string | null, onto: string) {
   if (!repo) return 'the repository has no checkout here to fast-forward';
   const hold = async (...args: string[]) => await run('git', args, repo);
   return await inTurn({ kind: 'checkout', of: repo }, async () => {
-    if ((await fetched(repo)).status !== 0) return `\`git fetch origin\` failed in ${repo}: the checkout is brought up by the next landing`;
+    const left = 'the checkout is brought up by the next landing';
+    const read = await fetched(repo).catch((err: unknown) => {
+      if (err instanceof Refusal) return err.message;
+      throw err;
+    });
+    if (typeof read === 'string') return `${read} In ${repo}, ${left}`;
+    if (read.status !== 0) return `\`git fetch origin\` failed in ${repo}: ${left}`;
     const on = (await hold('symbolic-ref', '--short', 'HEAD')).out.trim();
     const dirty = (await hold('status', '--porcelain', '--untracked-files=no', ENTERS_NONE)).out.trim();
     if (on !== onto || dirty || (await hold('rev-parse', '-q', '--verify', 'MERGE_HEAD')).status === 0)

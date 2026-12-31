@@ -15,6 +15,7 @@ import { MOMENTUM } from '../status/status.ts';
 import { signInNeedOf } from '../needs/index.ts';
 import { checkKey, harnessCheckOf, needsMemo, NeedsMemory, needsOnce } from '../needs/needs.verb.ts';
 import { TURN_BUDGET_USD, TURN_DEADLINE_SECONDS, TURN_PROMPT, TURN_SCHEMA, turnCheckOf } from './harness-turn.ts';
+import { JOBS_KEPT_DAYS } from '../forget/own/own.ts';
 import { latestTurnRecord, readTurnRecord, turnFolder, writeTurnRecord, type TurnRecord } from './harness-turn.store.ts';
 
 /** How much of the end of a turn's stderr and stdout a failed check reads its harness's words from. */
@@ -225,7 +226,7 @@ export const turnOf = Effect.fn('turnOf')(function* (id: string) {
   if (record === undefined)
     return yield* Effect.fail(
       new NotFound({
-        message: `no check turn ${id} was started here: POST /api/readiness/turns starts one, and answers its id.`,
+        message: `no check turn ${id} is kept here: one that ended is forgotten ${JOBS_KEPT_DAYS} days after it started. POST /api/readiness/turns starts one, and answers its id.`,
         details: { causes: [{ reason: 'FieldValueNotFound', field: 'id' }] },
       }),
     );

@@ -1,7 +1,7 @@
 /**
  * The environment a Claude Code session the engine runs to its end is given, a job's or an attached one's, laid over the
  * engine's own. A job's turn ends with its result, and a command left running in the background then reports to nothing, so
- * background tasks are off: the Bash tool's run-in-background option is ignored and a call runs in the foreground. A call given
+ * background tasks are off: the Bash tool offers no run-in-background option, and a call that gives it is refused (2.1.358). A call given
  * no timeout may then run as long as Claude Code lets any call run, 10 minutes, where by default it is cut at 2. A session Claude Code
  * refuses to start says why on a result of its own (`CLAUDE_CODE_STARTUP_FAILURE_RESULTS`, `startupRefusalOf`), where without it most
  * reasons end on stderr alone, which the SDK does not hand on. From SDK 0.3.337 a run in which auto mode could not check an action ends

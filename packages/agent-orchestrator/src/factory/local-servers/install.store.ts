@@ -18,6 +18,9 @@ import type { LocalServer, ServerPackage } from './local.ts';
 const STAGED = '.installing';
 const TASKED = '.task';
 
+/** What the id of every install's task begins with. */
+export const INSTALL_PREFIX = 'server-install.';
+
 /** The cache an install keeps while it runs, inside the one folder it may write: gone once the package is placed. */
 const CACHE = '.cache';
 
@@ -36,6 +39,22 @@ export const packageHash = (pkg: ServerPackage) =>
  * @param hash The package's name on the disk (`packageHash`).
  */
 export const packageFolder = (home: string, hash: string) => path.join(packagesDir(home), hash);
+
+/**
+ * The id of an install's task: the package's name on the disk and when it was filed.
+ * @param hash The package's name on the disk (`packageHash`).
+ * @param at When the install is filed, in milliseconds.
+ */
+export const installId = (hash: string, at: number) => `${INSTALL_PREFIX}${hash}.${at}`;
+
+/**
+ * The package and the filing time an install's id says (`installId`), or undefined for any other id.
+ * @param id A task's id.
+ */
+export const installOf = (id: string) => {
+  const [, hash, at] = /^server-install\.([0-9a-f]{24})\.(\d{1,15})$/.exec(id) ?? [];
+  return hash === undefined || at === undefined ? undefined : { hash, at: Number(at) };
+};
 
 const stagingFolder = (home: string, hash: string) => `${packageFolder(home, hash)}${STAGED}`;
 const taskFile = (home: string, hash: string) => `${packageFolder(home, hash)}${TASKED}`;

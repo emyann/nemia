@@ -18,6 +18,16 @@ const forgot = (more: Partial<Forgot> = {}) =>
     ...more,
   }) satisfies Forgot;
 
+/** A session's transcripts: one removed, one left in the person's own folder. */
+const LEFT = {
+  removed: 1,
+  bytes: 5,
+  left: [{ path: '/home/a/.claude/projects/x/s.jsonl', reason: 'UsersOwn' as const }],
+};
+
+/** What is said of a run's files and transcripts where none was kept or left. */
+const NOTHING_KEPT = { products: { fate: 'delete', files: 0, bytes: 0 }, transcripts: { removed: 0, bytes: 0, left: [] } };
+
 describe('a removal answers each key of what `nemia delete runs` did with the run, and leaves out a key it has nothing for', () => {
   test('every key: worktrees, hand-offs, those gone, files, each branch’s fate, base, repository, isolate and why it never froze', () => {
     const branches: Forgot['branches'] = [
@@ -42,6 +52,7 @@ describe('a removal answers each key of what `nemia delete runs` did with the ru
         repo: '/r',
         isolate: true,
         unfrozen: 'no workflow folder at /wf/dev',
+        products: { fate: 'keep', files: 2, bytes: 30 },
         left: [{ path: '/w/d', unknown: true }],
         engine: {
           forgotten: ['r-1-implement'],
@@ -50,6 +61,7 @@ describe('a removal answers each key of what `nemia delete runs` did with the ru
           refused: [],
           refusedWhy: [],
           left: [],
+          transcripts: LEFT,
           journalBytes: 1,
           feedLines: 1,
         },
@@ -68,6 +80,8 @@ describe('a removal answers each key of what `nemia delete runs` did with the ru
       repo: '/r',
       isolate: true,
       unfrozen: 'no workflow folder at /wf/dev',
+      products: { fate: 'keep', files: 2, bytes: 30 },
+      transcripts: LEFT,
     });
   });
   test('a folder run says so; a run on its base itself says it cut no worktree; nothing else is sent empty', () => {
@@ -78,6 +92,7 @@ describe('a removal answers each key of what `nemia delete runs` did with the ru
       files: ['runs/r-1.json'],
       branches: [],
       folder: true,
+      ...NOTHING_KEPT,
     });
     assert.deepEqual(forgottenOf(forgot({ isolate: false, repo: '/r' })), {
       worktrees: [],
@@ -87,6 +102,7 @@ describe('a removal answers each key of what `nemia delete runs` did with the ru
       branches: [],
       repo: '/r',
       isolate: false,
+      ...NOTHING_KEPT,
     });
   });
 });

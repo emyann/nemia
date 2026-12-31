@@ -4,7 +4,7 @@
  * removed, handed off and already gone, the files removed, what became of each branch, and what the engine did with its tasks. A run not
  * forgotten — refused, held, or with no record — is the api's refusal, in its words, and is no answer here.
  */
-import { bytesWords, type RunRemoved } from 'objects';
+import { bytesWords, type RunRemoved, type TranscriptLeft } from 'objects';
 
 /** What the engine forgot of a removed run's tasks. */
 type Engine = NonNullable<RunRemoved['engine']>;
@@ -107,11 +107,34 @@ function storeLine(r: RunRemoved) {
     .join('; ');
 }
 
+/** The files its steps produced that were kept, and how to list them; empty where they went with the run. */
+const keptWords = ({ id, products: { fate, files, bytes } }: RunRemoved) =>
+  fate === 'delete' || files === 0
+    ? ''
+    : `kept ${files} file${files === 1 ? '' : 's'} its steps produced (${bytesWords(bytes)}): nemia get products -A --field-selector spec.run=${id}`;
+
+/** Why a transcript was left, in words. */
+const LEFT_WHY = {
+  UsersOwn: 'it is in your own folder, which Nemia never touches',
+  Outside: 'it is outside the folders Nemia keeps',
+  Named: 'another run still names it',
+  Unsure: 'Nemia cannot tell that it is its own',
+} satisfies Record<TranscriptLeft, string>;
+
+/** The transcripts left where they are, each by its path with why. */
+const transcriptWords = ({ transcripts: { left } }: RunRemoved) =>
+  left.length === 0
+    ? ''
+    : `left ${left.length === 1 ? 'a transcript' : `${left.length} transcripts`}: ${left
+        .map(({ path, reason, tasks }) => `${path} (${LEFT_WHY[reason]}${tasks?.length ? `: ${tasks.join(', ')}` : ''})`)
+        .join(', ')}`;
+
 /**
- * The one line `nemia delete runs` prints of a run it forgot: what it did with the run, then what the engine did with its tasks.
+ * The one line `nemia delete runs` prints of a run it forgot: what it did with the run, the files kept, what the engine did with its tasks,
+ * and each transcript left.
  * @param r What the api answers of the run removed.
  */
 export function forgottenLine(r: RunRemoved) {
   const engine = r.engine ? engineWords(r.engine, r.id) : '';
-  return engine ? `${storeLine(r)}; ${engine}` : storeLine(r);
+  return [storeLine(r), keptWords(r), engine, transcriptWords(r)].filter(Boolean).join('; ');
 }

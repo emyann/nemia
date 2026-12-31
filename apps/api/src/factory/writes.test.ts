@@ -13,17 +13,19 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { addFactory, attachWorkflow, factoryText } from 'agent-orchestrator/testing';
+import { addFactory, attachWorkflow, factoryDeletionsOnce, factoryText, plantRun } from 'agent-orchestrator/testing';
+import { engine } from 'agent-orchestrator';
+import { runWith } from '../../test/builtin-place.ts';
 import { scratch } from 'test-kit/scratch';
 import { story } from 'test-kit/checkpoints';
 import { app } from '../app.ts';
 
 type Factory = import('objects').Factory;
-type FactoryRemoved = import('objects').FactoryRemoved;
+type FactoryDeletion = import('objects').FactoryDeletion;
 
 /** A factory's place: a plain folder, since no write here asks the place for anything. */
 const repo = scratch('nemia-api-factory-writes-');
-for (const name of ['mill', 'gone', 'kept']) addFactory({ name, volumes: [repo].map((r) => `${r}:rw`) });
+for (const name of ['mill', 'gone', 'kept', 'busy']) addFactory({ name, volumes: [repo].map((r) => `${r}:rw`) });
 attachWorkflow({ factory: 'mill', workflow: 'alpha' });
 
 const json = { 'content-type': 'application/json' };
@@ -50,20 +52,37 @@ async function refused(name: string, res: () => Response | Promise<Response>, st
   assert.equal(fileOf(name), before, `${name}'s file is left as it was`);
 }
 
-describe('a person removes a factory: its file is gone and the answer says so, and a factory unknown or the default is refused', () => {
+describe('a person deletes a factory: the delete is asked, a pass carries it out and it reads removed; one unknown, the default, or with a run not finished is refused', () => {
   const s = story(test);
-  s.test('a DELETE removes its file, answering it, and a GET of it is a 404 after', async () => {
-    const removed = await answered<FactoryRemoved>(send('DELETE', '/api/factories/gone'));
-    assert.equal(removed.name, 'gone');
-    assert.equal(removed.file, '/registry/factories/gone');
-    assert.equal(fileOf('gone'), null);
-    assert.equal((await app.request('/api/factories/gone')).status, 404);
-  });
+  s.test(
+    'a DELETE answers removing, the factory says since when, and after a pass its delete reads removed and a GET of it is a 404',
+    async () => {
+      await refused('gone', () => app.request('/api/factories/gone/deletion'), 404);
+      const asked = await answered<FactoryDeletion>(send('DELETE', '/api/factories/gone'), 202);
+      assert.deepEqual([asked.name, asked.state, asked.products, asked.cancelRuns], ['gone', 'removing', 'keep', false]);
+      assert.equal((await answered<Factory>(app.request('/api/factories/gone'))).metadata.deletionTimestamp, asked.askedAt);
+      await runWith(engine(process.env), factoryDeletionsOnce());
+      assert.equal((await answered<FactoryDeletion>(app.request('/api/factories/gone/deletion'))).state, 'removed');
+      assert.equal(fileOf('gone'), null);
+      assert.equal((await app.request('/api/factories/gone')).status, 404);
+    },
+  );
   s.test('REFUSED: a factory not filed is a 404, a name that is no slug a 422, the default a 409, and every other is kept', async () => {
     await refused('gone', () => send('DELETE', '/api/factories/gone'), 404);
     await refused('kept', () => send('DELETE', '/api/factories/Not_A_Slug'), 422);
     await refused('kept', () => send('DELETE', '/api/factories/default'), 409);
     assert.notEqual(fileOf('kept'), null);
+  });
+  s.test('REFUSED: one with a run not finished is a 409 that names the run, and asks for no delete', async () => {
+    plantRun(
+      root,
+      'r-busy',
+      JSON.stringify({ id: 'r-busy', brief: 'Press.', factory: 'busy', createdAt: '2026-12-30T10:00:00.000Z', steps: {} }),
+    );
+    const answer = await send('DELETE', '/api/factories/busy');
+    assert.equal(answer.status, 409);
+    assert.deepEqual(((await answer.json()) as { details: { users: string[] } }).details.users, ['r-busy']);
+    assert.equal((await app.request('/api/factories/busy/deletion')).status, 404);
   });
 });
 

@@ -184,11 +184,26 @@ test('delete of a run sends whole, and each branch switch where it is given true
   ]);
 });
 
+test('delete of a run and of a factory sends what becomes of the files, and of a factory whether its runs are cancelled', async () => {
+  const sent = async (args: Record<string, unknown>) => (await asked('delete', args)).seen.map((r) => [r.method, r.path]);
+  assert.deepEqual(await sent({ resource: 'runs', name: 'r-1', namespace: 'default', products: 'keep' }), [
+    ['DELETE', '/api/namespaces/default/runs/r-1?whole=true&products=keep'],
+  ]);
+  assert.deepEqual(await sent({ resource: 'factories', name: 'mill' }), [['DELETE', '/api/factories/mill']]);
+  assert.deepEqual(await sent({ resource: 'factories', name: 'mill', products: 'delete', cancelRuns: true }), [
+    ['DELETE', '/api/factories/mill?products=delete&cancelRuns=true'],
+  ]);
+});
+
 test('REFUSED: a branch switch on a card, forceUnmerged alone, and one that is no boolean ask the app nothing', async () => {
   for (const args of [
     { resource: 'cards', name: 'idea', deleteBranches: true },
     { resource: 'runs', name: 'r-1', forceUnmerged: true },
     { resource: 'runs', name: 'r-1', deleteBranches: 'true' },
+    { resource: 'runs', name: 'r-1', cancelRuns: true },
+    { resource: 'runs', name: 'r-1', products: 'some' },
+    { resource: 'cards', name: 'idea', products: 'keep' },
+    { resource: 'factories', name: 'mill', deleteBranches: true },
   ]) {
     const { result, seen } = await asked('delete', args);
     assert.equal(result.isError, true, JSON.stringify(args));

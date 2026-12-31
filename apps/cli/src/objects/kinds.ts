@@ -9,6 +9,8 @@
 import { Effect } from 'effect';
 import {
   DEFAULT_NAMESPACE,
+  type deleteSwitchesOf,
+  factoryDeleteQuery,
   type Kind,
   type LabelEdit,
   type Labelled,
@@ -41,10 +43,10 @@ type Page = { readonly items: readonly Served[] };
 export type Call<A> = (client: ObjectsClient) => Effect.Effect<A, unknown>;
 
 /**
- * What `nemia delete` of a Run adds to its delete: its branches merged into the base deleted too, and the unmerged ones with
- * their work.
+ * What `nemia delete` was told of its choices: a run's branches, merged into the base or not, a factory's unfinished runs, and what
+ * becomes of the files their steps produced.
  */
-type DeleteFlags = { readonly deleteBranches: boolean; readonly forceUnmerged: boolean };
+export type DeleteFlags = Parameters<typeof deleteSwitchesOf>[1];
 
 /** What `nemia copy` of an Agent names: the file it is copied from, a path on the daemon's machine, and the files it keeps as they are. */
 type CopyOptions = { readonly file: string | undefined; readonly keep: readonly string[] };
@@ -158,7 +160,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     list: { all: (s) => (c) => everyPage((page) => c.factories.listAll({ query: query(s, page) })) },
     watch: { all: (s) => (u) => u.factories.listAll({ query: watching(s) }) },
     get: { all: (name) => (c) => c.factories.get({ params: { name }, query: {} }) },
-    delete: { all: (name) => (c) => c.factories.delete({ params: { name } }) },
+    delete: { all: (name, flags) => (c) => c.factories.delete({ params: { name }, query: factoryDeleteQuery(flags) }) },
   },
   McpServer: {
     list: {

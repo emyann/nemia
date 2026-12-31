@@ -2,7 +2,8 @@
  * What a removal answers of what `nemia delete runs` did with a run (`RM`'s `forgot`, the package's `Forgot`), as data the
  * client words: its
  * worktrees removed, handed off and already gone, the files removed, each branch's fate, its base branch and repository, whether it cut
- * worktrees, whether it was a folder run, and why its unfrozen workflow did not read. A key it has nothing for is left out.
+ * worktrees, whether it was a folder run, why its unfrozen workflow did not read, what became of the files its steps produced and of its
+ * sessions' transcripts. A key it has nothing for is left out.
  */
 import type { Forgot } from 'agent-orchestrator';
 
@@ -21,4 +22,6 @@ export const forgottenOf = (f: Forgot) => ({
   ...(f.isolate !== undefined ? { isolate: f.isolate } : {}),
   ...(f.folder ? { folder: true as const } : {}),
   ...(f.unfrozen !== undefined ? { unfrozen: f.unfrozen } : {}),
+  products: f.products ?? { fate: 'delete' as const, files: 0, bytes: 0 },
+  transcripts: f.engine?.transcripts ?? { removed: 0, bytes: 0, left: [] },
 });

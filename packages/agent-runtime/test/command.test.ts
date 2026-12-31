@@ -131,6 +131,12 @@ describe(
       assert.equal(await stdout(ids.split), 'out\nmore\n');
       assert.equal(await Effect.runPromise(engine.output(ids.split, 'stderr')), 'err\n');
     });
+    s.test('what an ended command printed is kept once: its log, which holds both streams, and their order there', () => {
+      const runs = path.join(root, 'runs', 'command');
+      const run = `ae_${ids.split.replace(/[^a-zA-Z0-9]+/g, '_')}_1`;
+      const isThere = (end: string) => fs.existsSync(path.join(runs, `${run}.${end}`));
+      assert.deepEqual(['log', 'order', 'stdout', 'stderr'].filter(isThere), ['log', 'order']);
+    });
     s.test("the command runs in the task's folder, with its env laid over the worker's own", async () => {
       assert.equal(await stdout(ids.env), `a b|${fs.realpathSync(cwd)}|path`);
     });
@@ -210,9 +216,21 @@ test('a run spawned again under its name starts with empty streams, and a cut in
   assert.equal(await Effect.runPromise(ops.output!(name, 'stdout', 1)), '', 'the one byte left of `é` is no character');
   assert.equal(await Effect.runPromise(ops.output!(name, 'stdout', 2)), 'é');
   assert.equal(await Effect.runPromise(ops.output!(name, 'stderr')), 'old\n');
+  const order = path.join(root, 'runs', 'command', 'ae_again_1.order');
+  assert.ok(fs.existsSync(order), 'kept once at its end');
   await Effect.runPromise(
-    ops.spawn({ name, brief: 'x', cwd, config: { command: ['sh', '-c', `printf again > ${said}`], terminationMessagePath: said } }),
+    ops.spawn({
+      name,
+      brief: 'x',
+      cwd,
+      config: {
+        command: ['sh', '-c', `until [ -e ${said}.go ]; do sleep 0.05; done; printf again > ${said}`],
+        terminationMessagePath: said,
+      },
+    }),
   );
+  assert.equal(fs.existsSync(order), false, 'nor is the order of its streams left to read this one by');
+  fs.writeFileSync(`${said}.go`, '');
   assert.ok(
     [undefined, ''].includes(await Effect.runPromise(ops.output!(name, 'stderr'))),
     'the run before is gone before its worker has started',

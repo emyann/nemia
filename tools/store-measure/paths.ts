@@ -31,6 +31,7 @@ const RUNTIME_ENDS: Readonly<Record<string, string>> = {
   '.log': 'supervisor logs',
   '.stdout': 'output',
   '.stderr': 'output',
+  '.order': 'stream orders',
   '.json': 'run files',
 };
 

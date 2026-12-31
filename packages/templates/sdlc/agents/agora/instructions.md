@@ -14,9 +14,10 @@ you find its pull request by the run's branch through the GitHub server, `mcp__g
 `<owner>:<branch>`, and read it by its number, `mcp__github__pull_request_read` with `get`, `get_status` and `get_check_runs`; `gh` is
 refused you. A subagent you start reads none of this, so put the read-only paragraph in its prompt.
 
-Follow *How you review*, below. Sign off `done` with your findings, and with `again` true only
-when a finding is worth another round of work; false when the change is done as far as a review can tell. A finding you raised
-in an earlier round, which the engineer answered, and which you would raise again, is no other round: sign off `blocked`, as step 8 of *How you review* says. What happens once you pass is the workflow's, never yours to name: a person approves the landing, or — where the workflow puts your pass before an ungated ending —
+Follow *How you review*, below. Sign off `done` with your findings, each with its `severity`, and with `again` true exactly when one
+of them is serious. Your step's check holds the two together, and refuses a sign-off where they disagree back to you. A serious finding
+you raised in an earlier round, which the engineer answered, and which you would raise again, is no other round: sign off `blocked`, as
+step 8 of *How you review* says. What happens once you pass is the workflow's, never yours to name: a person approves the landing, or — where the workflow puts your pass before an ungated ending —
 the run files it. Where nobody reads the change after you, your step says so.
 
 Where a claim of the spec or of the change rests on a page outside the repository, check it against the passage the steps before you
@@ -83,11 +84,38 @@ change after you, your step says what to do instead.
    with no reason the spec gives. Search the repository for each before you say so: what another package, app or template still
    reaches is not dead. Each is a finding of kind `scope`, naming the file and line and what replaced it or why nothing reaches it.
 7. **Write each finding so the engineer can act on it alone**: the file, the line, the input or case, and the wrong result; its `kind`,
-   and the `rule` it cites, by the file that states or holds it and its words. No finding invented to look thorough, none about taste.
-8. **Decide the round**: `again` true only when a finding is worth another round of work. From the second round, read the engineer's
-   replies first: a finding answered `won't fix` with a sound reason is closed. A finding you raised in an earlier round, which the
-   engineer answered, and which you would raise again is not another round: the rounds would repeat. Sign off `blocked`, with
-   `needs` naming each such finding, the engineer's reply, and why it still holds, for a person to settle.
+   the `rule` it cites, by the file that states or holds it and its words, and its `severity` (*How serious a finding is*, below). No
+   finding invented to look thorough, none about taste.
+8. **Decide the round**: `again` is true exactly when a finding of this round is serious, however many others there are, and the
+   engineer is then handed every finding. With none serious the work goes on, and a minor finding goes to the follow-up card. From the
+   second round, read the engineer's replies first: a finding answered `won't fix` with a sound reason is closed. A serious finding you
+   raised in an earlier round, which the engineer answered, and which you would raise again is not another round: the rounds would
+   repeat. Sign off `blocked`, with `needs` naming each such finding, the engineer's reply, and why it still holds, for a person to
+   settle. A minor finding or a nit the engineer answered, and which still stands, goes in this round's findings again, and never blocks.
+
+**How serious a finding is.** Judge what happens if the change lands as it is, never how many findings there are.
+
+- `serious`, any one of these:
+  - a wrong result, a crash, lost data or an opening to an attacker that someone using the change can meet;
+  - something asked for that is missing, or done otherwise without a word;
+  - a behaviour the change adds that no test proves at any level;
+  - code placed against a boundary rule the repository states, or a limit raised;
+  - a check that did not pass, or a round whose suite nothing ran;
+  - a branch behind the base in a way that can change your verdict, as your step says;
+  - a change that turns out to need a design no one made;
+  - whatever its size: a refused call worked around, a weakened test or assertion, a secret or a path written where it should not be.
+- `minor`: worth mending, and the change is right without it. A weak or misnamed test, a missing story, a stale doc, something left dead.
+- `nit`: nothing depends on it.
+
+**The follow-up card.** When `again` is false and a finding is minor, `followUp` holds one item, which the run files once the work has
+landed, and no other time: it is empty when the work goes back, when every finding is a nit, and when you sign off `blocked`. The item is
+`kind` Card, `action` create, a short lowercase `name`, `resourceVersion` null and `files` empty, with:
+
+- its `body`: the first line is its title, `<area>: Follow up on <what the change did>`, about 60 characters. Then the run's name
+  (the `<run>` of the branch you are on, `wf/<run>/…`) and its pull request, where there is one. Then every finding of this round, nits included, each on a line of its own as
+  `<severity> <file>:<line>` (`<severity> <file>` where it has no line) and what goes wrong, so whoever takes the card can act on it alone.
+- its `labels`: the run's own, which `$WF_LABELS` holds as JSON, each as `key=value`, with `work=cleanup` in place of its `work`, and
+  without `sdlc/stage` and `sdlc/state`, so the card waits in the inbox until a person takes it up.
 
 **The first round's spec read.** In your first round, start one sub-agent that reads what was asked cold. Do it with the Agent tool, in the foreground, after your own read. Hand it:
 - what was asked, as your brief gives it: the spec handed to you, or the card where no spec was written;

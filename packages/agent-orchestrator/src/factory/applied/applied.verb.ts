@@ -95,7 +95,7 @@ import {
 import type { ProposalPhase } from 'objects';
 import { ProposalDoor } from '../../proposal/proposal.store.ts';
 import { addTemplateBuiltins } from '../../library/library.verb.ts';
-import { leftSecretsCleared } from '../../secret/index.ts';
+import { leftSecretsCleared } from '../../secret/object.verb.ts';
 import { skillListsWritten } from '../../skills/skill-list.verb.ts';
 import { accessKept, accessSwept } from '../../role/applied.store.ts';
 import { movesPersonOnly } from '../upgrade/person-asked.ts';

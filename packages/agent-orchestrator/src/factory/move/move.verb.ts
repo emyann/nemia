@@ -33,7 +33,7 @@ import { volumeRefusal } from '../volume/volume.ts';
 import { isDirectory, runId } from '../../record/record.store.ts';
 import { firstPiece } from '../../piece/piece.ts';
 import { FileDoor, fileText } from '../../start/files.store.ts';
-import { leftSecretsCleared } from '../../secret/index.ts';
+import { leftSecretsCleared } from '../../secret/object.verb.ts';
 import { skillListsWritten } from '../../skills/skill-list.verb.ts';
 import {
   FOLDER_STAYS,

@@ -36,7 +36,7 @@ import { Clock, Duration, Effect, PubSub, Schedule, Stream } from 'effect';
 import { EngineService } from '../runtime-client.ts';
 import { evictedBy } from '../rest/index.ts';
 import { ENGINE_MOVED, StoreWrites } from '../pace/pace.store.ts';
-import { SECRETS_PREFIX } from '../secret/index.ts';
+import { SECRETS_PREFIX } from '../secret/secret.store.ts';
 import { RUNSTATUS_PREFIX, runOfKey } from '../runs/index.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { ENGINE_KEY, STORE_KEY, tickStep, type Pass, type TickOptions, type TickPlan } from '../tick/tick.verb.ts';

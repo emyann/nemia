@@ -269,6 +269,7 @@ export const SignInCancelled: StoryObj = {
 
 /** A local server whose environment names a Secret with no value: the key it awaits, and Set. */
 export const AwaitsSecret: StoryObj = {
+  args: {},
   render: () => (
     <div style={{ width: 328 }}>
       <ul>

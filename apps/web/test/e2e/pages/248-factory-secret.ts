@@ -16,7 +16,7 @@ export default {
   /**
    * A key of a Secret set from the row of the server that awaits it: the row says Awaited and Set, the dialog takes the value, and once it
    * is written the row awaits nothing, the settings page's Secrets card offers Replace, and no answer the page was given holds the value.
-   * The factory is dropped after, its Secrets with it.
+   * Removed there, the Secret is awaited again, its removal having said by whom. The factory is dropped after.
    */
   name: 'factory-secret',
   route: '/',
@@ -44,6 +44,10 @@ export default {
       const key = page.locator(`[data-factory-secrets="${FACTORY}"] [data-secret-key="github/token"]`);
       await expectVisible(key.getByRole('button', { name: 'Replace token' }), 'the Secrets card holds the key as set');
       await settled(page);
+      await page.getByRole('button', { name: 'Remove github', exact: true }).click();
+      await expectVisible(page.locator('[data-secret-users]', { hasText: 'notes as TOKEN' }), 'the removal names who will wait');
+      await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click();
+      await expectVisible(key.locator('[data-secret-awaited]'), 'and the key is awaited again');
       if ((await Promise.all(answers)).some((text) => text.includes(VALUE)) || (await page.content()).includes(VALUE))
         throw new Refused('no answer and no page holds the value of a Secret: one of them does');
     } finally {

@@ -33,7 +33,7 @@ import { withTemplateTaken } from '../../template/given.store.ts';
 import type { Factory } from '../factory.ts';
 import { FileDoor } from '../../start/files.store.ts';
 import { fileDoorMemory } from '../../start/memory.store.ts';
-import { secretObjects } from '../../secret/index.ts';
+import { secretObjects } from '../../secret/object.verb.ts';
 import { secretDoorAt, secretFiles } from '../../secret/secret.store.ts';
 import { factoryExported, factoryExportSent, factoryImported } from './move.verb.ts';
 

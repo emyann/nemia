@@ -13,7 +13,7 @@ import { scratch } from 'test-kit/scratch';
 import { StoreRoot } from '../src/config/root.store.ts';
 import { factoryDoorAt } from '../src/factory/door/factories.store.ts';
 import { FACTORY_RM } from '../src/factory/factory.verb.ts';
-import { leftSecretsCleared } from '../src/secret/index.ts';
+import { leftSecretsCleared } from '../src/secret/object.verb.ts';
 import { engineSecretOf, secretDoorAt, secretFiles, secretValueAt } from '../src/secret/secret.store.ts';
 import { createFactoryAt } from '../testing.ts';
 

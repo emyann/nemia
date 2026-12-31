@@ -413,7 +413,7 @@ export type { StandingMerge } from './branches/index.ts';
 export type { Collision, Collisions } from './collide/collide.ts';
 export { secretStepsJudged, serversHeldBy } from './workflows/named-servers.verb.ts';
 /** A factory's Secrets: which keys are set, when and awaited by whom, never a value, and the writes of one. */
-export { removeSecret, secretObject, secretObjects, setSecretKey, unsetSecretKey } from './secret/index.ts';
+export { removeSecret, secretObject, secretObjects, setSecretKey, unsetSecretKey } from './secret/object.verb.ts';
 export { factoryDraftIn, factoryDraftOf, foldersLoaded, type FolderLoaded } from './workflows/workflows.verb.ts';
 export type { SkillPage } from './skills/skills.verb.ts';
 export { acceptRun, roundRun, type Accepted, type RoundAsked } from './round/round.verb.ts';

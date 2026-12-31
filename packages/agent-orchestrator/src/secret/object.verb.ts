@@ -7,7 +7,9 @@ import { Clock, Effect } from 'effect';
 import { API_VERSION, type Secret, type SecretKeyStatus, type SecretRemoved } from 'objects';
 import type { SecretUse } from '../../contracts/secret-awaited.contract.ts';
 import { StoreRoot } from '../config/root.store.ts';
+import { factoryOrNone } from '../factory/door/factories.store.ts';
 import { factoryFiled } from '../factory/object/factory.verb.ts';
+import { secretFixes } from '../fixes/index.ts';
 import { NotFound } from '../refusal/refusal.ts';
 import { awaitedUses } from './awaited.ts';
 import { SecretDoor, type SecretKeySet } from './secret.store.ts';
@@ -59,8 +61,8 @@ export const secretObjects = Effect.fn('secretObjects')(function* (factory: stri
 /** The refusal of a Secret that has no key set and that nothing names. */
 const noSecret = (factory: string, name: string) =>
   new NotFound({
-    message: `${factory} has no Secret ${name}: nemia get secrets -n ${factory} lists those it has, and nemia factory secret set ${factory} ${name} <key> sets a key of it, the value on stdin.`,
-    details: { kind: 'Secret', name },
+    message: `${factory} has no Secret ${name}: no key of it is set, and nothing names it.`,
+    details: { kind: 'Secret', name, remedies: secretFixes(factory, name) },
   });
 
 /**
@@ -113,4 +115,17 @@ export const removeSecret = Effect.fn('removeSecret')(function* (factory: string
   const uses = awaitedUses([], yield* secretUsers(factory));
   if (!(yield* (yield* SecretDoor).secrets.remove(factory, name))) return yield* Effect.fail(noSecret(factory, name));
   return { name, namespace: factory, awaited: keysOf(name, [], uses) } satisfies SecretRemoved;
+});
+
+/**
+ * The Secrets kept under the name `factory` removed, where no factory has it: asked just before one is filed. Nothing where a factory has
+ * the name now, or where that could not be read, which the filing itself refuses.
+ * @param factory The name about to be filed.
+ */
+export const leftSecretsCleared = Effect.fn('leftSecretsCleared')(function* (factory: string) {
+  const there = yield* Effect.match(factoryOrNone(factory), {
+    onSuccess: () => true,
+    onFailure: (refused) => refused._tag !== 'NotFound',
+  });
+  if (!there) yield* (yield* SecretDoor).secrets.removeAll(factory);
 });

@@ -141,7 +141,7 @@ export const envOf = (draft: ServerDraft) => {
  * The variables `draft` gives from a Secret, a row left blank not counted; null while one is unfinished, or named twice.
  * @param draft The form's fields.
  */
-export const secretEnvOf = (draft: ServerDraft) => {
+const secretEnvOf = (draft: ServerDraft) => {
   const rows = draft.secrets
     .map(({ as, name, key }) => ({ as: as.trim(), name: name.trim(), key: key.trim() }))
     .filter(({ as, name, key }) => as + name + key !== '');

@@ -16,6 +16,7 @@ import { Context, Effect, Layer, Option, Schema } from 'effect';
 import { SECRET_NAME } from 'objects';
 import { doorOf, rootedDoor, type DoorOf } from '../door/door.store.ts';
 import { writesPublished } from '../pace/pace.store.ts';
+import { secretFixes } from '../fixes/index.ts';
 import { Invalid, NotFound } from '../refusal/refusal.ts';
 import { writeWhole } from '../whole-file/whole-file.store.ts';
 import { secretValueRefusal, VALUE_REFUSED } from './value.ts';
@@ -37,8 +38,8 @@ const secretFile = (home: string, factory: string, name: string) => path.join(fa
 /** The refusal of a name or a key that is none, which says neither back where it could be a value typed in the wrong place. */
 const nameRefusal = (field: 'name' | 'key', factory: string) =>
   new Invalid({
-    message: `a Secret's ${field} is letters, digits, \`-\`, \`_\` and \`.\`, 128 at most and no dot first, and this one is not: nemia factory secret set ${factory} <secret> <key>, the value on stdin. Nothing was written.`,
-    details: { kind: 'Secret', causes: [{ reason: 'FieldValueInvalid', field: `params.${field}` }] },
+    message: `a Secret's ${field} is letters, digits, \`-\`, \`_\` and \`.\`, 128 at most and no dot first, and this one is not. Nothing was written.`,
+    details: { kind: 'Secret', causes: [{ reason: 'FieldValueInvalid', field: `params.${field}` }], remedies: secretFixes(factory) },
   });
 
 /** Refuses a name, or a key where one is given, that is no name of a file and of a path. */
@@ -59,8 +60,8 @@ const readSecret = (home: string, factory: string, name: string) => {
   const read = Option.getOrUndefined(Schema.decodeUnknownOption(Schema.fromJsonString(SecretFile))(text));
   if (read !== undefined) return read;
   throw new Invalid({
-    message: `${file} is no Secret this version reads: remove it with nemia delete secrets/${name} -n ${factory}, then set its keys again.`,
-    details: { kind: 'Secret', name },
+    message: `${file} is no Secret this version reads: remove the Secret ${name}, then set its keys again.`,
+    details: { kind: 'Secret', name, remedies: secretFixes(factory, name) },
   });
 };
 
@@ -130,8 +131,8 @@ export const secretFiles = (home: string) => ({
       const { [key]: gone, ...left } = readSecret(home, factory, name) ?? {};
       if (gone !== undefined) return written(home, factory, name, left);
       throw new NotFound({
-        message: `the Secret ${name} of ${factory} has no value under ${key}: nemia get secrets -n ${factory} lists its keys. Nothing was removed.`,
-        details: { kind: 'Secret', name },
+        message: `the Secret ${name} of ${factory} has no value under ${key}. Nothing was removed.`,
+        details: { kind: 'Secret', name, remedies: secretFixes(factory, name) },
       });
     },
     /** A Secret removed with every value it holds; whether there was one. */
@@ -154,11 +155,9 @@ const ENGINE_SECRET = 'secret/';
  * The name the engine knows a key of a factory's Secret by, which a task's config holds in place of the value.
  * @param factory The factory whose Secret it is.
  * @param ref The Secret and the key.
- * @param ref.name The Secret's name.
- * @param ref.key The key's.
  */
-export const engineSecretOf = (factory: string, { name, key }: { readonly name: string; readonly key: string }) =>
-  `${ENGINE_SECRET}${factory}/${name}/${key}`;
+export const engineSecretOf = (factory: string, ref: { readonly name: string; readonly key: string }) =>
+  `${ENGINE_SECRET}${factory}/${ref.name}/${ref.key}`;
 
 /**
  * The value of the engine's secret `secret` where it names a key of a factory's Secret (`engineSecretOf`) that has one now, else none.

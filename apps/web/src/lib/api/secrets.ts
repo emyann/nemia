@@ -5,11 +5,11 @@
 import { queryOptions } from '@tanstack/react-query';
 import { Effect } from 'effect';
 import { Secret, SecretList, SecretRemoved } from 'objects';
-import { call, listed, read, write } from './objects';
-import { everyPage } from './read';
+import { call, listed, read, write } from './objects.ts';
+import { everyPage } from './read.ts';
 
 /** What a write of a Secret may have done, and what to look at before sending it again. */
-const SECRET_WRITTEN = 'The Secret may be changed: read the Secrets again before changing it again.';
+const SECRET_WRITTEN = 'Read the secrets again.';
 
 /** A factory's Secrets: which keys are set, when, and what names each. A value is written and never read. */
 const secrets = {

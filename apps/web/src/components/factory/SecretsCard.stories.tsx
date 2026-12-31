@@ -4,7 +4,7 @@ import type { Secret, SecretKeyStatus, SecretList } from 'objects';
 import { expect, waitFor, within } from 'storybook/test';
 import { SecretsCard } from './SecretsCard';
 
-/** A factory's Secrets, a card of its settings: none, set, awaited, and one being removed. Dates are drawn as the browser says them. */
+/** A factory's Secrets, a card of its settings: none, set, awaited, and one being removed. */
 const meta: Meta<typeof SecretsCard> = {
   title: 'Factory/SecretsCard',
   component: SecretsCard,

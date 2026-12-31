@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { Secret, SecretKeyStatus } from 'objects';
 import { Body, Button, Card, CardContent, Title } from 'ui/ds';
+import { instantWords } from 'ui/facts/instant';
 import { container } from 'ui/facts/meaning';
 import { CutTag, Moving, MovingGroup, Refusal, useEmptied } from 'ui/parts';
 import { CutPress, PendingLine, ReadTrouble } from '@/components/look';
@@ -19,9 +20,6 @@ type Removal = { readonly name: string; readonly key?: string; readonly users: r
 
 /** What names a key, as a person reads it. */
 const usersOf = ({ usedBy }: SecretKeyStatus) => usedBy.map(({ name, as }) => `${name} as ${as}`);
-
-/** The day and the time a key was set, in the person's own words for them. */
-const setOn = (at: string) => new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 /** The tag of a key that something names and that has no value. */
 export function AwaitedTag() {
@@ -36,6 +34,7 @@ export function AwaitedTag() {
 
 /** One key: its name and its state, what names it, and its presses. */
 function KeyRow({ status, onSet, onRemove }: { status: SecretKeyStatus; onSet: () => void; onRemove: () => void }) {
+  const [now] = useState(() => new Date());
   const users = usersOf(status);
   const set = status.setAt !== null;
   return (
@@ -48,7 +47,7 @@ function KeyRow({ status, onSet, onRemove }: { status: SecretKeyStatus; onSet: (
           <AwaitedTag />
         ) : (
           <Body size="small" component="span" colorRole="on-surface-variant">
-            <time dateTime={status.setAt}>{setOn(status.setAt)}</time>
+            <time dateTime={status.setAt}>{instantWords(new Date(status.setAt), now)}</time>
           </Body>
         )}
       </span>

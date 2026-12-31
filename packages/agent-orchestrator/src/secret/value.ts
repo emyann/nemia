@@ -17,7 +17,7 @@ export const secretValueRefusal: SecretValueRefusalOf = (given) => {
 
 /** What to do about each refused value, which never says the value. */
 export const VALUE_REFUSED: Readonly<Record<SecretValueRefusal, string>> = {
-  Empty: 'A Secret keeps no empty value: give one on stdin, or remove the key with nemia factory secret unset.',
+  Empty: 'A Secret keeps no empty value: give one on stdin, or remove the key.',
   TooLong: 'A value is 64 KiB at most: give a shorter one.',
   NulByte: 'The value holds a NUL byte, which ends a variable: give it as text.',
   Expands: 'The value holds ${, which a harness would read as a variable of its own: give one without it.',

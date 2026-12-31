@@ -10,6 +10,7 @@ import { Body, Title } from 'ui/ds';
 import { trustFactory, type Factory } from '@/lib/api/factories';
 import { waitsOf, type SettingsWait } from '@/lib/factorySettings';
 import { ink } from 'ui/facts/meaning';
+import { RestartProgram, useMayRestart } from './ProgramsCard';
 
 /** One row of the banner: what waits, marked `data-wait` with its kind, and what a person can do. */
 function Row({ wait, head, children }: { wait: SettingsWait; head: string; children?: React.ReactNode }) {
@@ -75,8 +76,9 @@ function FileRow({ wait, factory, rulesError }: { wait: 'error' | 'rules' | 'con
   );
 }
 
-/** The row of the programs that are Down, each with its words. */
-function DownRow({ downs }: { downs: readonly Program[] }) {
+/** The row of the programs that are Down, each with its words and Restart where the roles let the person. */
+function DownRow({ factory, downs }: { factory: string; downs: readonly Program[] }) {
+  const mayRestart = useMayRestart(downs);
   return (
     <Row wait="down" head={downs.length === 1 ? 'Program down' : `${downs.length} programs down`}>
       {downs.map((p) => (
@@ -86,6 +88,7 @@ function DownRow({ downs }: { downs: readonly Program[] }) {
           </Body>
           <MeaningTag hue="failure">Down</MeaningTag>
           {p.status?.message !== undefined && <span className="[overflow-wrap:anywhere]">{p.status.message}</span>}
+          {mayRestart(p) && <RestartProgram factory={factory} program={p} />}
         </span>
       ))}
     </Row>
@@ -157,7 +160,7 @@ export function SettingsWaits({
         <ul className="flex flex-col gap-3">
           {waits.map((wait) =>
             wait === 'down' ? (
-              <DownRow key={wait} downs={downs} />
+              <DownRow key={wait} factory={factory.name} downs={downs} />
             ) : wait === 'untrusted' ? (
               <UntrustedRow key={wait} factory={factory} />
             ) : (

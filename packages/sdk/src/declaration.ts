@@ -9,7 +9,7 @@ const filled = <T extends Readonly<Record<string, unknown>>>(fields: T) =>
 
 /**
  * The Program document a program declares: the line that runs its bundle, whether factories share it, what it writes, listens to, takes
- * on and reads.
+ * on and reads, and the variables it is given.
  * @param said What was said to the program.
  */
 export const declarationOf = (said: Said) => {
@@ -28,6 +28,7 @@ export const declarationOf = (said: Said) => {
         listens: said.events.map(({ event, narrowed: { workflow, step, labels } }) => filled({ event, workflow, step, labels })),
         duties: said.duties.map(({ name, phase, optional }) => filled({ condition: name, phase, optional: optional || undefined })),
         settings: Object.keys(said.settings),
+        env: Object.keys(said.env).length === 0 ? undefined : said.env,
       }),
     },
   };

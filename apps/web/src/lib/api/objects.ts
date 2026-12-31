@@ -925,15 +925,6 @@ export const schedules = {
     ),
 };
 
-/** A factory's programs: the long-lived commands its template keeps running, each with where its task runs now. */
-export const programs = {
-  /** Every program of the factory `namespace`, every page. */
-  list: (namespace: string) =>
-    everyPage((asked) =>
-      call((c) => c.programs.list({ params: { namespace }, query: asked }).pipe(Effect.flatMap(listed)), read(ProgramList)),
-    ).then((l) => [...l.items]),
-};
-
 /** What a trigger's write may have done, and what to read before sending it again. */
 const TRIGGER_WRITTEN = "The factory's triggers may be changed: read them again before writing again.";
 

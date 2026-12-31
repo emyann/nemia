@@ -1,7 +1,7 @@
 /**
- * A factory's Secrets, a card of its settings: each Secret with its keys, each key with when it was set or `Awaited`, what names it, and
- * the presses that set, replace or remove it. No value is read, so none is drawn. A removal asks first, naming what will wait. Narrow, a
- * key's parts stack; from the card's own `@xl` they stand on one line.
+ * A factory's Secrets, a card of its settings: each Secret with its keys, each key with when it was set and by whom, or `Awaited`, what
+ * names it, and the presses that set, replace or remove it. No value is read, so none is drawn. A removal asks first, naming what will
+ * wait. Narrow, a key's parts stack; from the card's own `@xl` they stand on one line.
  */
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -21,6 +21,10 @@ type Removal = { readonly name: string; readonly key?: string; readonly users: r
 /** What names a key, as a person reads it. */
 const usersOf = ({ usedBy }: SecretKeyStatus) => usedBy.map(({ name, as }) => `${name} as ${as}`);
 
+/** Who set a key of `factory`, as a person reads it: a program of it by its name alone, another factory's by both names. */
+const setterOf = (factory: string, setBy: string) =>
+  setBy.replace(/^system:program:([^:]+):(.+)$/, (_, of: string, name: string) => (of === factory ? name : `${of}/${name}`));
+
 /** The tag of a key that something names and that has no value. */
 export function AwaitedTag() {
   return (
@@ -33,7 +37,17 @@ export function AwaitedTag() {
 }
 
 /** One key: its name and its state, what names it, and its presses. */
-function KeyRow({ status, onSet, onRemove }: { status: SecretKeyStatus; onSet: () => void; onRemove: () => void }) {
+function KeyRow({
+  factory,
+  status,
+  onSet,
+  onRemove,
+}: {
+  factory: string;
+  status: SecretKeyStatus;
+  onSet: () => void;
+  onRemove: () => void;
+}) {
   const [now] = useState(() => new Date());
   const users = usersOf(status);
   const set = status.setAt !== null;
@@ -46,8 +60,9 @@ function KeyRow({ status, onSet, onRemove }: { status: SecretKeyStatus; onSet: (
         {status.setAt === null ? (
           <AwaitedTag />
         ) : (
-          <Body size="small" component="span" colorRole="on-surface-variant">
+          <Body size="small" component="span" colorRole="on-surface-variant" className="min-w-0 wrap-anywhere">
             <time dateTime={status.setAt}>{instantWords(new Date(status.setAt), now)}</time>
+            {status.setBy !== null && ` by ${setterOf(factory, status.setBy)}`}
           </Body>
         )}
       </span>
@@ -70,10 +85,12 @@ function KeyRow({ status, onSet, onRemove }: { status: SecretKeyStatus; onSet: (
 
 /** One Secret: its name, the press that removes it whole where it holds a value, and its keys. */
 function SecretRows({
+  factory,
   secret,
   onSet,
   onRemove,
 }: {
+  factory: string;
   secret: Secret;
   onSet: (asked: SecretKeyAsked) => void;
   onRemove: (asked: Removal) => void;
@@ -101,6 +118,7 @@ function SecretRows({
         {keys.map((status) => (
           <Moving key={status.key} moved="row" data-secret-key={`${name}/${status.key}`}>
             <KeyRow
+              factory={factory}
               status={status}
               onSet={() => onSet({ name, key: status.key, replaces: status.setAt !== null })}
               onRemove={() => onRemove({ name, key: status.key, users: usersOf(status) })}
@@ -125,7 +143,7 @@ function RemoveSecret({ factory, asked, isOpen, onClose }: { factory: string; as
   return (
     <SecretBox title={`Remove ${key === undefined ? name : `${name}/${key}`}?`} isOpen={isOpen} onClose={close}>
       <Body size="medium" data-secret-users className="min-w-0 wrap-anywhere">
-        {users.length === 0 ? 'Nothing uses it.' : `Used by ${users.join(', ')}. Steps wait until it is set again.`}
+        {users.length === 0 ? 'Nothing uses it.' : `Used by ${users.join(', ')}. What starts next waits for it.`}
       </Body>
       {change.error && <Refusal error={change.error} not="Not removed" />}
       <div className="flex flex-wrap items-center justify-end gap-3">
@@ -179,7 +197,7 @@ export function SecretsCard({ factory }: { factory: string }) {
           <MovingGroup onExited={onExited}>
             {data.map((secret) => (
               <Moving key={secret.metadata.name} moved="row" className="pb-2">
-                <SecretRows secret={secret} onSet={set} onRemove={(asked) => setRemoving({ asked, isOpen: true })} />
+                <SecretRows factory={factory} secret={secret} onSet={set} onRemove={(asked) => setRemoving({ asked, isOpen: true })} />
               </Moving>
             ))}
           </MovingGroup>

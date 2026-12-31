@@ -47,6 +47,12 @@ type ValueOf<T extends SettingType> = T extends 'string' ? string : T extends 'n
 /** The settings of the factory as a hook is handed them, read for that call. */
 export type Settings<S extends SettingTypes> = { readonly [Name in keyof S]: ValueOf<S[Name]> };
 
+/** A key of one of the factory's Secrets, in place of a value: whoever runs the factory sets it, and it is written nowhere else. */
+export type SecretValue = { readonly valueFrom: { readonly secretKeyRef: { readonly name: string; readonly key: string } } };
+
+/** The variables a program is given, each a text or a key of a Secret, read from `process.env`. */
+export type Variables = Readonly<Record<string, string | SecretValue>>;
+
 /** A public event, by its name. */
 export type EventName =
   | 'RunStarted'
@@ -163,7 +169,8 @@ export type Nemia = {
   readonly step: (run: string, step: string) => Promise<{ readonly try: number; readonly closeout: Closeout | null }>;
   /**
    * Runs a shell line in a folder of the run, inside the wall. A branch's own code is only ever run so. `memoryRequest` is what it asks of
-   * the machine (`1Gi`); with `startTimeoutSeconds`, a line that has not started by then is taken back and ends `NotAdmitted`.
+   * the machine (`1Gi`); with `startTimeoutSeconds`, a line that has not started by then is taken back and ends `NotAdmitted`. `env` gives
+   * the line variables from Secrets, only the keys the program's own `env` names: the branch's code holds each value.
    */
   readonly exec: (
     run: string,
@@ -173,6 +180,7 @@ export type Nemia = {
       readonly timeoutSeconds?: number;
       readonly startTimeoutSeconds?: number;
       readonly memoryRequest?: string;
+      readonly env?: Readonly<Record<string, SecretValue>>;
     },
   ) => Promise<Ended>;
   /** Makes any other call of the api, by its path, and answers its JSON. */

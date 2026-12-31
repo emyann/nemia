@@ -121,7 +121,8 @@ export function addPlanLines(plan: FactoryAddPlan) {
 }
 
 /** What a plan says where an agent's session cannot file it. */
-const PERSON = 'only a person files it: it runs code from a catalog nobody vouched for, so type the line below yourself';
+const PERSON =
+  "only a person files it: it runs code from a catalog nobody vouched for, or brings a role that sets the factory's Secrets, so type the line below yourself";
 
 /** Where a person gives the factory what it lacks, by its kind. */
 const GIVE = { repository: 'a Volume whose spec.readOnly is false', server: 'an McpServer' } as const;
@@ -245,11 +246,10 @@ const runsLine = ({ ids, policy }: FactoryAdoptPlan['plan']['runs']) =>
 
 /**
  * What `nemia factory adopt --dry-run` prints of a hand-made factory's takeover: what stays, the settings dropped, what the template
- * rewires, the rules no longer read and
- * the line that writes them into the tree, the runs waiting or in flight, what it would strand, and the line to type, which carries the
- * plan's digest. Nothing is written.
+ * rewires, whether only a person takes it over, what the template installs, the rules no longer read and the line that writes them into
+ * the tree, the runs waiting or in flight, what it would strand, and the line to type, which carries the plan's digest. Nothing is written.
  */
-export function adoptLines({ plan, digest, line }: FactoryAdoptPlan) {
+export function adoptLines({ plan, installs, personOnly, digest, line }: FactoryAdoptPlan) {
   const { factory, kept, workflows, hires, revisions, rules, stranded, dropped } = plan;
   const blocked = stranded.cards.length > 0 || stranded.schedules.length > 0;
   return [
@@ -260,6 +260,8 @@ export function adoptLines({ plan, digest, line }: FactoryAdoptPlan) {
     hires.length ? 'hires:' : 'hires: unchanged',
     ...hires.map(hireLine),
     revisions.was === revisions.now ? `revisions: ${revisions.now}, unchanged` : `revisions: ${revisions.was} → ${revisions.now}`,
+    ...(personOnly === undefined ? [] : [`person only: ${PERSON}`]),
+    ...installsLines(installs),
     ...(rules === null
       ? []
       : [

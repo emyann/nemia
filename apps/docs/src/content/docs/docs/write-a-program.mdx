@@ -70,6 +70,7 @@ spec:
 - `writes` lists every condition the program may write. Leave it out if it writes none.
 - `listens` lists the [events](/docs/events/) it listens to, [below](#listen-to-events).
 - `duties` lists the ones a run waits for. Leave it out if the program only writes conditions for steps.
+- `env` gives the program its own variables, each a text or a key of a [Secret](#give-it-a-secret).
 
 Each duty has:
 
@@ -126,6 +127,37 @@ program runs. If its files differ from the others', it runs its own until they m
 
 Keep nothing in a variable that one factory sets and another reads. Print with the `log` each function is given, so the line shows only in
 that factory's log. If the process stops, every factory's settings page says so.
+
+## Give it a Secret
+
+Name a key of one of the factory's [Secrets](/docs/secrets/), and the program finds its value in a variable:
+
+```ts
+const issues = program({
+  name: 'issues',
+  description: 'Opens an issue for each failed run.',
+  env: { TRACKER_TOKEN: { valueFrom: { secretKeyRef: { name: 'tracker', key: 'token' } } } },
+});
+```
+
+Your code reads the value from its environment, as `TRACKER_TOKEN`. The build writes `env` in the program's file, the same way a step
+names a key.
+
+- **It waits for its values.** While a key has no value, the program doesn't start. Its status is `Waiting`, and says which key to set and
+  the command to type. It starts once the key is set. Adding a key in an upgrade? Set its value first, and the program isn't down meanwhile.
+- **You approve it.** Whoever adds or upgrades the template or the add-on sees each Secret a program newly names.
+- **A new value reaches it when it starts again.** [Restart it](#restart-it) to use one now.
+- **A shared program can't name one**, since one process would hold the values of several factories.
+
+A line it runs with `exec` can be given the keys the program names, and no other:
+
+```ts
+await nemia.exec(run.metadata.name, 'node check.js', {
+  env: { TOKEN: { valueFrom: { secretKeyRef: { name: 'tracker', key: 'token' } } } },
+});
+```
+
+That hands the value to the branch's code, so give the token few rights.
 
 ## Keep state
 
@@ -238,6 +270,18 @@ upgrade the factory it belongs to, and it starts over: what it printed before is
 
 Anyone whose [role](/docs/roles/) reads the log of the factory's programs can read these lines, so never print a secret.
 
+## Restart it
+
+```bash
+nemia programs restart <factory> <program>
+```
+
+Or click **Restart** on the factory's settings page. Nemia asks the program to stop, waits for it to end, and starts it with the current
+values of its Secrets. It also starts one that is `Down`. What it printed before goes when it starts again, so read the log first.
+
+A running program that names a key with no value isn't stopped, since it couldn't start again. A role allows a restart with the verb `create` on
+the resource programs/restart. A shared program stops for every factory, so only someone whose role covers them all can restart it.
+
 ## Rename or remove a program
 
 A duty belongs to its condition, not to the program's name. Rename the program and it still answers the runs that wait.
@@ -299,3 +343,53 @@ spec:
 ```
 
 A role lets the program call. Nemia still takes a duty's answer only from the program that declares it, or from a person.
+
+## Copy Secrets from a vault
+
+If your tokens live in a vault, an add-on can keep the factory's Secrets up to date. Its program signs in with a token of its own, a
+Secret you set by hand, and copies the others.
+
+The program, in the file program.yaml of a folder of its own under programs:
+
+```yaml
+apiVersion: nemia.dev/v1alpha1
+kind: Program
+metadata:
+  name: vault-copy
+  description: Copies the GitHub token from the vault every hour.
+spec:
+  run: sh "$WF_CARRIED_FILES/vault-copy.sh"
+  env:
+    VAULT_TOKEN:
+      valueFrom:
+        secretKeyRef:
+          name: vault
+          key: token
+```
+
+The script, in the file vault-copy.sh under carried. Put your vault's own command in place of the one that reads:
+
+```bash
+while :; do
+  if value="$(read-from-vault github/token)"; then
+    printf %s "$value" | nemia factory secret set "$WF_FACTORY" github token
+  fi
+  sleep 3600
+done
+```
+
+The role it needs, bound to it as [above](#give-it-access):
+
+```yaml
+spec:
+  rules:
+    - resources: [secrets/keys]
+      resourceNames: [github]
+      verbs: [update]
+```
+
+- `resourceNames` lists the Secrets it may set. Leave it empty and it may set every Secret of the factory.
+- **Only a person can approve a template or an add-on with a role that sets Secrets**, and only from its preview, which says so.
+- **It can't read a value back.** To let it see which keys are set, add `get` on `secrets`.
+- **The settings page says who set each key**, so you can tell the program's from yours.
+- **A program that uses the token keeps the old value until it starts again.** Steps and checks take the new one the next time they start.

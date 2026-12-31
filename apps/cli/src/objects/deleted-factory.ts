@@ -1,7 +1,8 @@
 /**
  * `nemia delete factories/<name>` past its ask: the api answers at once and the daemon goes on, so the client reads the delete until it is
  * over (`deletedFactory`), says each run it waits on, and why it stopped, once on stderr, and ends with one line: the runs removed, the
- * files kept and where they are listed, and the transcripts left and where. It never sends the delete again, which could reach a new factory of the name.
+ * files kept and where they are listed, and the transcripts left and where. It never sends the delete again, which could reach a new
+ * factory of the name.
  */
 import { setTimeout as sleep } from 'node:timers/promises';
 import { bytesWords, type FactoryDeletion } from 'objects';

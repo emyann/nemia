@@ -277,8 +277,10 @@ const adopted = (factory: string, { template, sets, plan }: FactoryAdoptWrite, d
   answeredWrite(async (s: Served) => {
     factoryNamed(`POST /api/factories/${factory}/adopt`, factory, 'params.factory');
     return s.inRequest(
-      withTemplate(template, dryRun === undefined ? 'made' : 'never', (source) =>
-        FACTORY_ADOPT.handler({ factory, template: source, sets, plan, dryRun }),
+      withUpgradeCaller(s.caller)(
+        withTemplate(template, dryRun === undefined ? 'made' : 'never', (source) =>
+          FACTORY_ADOPT.handler({ factory, template: source, sets, plan, dryRun }),
+        ),
       ),
     );
   });

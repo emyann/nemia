@@ -2775,7 +2775,8 @@ checks:
   get its step's, nor a step its check's. The run holds the reference and never the value, a key with no value holds the step, the node or
   the check until it is set, spending no try, and only a workflow of the factory, of the store or of Nemia's own may name a Secret. Load
   refuses a variable Nemia sets (`WF_…`, `NEMIA_…`), one the harness sets or its block gives too, and one the system's loader reads
-  (`LD_…`, `DYLD_…`), which would run code before the wall stands.
+  (`LD_…`, `DYLD_…`), which would run code before the wall stands. A program takes the same `env:` in its `spec:`, and is not filed while a
+  key has no value; one that factories share names no Secret (`programEnvRefused`, `src/template/program-env.ts`).
 - **A condition check runs nothing**, as a wait on a CI service at a commit does: the step is judged once its writer writes it.
 
   ```yaml
@@ -2941,8 +2942,10 @@ nemia factory upgrade <factory> --detach <name> --dry-run
 - **A template from a catalog**, `nemia factory add <name> --template <name>@<catalog>`, is pinned as an add-on is: `template.from` holds its
   repository, its folder and the commit the catalog read (`catalogPackage`, `templateRead`), and the lock file's `template` holds them with the
   digest. The api reads the template itself by the same `<name>@<catalog>`, at that commit (`templateObject`, `templateTree`). Its add is always previewed, `--dry-run` printing the install summary, the commit and the catalog's trust label, and
-  filed only with the `--plan` it printed (`planAskedOf`, `contracts/template-plan.contract.ts`). Where it also runs something new from a
-  catalog nobody vouched for, or the upgrade or first add-ons do, only a person files it: `personAskedOf` puts `personOnly` on the plan and
+  filed only with the `--plan` it printed (`planAskedOf`, `contracts/template-plan.contract.ts`). So is the add or the upgrade of any
+  template, a builtin or a folder's too, that brings a role that sets the factory's Secrets, or a binding of one. A takeover (`nemia factory adopt`), always by its plan, lists
+  what its template installs too, and with such a role is refused an agent's session the same way. Where it also runs something new from a
+  catalog nobody vouched for, or the upgrade or first add-ons do, or where any of them brings a role that sets the factory's Secrets, only a person files it: `personAskedOf` puts `personOnly` on the plan and
   `upgradeFiler` refuses an agent's session `PersonOnly` at the write (`contracts/person-files.contract.ts`). A factory reads the pinned commit again with
   no network, and fetches it again by its name where the store's copy is gone. `nemia factory upgrade --to <v>`, with no `--template`,
   follows the repository: the held catalog of that repository that lists the template, whatever it is called now, gives the commit it last
@@ -4414,7 +4417,9 @@ factory is not finished, naming each, unless `--cancel-runs` has it cancel them 
 (`contracts/factory-deletion.contract.ts`): it cancels what is asked cancelled, removes each finished run as `nemia delete runs` does, at
 most eight a pass, and, once no run is left, the factory's row, its secrets and its folder. A factory with no run needs no sweep: the ask
 takes the same steps itself, so it is gone in the answer. A run it cannot remove is written in `waiting`
-with why and tried again at the next pass. Meanwhile no run starts in the factory and none of its name is made.
+with why and tried again at the next pass, and what stops a pass with no run to name, as a kept file it cannot remove, in `message`, which
+the CLI and the board say until a pass gets further. Meanwhile no run starts in the factory and none of its name is made; once it is over, a
+start that read the factory before is still refused, until one of the name is made again.
 
 The files its steps produced stay unless `--products delete` is said, where a run's own delete removes them unless `--products keep` is: a
 factory's delete takes many runs a person has not looked at. `GET /api/factories/<name>/deletion` says how far it is, and what it kept and left
@@ -5511,7 +5516,8 @@ files are listed first, so each has its row; where they cannot be listed the run
 step's, its earlier tries and its checks (`runTasks`) — is written down once nothing refuses, before
 anything is removed, in `forgetting/<id>.json` (the Run door's `forgetting`). Once the record is gone, the
 engine's `forget` removes each settled task's journal, its session files, its transcript where Nemia's own store holds it, and its feed
-lines in one call. A transcript in the person's own harness folder is never touched: the answer names it, with its path. That done,
+lines in one call. A transcript in the person's own harness folder is never touched: the answer names it, with its path, and counts in
+`transcripts.waiting` the sessions still ending, of whose transcripts nothing is known yet. That done,
 and the marker is lifted; the line says how many tasks went, and the bytes and lines with them. A task
 `wf rm` has just closed, held open for a word, has not settled yet: the line says it waits, and the
 daemon's passes forget it once it settles, from the marker (`finishForgetting`), as `wf rm <id>` again

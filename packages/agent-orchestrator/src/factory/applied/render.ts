@@ -22,11 +22,13 @@ import {
   isMap,
   listensOf,
   listItemsOf,
+  programEnvRefused,
   statesOf,
   withSharedLines,
   type ReadFolder,
 } from '../../template/index.ts';
 import { expressionsIn, settingsWritten, type SettingsDeclared } from '../../setting/setting.ts';
+import type { EnvNamed } from '../../secret/index.ts';
 import { substitute, type Settings } from './settings.ts';
 import type { Program } from '../factory.ts';
 
@@ -101,11 +103,14 @@ function renderedProgram(name: string, spec: Spec, file: string) {
     };
   const heard = listensOf({ name, listens: spec.listens });
   if (heard.refused.length) return { refused: heard.refused.map(({ message }) => `${file}, as rendered: ${message}`) };
+  const unnamed = programEnvRefused({ name, env: spec.env, shared: spec.shared }, false);
+  if (unnamed.length) return { refused: unnamed.map(({ message }) => `${file}, as rendered: ${message}`) };
   const states = statesOf(spec.states);
   const taken = dutiesOf({ name, writes: spec.writes, duties: spec.duties });
   const program = {
     run,
     writes: Array.isArray(spec.writes) ? spec.writes.map(String) : [],
+    ...(isMap(spec.env) && Object.keys(spec.env).length ? { env: spec.env as EnvNamed } : {}),
     ...(spec.shared === true ? { shared: true } : {}),
     ...(states === undefined ? {} : { states }),
     ...(heard.listens.length ? { listens: heard.listens } : {}),
@@ -116,9 +121,10 @@ function renderedProgram(name: string, spec: Spec, file: string) {
 
 /**
  * The programs a template carries (`programs/<name>/program.yaml`) as a tree's wiring holds them, their settings rendered: each by its
- * folder's name, its `run:` line, the conditions it writes, the states it gives them, the events it listens to and the duties it takes,
- * where it declares any. A program whose `run:` renders empty, a duty of which names nothing once rendered (`dutiesRefused`), or which
- * listens to what it could never hear (`listensOf`), is refused by name, never kept to run nothing.
+ * folder's name, its `run:` line, the conditions it writes, the variables it is given, the states it gives them, the events it listens to
+ * and the duties it takes, where it declares any. A program whose `run:` renders empty, a duty of which names nothing once rendered
+ * (`dutiesRefused`), a variable of which it cannot be given (`programEnvRefused`), or which listens to what it could never hear
+ * (`listensOf`), is refused by name, never kept to run nothing.
  * @param specs Each program's name and its document's spec, settings substituted.
  */
 function renderedPrograms(specs: readonly { readonly name: string; readonly spec: Spec }[]) {

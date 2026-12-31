@@ -21,7 +21,11 @@ type Story = StoryObj<typeof meta>;
 const TOKEN: SecretKeyStatus = {
   key: 'token',
   setAt: '2026-12-31T10:00:00.000Z',
-  usedBy: [{ kind: 'McpServer', name: 'notes', as: 'GITHUB_TOKEN' }],
+  setBy: 'system:program:shop:vault-copy',
+  usedBy: [
+    { kind: 'McpServer', name: 'notes', as: 'GITHUB_TOKEN' },
+    { kind: 'Program', name: 'issue-tracker', as: 'TOKEN' },
+  ],
 };
 const secret = (name: string, keys: readonly SecretKeyStatus[]) =>
   ({
@@ -59,8 +63,8 @@ const served = (...first: readonly Secret[]) => {
   };
 };
 const BOTH = [
-  secret('github', [{ ...TOKEN, key: 'app', usedBy: [] }, TOKEN]),
-  secret('mail', [{ ...TOKEN, key: 'password', setAt: null }]),
+  secret('github', [{ ...TOKEN, key: 'app', setBy: 'owner', usedBy: [] }, TOKEN]),
+  secret('mail', [{ ...TOKEN, key: 'password', setAt: null, setBy: null }]),
 ];
 
 /** No Secret set, none named. */
@@ -113,6 +117,18 @@ export const StepsNarrow: Story = {
   play: async ({ canvasElement }) => {
     const users = await within(canvasElement).findByText(/answers-on-the-live-address as DEPLOY_TOKEN/);
     await expect(users.scrollWidth).toBeLessThanOrEqual(users.clientWidth);
+  },
+};
+
+/** Keys two programs of one name set, this factory's and another's, at a phone's width: the other is named with its factory. */
+export const SettersNarrow: Story = {
+  tags: ['network'],
+  parameters: served(secret('github', [TOKEN, { ...TOKEN, key: 'app', setBy: 'system:program:mill:vault-copy', usedBy: [] }])),
+  render: Narrow.render!,
+  play: async ({ canvasElement }) => {
+    const other = await within(canvasElement).findByText(/^by mill\/vault-copy$/);
+    await expect(other.scrollWidth).toBeLessThanOrEqual(other.clientWidth);
+    await expect(within(canvasElement).getByText(/^by vault-copy$/)).toBeVisible();
   },
 };
 

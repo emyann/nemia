@@ -4,8 +4,9 @@
  * as Claude Code does, beside a remote server whose Authorization header names the same key. Each server has the value. The session's own
  * environment, every command line of the machine and every file under the store, the engine's and the database included, do not, while it
  * runs and once it has ended, but for the Secret's own file: not even once the session has printed the value, said it in its closeout and
- * been denied a call that holds it, nor once a check, a program and a
- * `nemia exec` given one have printed it, whole and split over two writes. What is kept says `***` in its place.
+ * been denied a call that holds it, nor once a check, a factory's program, as
+ * its controller files it, and a `nemia exec` given one have printed it, whole and split over two writes. What is kept says `***` in its
+ * place.
  *
  * What a program saw it says by digest, since what it writes is under the store that is searched.
  */
@@ -20,16 +21,16 @@ import { allowBare } from 'test-kit/unwalled';
 import { runRecord, writeFactoryServers } from '../testing.ts';
 import { main } from '../src/cli/main.ts';
 import type { Env } from '../src/config/config.store.ts';
-import { DEFAULT_NAMESPACE } from '../src/factory/factory.ts';
+import { DEFAULT_NAMESPACE, type FactoryListing } from '../src/factory/factory.ts';
 import { packageFolder, packageHash } from '../src/factory/local-servers/install.store.ts';
 import { execTaskId } from '../src/exec/exec.ts';
 import { gitPlaceLayer } from '../src/place/builtin.verb.ts';
 import { advanceRun, engine, runWith, startRun } from '../src/runner.ts';
 import { engineOf } from '../src/runtime-client.ts';
-import { PROGRAM_HARNESS } from '../src/program/program.ts';
+import { declaredPrograms, programsBeat } from '../src/program/program.verb.ts';
 import { engineSecretOf } from '../src/secret/index.ts';
 import { secretFiles } from '../src/secret/secret.store.ts';
-import { CHECK_PRIORITY, EXEC_PRIORITY, PROGRAM_PRIORITY } from '../src/status/status.ts';
+import { CHECK_PRIORITY, EXEC_PRIORITY } from '../src/status/status.ts';
 import { RETRY } from '../src/retry/commands.verb.ts';
 import { runOver } from './placed.ts';
 import { staged, story } from './story.ts';
@@ -254,19 +255,22 @@ describe("a Secret's value reaches the process of the server that names it, and 
       cwd: HERE,
       config: { command: ['sh', '-c', command], secretEnv },
     });
-    const program = 'leaks-program';
+    const factory = {
+      name: DEFAULT_NAMESPACE,
+      file: '/f/default.json',
+      volumes: [],
+      workflows: [],
+      hires: {},
+      schedules: {},
+      tree: HERE,
+      programs: { leaks: { run: `${leak}; exec sleep 600`, writes: [], env: { TOKEN: NOTES.env.TOKEN } } },
+    } as FactoryListing;
+    const declared = declaredPrograms([factory], ROOT);
+    const program = declared[0]?.id ?? assert.fail('it is declared');
     const command = execTaskId(id, 1);
     await over(e, e.file({ ...given('leaks-check', `${leak}; exit 1`), harness: 'check', priority: CHECK_PRIORITY }));
     await over(e, e.file({ ...given(command, leak), harness: 'check', priority: EXEC_PRIORITY }));
-    await over(
-      e,
-      e.file({
-        ...given(program, `${leak}; exec sleep 600`),
-        harness: PROGRAM_HARNESS,
-        priority: PROGRAM_PRIORITY,
-        restartPolicy: 'Always',
-      }),
-    );
+    await over(e, programsBeat(declared));
     const printed = async (task: string) =>
       [(await over(e, e.output(task, 'stdout'))) ?? '', (await over(e, e.output(task, 'stderr'))) ?? ''] as const;
     const settled = async (task: string) => (await over(e, e.view(task))).state.settled !== null;
@@ -274,7 +278,7 @@ describe("a Secret's value reaches the process of the server that names it, and 
       t,
       async () => {
         await over(e, e.tick());
-        return (await settled('leaks-check')) && (await settled(command)) && (await printed(program)).every((text) => text.endsWith('\n'));
+        return (await settled('leaks-check')) && (await settled(command)) && (await printed(program))[0].split('\n').length === 3;
       },
       'each has printed it',
       { everyMs: 50 },
@@ -290,7 +294,8 @@ describe("a Secret's value reaches the process of the server that names it, and 
       'the program stopped',
       { everyMs: 50 },
     );
-    for (const task of ['leaks-check', command, program]) assert.deepEqual(await printed(task), ['a *** b\n', '***\n'], task);
+    for (const task of ['leaks-check', command]) assert.deepEqual(await printed(task), ['a *** b\n', '***\n'], task);
+    assert.deepEqual(await printed(program), ['a *** b\n***\n', ''], 'a program prints one stream');
     assert.deepEqual(holding(), []);
   });
 

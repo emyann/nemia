@@ -6,6 +6,7 @@
  */
 import { Schema } from 'effect';
 import { API_VERSION, ObjectMeta, listOf } from './meta.ts';
+import { EnvValue } from './secret.ts';
 import { ConditionReason } from './condition-form.ts';
 import { DUTY_PHASES, PROGRAM_PHASES } from './words.ts';
 import { LIFECYCLE_EVENT_NAMES } from './words-lifecycle.ts';
@@ -68,6 +69,12 @@ const ProgramSpec = Schema.Struct({
         'Whether one process of the program serves every factory whose declaration of it and carried files are the same; absent where each factory runs its own.',
     }),
   ),
+  env: Schema.optionalKey(
+    Schema.Record(Schema.String, EnvValue).annotate({
+      description:
+        'The variables its process is given, by name: each a text, or a key of a Secret of the factory, served as the reference it is. While a key it names has no value, the program waits. A shared program names no Secret. Absent where it is given none of its own.',
+    }),
+  ),
   writes: Schema.Array(Schema.String).annotate({
     description:
       'The conditions the program writes, by name, each one a check of a step may wait on (`condition:`); empty where it writes none.',
@@ -89,20 +96,20 @@ const ProgramSpec = Schema.Struct({
   }),
 }).annotate({
   description:
-    'The program as its document says it: the line it runs, whether factories share it, the conditions it writes, the events it listens to and the duties it takes.',
+    'The program as its document says it: the line it runs, whether factories share it, the variables it is given, the conditions it writes, the events it listens to and the duties it takes.',
 });
 
 /** Where a factory's program runs now: its phase, how many times the runtime started it again, and since when the phase has held. */
 const ProgramStatus = Schema.Struct({
   phase: Schema.Literals(PROGRAM_PHASES).annotate({
     description:
-      'Pending where its task is not filed yet, Waiting where the runtime has not admitted and started it yet (the message says why), Running where its process is up or waits out its back-off, Down where the runtime settled it.',
+      'Pending where its task is not filed yet, Waiting where it is to start and has not: a key it names has no value, it was asked to start again, or the runtime has not admitted it yet (the message says which), Running where its process is up or waits out its back-off, Down where the runtime settled it.',
   }),
   restarts: Schema.Finite.annotate({ description: 'How many times the runtime started the program again after its process ended.' }),
   since: Schema.optionalKey(
     Schema.String.annotate({
       description:
-        'When the program entered its phase, as an ISO timestamp; the filing time while it is Waiting; absent while it is Pending.',
+        'When the program entered its phase, as an ISO timestamp; the filing time while it waits to be admitted; absent while it is Pending, waits for a value or is to start again.',
     }),
   ),
   message: Schema.optionalKey(

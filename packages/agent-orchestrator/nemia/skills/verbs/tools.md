@@ -296,10 +296,11 @@ Its arguments:
     a git URL, cloned; each writable one trusted for its steps unless --no-trust;
     with --template, made from a template that passes its check, its settings
     given with --set; the daemon renders its tree; a template a catalog
-    lists is made only by the --plan its --dry-run printed
+    lists, or one with a role that sets Secrets, is made only by the --plan
+    its --dry-run printed
 ```
 
-Files a new factory with the volumes the body names, none at all included, each a folder of this machine by its whole path or a git URL it clones, its writable ones trusted unless the body says not to. With a template in the body, makes the factory from it, its settings from the body's sets, the template kept under the store once the factory is filed. Answers FactoryCreated, with the template, where it is read and the tree the factory runs from where it was made from one. A template a catalog lists, <name>@<catalog>, is pinned to the commit the catalog read, and made only by the plan its preview printed: with ?dryRun=All nothing is filed and nothing sent is kept, and it answers FactoryAddPlan, the template, what it installs, its digest and the line that makes the factory, a read. A plan that says personOnly is refused to an agent's session (Forbidden, reason PersonOnly).
+Files a new factory with the volumes the body names, none at all included, each a folder of this machine by its whole path or a git URL it clones, its writable ones trusted unless the body says not to. With a template in the body, makes the factory from it, its settings from the body's sets, the template kept under the store once the factory is filed. Answers FactoryCreated, with the template, where it is read and the tree the factory runs from where it was made from one. A template a catalog lists, <name>@<catalog>, is pinned to the commit the catalog read. It, and any template that brings a role that sets the factory's Secrets, is made only by the plan its preview printed: with ?dryRun=All nothing is filed and nothing sent is kept, and it answers FactoryAddPlan, the template, what it installs, its digest and the line that makes the factory, a read. A plan that says personOnly is refused to an agent's session (Forbidden, reason PersonOnly).
 
 Calls `POST /api/factories`.
 
@@ -311,7 +312,7 @@ Its arguments:
 - template (--template at a shell): The template to make the factory from; none files it by hand.
 - sets (--set at a shell): The template's settings as `--set` words, `<key>=<value>`; asked only with a template.
 - noTrust (--no-trust at a shell): Whether to leave its places untrusted.
-- plan (--plan at a shell): The digest the preview of a template a catalog lists printed: that template is made only by the plan previewed.
+- plan (--plan at a shell): The digest its preview printed: a template a catalog lists, or one that brings a role that sets the factory's Secrets, is made only by the plan previewed.
 
 ## factory_adopt
 
@@ -322,7 +323,7 @@ Its arguments:
     digest, and writes nothing
 ```
 
-Takes over a hand-made factory by the template the body sends, following the plan its preview printed. Answers FactoryAdopted: its file, the template it is now made from and the tree it runs from. With ?dryRun=All it takes nothing over and keeps nothing sent: it previews the takeover and answers FactoryAdoptPlan, the plan and its digest, a read.
+Takes over a hand-made factory by the template the body sends, following the plan its preview printed. Answers FactoryAdopted: its file, the template it is now made from and the tree it runs from. With ?dryRun=All it takes nothing over and keeps nothing sent: it previews the takeover and answers FactoryAdoptPlan, the plan, what the template installs and its digest, a read. A takeover whose plan says personOnly is refused to an agent's session (Forbidden, reason PersonOnly).
 
 Calls `POST /api/factories/:factory/adopt`.
 
@@ -2204,6 +2205,25 @@ Its arguments:
 - limit (--limit at a shell): The most lines to answer, a whole number from 1: 200 where absent, and never more than 2000.
 
 - On the port: Answers 200 at most unless limit is given; to read on, give its answer's next as from; to read back, give its answer's before as before.
+
+## programs_restart
+
+```text
+  nemia programs restart <factory> <program>
+    start a factory's program again: the one that runs is stopped, and a new one
+    starts within seconds of its end, with the values its Secrets hold then. One that
+    is down starts too. What it printed before goes: read nemia programs log first.
+    One factories share starts again for all of them, so it takes a role over every one
+```
+
+Starts one of a factory's programs again: its process is asked to stop, and the daemon starts another within seconds of its end, with the values its Secrets hold then; one that is down is started too. What the earlier starts printed is no longer kept. A program that is to start already, or that waits, is left as it is. Answers the Program, whose status says where it stands. Conflict (reason SecretAwaited) where the program runs and a key of a Secret it names has no value, since it would stop and not start: it goes on running, and the remedy sets the key. Forbidden (reason Ungranted) for a program factories share, where the caller has no role over every factory: one process serves them all.
+
+Calls `POST /api/namespaces/:namespace/programs/:name/restart`.
+
+Its arguments:
+
+- namespace (<factory> at a shell): The namespace the object is in: the name of its factory, default for one that names none.
+- name (<program> at a shell): The object's name, unique in its namespace for its kind.
 
 ## daemon_log
 

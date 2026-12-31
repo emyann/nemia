@@ -4,9 +4,9 @@
  * endpoint says what it does on itself (`OpenApi.Description`), in the api's words.
  *
  * Its groups each live in the file of their concept: `runs` (`run-api.ts`), `steps` (`step-api.ts`), `cards` (`card-api.ts`), the
- * factory and its parts (`factory-api.ts`, its Secrets in `secret-api.ts`), the definitions (`definition-api.ts`), `proposals`
- * (`proposal-api.ts`), the roles and their bindings (`role-api.ts`), and the machine's (`server-api.ts`, `nemia-api.ts`, `readiness.ts`,
- * `upgrade.ts`, `pairing.ts`, `token.ts`).
+ * factory and its parts (`factory-api.ts`, its Secrets in `secret-api.ts`, its volumes in `volume-api.ts`), the definitions
+ * (`definition-api.ts`), `proposals` (`proposal-api.ts`), the roles and their bindings (`role-api.ts`), and the machine's
+ * (`server-api.ts`, `nemia-api.ts`, `readiness.ts`, `upgrade.ts`, `pairing.ts`, `token.ts`).
  * Every refusal is an object with one key, `error`, the sentence that says what to do next; a Conflict carries the `users` that hold
  * the thing too.
  *
@@ -74,9 +74,9 @@ import {
   SchedulesGroup,
   SkillUsesGroup,
   TriggersGroup,
-  VolumesGroup,
 } from './factory-api.ts';
 import { SecretsGroup } from './secret-api.ts';
+import { VolumesGroup } from './volume-api.ts';
 import {
   AgentListObject,
   AgentObject,

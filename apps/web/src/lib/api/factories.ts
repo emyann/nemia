@@ -32,7 +32,7 @@ import {
   type McpServerInstall,
   type McpServerWrite,
 } from 'objects';
-import { call, factories, partOf, read, write, library, hireName, hires, mcpServers, programs, triggers, volumes } from './objects.ts';
+import { call, factories, partOf, read, write, library, hireName, hires, mcpServers, triggers, volumes } from './objects.ts';
 
 export type {
   FactoryCondition,
@@ -707,13 +707,6 @@ export const prefetchTriggers = async (client: QueryClient, name: string) => {
   if (client.getQueryData(factoriesQuery.queryKey)?.some((factory) => factory.name === name))
     await client.prefetchQuery(factoryTriggersQuery(name));
 };
-
-/**
- * The programs of the factory `name`, each with its phase, its restarts and since when.
- * @param name The factory's name.
- */
-export const factoryProgramsQuery = (name: string) =>
-  queryOptions({ queryKey: ['factory-programs', name], queryFn: () => programs.list(name) });
 
 /**
  * The permission rules of the factory `name`'s settings files and what each step of its workflows can reach: the Permissions page's read.

@@ -48,8 +48,8 @@ const streams = (schema: unknown) => {
  * the view catalog's tool, which the owner asked for by name: the parts of a view and the shapes of a schema are Nemia's own words, no
  * object of a kind, so no general tool serves them. And from 101 to 102 once, for `retention`, which the owner asked for on the port by
  * name, with its dry run: how long a factory's runs keep their folders is a row beside the Factory and no field of its spec, so `apply`
- * does not write it. And from 102 to 103 once, for `programs_restart`, which the owner asked for on the port as on the CLI: a restart is an
- * act on a program's process and no field of its object, so no general tool does it.
+ * does not write it. And from 102 to 103 once, for the restart of a program, which the owner asked for on the port as on the CLI: a restart
+ * is an act on a program's process and no field of its object, so no general tool does it.
  */
 const TOOL_CEILING = 103;
 

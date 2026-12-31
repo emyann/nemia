@@ -299,8 +299,6 @@ export {
   type LibraryAddKind,
   SKILL_SOURCE_TYPES,
   type SkillSourceType,
-  SKILL_UPDATE_KINDS,
-  type SkillUpdateKind,
 } from './words.ts';
 export {
   CATALOG_ITEM_KINDS,
@@ -366,6 +364,6 @@ export {
 } from './words.ts';
 export type { HarnessCheckName, HarnessCheckState, Milestone, MilestoneState, TurnFailure } from './words.ts';
 export { isAtWork, isPending, waitsOnAPerson } from './phase-reads.ts';
-export { EDITABLE_KINDS, type EditableKind } from './words-definition.ts';
+export { EDITABLE_KINDS, SKILL_UPDATE_KINDS, type EditableKind, type SkillUpdateKind } from './words-definition.ts';
 
 export type { GoneState, ProductState } from './product-state.ts';

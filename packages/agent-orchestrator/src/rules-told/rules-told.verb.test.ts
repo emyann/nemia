@@ -49,8 +49,10 @@ const aRun = async (steps: Record<string, string>, policy: RevisionsPolicy = 'fo
   fs.mkdirSync(path.join(ROOT, 'workflows', 'agents'), { recursive: true });
   fs.writeFileSync(path.join(ROOT, 'workflows', 'agents', 'builder.md'), '---\ndescription: Builds.\n---\nYou build.\n');
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  for (const [name, lines] of Object.entries(steps))
-    fs.writeFileSync(path.join(dir, `${name}.md`), `---\nkind: step\nplace: git\nagent: builder\n${lines}---\n${name} it.\n`);
+  for (const [name, lines] of Object.entries(steps)) {
+    const [kind, told] = lines.startsWith('run: ') ? ['command', ''] : ['step', `${name} it.\n`];
+    fs.writeFileSync(path.join(dir, `${name}.md`), `---\nkind: ${kind}\nplace: git\nagent: builder\n${lines}---\n${told}`);
+  }
   const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
   stage.place().world.repository(repo, {});
   addFactoryAt(ROOT, { name: factory, volumes: [`${repo}:rw`] });
@@ -165,7 +167,7 @@ test('a harness with no way in is asked once for the same rules, and the pass sa
   assert.equal(asks, 2, 'other rules are offered');
 });
 
-test('words not delivered are asked again by the next pass, and what was due is filed all the same', async () => {
+test('words not delivered are asked again later, and what was due is filed all the same', async () => {
   const { id, b, pass, edit, said } = await aRun({ build: '', first: '', later: 'after: first\n' });
   b.settle(`${id}-build`, 'working');
   await pass();
@@ -175,9 +177,51 @@ test('words not delivered are asked again by the next pass, and what was due is 
   const failed = await pass();
   assert.equal(failed.notes.filter((note) => note.startsWith('build:')).length, 1);
   assert.deepEqual(said(), []);
+  assert.ok(failed.wakeAt !== undefined && failed.wakeAt > time.now, 'the run is looked at again for it');
+  time.now = failed.wakeAt;
   await pass();
   assert.equal(said().length, 1);
   assert.ok(b.tasks.has(`${id}-later`));
+});
+
+test('sessions that cannot be told now do not keep the pass from one that can, and are asked again later', async () => {
+  const names = ['a', 'b', 'c', 'd', 'e'];
+  const { id, b, pass, edit, said } = await aRun(Object.fromEntries(names.map((name) => [name, ''])));
+  for (const name of names) b.settle(`${id}-${name}`, 'working');
+  const say = b.e.say;
+  const asked: string[] = [];
+  Object.assign(b.e, {
+    say: (...given: Parameters<typeof say>) => {
+      asked.push(given[0]);
+      return given[0] === `${id}-e` ? say(...given) : Effect.die(new Error('no registry to read'));
+    },
+  });
+  edit(rules('new'));
+  const first = await pass();
+  assert.equal(asked.length, 4, 'the bound holds on what is asked, told or not');
+  time.now = first.wakeAt ?? time.now;
+  const second = await pass();
+  assert.deepEqual([asked.length, said(`${id}-e`).length, second.notes.length], [5, 1, 0]);
+  assert.ok(second.wakeAt !== undefined && second.wakeAt > time.now);
+  Object.assign(b.e, { say });
+  time.now = second.wakeAt;
+  await pass();
+  assert.deepEqual(
+    names.map((name) => said(`${id}-${name}`).length),
+    names.map(() => 1),
+  );
+});
+
+test('a command node at work is offered no rules: it runs no session, and was given none', async () => {
+  const { id, b, pass, edit, record } = await aRun({ notes: 'run: node notes.ts\n' });
+  let asks = 0;
+  Object.assign(b.e, { say: () => Effect.sync(() => void (asks += 1)) });
+  const pending = await pass();
+  b.settle(`${id}-notes`, 'working');
+  edit(rules('new'));
+  const working = await pass();
+  assert.ok(b.tasks.has(`${id}-notes`), 'the node was filed');
+  assert.deepEqual([asks, pending.notes, working.notes, record().steps.notes?.rulesHeld], [0, [], [], undefined]);
 });
 
 test('a pass never waits for a session just started: it says when to look again, and tells it then', async () => {

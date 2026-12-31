@@ -6,6 +6,7 @@
  */
 import { Cause, Clock, Effect, Exit } from 'effect';
 import { actorWords, type Actor } from 'objects';
+import { isCommandNode } from '../command-node/index.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { FrozenDoor } from '../frozen/frozen.store.ts';
 import { rulesFilesOf, rulesKept } from '../frozen/rules.store.ts';
@@ -27,7 +28,10 @@ const TELLINGS_A_PASS = 4;
 /** How long after a pass that told its most a run still owed is judged again. */
 const TELL_AGAIN_MS = 1_000;
 
-/** How many more sessions the pass may tell, counted down as it tells them. */
+/** How long after a session could not be told it is asked again: until then it takes none of what a pass may tell. */
+const TELL_FAILED_MS = 30_000;
+
+/** How many more sessions the pass may tell, counted down as it asks. */
 export type Tellings = { left: number };
 
 /** What a pass that has told nobody may still tell: one for each pass, shared by the runs it judges. */
@@ -48,14 +52,14 @@ type AtWork = { readonly step: StepSpec; readonly record: StepRecord; readonly t
 
 /**
  * The steps of `run` whose session could be told now or soon: with an agent on a harness of this machine, their task running or filed and
- * not begun, not waiting for a person's word and not asked to stop.
+ * not begun, not waiting for a person's word and not asked to stop. No command node, whose agent is who it acts as: it runs no session.
  */
 const stepsAtWork = (run: Run, reads: TellRead) => {
   const waits = waitsForWord(reads.views);
   return reads.steps.flatMap((step) => {
     const record = run.steps[step.name];
     const taskId = record?.taskId;
-    if (!record || !taskId || !step.agent || isRemoteHarness(step.harness)) return [];
+    if (!record || !taskId || !step.agent || isCommandNode(step) || isRemoteHarness(step.harness)) return [];
     const phase = reads.phaseOf(taskId);
     const view = reads.views.get(taskId);
     if ((phase !== 'running' && phase !== 'pending') || !view || waits(taskId) || view.state.stopRequested) return [];
@@ -77,16 +81,17 @@ const saidNow = Effect.fnUntraced(function* (e: Engine, taskId: string, words: s
 });
 
 /**
- * The rules a session holds, and those its harness refused, null for none: off its record's mark where that is its task's, else those of
- * its frozen step.
+ * The rules a session holds, those its harness refused, null for none, and when it last could not be told, null where it was: off its
+ * record's mark where that is its task's, else those of its frozen step.
  */
 const heldBy = (home: string, record: StepRecord, taskId: string, frozen: string, file: string | null) => {
   const mark = record.rulesHeld?.taskId === taskId ? record.rulesHeld : undefined;
-  if (mark === undefined) return { held: frozen, refused: null };
+  if (mark === undefined) return { held: frozen, refused: null, untoldAt: null };
   const known = [frozen, ...(file === null ? [] : [file])];
   return {
     held: rulesKept(home, mark.files, known) ?? '',
     refused: mark.refused === undefined ? null : (rulesKept(home, mark.refused, known) ?? null),
+    untoldAt: mark.untoldAt ?? null,
   };
 };
 
@@ -94,16 +99,17 @@ const heldBy = (home: string, record: StepRecord, taskId: string, frozen: string
 type Outcome = { readonly mark?: Omit<RulesMark, 'taskId'>; readonly note?: string; readonly at?: number };
 
 /** What a session at work holds, is owed, and is told by. */
-type Owing = AtWork & { readonly factory: string; readonly held: string; readonly owed: string };
+type Owing = AtWork & { readonly factory: string; readonly held: string; readonly owed: string; readonly untoldAt: string | null };
 
 /**
- * One session told the rules it is owed, where the pass may tell it now: neither before the engine would answer without a wait nor past
- * the pass's bound. The rules are kept before they are said, so the mark that names them never points at nothing.
+ * One session told the rules it is owed, where the pass may tell it now: neither before the engine would answer without a wait, nor soon
+ * after it could not be told, so those that cannot be do not take the bound from those that can, nor past the pass's bound. The rules are kept before they are said, so the mark that names them never points at nothing.
  */
-const toldOne = Effect.fnUntraced(function* (e: Engine, { step, taskId, view, factory, held, owed }: Owing, tellings: Tellings) {
+const toldOne = Effect.fnUntraced(function* (e: Engine, { step, taskId, view, factory, held, owed, untoldAt }: Owing, tellings: Tellings) {
   const now = yield* Clock.currentTimeMillis;
-  const at = tellAt(view.state.attempts.at(-1), now, SAY_LOOKS_MS);
-  if (at === null) return {} satisfies Outcome;
+  const ready = tellAt(view.state.attempts.at(-1), now, SAY_LOOKS_MS);
+  if (ready === null) return {} satisfies Outcome;
+  const at = untoldAt === null ? ready : Math.max(ready, Date.parse(untoldAt) + TELL_FAILED_MS);
   if (at > now) return { at };
   if (tellings.left <= 0) return { at: now + TELL_AGAIN_MS };
   const { frozen } = yield* FrozenDoor;
@@ -114,7 +120,11 @@ const toldOne = Effect.fnUntraced(function* (e: Engine, { step, taskId, view, fa
   const said = yield* saidNow(e, taskId, words, { kind: 'factory', factory });
   if (said.kind === 'told') return { mark: { files } };
   if (said.kind === 'untold')
-    return { note: `${step.name}: its session was not told its factory's new rules, and is told on a later pass: ${said.why}` };
+    return {
+      mark: { files: yield* frozen.keep(rulesFilesOf(held)), untoldAt: new Date(now).toISOString() },
+      note: `${step.name}: its session was not told its factory's new rules, and is told on a later pass: ${said.why}`,
+      at: now + TELL_FAILED_MS,
+    };
   return {
     mark: { files: yield* frozen.keep(rulesFilesOf(held)), refused: files },
     note: `${step.name}: its harness has no way to tell a session at work, which keeps the rules it started with until its next try`,
@@ -129,8 +139,8 @@ const toldOne = Effect.fnUntraced(function* (e: Engine, { step, taskId, view, fa
  * It never waits for a session: one just started, which the engine would look for (`SAY_LOOKS_MS`), is told by the pass its wait is over
  * at, and past the pass's bound (`tellings`) the rest are told by the passes after. A session filed and not begun has its words kept for
  * its brief by the engine. A pass that died after the words and before the record finds them the last the factory said to the task, and
- * writes the record alone. A harness with no way into a session is asked once for the same rules; any other failure is asked again on the
- * next pass, and neither fails this one.
+ * writes the record alone. A harness with no way into a session is asked once for the same rules; any other failure is marked and asked
+ * again after `TELL_FAILED_MS`, and neither fails this pass.
  * @param e The engine the sessions run on.
  * @param run The run, whose step records are marked in place.
  * @param reads What the pass read of the run's steps and tasks.
@@ -155,10 +165,10 @@ export const tellRules = Effect.fn('tellRules')(function* (
   for (const session of atWork) {
     const { step, record, taskId } = session;
     const frozen = step.agent?.factoryRules ?? '';
-    const { held, refused } = heldBy(home, record, taskId, frozen, file);
+    const { held, refused, untoldAt } = heldBy(home, record, taskId, frozen, file);
     const owed = rulesOwed({ atWork: true, follows: following, file, frozen, held, refused });
     if (owed === null) continue;
-    const { mark, note, at } = yield* toldOne(e, { ...session, factory: runNamespace(run.factory), held, owed }, tellings);
+    const { mark, note, at } = yield* toldOne(e, { ...session, factory: runNamespace(run.factory), held, owed, untoldAt }, tellings);
     if (note !== undefined) notes.push(note);
     if (at !== undefined) wakes.push(at);
     if (mark === undefined) continue;

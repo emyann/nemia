@@ -108,7 +108,14 @@ const StepRecordSchema = Kept({
   handOffRefused: Schema.optional(Kept({ taskId: Schema.String, message: Schema.String })),
   filesRead: Schema.optional(Kept({ taskId: Schema.String, lacked: Schema.Record(Schema.String, Schema.String) })),
   asksRead: Schema.optional(Kept({ taskId: Schema.String, refused: Schema.Record(Schema.String, Schema.String) })),
-  rulesHeld: Schema.optional(Kept({ taskId: Schema.String, files: Schema.String, refused: Schema.optional(Schema.String) })),
+  rulesHeld: Schema.optional(
+    Kept({
+      taskId: Schema.String,
+      files: Schema.String,
+      refused: Schema.optional(Schema.String),
+      untoldAt: Schema.optional(Schema.String),
+    }),
+  ),
   gateFiles: Schema.optional(
     Kept({
       taskId: Schema.String,

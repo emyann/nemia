@@ -225,7 +225,14 @@ export const Step = Schema.Struct({
   handOffRefused: Schema.optional(Schema.Struct({ taskId: TaskId.OnRead, message: Schema.String })),
   filesRead: Schema.optional(Schema.Struct({ taskId: TaskId.OnRead, lacked: Schema.Record(Schema.String, Schema.String) })),
   asksRead: Schema.optional(Schema.Struct({ taskId: TaskId.OnRead, refused: Schema.Record(Schema.String, Schema.String) })),
-  rulesHeld: Schema.optional(Schema.Struct({ taskId: TaskId.OnRead, files: Schema.String, refused: Schema.optional(Schema.String) })),
+  rulesHeld: Schema.optional(
+    Schema.Struct({
+      taskId: TaskId.OnRead,
+      files: Schema.String,
+      refused: Schema.optional(Schema.String),
+      untoldAt: Schema.optional(Schema.String),
+    }),
+  ),
   gateFiles: Schema.optional(
     Schema.Struct({
       taskId: TaskId.OnRead,

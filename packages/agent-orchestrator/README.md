@@ -2307,12 +2307,13 @@ its own, and everything below reads the words back off the engine's view of the 
   that moved, as a diff, or the rules whole where the diff says no less. Which rules it is owed is proved
   (`contracts/rules-owed.contract.ts`): the file as it stands where the factory follows revisions; where it is pinned, those the run
   took, so an edit tells its sessions nothing until `nemia refresh <run>`. A step filed after the edit is told nothing, since its
-  prompt holds the new rules, nor is one that waits at a gate, a call off, or a step on a remote agent. What a session holds is
+  prompt holds the new rules, nor is one that waits at a gate, a step on a remote agent, a command node, which runs no session, or a run called off. What a session holds is
   its frozen step's rules until it is told others or the step is rendered again, then the record's `rulesHeld`, kept with its task. A pass
   killed between the words and the record finds the same words last on the task's journal and only writes the record.
   - A pass waits for no session: one just started, which the engine would look for (`SAY_LOOKS_MS`), is told by a later pass, and
     one whose task has begun no attempt has the words kept for its brief. A pass tells four at most, over every run
-    (`TELLINGS_A_PASS`), and the ones after it the rest, a second apart.
+    (`TELLINGS_A_PASS`), and the ones after it the rest, a second apart. A session that could not be told counts, is marked
+    (`rulesHeld.untoldAt`) and is asked again 30 s later (`TELL_FAILED_MS`), so the sessions that can be told are reached meanwhile.
   - A harness with no way in (`codex`) is asked once for the same rules; its next filing holds them.
   - It is counted apart, `told new rules 1×` in `wf get runs`, is one line in `wf decide`, and is left out of the next
     try's and round's brief, whose prompt holds the rules.
@@ -5993,7 +5994,7 @@ holding a concurrency slot forever.
 | `src/tick/advance.verb.ts` | a pass over one run (`advanceRun`), which writes its record, and what a pass filed and never wrote down, adopted |
 | `src/tick/file.verb.ts` | what a pass files a step with: the first steps given what the runs they waited on and read concluded (`handedOf`), and the step as it is told (`toldOf`) |
 | `src/rules-told/rules-told.ts`, `rules-told.verb.ts` | the rules of its factory a session at work is owed (`rulesOwed`), when it can be told with no wait (`tellAt`) and in what words (`rulesWords`), pure; and the pass's telling of them, a few sessions a pass (`tellRules`) |
-| `src/line-diff/patch.ts` | the unified diff between two texts (`patchOf`), cut past a bound, which the audit log, an upgrade's merge and a telling of rules draw — pure |
+| `src/line-diff/patch.ts` | the unified diff between two texts (`patchOf`), cut past a bound, which the audit log and a telling of rules draw — pure |
 | `src/frozen/rules.store.ts` | the text of rules a session was told, kept in the frozen store by its digest (`rulesFilesOf`, `rulesKept`) |
 | `src/cap/cap.verb.ts` | the runs the cap on runs in flight holds between passes (`runSlots`) |
 | `src/meter/meter.verb.ts` | the engine metered, each verb counted in its phase (`meteredEngine`), and a pass's cost (`costOf`) |

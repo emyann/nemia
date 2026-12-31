@@ -15,13 +15,13 @@
  * The factory's home is kept the same way (`runHomeAt`), and is the folder each local session of a run starts in. Every folder of content
  * and every file of it is written without its write bits, so a session that starts there cannot change it.
  */
-import { ADDED_FOLDER_READS } from 'agent-runtime/vocabulary';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { SkillApplies } from '../../contracts/due-applies.contract.ts';
 import type { Run } from '../record/record.ts';
 import { appliesOf } from '../skills/index.ts';
+import { projectSkillFilesIn, projectSkillsIn } from '../skills/listed.store.ts';
 import { Context, Effect, Option, Schema } from 'effect';
 import { fromThrow, rootedDoor } from '../door/door.store.ts';
 import { raced } from '../runs/marks.store.ts';
@@ -376,34 +376,6 @@ export const startFoundAt = (
       ...(givenPlugin !== undefined && givenNames.length ? { given: { plugin: givenPlugin, names: givenNames } } : {}),
     },
   };
-};
-
-/**
- * The names of the skills a harness lists of a folder, each folder of its skills folder (`ADDED_FOLDER_READS`' `skills`) that holds a
- * `SKILL.md`, sorted, once each; none where it has none or cannot be read.
- * @param folder The folder.
- */
-const projectSkillsIn = (folder: string) => [...projectSkillFilesIn(folder).keys()].sort();
-
-/**
- * Each skill a harness lists of a folder, by name, to its `SKILL.md`: each folder of a harness's skills folder (`ADDED_FOLDER_READS`'
- * `skills`) that holds one, the first harness holding a name winning; none where it has none or cannot be read.
- * @param folder The folder.
- */
-const projectSkillFilesIn = (folder: string) => {
-  const files = new Map<string, string>();
-  for (const reads of Object.values(ADDED_FOLDER_READS)) {
-    const dir = path.join(folder, ...reads.skills);
-    try {
-      for (const name of fs.readdirSync(dir)) {
-        const file = path.join(dir, name, 'SKILL.md');
-        if (!files.has(name) && fs.statSync(file, { throwIfNoEntry: false })?.isFile() === true) files.set(name, file);
-      }
-    } catch {
-      continue;
-    }
-  }
-  return files;
 };
 
 /**

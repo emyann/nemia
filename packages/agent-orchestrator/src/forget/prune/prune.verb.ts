@@ -1,9 +1,8 @@
 /**
  * `nemia prune`: remove a run's worktrees alone (`prune`), reading the run as `cancel` does and refusing by name before anything is
  * touched (`judging`), and removing through the place it is given (`freeing`); many runs at once, judged side by side
- * (`judgingMany`) and removed a few runs a turn with one removal a repository (`freeingMany`, `freedByRepo`); and what `nemia delete runs`
- * shares with it — a path as git names a worktree (`resolved`). A verb, reaching
- * the runtime through the client (`runtime-client.ts`); it never stops anything.
+ * (`judgingMany`) and removed a few runs a turn with one removal a repository (`freeingMany`, `freedByRepo`). A verb, reaching the
+ * runtime through the client (`runtime-client.ts`); it never stops anything.
  */
 import { RunId } from '../../record/record.model.ts';
 import { runCacheRemoved, worktreesThere } from '../../store-files/run-files.store.ts';
@@ -40,6 +39,7 @@ import { Invalid } from '../../refusal/refusal.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { whyOf } from '../../pace/paced.verb.ts';
 import { workingIn } from './left-behind.verb.ts';
+import { resolved } from '../../real-path/real-path.store.ts';
 
 /**
  * Remove the worktrees of a run that is over, and nothing else — `nemia prune`. Its record, asks, closeouts and costs, its branches, its
@@ -677,18 +677,3 @@ export const freeingMany = Effect.fn('prune.freeingMany')(function* (
   );
   return said.flat();
 });
-
-/**
- * A path as git names a worktree: every link on the way followed, as far as the path exists, and the rest as written. A store under a
- * link — a home directory on another disk, or macOS's `/var` in `/private/var` — would otherwise hold no worktree git lists.
- * @param p The path, absolute or relative to the working folder.
- */
-// oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
-export function resolved(p: string): string {
-  try {
-    return fs.realpathSync(p);
-  } catch {
-    const parent = path.dirname(p);
-    return parent === p ? p : path.join(resolved(parent), path.basename(p));
-  }
-}

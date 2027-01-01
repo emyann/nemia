@@ -331,7 +331,7 @@ test("each question a pass asks its place is one call of its place phase, and ea
     const e = meteredEngine(b.e);
     const program = Effect.gen(function* () {
       const runs = [runRecord(ROOT, run.id)];
-      const read = passRead(ROOT, e, runs, settingsOf(ENV), yield* passStanding(runs), yield* passRevisions());
+      const read = passRead(ROOT, e, runs, settingsOf(ENV), yield* passStanding(runs), yield* passRevisions(), []);
       return (yield* advancePass(e, runs[0], undefined, read)).advanced;
     });
     const before = gitRan();

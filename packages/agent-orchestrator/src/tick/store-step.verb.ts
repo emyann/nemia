@@ -375,7 +375,7 @@ export const storeStep = Effect.fn('storeStep')(function* (
   const judging = judgingOf();
   const standing = ws.stood ?? (yield* passStanding(runs, ws.standing));
   ws.stood = undefined;
-  const read = passRead(home, e, runs, config, standing, yield* passRevisions(), ws.rest);
+  const read = passRead(home, e, runs, config, standing, yield* passRevisions(), ws.views, ws.rest);
   const { counted, waiting } = yield* waitingJudged(e, ws, judging, read, ran.runs);
   kept(ws, judging);
   if (waiting.length > 0) yield* observed(e, ws, waiting, judging, verify);

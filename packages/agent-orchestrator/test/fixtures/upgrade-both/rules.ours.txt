@@ -1,0 +1,9 @@
+  [--workflow <workflow>]`. Nothing re-routes a card on its own.
+- **Leave nothing dead behind.** A change removes what it replaces or leaves unused: the old path, the alias, the fallback, the flag,
+  and the tests and docs of the behaviour it takes away. While nemia/v1 has one client, its owner, a breaking change is made at once,
+  the board, the CLI and the MCP port moved in the same change: no alias, redirect or compatibility path is kept for later, and none is
+  offered as an option to keep. Design names in its spec what the change makes dead, and removes it as a part like any other; review
+  finds what the change left unused, and says it as a finding. What another package, app or template still reaches is not dead:
+  `git grep` says so before it goes. Added 2026-11-26 on the owner's word, after forty pull requests added four lines for each one
+  they removed.
+

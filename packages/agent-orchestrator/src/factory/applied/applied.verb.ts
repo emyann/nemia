@@ -321,14 +321,14 @@ function settleLine(name: string, conflict: Conflict, read: UpgradeMerge, choice
     const why = `its proposal ${proposal.name} ${proposal.phase === 'gone' ? 'is gone' : `was ${proposal.phase}`}`;
     const own = read.merge.conflicts.map((c) => c.at).filter((at) => read.owners.get(at) === owner);
     const held = choices[conflict.at];
-    if (held === undefined) return `${resolveLine(name, conflict.at)} again, since ${why} or the conflict changed`;
+    if (held === undefined) return `${resolveLine(name, conflict)} again, since ${why} or the conflict changed`;
     if (own.every((at) => choices[at] !== undefined))
       return own.sort()[0] === conflict.at
-        ? `${keptChoiceLine(name, conflict.at, held)} to propose ${ownerSaid(owner ?? '')} again from your kept choices, since ${why}`
+        ? `${keptChoiceLine(name, conflict, held)} to propose ${ownerSaid(owner ?? '')} again from your kept choices, since ${why}`
         : undefined;
     return undefined;
   }
-  return resolveLine(name, conflict.at);
+  return resolveLine(name, conflict);
 }
 
 /** A pending conflict as the status keeps it: its sides cut (`conflictCut`), and the proposal its resolution waits on, where one is. */
@@ -655,7 +655,7 @@ const composedOf = Effect.fn('composedOf')(function* (name: string) {
   return {
     entries: 'entries' in composed ? composed.entries : undefined,
     choices,
-    conflicts: read.merge.conflicts.map((c) => c.at),
+    conflicts: read.merge.conflicts,
   };
 });
 
@@ -667,7 +667,7 @@ const composedOf = Effect.fn('composedOf')(function* (name: string) {
 export const upgradeComposed = (name: string) => Effect.map(composedOf(name), (c) => c?.entries);
 
 /**
- * The choices of the upgrade of the factory `name` that still hold (`choicesHeld`), and the address of each conflict the merge has now:
+ * The choices of the upgrade of the factory `name` that still hold (`choicesHeld`), and each conflict the merge has now:
  * what tells a failed resolution's proposal whether its owner can be proposed again from the kept choices. None where no upgrade is due.
  * @param name The factory's name.
  */

@@ -2,12 +2,13 @@
  * What `nemia factory upgrade --dry-run` and `adopt --dry-run` print of the preview the api answers (`FactoryUpgradePlan`,
  * `FactoryAdoptPlan`): a templated factory's upgrade — what merges cleanly
  * and from which side, each conflict quoted, the plan's digest and the line that files it (`planLines`) — or a hand-made one's takeover
- * by a template (`adoptLines`); and the lines a person types to resolve a conflict or approve a proposal. Ported word for word from the
- * orchestrator's `planLines` (`factory/upgrade/merge.ts`) and `adoptLines` (`adopt/adopt.ts`). Pure.
+ * by a template (`adoptLines`); what a choice for a conflict did (`resolvedLines`); and the lines a person types to resolve a conflict
+ * or approve a proposal. Ported word for word from the orchestrator's `planLines` (`factory/upgrade/merge.ts`) and `adoptLines`
+ * (`adopt/adopt.ts`). Pure.
  */
 import { wallFixLines } from '../runs/bare.ts';
 import { startedLines } from './lines.ts';
-import type { FactoryAddPlan, FactoryAdoptPlan, FactoryUpgradePlan } from 'objects';
+import type { FactoryAddPlan, FactoryAdoptPlan, FactoryResolved, FactoryUpgradePlan } from 'objects';
 
 /** The version a base holds where no status names it, as the plan and the upgrade print it. */
 export const UNKNOWN = 'a version no status names';
@@ -16,8 +17,10 @@ export const UNKNOWN = 'a version no status names';
  * The line that resolves the conflict `at` of the factory `name`, as a person types it.
  * @param name The factory's name.
  * @param at Where the conflict is, as the plan says it.
+ * @param both Whether the conflict may take both sides.
  */
-export const resolveLine = (name: string, at: string) => `nemia factory resolve ${name} '${at}' --ours|--theirs|--file <path>`;
+export const resolveLine = (name: string, at: string, both: boolean) =>
+  `nemia factory resolve ${name} '${at}' --ours|--theirs|${both ? '--both|' : ''}--file <path>`;
 
 /**
  * The line that approves the proposal `proposal` resolving conflicts of the factory `name`, as a person types it.
@@ -36,6 +39,16 @@ const linesOf = (text: string) => (text === '' ? [] : text.split(/(?<=\n)/).map(
 function sideLines(name: string, text: string | null) {
   if (text === null) return [`    ${name}: none`];
   return [`    ${name}:`, ...linesOf(text).map((line) => `      | ${line}`)];
+}
+
+/** What the plan says of a conflict that may take both sides: which side reworded the base, which kept it, and the rewording. */
+function bothSaid({ both, ours, theirs }: FactoryUpgradePlan['merge']['conflicts'][number]) {
+  if (both === undefined) return [];
+  const [who, kept, text] = both.reworded === 'ours' ? ['your tree', 'the template', ours] : ['the template', 'your tree', theirs];
+  return sideLines(
+    `both is available: ${who} reworded the base, which ${kept} kept; --both takes what ${kept} holds, with this in place of the base`,
+    text,
+  );
 }
 
 /** What an add-on's move does, in a line: attached, detached, renamed, or moved from a version to another. */
@@ -205,6 +218,7 @@ export function planLines(plan: FactoryUpgradePlan) {
       ...(merge.base === 'none' ? [] : sideLines('base', conflict.base)),
       ...sideLines('ours', conflict.ours),
       ...sideLines('theirs', conflict.theirs),
+      ...bothSaid(conflict),
     );
   if (next.removed !== undefined) lines.push(`removed: ${next.removed.join(', ')}`);
   if (next.dropped.length) lines.push(`dropped: ${next.dropped.join(', ')}`);
@@ -213,8 +227,29 @@ export function planLines(plan: FactoryUpgradePlan) {
   return [
     ...lines,
     `first, ${next.line} files it; then a choice for each conflict:`,
-    ...merge.conflicts.map((conflict) => `    ${resolveLine(name, conflict.at)}`),
+    ...merge.conflicts.map((conflict) => `    ${resolveLine(name, conflict.at, conflict.both !== undefined)}`),
     'the daemon merges once each conflict is resolved.',
+  ];
+}
+
+/**
+ * What `nemia factory resolve` prints of the choice the api kept: where it was both sides, the text they compose, for the person to read;
+ * the object proposed where one was; and each conflict still waiting with the line that resolves it, or what the merge waits on.
+ */
+export function resolvedLines({ name, at, to, file, text, left, leftBoth, proposed, waits }: FactoryResolved) {
+  return [
+    `${name}: ${at} resolved for the upgrade to ${to} — ${file}`,
+    ...(text === undefined ? [] : sideLines('composed of both', text)),
+    ...(proposed === undefined
+      ? []
+      : [
+          `the ${proposed.kind} ${proposed.name} is proposed as your choices compose it, ${proposed.proposal}: ${approveLine(name, proposed.proposal)}`,
+        ]),
+    left.length
+      ? `${left.length} conflict${left.length === 1 ? '' : 's'} still wait for a choice: ${left.map((c) => resolveLine(name, c, leftBoth.includes(c))).join('; ')}`
+      : waits.length
+        ? `every conflict has a choice: the daemon merges once ${waits.join(', ')} applied (${waits.map((p) => approveLine(name, p)).join('; ')})`
+        : 'every conflict has a choice: the daemon merges on its next pass (nemia up)',
   ];
 }
 

@@ -141,7 +141,9 @@ Bring it:
   - upgrade: the upgrade line the diff printed, as it printed it (with its `--set` and its `--plan` where it carries them), which prompts
     them; `--downgrade` only where they asked for a lower one. It is filed first: a resolve typed before it is refused;
   - then, for each conflict, a choice: `nemia factory resolve <factory> '<conflict>' --ours` to keep their tree's side, `--theirs` to take the
-    template's, or `--file <path>` with the text you would write for it, shown to them first.
+    template's, `--both` where the diff says `both is available`, or `--file <path>` with the text you would write for it, shown to them
+    first. `--both` puts the rewording in place of the old lines inside the side that kept them and added around them: compose that
+    text and show it to them before they choose, since the two may contradict each other.
 
 A conflict in a file an object of the tree holds is not settled by its choice alone: a text file directly in a workflow's folder
 (that Workflow), an agent's file, its result schema or its views (that Agent), a text file of a skill's folder (that Skill), a step's hire in

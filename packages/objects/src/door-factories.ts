@@ -31,12 +31,11 @@ export {
   FactoryAddPlan,
   FactoryUpgradeWrite,
   FactoryUpgraded,
-  FactoryResolveWrite,
-  FactoryResolved,
   MERGED_FROM,
   MERGE_BASES,
   HIRE_CHANGE_KINDS,
 } from './factory.ts';
+export { FactoryResolveWrite, FactoryResolved } from './factory-resolve.ts';
 export {
   FactoryExport,
   FactoryExportCard,

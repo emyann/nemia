@@ -292,13 +292,13 @@ describe('a frontmatter key in other quotes is no change: the other side is take
     assert.deepEqual(headsMerged(base, ours ?? '', theirs ?? '').conflicts, [{ at: 's.md#d', base, ours, theirs }]);
   });
   test.for([
-    ['the tree added after a line the template extended', 'a\n', 'a\nmine\n', 'a more\nand more\n'],
-    ['the tree replaced lines the template added before', 'a\nb\n', 'mine\n', 'more\na\nb\n'],
-    ['the tree added after a line the template reworded', 'a\n', 'a\nmine\n', 'A\n'],
-    ['the tree added around a line the template reworded', 'a\n', 'mine\na\nmine too\n', 'A\n'],
-  ] as const)("%s: the body's conflict is asked as before, beside a key that no longer is", ([, base, ours, theirs]) => {
+    ['the tree added after a line the template extended', 'a\n', 'a\nmine\n', 'a more\nand more\n', 'theirs'],
+    ['the tree replaced lines the template added before', 'a\nb\n', 'mine\n', 'more\na\nb\n', 'ours'],
+    ['the tree added after a line the template reworded', 'a\n', 'a\nmine\n', 'A\n', 'theirs'],
+    ['the tree added around a line the template reworded', 'a\n', 'mine\na\nmine too\n', 'A\n', 'theirs'],
+  ] as const)("%s: the body's conflict is asked as before, beside a key that no longer is", ([, base, ours, theirs, reworded]) => {
     const merge = headsMerged('d: "x"\n', 'd: x\n', 'd: z\n', [base, ours, theirs]);
-    assert.deepEqual(merge.conflicts, [{ at: `s.md:6-${5 + linesOf(base).length}`, base, ours, theirs }]);
+    assert.deepEqual(merge.conflicts, [{ at: `s.md:6-${5 + linesOf(base).length}`, base, ours, theirs, both: { reworded } }]);
   });
 });
 

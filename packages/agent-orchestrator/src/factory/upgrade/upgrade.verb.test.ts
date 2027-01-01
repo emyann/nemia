@@ -558,6 +558,50 @@ test('choices made for another version are not merged, and the next resolve drop
   );
 });
 
+test('both sides of a line the template reworded and the person added to are kept as the text they compose; REFUSED Invalid where it is not offered', async () => {
+  vi.spyOn(console, 'log');
+  const { dir } = await applied('sides', 'Push on Friday.\n\nAsk first.\n');
+  rewrite(treeDir(ROOT, 'sides'), RULES, 'Push on Friday.\n', 'Push on Friday.\nNever at night.\n');
+  rewrite(treeDir(ROOT, 'sides'), RULES, 'Ask first.', 'Ask twice.');
+  released(dir, '0.2.0', 5);
+  rewrite(dir, RULES, 'Push on Friday.', 'Push by Friday.');
+  rewrite(dir, RULES, 'Ask first.', 'Ask once.');
+  const plan = (await previewOf('sides', '--to', '0.2.0')) as Previewed & {
+    merge: { conflicts: { at: string; both?: { reworded: string } }[] };
+  };
+  const [lined, asked] = [`${RULES}:1-1`, `${RULES}:3-3`];
+  assert.deepEqual(
+    plan.merge.conflicts.map((c) => [c.at, c.both]),
+    [
+      [lined, { reworded: 'theirs' }],
+      [asked, undefined],
+    ],
+  );
+  await main(['factory', 'upgrade', 'sides', '--to', '0.2.0'], noEngine());
+  await assert.rejects(main(['factory', 'resolve', 'sides', asked, '--both'], noEngine()), (err: Error & { details?: StatusDetails }) => {
+    const { remedies = [], ...named } = err.details ?? {};
+    assert.deepEqual(named, { kind: 'Factory', name: 'sides', causes: [{ reason: 'FieldValueInvalid', field: 'both' }] });
+    assert.deepEqual(
+      remedies.map((one) => one.name),
+      ['Keep yours', "Take the template's", 'Give the text'],
+      'the choices there are',
+    );
+    return true;
+  });
+  assert.ok(!fs.existsSync(resolutionsFile(ROOT, 'sides')), 'nothing is recorded');
+  type Answer = { text?: string; left: string[]; leftBoth: string[] };
+  const kept = (await main(['factory', 'resolve', 'sides', asked, '--ours'], noEngine())) as Answer;
+  assert.deepEqual([kept.text, kept.left, kept.leftBoth], [undefined, [lined], [lined]]);
+  const text = 'Push by Friday.\nNever at night.\n';
+  const both = (await main(['factory', 'resolve', 'sides', lined, '--both'], noEngine())) as Answer;
+  assert.deepEqual([both.text, both.left, both.leftBoth], [text, [], []]);
+  const { choices, proposals } = JSON.parse(fs.readFileSync(resolutionsFile(ROOT, 'sides'), 'utf8'));
+  assert.deepEqual(choices, { [asked]: 'ours', [lined]: { text } });
+  await runWith(noEngine(), approveProgram(OWNER, 'sides', proposals['Factory/sides'], { home: ROOT }));
+  await reconciled(templated('sides'));
+  assert.equal(textIn(treeDir(ROOT, 'sides'), RULES), `${text}\nAsk twice.\n`);
+});
+
 test("REFUSED Invalid, nothing proposed: a workflow's conflict resolved with text its step does not read; it is not recorded, and the choice made before it stays", async () => {
   vi.spyOn(console, 'log');
   const { dir } = await applied('unread');

@@ -21,6 +21,7 @@ import { Conflict, Invalid, NotFound } from '../../refusal/refusal.ts';
 import { BLANK } from './blank.ts';
 import { firstAddOnsAsked, firstAddOnsTaken, startsAccepted } from './blank.verb.ts';
 import { declaredAt, declaredFor, unwalledNow, type Unwalled } from './declared.verb.ts';
+import { choiceOf } from './choice.ts';
 import { ownerObjects } from './owner-spec.ts';
 import { acceptedAtOf, startsWanted, type Suggested } from './suggested.ts';
 import type { Relied } from './relied.ts';
@@ -42,7 +43,6 @@ import { givesSecretsWrite, installedBy, runsOrGiven, type Installed } from './i
 import { breaksSaid, installsSaid, movesSaid, personSaid, rewritesSaid, suggestsSaid, unwalledSaid } from './plan-said.verb.ts';
 import { addOnMoves, renamesSince, sameAccepts, type AddOnMove } from '../applied/packages.ts';
 import {
-  chooseFixes,
   conflictFixes,
   downgradeFixes,
   fileFixes,
@@ -772,31 +772,6 @@ function fileText(given: string, args: Args) {
 }
 
 /**
- * The person's choice the resolve `args` give: ours, theirs, the words of `text` — what the api is sent — or the text of `--file`,
- * refused where it is not there (`Invalid`); none of them refused as the command line refuses it.
- */
-function choiceOf(args: Args) {
-  if (args.ours === true) return 'ours' satisfies Choice as Choice;
-  if (args.theirs === true) return 'theirs' satisfies Choice as Choice;
-  const text = textOf(args, 'text');
-  if (text !== undefined) return { text } satisfies Choice as Choice;
-  const file = textOf(args, 'file');
-  if (file === undefined) {
-    const name = textOf(args, 'factory') ?? '';
-    throw new Invalid({
-      message: "A choice is your side, the template's or a text, and this gives none. Nothing was resolved.",
-      details: {
-        kind: 'Factory',
-        name,
-        causes: [{ reason: 'FieldValueRequired', field: 'choice' }],
-        remedies: chooseFixes(name, [textOf(args, 'conflict') ?? ''], ['ours', 'theirs', 'file']),
-      },
-    });
-  }
-  return { text: fileText(file, args) } satisfies Choice as Choice;
-}
-
-/**
  * The choice `args` give, written for one conflict of the upgrade under way — another version wanted, or a template of another name
  * than the base's (a switch) — for that version and that template. Refused, nothing written: the factory as an upgrade is (`rendered`);
  * a base whose version no status names, the template at a version no upgrade is filed to yet (naming that upgrade, to file first), a
@@ -851,16 +826,18 @@ const resolved = Effect.fn('resolved')(function* (args: Args) {
 });
 
 /**
- * What `nemia factory resolve` wrote: the factory, the conflict, the version, its file, the conflicts still waiting for a choice, the
- * proposal it made of the conflict's owner where it made one (`proposed`, the owner's kind and name), and the proposals the merge waits on
- * to apply (`waits`).
+ * What `nemia factory resolve` wrote: the factory, the conflict, the version, its file, the text both sides compose where the choice was
+ * both (`text`), the conflicts still waiting for a choice and those of them that may take both (`leftBoth`), the proposal it made of the
+ * conflict's owner where it made one (`proposed`, the owner's kind and name), and the proposals the merge waits on to apply (`waits`).
  */
 type Resolved = {
   name: string;
   at: string;
   to: string;
   file: string;
+  text?: string;
   left: string[];
+  leftBoth: string[];
   proposed?: ResolutionOwner & { readonly proposal: string };
   waits: string[];
 };
@@ -920,8 +897,9 @@ const resolvedWith = Effect.fn('resolvedWith')(function* (
   const refused = { factory: factory.name, call: resolveCall(factory.name, args) } satisfies UpgradeAsked;
   const at = textOf(args, 'conflict') ?? '';
   const conflicts = merge.conflicts.map((c) => c.at);
-  if (!conflicts.includes(at)) return yield* Effect.fail(noSuchConflict(refused, to, at, conflicts));
-  const choice = yield* tried(() => choiceOf(args));
+  const conflict = merge.conflicts.find((c) => c.at === at);
+  if (conflict === undefined) return yield* Effect.fail(noSuchConflict(refused, to, at, conflicts));
+  const choice = yield* tried(() => choiceOf(args, conflict, (file) => fileText(file, args)));
   const owner = read.owners.get(at);
   const waiting = owner === undefined ? undefined : read.resolved.get(owner);
   if (waiting?.resolution === 'proposed' && waiting.proposal !== undefined)
@@ -961,7 +939,8 @@ const resolvedWith = Effect.fn('resolvedWith')(function* (
     yield* tried(written);
     proposed = { ...ownerOfKey(owner), proposal };
   }
-  const left = compose(merge, choices);
+  const composed = compose(merge, choices);
+  const left = 'pending' in composed ? composed.pending : [];
   const waits = [...new Set(read.owners.values())].flatMap((w) => {
     if (w === owner) return proposed === undefined ? [] : [proposed.proposal];
     const r = read.resolved.get(w);
@@ -972,7 +951,9 @@ const resolvedWith = Effect.fn('resolvedWith')(function* (
     at,
     to,
     file: resolutionsFile(home, factory.name),
-    left: 'pending' in left ? left.pending.map((c) => c.at) : [],
+    ...(args.both === true && typeof choice !== 'string' ? { text: choice.text } : {}),
+    left: left.map((c) => c.at),
+    leftBoth: left.filter((c) => c.both !== undefined).map((c) => c.at),
     ...(proposed === undefined ? {} : { proposed }),
     waits,
   } satisfies Resolved;

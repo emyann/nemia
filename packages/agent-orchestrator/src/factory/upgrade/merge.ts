@@ -11,6 +11,7 @@
 import { isWorkflowPage } from '../../step/step.ts';
 import { diff2Lines, diff3Lines, linesOf } from '../../line-diff/index.ts';
 import { waitKeyRefusal, waitRefused } from '../../workflow/index.ts';
+import { bothLines } from './both-sides.ts';
 import { keyVersion, sameKey } from './same-key.ts';
 import type { BaseTemplateOf, MergeBaseOf, UnrelatedKey, UnrelatedSet } from '../../../contracts/switch.contract.ts';
 
@@ -19,9 +20,17 @@ export type TreeFile = { path: string; bytes: Buffer; mode?: number };
 
 /**
  * A conflict: its address, and the text of each side over it, null where that side has none (a file deleted, a key absent), and where the
- * merge would have taken a side, the message saying why it asks instead.
+ * merge would have taken a side, the message saying why it asks instead. Where one side reworded the base's lines and the other kept them,
+ * `both` says which reworded them, and that the person may take both (`bothText`).
  */
-export type Conflict = { at: string; base: string | null; ours: string | null; theirs: string | null; message?: string };
+export type Conflict = {
+  at: string;
+  base: string | null;
+  ours: string | null;
+  theirs: string | null;
+  message?: string;
+  both?: { reworded: 'ours' | 'theirs' };
+};
 
 /** A person's choice for a conflict: one side's text, or text of their own. */
 export type Choice = 'ours' | 'theirs' | { text: string };
@@ -85,11 +94,13 @@ function lineParts(path: string, base: string, ours: string, theirs: string, off
   return diff3Lines(linesOf(base), linesOf(ours), linesOf(theirs)).map((segment) => {
     if ('clean' in segment) return segment.clean.join('');
     const { a, b } = segment.conflict;
+    const both = bothLines(segment.conflict);
     return {
       at: `${path}:${a + offset}-${b + offset}`,
       base: segment.conflict.base.join(''),
       ours: segment.conflict.ours.join(''),
       theirs: segment.conflict.theirs.join(''),
+      ...(both === undefined ? {} : { both: { reworded: both.reworded } }),
     };
   });
 }
@@ -458,6 +469,13 @@ export function switchTrees(ours: readonly TreeFile[], theirs: readonly TreeFile
  */
 const ofLines = (at: string) => /:\d+-\d+$/.test(at) || (at.includes('#') && !at.startsWith('factory.json#'));
 
+/**
+ * The text that takes both sides of a conflict, the rewording in place of the base's lines inside the side that kept them
+ * (`bothLines`), or none where it offers no `both`. What `nemia factory resolve --both` records, as the person's text.
+ */
+export const bothText = ({ both, base, ours, theirs }: Conflict) =>
+  both === undefined ? undefined : bothLines({ base: linesOf(base ?? ''), ours: linesOf(ours ?? ''), theirs: linesOf(theirs ?? '') })?.text;
+
 /** The text a choice gives a conflict: one side's, or the person's, given its newline where the conflict is of lines. */
 function chosenText(conflict: Conflict, choice: Choice | undefined) {
   if (choice === undefined) return null;
@@ -501,11 +519,11 @@ export function compareVersions(a: string, b: string) {
 }
 
 /**
- * The line that resolves the conflict `at` of the factory `name`, as a person types it.
+ * The line that resolves the conflict `at` of the factory `name`, as a person types it, with `--both` where it may take both sides.
  * @param name The factory's name.
- * @param at The conflict's address.
  */
-export const resolveLine = (name: string, at: string) => `nemia factory resolve ${name} '${at}' --ours|--theirs|--file <path>`;
+export const resolveLine = (name: string, { at, both }: Pick<Conflict, 'at' | 'both'>) =>
+  `nemia factory resolve ${name} '${at}' --ours|--theirs|${both === undefined ? '' : '--both|'}--file <path>`;
 
 /**
  * The line that approves the proposal `proposal` resolving conflicts of the factory `name`, as a person types it.
@@ -550,6 +568,16 @@ function sideLines(name: string, text: string | null) {
   return [`    ${name}:`, ...linesOf(text).map((line) => `      | ${line.replace(/\n$/, '')}`)];
 }
 
+/** What the plan says of a conflict that may take both sides: which side reworded the base, which kept it, and the rewording. */
+function bothSaid({ both, ours, theirs }: Conflict) {
+  if (both === undefined) return [];
+  const [who, kept, text] = both.reworded === 'ours' ? ['your tree', 'the template', ours] : ['the template', 'your tree', theirs];
+  return sideLines(
+    `both is available: ${who} reworded the base, which ${kept} kept; --both takes what ${kept} holds, with this in place of the base`,
+    text,
+  );
+}
+
 /** What files the upgrade a preview printed: its line, the plan's digest, and the settings it drops from the factory's file. */
 export type PlanNext = { line: string; digest: string; dropped: readonly string[]; removed?: readonly string[] };
 
@@ -586,6 +614,7 @@ export function planLines(name: string, from: string, to: string, merge: TreeMer
       ...(merge.base === 'none' ? [] : sideLines('base', conflict.base)),
       ...sideLines('ours', conflict.ours),
       ...sideLines('theirs', conflict.theirs),
+      ...bothSaid(conflict),
     );
   if (next.removed?.length) lines.push(`removed: ${next.removed.join(', ')}`);
   if (next.dropped.length) lines.push(`dropped: ${next.dropped.join(', ')}`);
@@ -594,7 +623,7 @@ export function planLines(name: string, from: string, to: string, merge: TreeMer
   return [
     ...lines,
     `first, ${next.line} files it; then a choice for each conflict:`,
-    ...merge.conflicts.map((conflict) => `    ${resolveLine(name, conflict.at)}`),
+    ...merge.conflicts.map((conflict) => `    ${resolveLine(name, conflict)}`),
     'the daemon merges once each conflict is resolved.',
   ];
 }

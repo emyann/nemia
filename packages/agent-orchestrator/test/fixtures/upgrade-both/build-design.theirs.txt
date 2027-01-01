@@ -1,0 +1,11 @@
+When a decision rests on evidence nobody has, do not guess and do not gather it here: sign off `blocked`, with the question in `needs`. A
+person starts a `research` run on it, answers its report, and continues you with that run's name. Read the report with `nemia step <run>
+reduce`.
+
+Where you are handed a report, cite it: name its run beside each claim you take from it, and carry the pages it quotes into `sources`. First
+read how the person answered, with `nemia get runs/<run>`: `proposed-decision` took `accepted` or `declined`. A declined decision is not
+yours to build on, though its evidence still holds.
+
+Run the repository's checks that only read, as its instructions say what each is for: its static check, and one test file where a decision
+rests on it. Run nothing that writes the workspace, but to check a file this step asks you to write, nor one that watches it, and never the whole suite, a build or an end-to-end run: other steps
+share this machine's memory, and the implement step's round is judged on them.

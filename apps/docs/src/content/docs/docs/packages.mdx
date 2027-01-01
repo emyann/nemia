@@ -127,18 +127,8 @@ spec:
 
 - `version` is the new major the rename was made in; `addOn` is the add-on's old name; `programs` gives each old program's new name, and
   two may become one.
-- `settings` says which setting gave way to another:
-
-  ```yaml
-  settings:
-    - from: watchAll
-      whenValue: true
-      to: watchPaths
-      valueOf: paths
-      says: 'A path outside watchPaths is now shown, not held.'
-  ```
-
-  Where `from` held `whenValue`, the upgrade gives `to` the value of `valueOf`. The preview shows `says`.
+- `settings` says which setting gave way: `{ from, whenValue, to, valueOf, says }`. Where `from` held `whenValue`, `to` takes the value of
+  `valueOf`. The preview shows `says`.
 
 - Keep each entry in later versions, with today's names.
 - Raise `needs.nemia`: an older Nemia refuses the key.

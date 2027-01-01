@@ -5,7 +5,7 @@
  */
 import { Effect, Option, Schema } from 'effect';
 import { storeKeyspace, storeKeyspaceHeld, type KeyTxn } from '../keyspace/keyspace.store.ts';
-import { rowsMoved, type KeptRow } from '../keyspace/rows-moved.ts';
+import { rowsMoved, type KeptRow } from '../keyspace/index.ts';
 import { KeptProgramSchema, type KeptProgram } from './record.model.ts';
 
 export type { KeptProgram } from './record.model.ts';

@@ -14,7 +14,6 @@ import { StoreRoot } from '../config/root.store.ts';
 import { feedLinesPut } from '../feed/feed.store.ts';
 import { strayLine } from '../feed/index.ts';
 import { fileReads } from '../file-reads/file-reads.store.ts';
-import { STATE_LEFT } from '../keyspace/daemon-state.store.ts';
 import { keyspaceFile, storeKeyspace, type DocRecord } from '../keyspace/keyspace.store.ts';
 import {
   IMPORTED_FOUND_NOTE,
@@ -24,6 +23,7 @@ import {
   importedKeptNote,
   importedNote,
   KEEP,
+  STATE_LEFT,
   stateLeftNote,
   type ImportedSeen,
 } from './imported.ts';

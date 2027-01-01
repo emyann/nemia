@@ -54,6 +54,9 @@ export const importedJournalsNote = (at: string) =>
 /** What is said of the folder before a sweep has said when it goes. */
 export const IMPORTED_FOUND_NOTE = `imported/ holds files earlier releases left, which nothing reads: the feed says within minutes when it is removed, at least 7 days ahead. To keep it, make an empty file named ${KEEP} in it`;
 
+/** The name of the mark, among the `conversions`, of the old files of the daemon's own state the upgrade left where they are. */
+export const STATE_LEFT = 'state';
+
 /** An old file of the daemon's own state the upgrade left where it is, by its path from the store's root, and why. */
 export type StateFileLeft = { readonly at: string; readonly why: string };
 

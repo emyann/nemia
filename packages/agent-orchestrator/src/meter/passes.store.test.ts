@@ -52,7 +52,7 @@ test('the last passes are kept to the limit, oldest first, and a store that kept
 
 test('REFUSED: a pass that does not read is left out, and how many are is said once; those an older tick kept read', () => {
   const disk = (kind: object) => ({ at: 'x', free: 70, size: 100, entries: [{ part: 'runs', ...kind, bytes: 40, unread: 0 }] });
-  const check = { factory: 'nemia', workflow: 'build', step: 'implement', agent: 'ada' };
+  const check = { factory: 'acme', workflow: 'make', step: 'build', agent: 'implementer' };
   const { waitMs: _w, load: _l, ...older } = pass(1);
   const good = [
     older,

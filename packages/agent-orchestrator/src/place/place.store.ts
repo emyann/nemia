@@ -5,43 +5,10 @@
  * (`stopGroup`), and the words of an ask that was not heard (`stoppedWords`, `threwWords`).
  */
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
-import { Context, Effect, Layer, Schedule, Schema, SchemaTransformation } from 'effect';
-import type { Inventory, PlaceDeclared, PlaceOutcome, PlaceRequests, PlaceVerb, Standing } from './place.ts';
+import { Context, Effect, Layer, Schedule } from 'effect';
+import type { Inventory, PlaceDeclared, PlaceOutcome, PlaceRequests, PlaceVerb } from './place.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import type { RepositoryRun } from '../record/record.ts';
-
-const Count = Schema.NullOr(Schema.Int);
-
-const Tips = Schema.Record(Schema.String, Schema.String);
-
-const BranchesStood = Schema.Array(
-  Schema.Struct({
-    branch: Schema.String,
-    tip: Schema.NullOr(Schema.String),
-    onBase: Schema.Literals(['yes', 'no', 'unknown']),
-    pastBase: Schema.NullOr(Schema.Boolean),
-    ahead: Count,
-  }),
-);
-
-const StandingNow = Schema.Struct({ tips: Tips, branches: BranchesStood });
-
-/** An answer a former nemia kept, its `tips` written `heads`, read as `tips`. */
-const StandingFormer = Schema.Struct({ heads: Tips, branches: BranchesStood }).pipe(
-  Schema.decodeTo(
-    StandingNow,
-    SchemaTransformation.transform({
-      decode: ({ heads, branches }) => ({ tips: heads, branches }),
-      encode: ({ tips, branches }) => ({ heads: tips, branches }),
-    }),
-  ),
-);
-
-/**
- * What `standing` answers (`Standing`), as the store keeps each answer (`standing.store.ts`): an answer a former nemia kept with
- * its `tips` as `heads` is read as `tips`, since what was kept outlives the rename.
- */
-export const StandingSchema = Schema.Union([StandingNow, StandingFormer]) satisfies Schema.Schema<Standing>;
 
 /** How long a process group, stopped at its deadline, is given to end on SIGTERM before it is killed. */
 export const STOP_GRACE_MS = 2000;

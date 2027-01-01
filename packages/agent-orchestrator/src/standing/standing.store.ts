@@ -7,7 +7,7 @@
  * Beneath the verbs, on the place (`place.store.ts`), whose answer it keeps as the place's schema decodes it.
  */
 import { Effect, Result, Schema } from 'effect';
-import { rowsMoved } from '../keyspace/rows-moved.ts';
+import { rowsMoved } from '../keyspace/index.ts';
 import { storeKeyspace, storeKeyspaceHeld, type KeyTxn } from '../keyspace/keyspace.store.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { StoodDoc, stoodRow, type StoodRead } from './standing.model.ts';

@@ -3,7 +3,7 @@
  * (`standing.store.ts`) writes and reads back, and the upgrade that made the rows of an earlier release's file writes once. Pure.
  */
 import { Schema } from 'effect';
-import { StandingSchema } from '../place/place.store.ts';
+import { StandingSchema } from '../place/place.model.ts';
 
 const Answered = Schema.Struct({ answer: StandingSchema });
 const Unread = Schema.Struct({ unread: Schema.String });

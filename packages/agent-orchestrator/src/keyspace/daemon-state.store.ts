@@ -16,11 +16,8 @@ import { ScheduleTrySchema } from '../factory/schedule/schedule-try.model.ts';
 import { RecentPassSchema } from '../meter/passes.model.ts';
 import { KeptProgramSchema, type KeptProgram } from '../program/record.model.ts';
 import { StoodReadSchema, stoodRow } from '../standing/standing.model.ts';
-import type { StateFileLeft } from '../store-files/imported.ts';
+import { STATE_LEFT, type StateFileLeft } from '../store-files/index.ts';
 import { StoreOpened } from './headers-moved.store.ts';
-
-/** The name of the mark, among the `conversions`, of the files the import left where they are. */
-export const STATE_LEFT = 'state';
 
 /** What a file came to: its rows written, and why it is not to be moved aside, where it did not read whole. */
 type Taken = { readonly rows: Effect.Effect<unknown, unknown>; readonly left?: string };

@@ -2428,8 +2428,8 @@ the rest folded into a digest.
   table (`src/subscription/subscription.verb.ts`), and on the api as `POST` and `DELETE /api/subscriptions/:name`. The task is read off
   the engine first: one never filed is refused (`NotFound`), one not long-lived (`restartPolicy: Always`) is refused (`Invalid`), since its
   session ends with its turn, and one settled (`Conflict`). The subscription's news starts at the feed's end (`from`). Nemia's own is put
-  by her keeper (slice 5b, below); another subscriber is filed by hand with `ae`: `AE_ROOT=$WF_ROOT/engine ae file`, with
-  `restartPolicy: Always` and `background: true`.
+  by her keeper (slice 5b, below); no command files another subscriber by hand, since a task `ae` files is a journal file the daemon does
+  not read.
 - **Two files a subscription** under `$WF_ROOT/subscriptions/` (`subscription.store.ts`): `<name>.json`, the person's, written once by
   `nemia apply -f subscription.yaml`; and `<name>.state.json`, `{ of, cursor, digest, since }`, the deliverer's, its one writer, written whole after each
   line and removed once the person's file is gone. `of` stamps it with the subscription's `task` and `from` (`resumedAt`): a name put

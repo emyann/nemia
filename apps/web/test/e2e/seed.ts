@@ -95,12 +95,6 @@ export const FAKE = {
   branch: 'wf/give-the-board-a-look-e2e0/tokens',
   /** What the Factory's card says that branch touched, once the card is opened: `apps/web` and the root. */
   touched: 'touched 2 packages · +435 −1',
-  /** The files on it the next agent reads, and those that could make its check pass. */
-  agentFacing: ['CLAUDE.md'],
-  checkAffecting: ['apps/web/test/theme.test.ts', 'package.json'],
-  lesson: 'lesson · CLAUDE.md +2 −0',
-  /** A check-affecting file whose diff is longer than the board shows of one. */
-  capped: 'apps/web/test/theme.test.ts',
   /** What `tokens`' session consumed, in `wf decide`'s words. */
   used: '14 responses · 31 tool calls · 112k in · 6.35k out',
   /**
@@ -1991,7 +1985,7 @@ function seedRepo(repo: string, branch: string) {
  *
  * Real commits, because what the board says about each is read out of git on every request: where the branch stands against the base, and
  * how much it changed. ENDING's two commits are three files, fourteen lines added and one removed against the base — `stat` — with
- * `CLAUDE.md` among them, so its radius has a lesson line too: eight lines of source, then five of docs and CLAUDE.md's line rewritten.
+ * `CLAUDE.md` among them: eight lines of source, then five of docs and CLAUDE.md's line rewritten.
  * LANDED's branch is merged into main with `--no-ff`, as a person would have merged it, which is what makes the run read as landed
  * with nothing left to decide.
  *

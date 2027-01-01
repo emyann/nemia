@@ -69,12 +69,3 @@ export function barOf(group: Pick<Group, 'added' | 'removed'>, most: number) {
  */
 export const mostLines = (groups: readonly Group[]) => Math.max(0, ...groups.map((g) => g.added + g.removed));
 
-/**
- * A file's lines in the diff, off the branch's radius — both ends of a rename — when git counted it.
- * @param touched What the branch touched, or undefined where it is not known; a radius that could not be read gives undefined.
- * @param file The file's path as the diff names it, or `from → to` for a rename.
- */
-export function changeOf(touched: Touched | undefined, file: string) {
-  if (!touched || 'error' in touched.radius) return undefined;
-  return touched.radius.changes.find((c) => c.path === file || (c.from && `${c.from} → ${c.path}` === file));
-}

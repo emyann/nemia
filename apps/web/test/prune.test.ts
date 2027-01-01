@@ -95,7 +95,6 @@ describe('pruneOffer, awaitingOf: what a finished run is offered to prune, and w
     const decidable: Omit<Decidable, 'awaiting'> = {
       standings: [],
       touched: [],
-      lesson: { said: '', state: 'nothing' },
       sensitive: [],
       used: {},
       total: { usage: null, used: '', cost: '', costUsd: null, apiMs: null, toolMs: null, read: null, peak: null, rebuilt: 0 },

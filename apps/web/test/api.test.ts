@@ -155,7 +155,7 @@ test(
       }),
     );
 
-    const first = decidable({ touched: [], lesson: { said: 'nothing written where the next agent reads', state: 'nothing' } });
+    const first = decidable({ touched: [], cost: '$1' });
     await until(t, () => answers.length === 1, 'the decision asked for once', { bell: rang });
     answers[0](first);
     await until(t, () => observer.getCurrentResult().data !== undefined, 'the first answer shown', { bell: rang });
@@ -180,7 +180,7 @@ test(
       'until the answer lands, the decision read before is what is shown',
     );
 
-    const second = decidable({ touched: [], lesson: { said: 'CLAUDE.md +2 −0', state: 'written' } });
+    const second = decidable({ touched: [], cost: '$2' });
     answers[1](second);
     await until(t, () => !observer.getCurrentResult().isPlaceholderData, 'the second answer shown in place of the first', {
       bell: rang,

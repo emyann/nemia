@@ -477,6 +477,10 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   A picture a branch of the run changed opens there too, at `?view=.changed/<branch>:<path>`, its files that branch's `pictures` of the run's
   record (`branchPictures`, `lib/branchPictures.ts`), which `BranchPictures` draws under Changed on the run's page. Where a file opens, over the page or in a new tab, is
   `useViewer` (`lib/useViewer.ts`), and the button is `OpenWide` (`packages/ui/src/parts/OpenWide.tsx`), for a step's files, a gate's and a branch's alike.
+- The files of every run are the Files page's (`/files`, `components/files/`), off the api's list of products alone: what its filters ask,
+  what a row lets a person do and what the totals say are `lib/files.ts` (proved by its contract), and a removal tells every cache
+  through `fileRemoved` (`lib/fileRemoved.ts`). A file opens in the viewer's sheet at `?view=.product/<name>`, drawn by `ListedFile`,
+  which reads that one file and never its run, since the run may be gone.
 - An agent's file is read by `AgentFile` (`components/agent/AgentFile.tsx`), on its own page and in a factory; a skill the board does not
   write is read in `FileView` on its page, from the `source` the api serves.
 - A loader's read is taken by the readers that mount just after it (`askOnMount`, `lib/api/mounted.ts`, proved by
@@ -614,7 +618,7 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   (`lib/chatOutbox.ts`).
 - The frame is a row over the machine bar (`components/frame/MachineBar.tsx`, `--frame-foot` tall: the gauges, the version, the
   pause): the one sidebar (`components/frame/Sidebar.tsx`: her face, Home and Waiting, every factory under a + that opens the
-  New factory page, `/new-factory`, the open factory's places, Library and Stats, the account), the page's column, then the one side sheet; the shell is as tall as the window (`h-svh`) and the
+  New factory page, `/new-factory`, the open factory's places, Library, Files and Stats, the account), the page's column, then the one side sheet; the shell is as tall as the window (`h-svh`) and the
   page's column (`main[data-frame-page]`) is its one scroller, between a head and the bar that never scroll, so the window has no scroll
   lane for a menu's lock to take and nothing moves when one opens; a full-window height subtracts `--frame-top` and `--frame-foot`
   (`staleFrameHeights`, `lib/footer.ts`). A page takes the grid (`FrameGrid`, `--frame-gutter`, `--frame-measure`, edges `FRAME_EDGE`) by

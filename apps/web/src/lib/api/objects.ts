@@ -55,6 +55,7 @@ import {
   FactoryList,
   FactoryAccess,
   FactoryTrusted,
+  FactoryHome,
   FactoryWords,
   type FactoryWordsWrite,
   type FactoryWrite,
@@ -780,6 +781,8 @@ export const factories = {
     ),
   /** The words of the factory `name`: its rules, what every agent hired into it is told, and its instruction, what Nemia is to know. */
   words: (name: string) => call((c) => c.factories.words({ params: { name } }), read(FactoryWords)),
+  /** The home of the factory `name`, each of its files with its bytes in base64 (`GET /api/factories/:name/home`). */
+  home: (name: string) => call((c) => c.factories.home({ params: { name } }), read(FactoryHome)),
   /** One part of the words of the factory `name` written or cleared (`part`): both parts as they then read. */
   putWords: (name: string, part: FactoryWordsWrite) =>
     call((c) => c.factories.putWords({ params: { name }, payload: part }), write(FactoryWords, SETTINGS_WRITTEN)),

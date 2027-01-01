@@ -382,6 +382,69 @@ export const settingWidened = (name: string) =>
     },
   }) satisfies Proposal;
 
+/** A file of the home nobody owns, whole, as it stands. */
+const HOME_SETTINGS = JSON.stringify({ permissions: { allow: ['Read'], deny: ['Bash(rm *)'] } }, null, 2);
+
+/** The factory as it stands with its home's files, which `homeChanged` reads. */
+export const homeNow = [
+  [
+    definitionNowKey(FACTORY, 'Factory', FACTORY, true),
+    { workflows: ['build'], homeFiles: { 'CLAUDE.md': '# Here\n', '.claude/settings.json': `${HOME_SETTINGS}\n` } },
+  ],
+  [definitionNowKey(FACTORY, 'Skill', 'charts'), { description: 'Draw a chart.', body: 'Draw it from the figures.\n', storedIn: 'home' }],
+] as const;
+
+/**
+ * A proposal on the factory's home, waiting: a skill made in it, one taken out, and a file nobody owns removed; each says what the
+ * approver should know.
+ * @param name The proposal's name.
+ */
+export const homeChanged = (name: string) =>
+  ({
+    ...proposal(name, 'waiting'),
+    spec: {
+      objects: [
+        {
+          kind: 'Skill',
+          verb: 'create',
+          metadata: { name: 'write-a-report' },
+          spec: { description: 'Write a report.', body: 'Say what was found first.\n', storedIn: 'home' },
+        },
+        { kind: 'Skill', verb: 'delete', metadata: { name: 'charts', resourceVersion: 'skill-1' } },
+        {
+          kind: 'Factory',
+          verb: 'update',
+          metadata: { name: FACTORY, resourceVersion: 'factory-3' },
+          spec: { homeFiles: { '.claude/settings.json': null } },
+        },
+      ],
+      title: 'the home holds what is used',
+    },
+    status: {
+      phase: 'waiting',
+      proposedBy: { agent: 'nemia' },
+      changes: [
+        {
+          resource: 'skills',
+          name: 'write-a-report',
+          verb: 'create',
+          access: 'widens',
+          widenedBy: ['skill write-a-report: every step is offered it'],
+        },
+        { resource: 'skills', name: 'charts', verb: 'delete', access: 'narrows' },
+        {
+          resource: 'factories',
+          name: FACTORY,
+          verb: 'update',
+          access: 'widens',
+          widenedBy: ['home .claude/settings.json: no longer denies Bash(rm *)'],
+          warnings: ['.claude/settings.json is removed for good: this proposal keeps its text as long as the factory is kept.'],
+        },
+      ],
+      widens: true,
+    },
+  }) satisfies Proposal;
+
 /** An agent's spec as it stands: its tools, comma-joined. */
 const AGENT_NOW = { keys: { tools: 'Read, Grep, Glob, Edit, Write, Bash(git log --format=%H,%s)' } };
 

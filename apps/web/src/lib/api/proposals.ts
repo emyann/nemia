@@ -143,26 +143,39 @@ export const undoProposal = (factory: string, name: string) => proposals.undo(fa
 
 /**
  * The parts of the factory `name` a proposal of it may change, as they stand now, in the shape the proposal carries them: its workflows
- * and its settings from its spec, and its rules and its instruction from its words, each left out where it has none.
+ * and its settings from its spec, and its rules and its instruction from its words, each left out where it has none; and, where asked,
+ * the text of each file of its home.
  * @param name The factory's name.
+ * @param home Whether its home's files are read: a proposal that removes some of them asks it.
  */
-async function factoryNow(name: string) {
-  const [factory, words] = await Promise.all([factories.get(name), factories.words(name)]);
+async function factoryNow(name: string, home: boolean) {
+  const [factory, words, held] = await Promise.all([factories.get(name), factories.words(name), home ? factories.home(name) : undefined]);
   return {
     workflows: [...(factory.spec.workflows ?? [])],
     ...(words.rules.words !== null && { rules: words.rules.words }),
     ...(words.instruction.words !== null && { instruction: words.instruction.words }),
     ...(factory.spec.settings !== undefined && { settings: { ...factory.spec.settings } }),
+    ...(held !== undefined && { homeFiles: Object.fromEntries(held.files.map((file) => [file.path, homeText(file.content)])) }),
   };
 }
 
+/** The text `content` holds in base64, or that it holds none. */
+function homeText(content: string) {
+  const bytes = Uint8Array.from(atob(content), (c) => c.charCodeAt(0));
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return `(not text: ${bytes.length} bytes)\n`;
+  }
+}
+
 /** The spec of a factory's definition of each kind a proposal carries, read as it stands now; undefined where none is there. */
-const SPEC_NOW: Record<ProposableKind, (factory: string, name: string) => Promise<unknown>> = {
+const SPEC_NOW: Record<ProposableKind, (factory: string, name: string, home: boolean) => Promise<unknown>> = {
   Workflow: async (factory, name) => (await workflows.get(factory, name)).spec,
   Agent: async (factory, name) => (await agents.get(factory, name)).spec,
   Skill: async (factory, name) => (await skills.get(factory, name)).spec,
   Hire: async (factory, name) => (await hires.get(factory, name)).spec,
-  Factory: async (_factory, name) => factoryNow(name),
+  Factory: async (_factory, name, home) => factoryNow(name, home),
   McpServer: async (factory, name) => (await mcpServers.list(factory)).items.find((s) => s.metadata.name === name)?.spec,
   LibraryAdd: async (factory, name) => (await libraryAdds.list(factory)).find((a) => a.metadata.name === name)?.spec,
   Role: async (factory, name) => (await roles.list(factory)).items.find((r) => r.metadata.name === name)?.spec,
@@ -174,8 +187,10 @@ const SPEC_NOW: Record<ProposableKind, (factory: string, name: string) => Promis
  * @param factory The factory's name.
  * @param kind The definition's kind, as a proposal's object names it.
  * @param name The definition's name.
+ * @param home Whether a Factory is read with its home's files.
  */
-export const definitionNowKey = (factory: string, kind: ProposableKind, name: string) => ['definition-now', factory, kind, name] as const;
+export const definitionNowKey = (factory: string, kind: ProposableKind, name: string, home = false) =>
+  ['definition-now', factory, kind, name, ...(home ? ['home'] : [])] as const;
 
 /**
  * The spec of the definition `kind` `name` of `factory` as it stands now, null where none is there (the api's 404 among it): the side a
@@ -183,12 +198,13 @@ export const definitionNowKey = (factory: string, kind: ProposableKind, name: st
  * @param factory The factory's name.
  * @param kind The definition's kind, as a proposal's object names it.
  * @param name The definition's name.
+ * @param home Whether a Factory is read with its home's files, which a proposal that removes some of them shows whole.
  */
-export const definitionNowQuery = (factory: string, kind: ProposableKind, name: string) =>
+export const definitionNowQuery = (factory: string, kind: ProposableKind, name: string, home = false) =>
   queryOptions({
-    queryKey: definitionNowKey(factory, kind, name),
+    queryKey: definitionNowKey(factory, kind, name, home),
     queryFn: () =>
-      SPEC_NOW[kind](factory, name).then(
+      SPEC_NOW[kind](factory, name, home).then(
         (spec) => spec ?? null,
         (error: unknown) => {
           if (readGone(error)) return null;

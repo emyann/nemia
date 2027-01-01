@@ -116,9 +116,15 @@ export const homeOwnedOf = (factory: string, unowned: readonly string[]) => {
   };
 };
 
+/** The most characters of a path a sentence holds whole. */
+const PATH_WHOLE = 48;
+
+/** `file` as a sentence names it: a long path cut in its middle, its start and its own name kept; the command beside it holds it whole. */
+const pathSaid = (file: string) => (file.length <= PATH_WHOLE ? file : `${file.slice(0, 16)}…${file.slice(16 + 1 - PATH_WHOLE)}`);
+
 /**
- * The files of a home nobody owns, said in a sentence.
+ * The files of a home nobody owns, said in a sentence, a long path cut in its middle.
  * @param unowned The files, each by its path in the home; one at least.
  */
 export const unownedSaid = (unowned: readonly string[]) =>
-  `The home holds ${unowned.join(', ')}, which ${unowned.length === 1 ? 'belongs' : 'belong'} to nobody: a home holds its ${HOME_PAGE} and its skills alone.`;
+  `The home holds ${unowned.map(pathSaid).join(', ')}, which ${unowned.length === 1 ? 'belongs' : 'belong'} to nobody: a home holds its ${HOME_PAGE} and its skills alone.`;

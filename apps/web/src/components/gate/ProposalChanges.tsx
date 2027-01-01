@@ -7,7 +7,7 @@
  */
 import { widensHue } from '@/lib/proposals';
 import type { MouseEvent } from 'react';
-import { fieldLines, type Proposal } from 'objects';
+import { fieldLines, type Proposal, type ProposalChange } from 'objects';
 import { DiffCount, DiffLines, Glyph, KIND_GLYPH, WidensMark } from 'ui/parts';
 import { Body, Disclosure, DisclosurePanel, DisclosureTrigger } from 'ui/ds';
 import { foldedOpen } from '@/lib/proposalStatus';
@@ -25,23 +25,37 @@ const jumpTo = (id: string) => (event: MouseEvent) => {
   target.scrollIntoView({ block: 'start' });
 };
 
+/** Lines of a change, one each, wrapping, the whole text kept. */
+function Lines({ lines }: { lines: readonly string[] }) {
+  return lines.map((line) => (
+    <li key={line}>
+      <Body size="small" component="span" className="min-w-0 wrap-anywhere text-on-surface-variant">
+        {line}
+      </Body>
+    </li>
+  ));
+}
+
 /**
- * What a change widens by, one line each, wrapping, the whole text kept; nothing where it widens nothing.
- * @param props.lines The change's `widenedBy`, or undefined.
- * @param props.className Where the list stands, beside its siblings.
+ * What a change widens by, then what its approver should know of it, one line each; nothing where neither is said.
+ * @param props.change The change.
+ * @param props.className Where the lists stand, beside their siblings.
  */
-function WidenedBy({ lines, className }: { lines: readonly string[] | undefined; className: string }) {
-  if (lines === undefined || lines.length === 0) return null;
+function ChangeSaid({ change, className }: { change: ProposalChange; className: string }) {
+  const { widenedBy = [], warnings = [] } = change;
   return (
-    <ul data-proposal-widened-by className={`flex flex-col gap-0.5 ${className}`}>
-      {lines.map((line) => (
-        <li key={line}>
-          <Body size="small" component="span" className="min-w-0 break-words text-on-surface-variant">
-            {line}
-          </Body>
-        </li>
-      ))}
-    </ul>
+    <>
+      {widenedBy.length > 0 && (
+        <ul data-proposal-widened-by className={`flex flex-col gap-0.5 ${className}`}>
+          <Lines lines={widenedBy} />
+        </ul>
+      )}
+      {warnings.length > 0 && (
+        <ul data-proposal-warnings className={`flex flex-col gap-0.5 ${className}`}>
+          <Lines lines={warnings} />
+        </ul>
+      )}
+    </>
   );
 }
 
@@ -70,7 +84,7 @@ export function ChangesContents({ proposal, entries }: { proposal: Proposal; ent
             {entry.change.access === 'widens' && <WidensMark hue={widensHue(proposal.status.phase)} />}
             <DiffCount added={entry.lines.added} removed={entry.lines.removed} />
           </a>
-          <WidenedBy lines={entry.change.widenedBy} className="pl-6" />
+          <ChangeSaid change={entry.change} className="pl-6" />
           {entry.fields.length > 0 && (
             <ul className="flex flex-col gap-0.5 pl-6">
               {entry.fields.map((field, at) => {
@@ -151,7 +165,7 @@ export function ChangesFolded({
                 </Body>
               </a>
             )}
-            <WidenedBy lines={entry.change.widenedBy} className="mb-1 pl-7" />
+            <ChangeSaid change={entry.change} className="mb-1 pl-7" />
             <ul className="flex flex-col gap-1 pb-2 pl-7">
               {entry.fields.map((field) => {
                 const counts = fieldLines(field);

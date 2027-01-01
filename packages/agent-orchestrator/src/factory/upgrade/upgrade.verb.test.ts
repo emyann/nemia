@@ -25,7 +25,6 @@ import { templated as programsAt } from '../../../test/templated.ts';
 import { FACTORY_WORDS, factoryRules, runWith as runEngine } from '../../runner.ts';
 import { factoryText, keysUnder, readFactoryAt, recordText } from '../../../testing.ts';
 import { factoryTyped } from '../../../test/factory-typed.ts';
-import type { Status } from '../applied/applied.store.ts';
 import { appliedDir, conflictDigest, digestOf, entriesIn, resolutionsFile, swapTree, treeDir } from '../applied/applied.store.ts';
 import { dropRecord, factoriesNow, recordRevision } from '../../../testing.ts';
 import { appliedKey, factoryKey } from '../door/index.ts';

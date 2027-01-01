@@ -29,7 +29,6 @@ import {
 import { leftoverLines, leftovers, type Leftovers } from './leftovers.ts';
 import { newestFirst, retention, retentionLines, type Retention } from './retention.ts';
 import { inFlight } from '../release/version.verb.ts';
-import { importedCopySwept } from '../task-events/task-events.store.ts';
 
 /** The daemon's pace of sweeps: a release is freed within this of its last session ending. */
 export const RETAIN_EVERY = '5 minutes' satisfies Duration.Input;
@@ -160,7 +159,7 @@ export const retain = (processes: readonly ProcessRelease[]) =>
   Effect.gen(function* () {
     const home = yield* StoreRoot;
     const memory = freshRetainMemory();
-    return yield* paced(() => Effect.ensuring(retainOnce(home, processes, memory), Effect.ignore(importedCopySwept(home))), {
+    return yield* paced(() => retainOnce(home, processes, memory), {
       every: RETAIN_EVERY,
       words: 'No release could be removed this sweep',
     });

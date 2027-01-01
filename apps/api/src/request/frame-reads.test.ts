@@ -86,7 +86,7 @@ const foldersListed = () => {
 };
 
 /** The folders of the store that held records before the database did, and what was moved aside from them: no address reads one. */
-const FORMER = ['queue', 'subscriptions', 'tokens', 'person-tokens', 'imported', 'engine/imported'].map((name) => path.join(root, name));
+const FORMER = ['queue', 'subscriptions', 'tokens', 'person-tokens', 'imported', 'engine/tasks'].map((name) => path.join(root, name));
 
 /** Brings the store to rest: each folder listed changed long ago, and each asked since, so what is kept of it stands. */
 const atRest = async () => {

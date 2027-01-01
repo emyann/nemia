@@ -1,7 +1,7 @@
 /**
  * The folder of old files earlier releases moved aside, `imported/`, over sweeps of the disk (`diskOnce`) on a store of scratch: the feed
  * says it once, with its size and when it goes; it is there until then, whatever sweeps pass, and its read-only folders go with it after; a
- * file named `keep` holds it, its notice starting anew once that is gone; the runtime's own `engine/imported/` is never touched. A daemon
+ * file named `keep` holds it, its notice starting anew once that is gone. A daemon
  * killed while it removes the folder is finished by the next, which says it removed once. And `nemia doctor`'s words of it
  * (`importedSaid`) say the same date.
  */
@@ -19,15 +19,13 @@ import { Effect } from 'effect';
 const ROOT = scratch('wf-imported-folder-');
 const engine = testEngine();
 
-/** `use` over a store whose `imported/` holds a card and a read-only folder, and whose runtime keeps an `imported/` of its own. */
+/** `use` over a store whose `imported/` holds a card and a read-only folder. */
 const swept = (use: (s: Store, folder: string) => Promise<void>) =>
   openedAt(fs.mkdtempSync(path.join(ROOT, 's-')), async (s) => {
     plantedAt(s, 'imported/inbox/old.md', 4096);
     plantedAt(s, 'imported/frozen/r-1/workflow/abc/build.md', 4096);
-    plantedAt(s, 'engine/imported/tasks/t.jsonl');
     for (const at of ['abc', '']) fs.chmodSync(path.join(s.home, 'imported/frozen/r-1/workflow', at), 0o555);
     await use(s, path.join(s.home, 'imported'));
-    assert.ok(fs.existsSync(path.join(s.home, 'engine/imported/tasks/t.jsonl')), "the runtime's own copy is its own sweep's");
   });
 
 const reasonsOf = async (s: Store) => (await strayLinesOf(s)).map(({ reason }) => reason);

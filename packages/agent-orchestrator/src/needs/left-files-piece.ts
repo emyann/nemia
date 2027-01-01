@@ -7,8 +7,8 @@ const LEFT = { area: 'machine', cost: 'server', state: 'met', fixes: [] } as con
 /**
  * The pieces, each only where there is something to say.
  * @param imported What is said of the files earlier releases moved aside (`importedSaid`): undefined where there are none.
- * @param journals What is said of the runtime's old journals the upgrade could not move there (`importedJournalsSaid`): undefined where there
- * are none.
+ * @param journals What is said of the runtime's old journals the upgrade could not move there (`importedJournalsSaid`): undefined where
+ * there are none.
  * @param inbox How many Markdown files are in the inbox's folder, which file no card.
  */
 export const leftFilesPieces = (imported: string | undefined, journals: string | undefined, inbox: number) =>

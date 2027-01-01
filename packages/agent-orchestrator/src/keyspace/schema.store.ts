@@ -940,8 +940,8 @@ const runFolders = Effect.gen(function* () {
 });
 
 /**
- * Nothing in the tables: that it ran says the store held no record as a file when a release that imports none first opened it, which the
- * loader asks before it runs (`formerRefused`, `keyspace.store.ts`) and never again.
+ * Nothing in the tables: that it ran says the store held no record as a file, a journal of the runtime aside, when a release that imports
+ * none first opened it, which the loader asks before it runs (`formerRefused`, `keyspace.store.ts`) and never again.
  */
 const filesImported = Effect.void;
 

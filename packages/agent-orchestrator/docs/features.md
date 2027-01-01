@@ -6022,7 +6022,7 @@ variable of a local server does, and the mask is gone.
 
 Tested in `test/headers-moved.test.ts`, `test/headers-moved-kills.test.ts` and `test/secret-leak.boundary.test.ts`.
 
-What it leaves: the files of runs made before the upgrade, and `engine/imported/`, keep an old value until they are removed.
+What it leaves: the files of runs made before the upgrade, and `imported/`, keep an old value until they are removed.
 
 ## Shipped: a program takes a Secret and can set them (2026-12-31)
 

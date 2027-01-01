@@ -38,7 +38,9 @@ const copyMoved = (home: string) => {
     catch: (err) => (err instanceof Error ? err.message : String(err)),
   }).pipe(
     Effect.flatMap((moved) =>
-      moved ? Effect.logInfo(`The copy of the runtime's old journals was moved from ${from} to ${to}: the feed says when it goes.`) : Effect.void,
+      moved
+        ? Effect.logInfo(`The copy of the runtime's old journals was moved from ${from} to ${to}: the feed says when it goes.`)
+        : Effect.void,
     ),
     Effect.catch((why) =>
       Effect.logWarning(
@@ -61,6 +63,5 @@ export const journalsEnded = Effect.gen(function* () {
   const home = yield* StoreOpened;
   if (home === undefined) return;
   yield* copyMoved(home);
-  if (fs.existsSync(path.join(home, 'imported', 'engine')))
-    yield* sql`DELETE FROM conversions WHERE namespace = '' AND name = 'imported'`;
+  if (fs.existsSync(path.join(home, 'imported', 'engine'))) yield* sql`DELETE FROM conversions WHERE namespace = '' AND name = 'imported'`;
 });

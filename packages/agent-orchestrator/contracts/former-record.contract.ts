@@ -13,7 +13,16 @@
 import { type Implementation, spec } from '@emyann/tsverify';
 
 /** What a record kept as a file is of. */
-export type FormerKind = 'card' | 'card-try' | 'session-token' | 'standing-token' | 'subscription' | 'factory' | 'upload' | 'run' | 'journal';
+export type FormerKind =
+  | 'card'
+  | 'card-try'
+  | 'session-token'
+  | 'standing-token'
+  | 'subscription'
+  | 'factory'
+  | 'upload'
+  | 'run'
+  | 'journal';
 
 /**
  * What the store was before this open: `new`, with no database yet; `unasked`, with a database whose release asked for no old file; or

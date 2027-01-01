@@ -131,11 +131,11 @@ A check's output is in `~/.agent-workflows/engine/runs/check/ae_<task_underscore
 (read the `✖ failing tests:` block, not lines with `Error:`, which passing refusal tests print). A session's transcript, with its refused
 tool calls, is the harness's own, under `~/.claude/projects/<folder>/<session>.jsonl`.
 
-**The journals of before the move.** The daemon imports the journal files an earlier release wrote (`engine/tasks/*.jsonl`) into the
-database once, at its start, and logs how many tasks and events it took. It finishes an import cut short at the next start, and it
-reads no journal file after. The files are kept as a copy under `~/.agent-workflows/engine/imported/` and the daemon removes the copy
-fourteen days after the latest import. Restart every `nemia` process (the api, a long-lived CLI) when you upgrade: one still running
-the old release writes journal files, which are taken in only at the next daemon start.
+**The journals of before the move.** No release after the one that stopped importing them reads a journal file (`engine/tasks/*.jsonl`,
+`engine/feed.jsonl`, `engine/feed.sealed.jsonl`, `engine/settled.jsonl`). A store that still holds one is refused (`NotImported`) the
+first time such a release opens it, naming the files, what they are and the command that installs the release that imports them (item 11
+of the local upgrade, below); nothing in the store is changed. The store is asked once, so stop every `nemia` process (the daemon, the
+api, a long-lived CLI) before you upgrade: a very old one still running could write a journal file after, which nothing would read or say.
 
 Never report what a closeout claims without checking it against git where git can say: the commits on the branch
 (`git log main..<branch>`), the ceilings changed (`git diff main...<branch> -- .oxlintrc.json tools/guards/test/limits.test.ts`),
@@ -307,18 +307,25 @@ rm "$S"/node_modules; git worktree remove "$S"
        daemon's log says each as it is made. Where `nemia upgrade` restarts the service itself, it prints each server and header
        whose value was let go; after a restart by hand, run `nemia doctor`, which says them until the server is added to a factory or
        changed. A header of a server Nemia or a plugin publishes stays in plain text.
-     - **What still holds an old value**: the files of runs started before it (`engine/runs/`), `engine/imported/`, and any backup, until they are
+     - **What still holds an old value**: the files of runs started before it (`engine/runs/`), `imported/`, and any backup, until they are
        removed. Where a header is a real token, issue a new one and revoke the old. A new value asks a new sign-in of a server that signs in.
      - **To roll back,** stop the daemon, put the three copies back (`files/` whole, in place of the one there; and remove
        `db/state.db-wal` and `db/state.db-shm`), then `nemia upgrade <an older tag>`. A run started after the upgrade is
        lost by it, and so is any change a person made since.
   11. **Once, for the release that stops importing old files.** Say these in its release notes.
      - **A store that still holds a record an older release kept as a file must be opened by v1.124.0 first**: `nemia upgrade v1.124.0`,
-       start the daemon, then upgrade again (v1.72.0 first where the record is a run). Such a store is refused
+       start the daemon, then upgrade again (v1.72.0 first where the record is a run). The runtime's journals (`engine/tasks/*.jsonl`, its
+       feed and its settled marks) are such files, and a store already opened by a release that imports no other old file is asked for them
+       too: the release it was last opened with imports them. Such a store is refused
        (`NotImported`), naming the files and this same command; the refusal changes nothing in the store, so the
        older release opens it as before. This advice was read from the source of those releases and has not been run on a real old store.
      - **`imported/` is removed seven days after the feed says it**, by the daemon's disk sweep. The feed says it once, with its size and
        its date, and `nemia doctor` names both. To keep it, `touch ~/.agent-workflows/imported/keep`, or move the folder out of the store.
+     - **Stop every `nemia` process before the upgrade** (the daemon, the api, a long-lived CLI): the store is asked once for its journals.
+     - **The copy of the runtime's old journals moves** from `engine/imported/` to `imported/engine/` as the store is first opened, and goes with
+       `imported/`, whose seven days start again. It can hold old secret values, and a `keep` in `imported/` keeps it too: `nemia doctor`
+       says so. Where it cannot be moved (a link, another disk, a full disk), the store opens all the same, and `nemia doctor` names the
+       folder until you remove it by hand.
      - **A Markdown file put in `inbox/` is not read any more**, and is not removed: `nemia doctor` says how many are there. File each with
        `nemia inbox add <file>`.
      - **To roll back,** `nemia upgrade <an older tag>` after putting back a copy of `db/state.db` taken before: an older release refuses

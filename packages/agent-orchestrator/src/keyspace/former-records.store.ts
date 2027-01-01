@@ -1,8 +1,8 @@
 /**
  * The records a store still holds as files, as releases before the database kept them: listed once, by the keyspace's loader
  * (`keyspace.store.ts`), before this release migrates a store it never opened, and never again; a store asked before for every record but
- * the runtime's journals (`engine/tasks/*.jsonl`, the feed's two files and the settled marks) is asked for those alone. Which name is a record is
- * `formerRecordOf`'s; whether it is one its own door takes is each door's own check, so a file the import would have left is no reason to
+ * the runtime's journals (`engine/tasks/*.jsonl`, the feed's two files and the settled marks) is asked for those alone. Which name is a
+ * record is `formerRecordOf`'s; whether it is one its own door takes is each door's own check, so a file the import would have left is no reason to
  * refuse a store. It reads names, and opens, moves and removes nothing.
  */
 import fs from 'node:fs';

@@ -396,8 +396,8 @@ run, or one written back, that breaks an invariant of the run's model (`src/reco
 written, and a new run at an id that has a record is refused `Conflict`. What belongs together is written in one transaction: a run
 and its card's claim, a pass's record and the asks it spent (`runs.settle`). A program given no door reads the keyspace at the root it
 is given (`StoreRoot`), and is refused `Invalid` given none. Every caller yields the door (`test/run-store.test.ts`). A store that still holds
-a record an earlier release kept as a file is refused at its first open, before anything in it changes, naming the release that
-imports it (`formerRefusal`, `src/keyspace/former-records.store.ts`).
+a record an earlier release kept as a file, the runtime's journals among them, is refused at its first open,
+before anything in it changes, naming the release that imports it (`formerRefusal`, `src/keyspace/former-records.store.ts`).
 
 ## The Factory door
 

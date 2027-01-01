@@ -13,19 +13,11 @@
  * The journal of a task settled some days ago is packed (`packs.store.ts`): its entries leave `task_events` for a compressed pack, and
  * the layer reads them, then any row appended since, as one journal, its stamp unmoved. The feed holds the rows alone, so a cursor from
  * before a packed entry has expired.
- *
- * The journals of before (`<store>/engine/tasks/<id>.jsonl`, `feed.jsonl`, `feed.sealed.jsonl`, `settled.jsonl`) are imported once,
- * at the daemon's start (`journalsImported`): level-triggered, from the files and the rows, so a task already imported is skipped and a
- * restart finishes an import cut short. After each batch commits the files are moved under `<store>/engine/imported/`, which is kept
- * as a copy until `importedCopyRemoved` removes it, once the latest import is older than the hold.
  */
-import fs from 'node:fs';
-import path from 'node:path';
 import { Context, Data, Effect, Option, Schema } from 'effect';
-import { keyspaceAt, keyspaceFile, type Cell, type Keyspace, type KeyTxn } from '../keyspace/keyspace.store.ts';
+import { keyspaceAt, keyspaceFile, type Keyspace, type KeyTxn } from '../keyspace/keyspace.store.ts';
 import type { Invalid } from '../refusal/refusal.ts';
 import { jsonOf, packedDocs, packedSummaries, packedTo, packsWithoutGone, taskDocs, type PackKept } from './packs.store.ts';
-import { fileLinesOf, journalImportOf } from './task-events.ts';
 
 /**
  * Why an append was refused: the task has no row (`NotFiled`), its `filed` came to a task that has one (`FiledTwice`), or the entry is an
@@ -382,198 +374,16 @@ export const taskIdsFrom = (home: string, start: string) =>
     );
   });
 
-/** What an import did: the tasks it took, the event rows, the lines skipped (torn), and the files it moved. */
-export type JournalsImported = { readonly tasks: number; readonly events: number; readonly skipped: number; readonly moved: number };
-
 /**
- * The folder the copy of the journals is kept in, under the engine's root.
- * @param engineRoot The runtime's store folder, `<store>/engine`.
- */
-export const importedDir = (engineRoot: string) => path.join(engineRoot, 'imported');
-
-const ENGINE_FILES = ['feed.jsonl', 'feed.sealed.jsonl', 'settled.jsonl'] as const;
-
-/** A line of the marks file: a task, its attempts and its journal's size in bytes when the mark was written. */
-const MarkLine = Schema.Struct({ taskId: Schema.String, attempts: Schema.Int, bytes: Schema.Int });
-
-/** The marks file's last line of each task: its attempts and the journal's size when it was written. */
-const fileMarks = (engineRoot: string) => {
-  const marks = new Map<string, { attempts: number; bytes: number }>();
-  let text = '';
-  try {
-    text = fs.readFileSync(path.join(engineRoot, 'settled.jsonl'), 'utf8');
-  } catch {
-    return marks;
-  }
-  for (const line of text.split('\n')) {
-    const mark = Option.getOrUndefined(Schema.decodeUnknownOption(Schema.fromJsonString(MarkLine))(line));
-    if (mark !== undefined) marks.set(mark.taskId, { attempts: mark.attempts, bytes: mark.bytes });
-  }
-  return marks;
-};
-
-/** Moves `file` under `dir`, to a name not taken. */
-const movedInto = (dir: string, file: string) => {
-  fs.mkdirSync(dir, { recursive: true });
-  let target = path.join(dir, path.basename(file));
-  if (fs.existsSync(target)) target = `${target}.${Date.now()}`;
-  fs.renameSync(file, target);
-};
-
-/**
- * Imports the journals of before under `engineRoot` into the rows, 500 tasks to a transaction, and moves each file under
- * `imported/` once its batch commits. Level-triggered: each file's complete lines past the rows the task holds are inserted
- * (`journalImportOf`), so a task imported is skipped and a restart between a commit and the move inserts nothing twice. A torn last line is
- * counted skipped. Once `tasks/` holds no journal the feed files and the marks follow, and where anything moved a `task_imports` row says
- * the counts.
- * @param engineRoot The runtime's store folder, `<store>/engine`.
- * @param keyspace The store's keyspace.
- */
-export const journalsImported = (engineRoot: string, keyspace: Keyspace) =>
-  Effect.gen(function* () {
-    const dir = path.join(engineRoot, 'tasks');
-    const names = fs.existsSync(dir)
-      ? fs
-          .readdirSync(dir)
-          .filter((name) => name.endsWith('.jsonl'))
-          .sort()
-      : [];
-    const loose = ENGINE_FILES.filter((name) => fs.existsSync(path.join(engineRoot, name)));
-    const total = { tasks: 0, events: 0, skipped: 0, moved: 0 };
-    if (names.length === 0 && loose.length === 0) return total satisfies JournalsImported;
-    const marked = names.length > 0 ? fileMarks(engineRoot) : new Map<string, { attempts: number; bytes: number }>();
-    for (const batch of Array.from({ length: Math.ceil(names.length / 500) }, (_, i) => names.slice(i * 500, i * 500 + 500))) {
-      const read = batch.map((name) => {
-        const bytes = fs.readFileSync(path.join(dir, name));
-        return { name, id: name.slice(0, -6), size: bytes.length, ...fileLinesOf(bytes.toString('utf8')) };
-      });
-      const done = yield* keyspace
-        .within((tx) =>
-          Effect.gen(function* () {
-            let events = 0;
-            let skipped = 0;
-            for (const file of read) {
-              const [row] = yield* tx.rows.all<{ events: number }>('SELECT events FROM tasks WHERE id = ?', [file.id]);
-              const held = row?.events ?? 0;
-              const take = journalImportOf(
-                { lines: file.lines.length, torn: file.torn, size: file.size, mark: marked.get(file.id) ?? null },
-                held,
-              );
-              if (row === undefined) yield* tx.rows.run('INSERT INTO tasks (id, events) VALUES (?, 0)', [file.id]);
-              for (let i = take.from; i < take.from + take.count; i++)
-                yield* tx.rows.run('INSERT INTO task_events (task, seq, doc) VALUES (?, ?, ?)', [
-                  file.id,
-                  i + 1,
-                  docOfLine(file.lines[i] ?? ''),
-                ] satisfies Cell[]);
-              events += take.count;
-              if (file.torn) skipped++;
-              if (take.count > 0 || row === undefined)
-                yield* tx.rows.run('UPDATE tasks SET events = ? WHERE id = ?', [held + take.count, file.id]);
-              if (take.mark !== null)
-                yield* tx.rows.run('UPDATE tasks SET marked_attempts = ?, marked_events = ? WHERE id = ?', [
-                  take.mark.attempts,
-                  take.mark.events,
-                  file.id,
-                ]);
-            }
-            return { events, skipped };
-          }),
-        )
-        .pipe(Effect.catchTag('KeyRefused', (err) => Effect.die(err)));
-      for (const file of read) movedInto(path.join(importedDir(engineRoot), 'tasks'), path.join(dir, file.name));
-      total.tasks += read.length;
-      total.events += done.events;
-      total.skipped += done.skipped;
-      total.moved += read.length;
-    }
-    if (fs.existsSync(dir) && fs.readdirSync(dir).some((name) => name.endsWith('.jsonl'))) return total satisfies JournalsImported;
-    for (const name of ENGINE_FILES)
-      if (fs.existsSync(path.join(engineRoot, name))) {
-        movedInto(importedDir(engineRoot), path.join(engineRoot, name));
-        total.moved++;
-      }
-    if (fs.existsSync(dir) && fs.readdirSync(dir).length === 0) fs.rmdirSync(dir);
-    if (total.moved > 0)
-      yield* keyspace
-        .within((tx) =>
-          tx.rows.run('INSERT INTO task_imports (at, tasks, events, skipped) VALUES (?, ?, ?, ?)', [
-            new Date().toISOString(),
-            total.tasks,
-            total.events,
-            total.skipped,
-          ]),
-        )
-        .pipe(Effect.catchTag('KeyRefused', (err) => Effect.die(err)));
-    return total satisfies JournalsImported;
-  });
-
-/**
- * Removes the copy under `<engineRoot>/imported/` once the latest import is `holdMs` old, and not while a journal waits in `tasks/`.
- * Level-triggered: judged from the rows and the folder at each call. Answers whether it removed the copy.
- * @param engineRoot The runtime's store folder, `<store>/engine`.
- * @param keyspace The store's keyspace.
- * @param now The time now, in milliseconds.
- * @param holdMs How long the copy is kept after the latest import, in milliseconds.
- */
-export const importedCopyRemoved = (engineRoot: string, keyspace: Keyspace, now: number, holdMs: number) =>
-  Effect.gen(function* () {
-    const copy = importedDir(engineRoot);
-    if (!fs.existsSync(copy)) return false;
-    const tasks = path.join(engineRoot, 'tasks');
-    if (fs.existsSync(tasks) && fs.readdirSync(tasks).some((name) => name.endsWith('.jsonl'))) return false;
-    const [latest] = yield* keyspace.rows.all<{ at: string | null }>('SELECT MAX(at) AS at FROM task_imports');
-    if (latest?.at == null || now - Date.parse(latest.at) < holdMs) return false;
-    fs.rmSync(copy, { recursive: true, force: true });
-    return true;
-  });
-
-/**
- * A journal line as a row's `doc`: its JSON as it is, or, where it is none, its text as a JSON string, for the runtime's decoder to refuse
+ * A line of text as a row's `doc`: its JSON as it is, or, where it is none, its text as a JSON string, for the runtime's decoder to refuse
  * by place as it does a line of a file.
- * @param line One line of a journal file.
  */
-export const docOfLine = (line: string) =>
+const docOfLine = (line: string) =>
   Option.isSome(Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(line)) ? line : JSON.stringify(line);
-
-/** How long the copy of the journals is kept after the latest import: fourteen days, in milliseconds. */
-const IMPORTED_COPY_HOLD_MS = 14 * 24 * 60 * 60 * 1000;
-
-/**
- * The store `home`'s journals imported (`journalsImported`), each count logged, and the copy removed where it is old enough
- * (`importedCopyRemoved`): what the daemon does at its start.
- * @param home The store's root folder.
- */
-export const journalsMoved = (home: string) =>
-  Effect.gen(function* () {
-    const engineRoot = path.join(home, 'engine');
-    const keyspace = yield* keyspaceAt(keyspaceFile(home));
-    const done = yield* journalsImported(engineRoot, keyspace);
-    if (done.moved > 0)
-      yield* Effect.logInfo(
-        `the runtime's journals were imported into the store's tasks (${done.tasks} tasks, ${done.events} events, ${done.skipped} lines skipped) and moved to ${importedDir(engineRoot)}, which is removed once the import is fourteen days old.`,
-      );
-    yield* importedCopySwept(home);
-  });
-
-/**
- * The copy of the journals under the store `home` removed where the latest import is older than the hold (`IMPORTED_COPY_HOLD_MS`), said
- * once when it is.
- * @param home The store's root folder.
- */
-export const importedCopySwept = (home: string) =>
-  Effect.gen(function* () {
-    const engineRoot = path.join(home, 'engine');
-    const keyspace = yield* keyspaceAt(keyspaceFile(home));
-    if (yield* importedCopyRemoved(engineRoot, keyspace, Date.now(), IMPORTED_COPY_HOLD_MS))
-      yield* Effect.logInfo(
-        `the copy of the runtime's journals under ${importedDir(engineRoot)} was removed: the import held for fourteen days.`,
-      );
-  });
 
 /**
  * Entries written as the task's next rows, creating its row where it has none, with none of the door's checks: for a test that stands a
- * store up. A string is a line's text, kept as the import keeps one (`docOfLine`); any other entry is its JSON.
+ * store up. A string is a line's text (`docOfLine`); any other entry is its JSON.
  * @param keyspace The store's keyspace.
  * @param taskId The task.
  * @param entries The entries to write, in order.

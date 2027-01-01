@@ -15,16 +15,6 @@
       "term": "Journal pack",
       "meaning": "the events of several settled tasks, moved out of their rows by the daemon's sweep and compressed together as one row, nothing of them lost: each task still reads as one journal, and a forget takes it out of its pack.",
       "type": "packWritten"
-    },
-    {
-      "term": "Journal import",
-      "meaning": "the one move, at the daemon's start, of the journal files an earlier release wrote into the rows: each task's complete lines past the rows it holds, so a task already imported is skipped and a restart finishes a cut-short import.",
-      "type": "JournalsImported"
-    },
-    {
-      "term": "Imported copy",
-      "meaning": "the journal files the import moved under `<store>/engine/imported/`, kept for fourteen days after the latest import and then removed by the daemon.",
-      "type": "importedDir"
     }
   ]
 }

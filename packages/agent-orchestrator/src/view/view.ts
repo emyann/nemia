@@ -263,18 +263,51 @@ const keyFaults = (node: ReturnType<typeof writtenNodeOf>, properties: StepOutpu
     );
 };
 
-/** Throws a `WorkflowError` with a cause on `field` for each of `messages`; nothing for none. */
-const refuseEach = (field: 'view' | 'gateView', messages: readonly string[]) => {
-  const [first, ...rest] = messages.map((message) => ({ reason: 'FieldValueInvalid', field, message }) satisfies FileCause);
-  if (first !== undefined) throw new WorkflowError([first, ...rest]);
-};
+/**
+ * What is wrong with `spec` as a view of a step's output, each with the key of its node, null for the view as a whole, and the fix: first
+ * each element that has not a node's shape, then Nemia's own rules (`viewRefusals`), a node that holds itself, and what the catalog says of
+ * each prop (json-render's side, held in zod): a prop is a literal or one `$state` path, so every field a view reads is known here, and
+ * each key a node of `Items` names is one its list declares. None for a view of the output. A bound prop's value is read at serving.
+ * @param spec The view, an object with a root and its elements.
+ * @param output The step's joined output: the schema of each field the view places, and its shapes.
+ * @param use What the view is drawn for: the closeout read whole, or its gate, which decides two of the rules.
+ * @param owner Whose output it is, which decides the fix of a name it does not declare: a step's, or an agent's alone.
+ */
+export function viewFaults(spec: StepView['spec'], output: Pick<StepOutput, 'schema' | 'shapes'>, use: ViewUse, owner: OutputOwner['by']) {
+  const elements = Object.entries(spec.elements);
+  const shapeless = elements.flatMap(([node, element]) =>
+    shapeFaults(element).map((fault) => ({ node, message: `node \`${node}\` ${fault}` })),
+  );
+  if (shapeless.length > 0) return shapeless;
+  const nodes = elements.map(([node, element]) => writtenNodeOf(node, element));
+  const fields = Object.entries(output.schema.properties).map(([name, schema]) => {
+    const shape = output.shapes?.[name];
+    return { name, list: mayList(schema), answered: shape !== undefined && ANSWERED.includes(shape) };
+  });
+  const circle = circling(nodes);
+  const [first] = circle;
+  return [
+    ...viewRefusals({ use, root: spec.root, nodes }, fields, owner).map(({ key, message }) => ({ node: key, message })),
+    ...(first === undefined
+      ? []
+      : [
+          {
+            node: first,
+            message: `nodes ${circle.map((node) => `\`${node}\``).join(', ')} hold one another in a circle: take one out of the other's \`children\`.`,
+          },
+        ]),
+    ...nodes.flatMap((node) =>
+      [...propFaults(node), ...keyFaults(node, output.schema.properties)].map((fault) => ({
+        node: node.key,
+        message: `node \`${node.key}\` ${fault}`,
+      })),
+    ),
+  ];
+}
 
 /**
- * Refuses `view`, a step's view, unless it is a view of the step's output: first each element that has not a node's shape, then Nemia's own
- * rules (`viewRefusals`), a node that holds itself, and what the catalog says of each prop (json-render's side, held in zod): a prop is a
- * literal or one `$state` path, so every field a view reads is known here, and each key a node of `Items` names is one its list declares. A
- * bound prop's value is read at serving. Throws a `WorkflowError` with a cause per refusal, each naming the step, the view's file, the node
- * and the fix.
+ * Refuses `view`, a step's view, unless it is a view of the step's output (`viewFaults`). Throws a `WorkflowError` with a cause per
+ * refusal, each naming the step, the view's file, the node and the fix.
  * @param step The step's name, which a refusal starts with.
  * @param view The view and its file.
  * @param output The step's joined output: the fields the view places.
@@ -282,30 +315,12 @@ const refuseEach = (field: 'view' | 'gateView', messages: readonly string[]) => 
  * @param owner Whose output it is, which decides the fix of a name it does not declare: a step's, or an agent's alone.
  */
 export function viewChecked(step: string, view: StepView, output: StepOutput, use: ViewUse, owner: OutputOwner['by']) {
-  const key = VIEW_KEY[use];
-  const where = `${step}: \`${key}: ${view.file}\``;
-  const elements = Object.entries(view.spec.elements);
-  refuseEach(
-    key,
-    elements.flatMap(([node, element]) => shapeFaults(element).map((fault) => `${where}: node \`${node}\` ${fault}`)),
+  const field = VIEW_KEY[use];
+  const where = `${step}: \`${field}: ${view.file}\``;
+  const [first, ...rest] = viewFaults(view.spec, output, use, owner).map(
+    ({ message }) => ({ reason: 'FieldValueInvalid', field, message: `${where}: ${message}` }) satisfies FileCause,
   );
-  const nodes = elements.map(([node, element]) => writtenNodeOf(node, element));
-  const fields = Object.entries(output.schema.properties).map(([name, schema]) => {
-    const shape = output.shapes?.[name];
-    return { name, list: mayList(schema), answered: shape !== undefined && ANSWERED.includes(shape) };
-  });
-  const circle = circling(nodes);
-  refuseEach(key, [
-    ...viewRefusals({ use, root: view.spec.root, nodes }, fields, owner).map((refusal) => `${where}: ${refusal.message}`),
-    ...(circle.length === 0
-      ? []
-      : [
-          `${where}: nodes ${circle.map((node) => `\`${node}\``).join(', ')} hold one another in a circle: take one out of the other's \`children\`.`,
-        ]),
-    ...nodes.flatMap((node) =>
-      [...propFaults(node), ...keyFaults(node, output.schema.properties)].map((fault) => `${where}: node \`${node.key}\` ${fault}`),
-    ),
-  ]);
+  if (first !== undefined) throw new WorkflowError([first, ...rest]);
 }
 
 /**

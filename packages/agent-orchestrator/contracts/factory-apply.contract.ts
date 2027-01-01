@@ -5,7 +5,7 @@
  * that are objects of their own — its hires, its volumes — are written as those objects, by `apply` of a Hire or a Volume, and its
  * template by their own verbs (`nemia factory upgrade`): a write whose spec changes any of them is Invalid,
  * naming each it changes, so the caller fixes them all at once. Every other field of the spec — its workflows and the repository each
- * works on, its harness settings, its revisions policy, its cost lines, its label values, its radius and its first workflow — is the
+ * works on, its harness settings, its revisions policy, its cost lines, its label values and its first workflow — is the
  * write's to change. Its kind is the api's answer; its words are nobody's law. Whether a field changed is the caller's reading of the
  * two specs (`factoryApplyRefusal`), handed here as the three booleans.
  */

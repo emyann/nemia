@@ -5,10 +5,10 @@
  * environment: one that relies on a default fails naming the sentinel, and one that deletes the variable first passes. And a command that
  * ticks, typed in such a file on a store no daemon holds, starts none: the seat turns the start off (`NEMIA_DAEMON_START=off`). And a
  * collector the shell or the daemon names is not one a test file exports to: the seat drops `OTEL_EXPORTER_OTLP_ENDPOINT`. And the
- * daemon's per-session variables (`WF_SESSION_TOKEN`, `WF_MEMORY_LIMIT`, `WF_CGROUP_PARENT`) are dropped too, so a step's own run reads
- * what CI reads. And a harness's own files are never the person's: the seat sets `CLAUDE_CONFIG_DIR` to a scratch folder. And neither
- * store is the person's: the seat points `WF_ROOT`, `AE_ROOT` and `HOME` at scratch folders, so a module that pins a root as it loads
- * pins a throwaway one and `os.homedir()` answers a throwaway too.
+ * daemon's per-session variables (`WF_SESSION_TOKEN`) are dropped too, so a step's own run reads what CI reads. And
+ * a harness's own files are never the person's: the seat sets `CLAUDE_CONFIG_DIR` to a scratch folder. And neither store is the
+ * person's: the seat points `WF_ROOT`, `AE_ROOT` and `HOME` at scratch folders, so a module that pins a root as it loads pins a
+ * throwaway one and `os.homedir()` answers a throwaway too.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { AWAY, ENGINE, REAL_HOME, SENTINEL, STORE } from './ambient.ts';
-import { SERVING_VARIABLES, SESSION_VARIABLES } from '../src/config/config.store.ts';
+import { SESSION_VARIABLES } from '../src/config/config.store.ts';
 import { machineTempDir, scratch } from 'test-kit/scratch';
 import { vitestIn } from 'test-kit/probe';
 import { suiteOf } from 'test-kit/repo';
@@ -151,20 +151,10 @@ test("REFUSED under the daemon's OTEL_EXPORTER_OTLP_ENDPOINT: a test file sees n
   assert.equal(bare.status, 0, `without the hook the address is the shell's: ${bare.stdout}\n${bare.stderr}`);
 });
 
-/** What the daemon sets for each session it files, and what a server's unit serves with, as a step's own run of the suite inherits it. */
-const DAEMONS: Record<(typeof SESSION_VARIABLES)[number] | (typeof SERVING_VARIABLES)[number], string> = {
-  WF_SESSION_TOKEN: 'a-token-no-test-minted',
-  WF_MEMORY_LIMIT: '6Gi',
-  WF_MEMORY_REQUEST: '2560Mi',
-  WF_CHECK_MEMORY_REQUEST: '3Gi',
-  WF_MEMORY_RESERVED: '2Gi',
-  WF_CGROUP_PARENT: 'sessions.slice',
-  NEMIA_BIND: '100.126.244.0',
-  WF_EXPOSED: '1',
-  WF_SERVED_NAMES: 'nemia.example.ts.net',
-};
+/** What the daemon sets for each session it files, as a step's own run of the suite inherits it. */
+const DAEMONS: Record<(typeof SESSION_VARIABLES)[number], string> = { WF_SESSION_TOKEN: 'a-token-no-test-minted' };
 
-test("REFUSED under the daemon's per-session and serving variables: a test file sees none of them, and without the hook it would", () => {
+test("REFUSED under the daemon's per-session variables: a test file sees none of them, and without the hook it would", () => {
   const dir = scratch('wf-ambient-');
   const out = path.join(dir, 'seen.json');
   const names = Object.keys(DAEMONS);

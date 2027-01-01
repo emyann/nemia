@@ -4,6 +4,7 @@
  * exit 2; one that ends with an ERROR exits 3 and says its Status. Each test waits on the child's output and its exit,
  * never on a length of time.
  */
+import { plantCard } from 'agent-orchestrator/testing';
 import { afterAll, test, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -14,9 +15,9 @@ import { API_VERSION, Status, WatchedObject } from 'objects';
 import { servedStore, write } from './served.ts';
 
 const store = await servedStore('nemia-cli-get-watch-', (root) => {
-  write(path.join(root, 'inbox', 'cache-the-views.md'), '---\nlabels:\n  team: core\n---\nCache the views.\n');
-  write(path.join(root, 'inbox', 'tidy-the-docs.md'), '---\nlabels:\n  team: docs\n---\nTidy the docs.\n');
-  write(path.join(root, 'inbox', 'sweep-the-quay.md'), '---\nlabels:\n  team: quay\n---\nSweep the quay.\n');
+  plantCard(root, 'cache-the-views', '---\nlabels:\n  team: core\n---\nCache the views.\n');
+  plantCard(root, 'tidy-the-docs', '---\nlabels:\n  team: docs\n---\nTidy the docs.\n');
+  plantCard(root, 'sweep-the-quay', '---\nlabels:\n  team: quay\n---\nSweep the quay.\n');
 });
 afterAll(() => store.stop());
 

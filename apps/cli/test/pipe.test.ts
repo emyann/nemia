@@ -4,11 +4,12 @@
  * awk` lost 219 of 321 lines). The reader here drains nothing until the child has exited or a short while has passed, whichever is
  * first: a bin that exits on a full pipe has exited by then, and one that waits for its streams is still there to be read.
  */
+import { plantCard } from 'agent-orchestrator/testing';
 import { afterAll, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
-import { servedStore, write, type Said } from './served.ts';
+import { servedStore, type Said } from './served.ts';
 
 const BIN = path.join(import.meta.dirname, '..', 'bin');
 const CARDS = 1500;
@@ -19,7 +20,7 @@ const PAGE = ['get', 'cards', '--all', '--limit', '500'];
 const name = (i: number) => `card-${String(i).padStart(4, '0')}-${LONG}`;
 
 const store = await servedStore('nemia-cli-pipe-', (root) => {
-  for (let i = 0; i < CARDS; i++) write(path.join(root, 'inbox', `${name(i)}.md`), `Card ${i}, ${LONG}.\n`);
+  for (let i = 0; i < CARDS; i++) plantCard(root, name(i), `Card ${i}, ${LONG}.\n`);
 });
 afterAll(() => store.stop());
 

@@ -27,6 +27,7 @@ import {
   dropCard,
   rowDoc,
   rowNames,
+  plantRow,
 } from '../testing.ts';
 import { clearFactories } from '../testing.ts';
 import { settingsOf } from '../src/config/config.store.ts';
@@ -264,10 +265,10 @@ const aRepoWith = (...workflows: string[]) => {
 
 /** A card written by hand, under a name of the test's: its keys as given, then its body. */
 const aCard = (name: string, keys: Record<string, string>, body: string) => {
-  fs.mkdirSync(INBOX, { recursive: true });
   const file = path.join(INBOX, `${name}.md`);
-  fs.writeFileSync(
-    file,
+  plantCard(
+    ROOT,
+    name,
     `---\n${Object.entries(keys)
       .map(([k, v]) => `${k}: ${v}`)
       .join('\n')}\n---\n${body}\n`,
@@ -1346,10 +1347,8 @@ test('a record that does not read as a run stops no other run: the pass files th
   assert.ok(leftOut[0].includes('does not read as a run: its `workspace` is missing'), leftOut[0]);
 });
 
-test('a try the tick wrote down is read only as the tick writes it: a file whose `refused` is no boolean, or missing, or that is no try at all, is none — the card is tried again — and a key beside the five is left unread', () => {
+test('a try the tick wrote down is read only as the tick writes it: a record whose `refused` is no boolean, or missing, or that is no try at all, is none — the card is tried again — and a key beside the five is left unread', () => {
   emptyStore(undefined);
-  const queue = path.join(ROOT, 'queue');
-  fs.mkdirSync(queue, { recursive: true });
   const kept = { at: '2026-09-16T09:00:00.000Z', text: 'the card', repo: '/r', why: 'no workflow', refused: true };
   const files: Record<string, unknown> = {
     kept: { ...kept, by: 'a newer tick' },
@@ -1358,7 +1357,7 @@ test('a try the tick wrote down is read only as the tick writes it: a file whose
     unrepo: { ...kept, repo: 7 },
     list: [kept],
   };
-  for (const [name, body] of Object.entries(files)) fs.writeFileSync(path.join(queue, `${name}.json`), JSON.stringify(body));
-  fs.writeFileSync(path.join(queue, 'torn.json'), '{"at": "2026');
+  for (const [name, body] of Object.entries(files)) plantRow(ROOT, 'card_tries', name, JSON.stringify(body));
+  plantRow(ROOT, 'card_tries', 'torn', '{"at": "2026');
   assert.deepEqual([...atRoot(Effect.flatMap(CardDoor, (door) => door.tries.list()))], [['kept', kept]]);
 });

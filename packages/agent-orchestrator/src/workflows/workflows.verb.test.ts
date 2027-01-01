@@ -5,7 +5,7 @@
  * and one step of a folder, or none, with the names of those it has. On a store of its own at `ROOT`,
  * given as `ENV`.
  */
-import { dropFactory, keepSteps, plantFactory, runsNow, dropCard } from '../../testing.ts';
+import { dropFactory, keepSteps, plantFactory, runsNow, dropCard, plantCard } from '../../testing.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -180,9 +180,8 @@ function runOn(id: string, dir: string, frozen: boolean) {
 
 /** A card in the inbox naming `dir` as its workflow, queued or not. */
 function cardOn(name: string, dir: string, queued: boolean) {
-  fs.mkdirSync(path.join(ROOT, 'inbox'), { recursive: true });
   const queue = queued ? 'queued: 2026-10-01T00:00:00.000Z\n' : '';
-  fs.writeFileSync(path.join(ROOT, 'inbox', `${name}.md`), `---\nworkflow: ${dir}\n${queue}---\nAn idea.\n`);
+  plantCard(ROOT, name, `---\nworkflow: ${dir}\n${queue}---\nAn idea.\n`);
 }
 
 /** A factory's file: its repositories, the workflows it attaches and its hires. */

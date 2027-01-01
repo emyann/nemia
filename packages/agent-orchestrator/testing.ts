@@ -48,7 +48,6 @@ import {
   factoryKey,
   serversKey,
 } from './src/factory/door/index.ts';
-import { FACTORY_FILES } from './src/factory/door/records.store.ts';
 import { RoleDoor } from './src/role/role.store.ts';
 import { bindingsNaming } from './src/role/role.verb.ts';
 import fs from 'node:fs';
@@ -97,11 +96,8 @@ import { pointing } from './src/frozen/frozen-keys.ts';
 import type { AskKey, Run } from './src/record/record.ts';
 import { RunDoor, runsKept, type RunDoorShape, type RunsLayer } from './src/runs/runs.store.ts';
 import type { Actor } from 'objects';
-import { CARD_FILES, CardDoor, cardDoorAt, cardIndexed, cardUnindexed } from './src/cards/cards.store.ts';
+import { CardDoor, cardDoorAt, cardIndexed, cardUnindexed } from './src/cards/cards.store.ts';
 import { docRow, docRows, dropDocRow, putDocRow } from './src/keyspace/rows.store.ts';
-import { kindKeyspaceHeld } from './src/keyspace/import.store.ts';
-import { SUBSCRIPTION_FILES } from './src/subscription/subscription.store.ts';
-import { TOKEN_FILES } from './src/token/token.store.ts';
 import { workflowsOf } from './src/summary/reads.verb.ts';
 export { credentialKeptNow, mintStandingToken, sessionSecrets } from './src/token/token.store.ts';
 export { uploadLinkMinted } from './src/pairing/pairing.store.ts';
@@ -262,13 +258,7 @@ export const rewriteFactoryAt = (home: string, factory: Factory) =>
  * @param name The factory's name.
  * @param text The record's text.
  */
-export const plantFactory = (home: string, name: string, text: string) => {
-  factoriesTakenUp(home);
-  plantKey(home, factoryKey(name), text);
-};
-
-/** The files of the store `home` from before the keyspace, which a test planted, taken up as the door takes them up when it opens. */
-const factoriesTakenUp = (home: string) => void Effect.runSync(kindKeyspaceHeld(home, FACTORY_FILES));
+export const plantFactory = (home: string, name: string, text: string) => plantKey(home, factoryKey(name), text);
 
 /** The doc table a key or a prefix is under; dies naming the door where it is under none, since a doc table's rows are all a key names. */
 const docTableOf = (key: string) => {
@@ -309,20 +299,16 @@ export const plantKey = (home: string, key: string, text: string) => {
  * @param home The store's root folder.
  * @param name The factory's name.
  */
-export const factoryText = (home: string, name: string) => {
-  factoriesTakenUp(home);
-  return recordText(home, factoryKey(name));
-};
+export const factoryText = (home: string, name: string) => recordText(home, factoryKey(name));
 
 /**
- * The factory `name` taken away from the store `home` wherever it is held: its records, and the file it was planted as where it was not
- * taken up yet; one that is not there is passed over. What a test does to take back a factory it planted.
+ * The factory `name` taken away from the store `home`: its records; one that is not there is passed over. What a test does to take back a
+ * factory it planted.
  * @param home The store's root folder.
  * @param name The factory's name.
  */
 export const dropFactory = (home: string, name: string) => {
   for (const key of [factoryKey, serversKey, appliedKey, accessKey]) dropRecord(home, key(name));
-  fs.rmSync(path.join(factoriesDirAt(home), `${name}.json`), { force: true });
 };
 
 /**
@@ -614,7 +600,7 @@ export const atStore = <A, E>(root: string, program: Effect.Effect<A, E, StoreRo
   Effect.runPromise(Effect.provideService(program, StoreRoot, root));
 
 /**
- * The Run door over the keyspace of the store `root`, handed to `use`, the run files planted there imported first.
+ * The Run door over the keyspace of the store `root`, handed to `use`.
  * @param root The store's root folder.
  * @param use What the test reads and writes through the door.
  */
@@ -653,7 +639,7 @@ export const runsNow = (root: string) => {
   return { ...methods, runs: { ...methods.runs, list } };
 };
 
-/** The keyspace of the store `root`, opened at once, its planted run files imported first: what a test's raw writes write through. */
+/** The keyspace of the store `root`, opened at once: what a test's raw writes write through. */
 const keyspaceNow = (root: string) => Effect.runSync(markedKeyspace(root));
 
 /** The keyspace of the store `root` a read reads: undefined where it has no keyspace file. */
@@ -1391,8 +1377,7 @@ export const dropCard = (root: string, name: string) =>
 export const cardTryDoc = (root: string, name: string) => rowDoc(root, 'card_tries', name);
 
 /**
- * Every card and every try of one of the store `root` deleted: what a test that empties its store between stories runs beside removing
- * `inbox/` and `queue/`, since the keyspace keeps them.
+ * Every card and every try of one of the store `root` deleted: what a test that empties its store between stories runs.
  * @param root The store's root folder.
  */
 export const emptyCards = (root: string) => {
@@ -1401,16 +1386,11 @@ export const emptyCards = (root: string) => {
 };
 
 /**
- * Every kind's files of before the keyspace the store `root` holds taken up into its records and moved aside — subscriptions, tokens,
- * cards and tries — as each door's first read takes them up, and the open flags of its runs built, as the daemon's first read builds
- * them: what a test that prints a store
- * before its first read runs first, so the store it prints is the one its reads leave.
+ * The open flags of the runs of the store `root` built, as the daemon's first read builds them: what a test that prints a store before its
+ * first read runs first, so the store it prints is the one its reads leave.
  * @param root The store's root folder.
  */
-export const kindsTakenUp = (root: string) => {
-  for (const kind of [SUBSCRIPTION_FILES, TOKEN_FILES, CARD_FILES, FACTORY_FILES]) void Effect.runSync(kindKeyspaceHeld(root, kind));
-  Effect.runSync(markedKeyspaceHeld(root));
-};
+export const runsMarked = (root: string) => void Effect.runSync(markedKeyspaceHeld(root));
 
 /**
  * Entries written as the next rows of the task `taskId` in the store `root`, its row made where it has none: a string is a line's

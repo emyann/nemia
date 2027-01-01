@@ -23,7 +23,7 @@ import { scratch } from 'test-kit/scratch';
 import { Effect } from 'effect';
 import sharp from 'sharp';
 import { testEngine } from 'agent-runtime/testing';
-import { runIds, runsNow, testPlace, uploadLinkMinted } from 'agent-orchestrator/testing';
+import { runIds, runsNow, testPlace, uploadLinkMinted, plantFactory, plantCard } from 'agent-orchestrator/testing';
 import { Api, FILE_LIMIT, type FileObject, SCRIPTED_HEADER, TOKEN_COOKIE } from 'objects';
 import { appOver, eachTest, engineFor } from '../../test/placed.ts';
 import { CLI_VERBS, RoleDoor, StoreRoot, TABLE, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
@@ -48,8 +48,9 @@ const engine = eachTest(testEngine);
 const app = () => appOver(engine(), stand());
 const tree = path.join(root, 'factories', 'acme', 'tree');
 fs.cpSync(TEAM, path.join(tree, 'workflows'), { recursive: true });
-write(
-  path.join(root, 'factories', 'acme.json'),
+plantFactory(
+  root,
+  'acme',
   JSON.stringify({ volumes: [{ path: repo, readOnly: false }], template: { source: '/t/team', version: '0.1.0', params: {} } }),
 );
 write(path.join(tree, 'factory.json'), JSON.stringify({ workflows: ['dev'], hires: {} }));
@@ -129,7 +130,7 @@ test('three pictures of 3 MB in all, each uploaded, start a card whose run holds
     );
     files.push(file);
   }
-  write(path.join(root, 'inbox', 'pictured-card.md'), '---\nworkflow: dev\nfactory: acme\n---\nMatch the pictures.\n');
+  plantCard(root, 'pictured-card', '---\nworkflow: dev\nfactory: acme\n---\nMatch the pictures.\n');
   const res = await post('cards/pictured-card/start', { inputs: files.map((f) => ({ file: f.id })) });
   assert.equal(res.status, 201, await res.clone().text());
   const { id } = (await res.json()) as { id: string };
@@ -266,7 +267,7 @@ test('REFUSED: a file uploaded to a namespace that names no factory is kept nowh
 test('REFUSED: a start naming files its namespace keeps no more answers one FieldValueNotFound cause per input, at its field', async () => {
   const mine = (await (await upload(formOf('mine.png', Buffer.from('m')))).json()) as FileObject;
   const elsewhere = (await (await upload(formOf('a.png', Buffer.from('a')), 'default')).json()) as FileObject;
-  write(path.join(root, 'inbox', 'lost-card.md'), '---\nworkflow: dev\nfactory: acme\n---\nRead them.\n');
+  plantCard(root, 'lost-card', '---\nworkflow: dev\nfactory: acme\n---\nRead them.\n');
   const before = runCount();
   const inputs = [{ file: mine.id }, { file: `file_${'0'.repeat(32)}` }, { file: elsewhere.id }];
   for (const [url, body] of [
@@ -398,7 +399,7 @@ test("the port lists a card's files as an id or the files extension's FileInput,
     true,
     'each tool that takes files marks its FileInput x-mcp-file, its data in base64',
   );
-  write(path.join(root, 'inbox', 'port-card.md'), '---\nworkflow: dev\nfactory: acme\n---\nLook at ![it](shot.png).\n');
+  plantCard(root, 'port-card', '---\nworkflow: dev\nfactory: acme\n---\nLook at ![it](shot.png).\n');
   const from = new Request('http://127.0.0.1:8787/mcp', { method: 'POST', headers: BEARER });
   const shot = crypto.randomBytes(500);
   const result = await called(
@@ -494,7 +495,7 @@ test('a file sent with no token to the link the port answers is attached to a ca
   assert.equal(first.status, 201, await first.clone().text());
   const file = (await first.json()) as FileObject;
   assert.deepEqual([file.name, file.size], ['large.png', picture.length]);
-  write(path.join(root, 'inbox', 'linked-card.md'), '---\nworkflow: dev\nfactory: acme\n---\nLook at it.\n');
+  plantCard(root, 'linked-card', '---\nworkflow: dev\nfactory: acme\n---\nLook at it.\n');
   const attached = await tool('inbox_attach', { namespace: 'acme', name: 'linked-card', files: [{ file: file.id }] });
   assert.notEqual(attached.isError, true, JSON.stringify(attached.content));
   const card = attached.structuredContent as { status: { files?: { name: string; file: string }[] } };

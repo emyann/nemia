@@ -3,7 +3,7 @@
  * (`models`) and on the step it names, which the tick files on it, while the run's other steps and every other run keep their agents'; a
  * revision the run takes keeps it; and a model the step cannot run on is refused before a run is written.
  */
-import { runIds, runRecord, stepsOfRecord } from '../testing.ts';
+import { runIds, runRecord, stepsOfRecord, plantCard } from '../testing.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -12,7 +12,7 @@ import path from 'node:path';
 import { testEngine } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
 import { unasked } from './unasked.ts';
-import { advanceRun, inboxDir, runWith, startFromInbox, startRun } from '../src/runner.ts';
+import { advanceRun, runWith, startFromInbox, startRun } from '../src/runner.ts';
 import { resolvedNow } from '../src/revisions/pin.verb.ts';
 import { main as cli } from '../src/cli/main.ts';
 import { engineOf, type Engine } from '../src/runtime-client.ts';
@@ -74,8 +74,7 @@ const planned = (keys: { plan?: string; implement?: string; review?: string } = 
 const card = (name: string, workflowDir: string, model: string, repo: string) => {
   const workflow = path.basename(workflowDir);
   fs.cpSync(workflowDir, path.join(repo, 'workflows', workflow), { recursive: true });
-  fs.mkdirSync(inboxDir(ROOT), { recursive: true });
-  fs.writeFileSync(path.join(inboxDir(ROOT), `${name}.md`), `---\nworkflow: ${workflow}\nmodel: ${model}\n---\nPlan the flag.\n`);
+  plantCard(ROOT, name, `---\nworkflow: ${workflow}\nmodel: ${model}\n---\nPlan the flag.\n`);
   return name;
 };
 

@@ -50,7 +50,7 @@ import {
   storeServers,
   storeSessionTokenAt,
   storeStandingTokenAt,
-  storeTakenUp,
+  storeMarked,
   WEB,
 } from './world.ts';
 
@@ -182,37 +182,27 @@ export const SEAT_TOKEN = 'e2e-board';
 /**
  * A standing token minted on the store `root` under `name`, its record written by hand as the package's token store writes it
  * (`mintStandingToken`): its name, when it was minted, the user it signs in and who minted it, kept by the sha-256 of the token.
- * `asFile` drops it as a store of before the keyspace kept one, `person-tokens/<digest>.json`, readable by its owner alone, which the
- * seed's take-up (`storeTakenUp`) imports; else it is planted as its row of the store's standing tokens, which a page takes back by its
+ * It is planted as its row of the store's standing tokens, which a page takes back by its
  * name (`dropStoredStandingToken`). The web imports no package. Answers the token, which the store keeps only the digest of.
  * @param root The store's root folder.
  * @param name The token's name.
  * @param user The user it signs in; `owner` left out.
- * @param asFile Whether it is dropped as a file of before rather than planted as a record.
  * @param expiresAt When it expires, an ISO 8601 time; left out, it never does.
  */
-export function mintStandingToken(root: string, name: string, user = 'owner', asFile = false, expiresAt?: string) {
+export function mintStandingToken(root: string, name: string, user = 'owner', expiresAt?: string) {
   const token = crypto.randomBytes(32).toString('base64url');
-  const digest = crypto.createHash('sha256').update(token).digest('hex');
-  const record = JSON.stringify({
+  storeStandingTokenAt(root, token, {
     name,
     createdAt: new Date().toISOString(),
     ...(expiresAt ? { expiresAt } : {}),
     user,
     mintedBy: 'owner',
   });
-  if (!asFile) {
-    storeStandingTokenAt(root, token, JSON.parse(record));
-    return token;
-  }
-  const dir = path.join(root, 'person-tokens');
-  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  fs.writeFileSync(path.join(dir, `${digest}.json`), `${record}\n`, { mode: 0o600 });
   return token;
 }
 
 /**
- * A session's token for the step `step` of the run `run`, whose engine task `task` has not settled, planted on the store `root` at
+ * A session's token for the step `step` of the run `run`, whose engine task `task` has not settled, planted in the store `root`
  * as its row of the store's session tokens, so a call under it is the agent's session's, judged by the roles bound to the agent. Answers
  * the token, which a page takes back (`dropStoredSessionToken`).
  * @param root The store's root folder.
@@ -267,7 +257,7 @@ function seedStore(root: string) {
   seedDiamond(checkout, root);
   seedFolder(root);
   seedFactories(root, checkout);
-  setSeatToken(mintStandingToken(root, SEAT_TOKEN, 'owner', true));
+  setSeatToken(mintStandingToken(root, SEAT_TOKEN));
 }
 
 /**
@@ -464,9 +454,8 @@ export const serveExposed = () => serveSeat('exposed', { WF_EXPOSED: '1' }) sati
  * Seeds `root`, an empty directory, and serves it (`startServers`). draft's say file (SAYING) is read, standing in for its holder,
  * before the api can be asked to say anything into it, and each arrival is written into draft's transcript, as a working session does
  * when it reads the words between calls. Before the api starts, a pass reads where the runs' branches stand (`standingPass`), as the
- * tick would, and every kind's files the seed wrote as a store before the keyspace — cards, tries and tokens — are taken up
- * into it (`storeTakenUp`), so the store a worker prints before its first page (`fingerprint`) is the one its pages read and put back,
- * not files the first read moves.
+ * tick would, and the open flags of its runs are built (`storeMarked`), so the store a worker prints before its first page (`fingerprint`)
+ * is the one its pages read and put back.
  */
 export async function serveStore(root: string, seat: Served, dist?: string) {
   seedStore(root);
@@ -481,7 +470,7 @@ export async function serveStore(root: string, seat: Served, dist?: string) {
   setApiEnv(apiEnvOf(root, bin));
   standingPass();
   statusPass();
-  storeTakenUp();
+  storeMarked();
   storeServers(FACTORIES.hiring.name, { [WORKFLOWS.good.agent.mcp]: { type: 'http', url: 'https://fixture.example/mcp' } });
   return startServers(seat, dist);
 }

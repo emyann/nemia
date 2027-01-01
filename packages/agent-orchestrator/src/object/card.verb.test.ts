@@ -19,6 +19,7 @@ import { cardDoorAt } from '../cards/cards.store.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
+import { plantCard } from '../../testing.ts';
 import { CardName } from '../inbox/inbox.model.ts';
 import { inboxListing } from '../inbox/inbox.ts';
 import { aCard } from '../../test/card-walks.ts';
@@ -319,12 +320,12 @@ test('a stray file listed before a card of its name is passed over; a card says 
   assert.equal(queued.status.place, 2, 'the place the listing judged');
 });
 
-test('a card file dropped into the inbox is listed as its card, a page at a time; an entry that is no card is not listed, and left where it is', () => {
+test('a card is listed once, a page at a time; an entry of the folder of the inbox is not listed, and left where it is', () => {
   const home = scratch('card-strays-');
   const inbox = path.join(home, 'inbox');
   fs.mkdirSync(path.join(inbox, 'sub'), { recursive: true });
-  fs.writeFileSync(path.join(inbox, 'notes.md'), aCard('Notes'));
-  fs.writeFileSync(path.join(inbox, 'idea.md'), aCard('Idea'));
+  plantCard(home, 'notes', aCard('Notes'));
+  plantCard(home, 'idea', aCard('Idea'));
   fs.writeFileSync(path.join(inbox, 'notes'), 'a stray file\n');
   fs.writeFileSync(path.join(inbox, 'idea.txt'), 'an idea saved as text\n');
   const walked = valueOf(
@@ -349,14 +350,12 @@ test('a card file dropped into the inbox is listed as its card, a page at a time
     ],
     'each card once, a page at a time, and no stray',
   );
-  assert.deepEqual(fs.readdirSync(inbox).sort(), ['idea.txt', 'notes', 'sub'], 'the strays left where they are, the cards taken up');
+  assert.deepEqual(fs.readdirSync(inbox).sort(), ['idea.txt', 'notes', 'sub'], 'the strays left where they are');
 });
 
 test('a card the listing read and that no longer parses when its text is read is listed all the same, its status saying why', () => {
   const home = scratch('card-unparsed-');
-  const inbox = path.join(home, 'inbox');
-  fs.mkdirSync(inbox, { recursive: true });
-  fs.writeFileSync(path.join(inbox, 'alpha.md'), '---\nnot-a-key: 1\n---\nAlpha\n');
+  plantCard(home, 'alpha', '---\nnot-a-key: 1\n---\nAlpha\n');
   const read = inboxListing([{ file: 'alpha.md', text: aCard('Alpha') }], [], undefined, undefined, undefined, undefined, new Map());
   const page = valueOf(Effect.runSyncExit(cardListOf(read, {}).pipe(Effect.provide(cardDoorAt(home)), Effect.provide(stand().layer))));
   const [alpha] = page.items;

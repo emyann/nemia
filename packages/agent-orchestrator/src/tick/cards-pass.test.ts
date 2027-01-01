@@ -5,11 +5,10 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { testEngine } from 'agent-runtime/testing';
+import { plantCard } from '../../testing.ts';
 import { testPlace } from '../../place/memory/index.ts';
 import { runOver } from '../../test/placed.ts';
 import { CardDoor } from '../cards/cards.store.ts';
@@ -44,11 +43,7 @@ const counted = (ws: ReturnType<typeof freshWorkingSet>, reads: { entries: numbe
   return runWith(e, memo === undefined ? pass : pass.pipe(Effect.provideService(Informer, memo)));
 };
 
-const card = (name: string, text: string) => {
-  const file = path.join(ROOT, 'inbox', `${name}.md`);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, text);
-};
+const card = (name: string, text: string) => plantCard(ROOT, name, text);
 card('a-note-one', '---\nworkflow: note\n---\nOne.\n');
 card('a-note-two', `---\nworkflow: note\nlabels: { team: core }\nfiles: { shot.png: file_${'a'.repeat(32)} }\n---\nTwo.\n`);
 card('a-note-three', 'Three, with no frontmatter.\n');

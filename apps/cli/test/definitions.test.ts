@@ -17,7 +17,7 @@ import { scratch } from 'test-kit/scratch';
 import { ambient } from './ambient.ts';
 import { configWritten } from '../src/context.ts';
 import { type Said, servedStore, write } from './served.ts';
-import { runText } from 'agent-orchestrator/testing';
+import { runText, plantFactory } from 'agent-orchestrator/testing';
 
 const CLI = path.join(import.meta.dirname, '..', 'bin', 'nemia.ts');
 
@@ -35,7 +35,7 @@ const seed = (root: string) => {
   write(path.join(root, 'workflows', 'agents', 'archivist.md'), '---\ndescription: Files it away.\n---\nFile it away.\n');
   write(path.join(root, 'workflows', 'errand', 'go.md'), '---\nkind: step\nplace: git\n---\nGo.\n');
   write(path.join(root, 'workflows', 'skills', 'tidy', 'SKILL.md'), '---\nname: tidy\ndescription: Tidies a folder.\n---\nTidy it.\n');
-  write(path.join(root, 'factories', 'elsewhere.json'), JSON.stringify({ volumes: [{ path: THEIRS, readOnly: false }] }));
+  plantFactory(root, 'elsewhere', JSON.stringify({ volumes: [{ path: THEIRS, readOnly: false }] }));
 };
 
 const store = await servedStore('nemia-definitions-', seed);

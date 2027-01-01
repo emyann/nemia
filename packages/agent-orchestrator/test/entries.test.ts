@@ -1194,7 +1194,7 @@ const PINNED: Record<string, string[]> = {
     'cardNames',
     'plantCard',
     'emptyCards',
-    'kindsTakenUp',
+    'runsMarked',
     'knownAt',
     'credentialKeptNow',
     'mintStandingToken',

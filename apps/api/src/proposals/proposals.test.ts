@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Layer } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { definitionsIndexed, keepSteps, plantRun, testPlace } from 'agent-orchestrator/testing';
+import { definitionsIndexed, keepSteps, plantRun, testPlace, plantFactory } from 'agent-orchestrator/testing';
 import { TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import { DECLINE_WORDS_MOST, LISTED_WITHOUT, TABLE_ACCEPT, filesHeld, objectLines, type Proposal, type Table } from 'objects';
 import { AnswerBound } from '../layer.ts';
@@ -62,9 +62,9 @@ const TREE = (() => {
   const repo = path.join(root, 'pr-repo');
   fs.mkdirSync(repo, { recursive: true });
   const factories = path.join(root, 'factories');
-  fs.mkdirSync(factories, { recursive: true });
-  fs.writeFileSync(
-    path.join(factories, `${FACTORY}.json`),
+  plantFactory(
+    root,
+    FACTORY,
     JSON.stringify({ volumes: [{ path: repo, readOnly: false }], template: { source: '/t/team', version: '0.1.0', params: {} } }),
   );
   const tree = path.join(factories, FACTORY, 'tree');

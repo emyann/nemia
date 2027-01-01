@@ -15,7 +15,7 @@ import { allowBare } from 'test-kit/unwalled';
 import { REPO } from 'test-kit/repo';
 import { SERVING_VARIABLES, SESSION_VARIABLES } from '../src/config/config.store.ts';
 import { BUILTIN_WORKFLOWS } from '../src/folder/folder.store.ts';
-import { cardNames, cardText, runsNow } from 'agent-orchestrator/testing';
+import { cardNames, cardText, plantStandingToken, runsNow } from 'agent-orchestrator/testing';
 
 /** The shipped workflow's scripts, by file: what the review's checks run (`$WF_WORKFLOW_FILES/<script>.ts`). */
 export const SCRIPTS = path.join(BUILTIN_WORKFLOWS, 'stats-review');
@@ -46,21 +46,12 @@ const API = path.join(REPO, 'apps', 'api');
 
 /**
  * The store's credential put in place under `root` as the daemon puts it at its start, which an api served `--no-tick` does not: a token
- * of the owner's named `local`, kept as its record by its sha-256 digest under `person-tokens/`, and itself in `credential` (0600),
+ * of the owner's named `local`, kept as its row by its sha-256 digest, and itself in `credential` (0600),
  * which the client presents on this machine with nothing typed.
  */
 function credentialIn(root: string) {
   const token = crypto.randomBytes(32).toString('base64url');
-  const dir = path.join(root, 'person-tokens');
-  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const digest = crypto.createHash('sha256').update(token).digest('hex');
-  fs.writeFileSync(
-    path.join(dir, `${digest}.json`),
-    `${JSON.stringify({ name: 'local', createdAt: new Date().toISOString(), user: 'owner', mintedBy: 'owner' })}\n`,
-    {
-      mode: 0o600,
-    },
-  );
+  plantStandingToken(root, token, { name: 'local', createdAt: new Date().toISOString(), user: 'owner', mintedBy: 'owner' });
   fs.writeFileSync(path.join(root, 'credential'), `${token}\n`, { mode: 0o600 });
 }
 

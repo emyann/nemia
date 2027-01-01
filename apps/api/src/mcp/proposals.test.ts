@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { testEngine } from 'agent-runtime/testing';
-import { definitionsIndexed, testPlace } from 'agent-orchestrator/testing';
+import { definitionsIndexed, testPlace, plantFactory } from 'agent-orchestrator/testing';
 import type { DefinitionMatches, Proposal } from 'objects';
 import { appOver, eachTest } from '../../test/placed.ts';
 
@@ -31,9 +31,9 @@ const filedFactory = () => {
   const repo = path.join(root, 'pport-repo');
   fs.mkdirSync(repo, { recursive: true });
   const factories = path.join(root, 'factories');
-  fs.mkdirSync(factories, { recursive: true });
-  fs.writeFileSync(
-    path.join(factories, `${FACTORY}.json`),
+  plantFactory(
+    root,
+    FACTORY,
     JSON.stringify({ volumes: [{ path: repo, readOnly: false }], template: { source: '/t/team', version: '0.1.0', params: {} } }),
   );
   const dev = path.join(factories, FACTORY, 'tree', 'workflows', 'dev');

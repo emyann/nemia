@@ -4,6 +4,7 @@
  * and its step by `?origin=builtin`; and a factory that attaches the builtin workflow is named by it and by the agent that fills its step.
  */
 import { root } from './harness.ts';
+import { plantFactory } from 'agent-orchestrator/testing';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -65,10 +66,7 @@ describe('the library lists every builtin Nemia ships, with no factory filed', (
     const repo = path.join(root, 'builtins-repo');
     fs.mkdirSync(repo, { recursive: true });
     fs.mkdirSync(path.join(root, 'factories'), { recursive: true });
-    fs.writeFileSync(
-      path.join(root, 'factories', 'stats.json'),
-      JSON.stringify({ volumes: [{ path: repo, readOnly: false }], workflows: ['stats-review'] }),
-    );
+    plantFactory(root, 'stats', JSON.stringify({ volumes: [{ path: repo, readOnly: false }], workflows: ['stats-review'] }));
     for (const [plural, name] of [
       ['workflows', 'stats-review'],
       ['agents', 'argus'],
@@ -86,10 +84,7 @@ describe('the library lists every builtin Nemia ships, with no factory filed', (
     const repo = path.join(root, 'gated-repo');
     fs.mkdirSync(repo, { recursive: true });
     const factory = (name: string, workflows: string[]) =>
-      fs.writeFileSync(
-        path.join(root, 'factories', `${name}.json`),
-        JSON.stringify({ volumes: [{ path: repo, readOnly: false }], workflows }),
-      );
+      plantFactory(root, name, JSON.stringify({ volumes: [{ path: repo, readOnly: false }], workflows }));
     fs.mkdirSync(path.join(root, 'factories'), { recursive: true });
     try {
       factory('gated', ['stats-review']);

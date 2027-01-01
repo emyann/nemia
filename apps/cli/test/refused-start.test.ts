@@ -3,6 +3,7 @@
  * card that names no workflow, started with a file attached, and a run in a factory whose rules do not read. What the refusal prints is
  * what is typed next, a choice made: the lines are run as they are printed, in their order.
  */
+import { plantFactory } from 'agent-orchestrator/testing';
 import { afterAll, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -19,8 +20,9 @@ execFileSync('git', ['-c', 'user.email=t@local', '-c', 'user.name=t', 'commit', 
 /** A factory made from a template, offering two workflows of one wait each, with `rules` where given. */
 const factory = (root: string, name: string, rules?: string) => {
   const tree = path.join(root, 'factories', name, 'tree');
-  write(
-    path.join(root, 'factories', `${name}.json`),
+  plantFactory(
+    root,
+    name,
     JSON.stringify({ volumes: [{ path: REPO, readOnly: false }], template: { source: '/t/team', version: '0.1.0', params: {} } }),
   );
   write(

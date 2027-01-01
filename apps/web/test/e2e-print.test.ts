@@ -15,14 +15,12 @@ import { scratch } from 'test-kit/scratch';
 const cardRecord = (text: string) => JSON.stringify({ text, filedAt: '2026-10-01T00:00:00.000Z' });
 
 /**
- * A store with a run, a card and a repository, as a worker prints it: the card the seed dropped into its inbox taken up, a record of the
- * keyspace, its file moved aside under `imported/`.
+ * A store with a run, a card and a repository, as a worker prints it: the card a record of the keyspace.
  */
 function store() {
   const root = scratch('nemia-e2e-print-');
   for (const [rel, text] of Object.entries({
     'runs/r1.json': '{"id":"r1"}\n',
-    'imported/inbox/c1.md': 'a card\n',
     'checkout/README.md': 'hello\n',
     'checkout/.git/HEAD': 'ref: refs/heads/main\n',
     'bin/claude': '#!/bin/sh\n',

@@ -2,7 +2,7 @@
  * The conversion of the runs that hold their own copy of their factory's home, `runs/<id>/home/<hex>/` (`Run.homeFiles`), written before
  * the store kept the home once (`Run.frozenHome`). A run that is not over keeps the folder its sessions started in, since a harness
  * resumes a session only from the folder it ran in; once it is over and no task of it is at work (`homeConversionOf`), its copy is kept in
- * the store, its record rewritten to name it there and the old copy's trust taken back and the copy moved under `imported/frozen/<id>/`.
+ * the store, its record rewritten to name it there and the old copy's trust taken back and the copy removed.
  * Run by the tick before any run is reconciled, after `frozenConverted`.
  *
  * Level-triggered: each pass reads the disk, the records and the observed statuses. The first pass of a process streams `runs/`
@@ -21,7 +21,7 @@ import { runStatusesHeld } from '../run-status/run-status.store.ts';
 import { runOver } from '../run-ending/run-ending.ts';
 import { untrustRunHome } from '../trust/home.verb.ts';
 import { homeConversionOf, HOME_CONVERTED_KEY, runAtWork } from './frozen-keys.ts';
-import { formerHomeFilesOf, formerHomeMovedAside, formerHomeRunsOf, formerHomeThere } from '../store-files/frozen-files.store.ts';
+import { formerHomeFilesOf, formerHomeRemoved, formerHomeRunsOf, formerHomeThere } from '../store-files/frozen-files.store.ts';
 import { FrozenDoor } from './frozen.store.ts';
 import type { Run } from '../record/record.ts';
 
@@ -31,12 +31,12 @@ const KNOWN = new Map<string, { readonly done: true } | { readonly waiting: Set<
 /** The phases of a task that have settled. */
 const SETTLED: ReadonlySet<string> = new Set(['succeeded', 'failed', 'stopped']);
 
-/** What one pass of the conversion did: the runs it converted or moved a copy aside of, and left waiting. */
-type HomeConversion = { readonly converted: number; readonly aside: number; readonly waiting: number };
+/** What one pass of the conversion did: the runs it converted, those whose copy it removed, and those left waiting. */
+type HomeConversion = { readonly converted: number; readonly removed: number; readonly waiting: number };
 
 /**
  * Keeps the run's own copy of its home in the store, rewrites its record to name it (`frozenHome`, no `homeFiles`) and takes back the
- * copy's trust, then moves the copy aside. A copy that is not there is dropped from the record with a warning.
+ * copy's trust, then removes the copy. A copy that is not there is dropped from the record with a warning.
  */
 const convertedRun = Effect.fnUntraced(function* (home: string, run: Run) {
   const door = yield* FrozenDoor;
@@ -53,17 +53,16 @@ const convertedRun = Effect.fnUntraced(function* (home: string, run: Run) {
   return converted;
 });
 
-/** The copy of the run `id` moved aside, its trust taken back first, said in the log. */
-const movedAside = Effect.fnUntraced(function* (home: string, id: string) {
+/** The copy of the run `id` removed, its trust taken back first, said in the log. */
+const copyRemoved = Effect.fnUntraced(function* (home: string, id: string) {
   const left = yield* fromThrow(() => untrustRunHome(home, id));
   if (left !== undefined) yield* Effect.logWarning(`run ${id}: a harness still trusts its old home: ${left}`);
-  const moved = yield* fromThrow(() => formerHomeMovedAside(home, id));
-  if (moved)
-    yield* Effect.logInfo(`run ${id}: its home is in the frozen store now, and its own copy was moved under imported/frozen/${id}/home`);
+  const gone = yield* fromThrow(() => formerHomeRemoved(home, id));
+  if (gone) yield* Effect.logInfo(`run ${id}: its home is in the frozen store now, and its own copy was removed`);
 });
 
 /**
- * One run: its copy kept in the store (`convert`), the copy its record no longer names moved aside (`aside`), or left for a later pass
+ * One run: its copy kept in the store (`convert`), the copy its record no longer names removed (`remove`), or left for a later pass
  * (`wait`). A run with no record is left alone.
  */
 const converting = Effect.fnUntraced(function* (home: string, id: string, views: readonly TaskView[]) {
@@ -82,12 +81,12 @@ const converting = Effect.fnUntraced(function* (home: string, id: string, views:
   });
   if (done === 'convert') {
     yield* convertedRun(home, run);
-    yield* movedAside(home, id);
-    return { did: 'aside' as const, newly: true };
+    yield* copyRemoved(home, id);
+    return { did: 'remove' as const, newly: true };
   }
-  if (done === 'aside') {
-    yield* movedAside(home, id);
-    return { did: 'aside' as const, newly: false };
+  if (done === 'remove') {
+    yield* copyRemoved(home, id);
+    return { did: 'remove' as const, newly: false };
   }
   return { did: done, newly: false };
 });
@@ -99,17 +98,17 @@ const converting = Effect.fnUntraced(function* (home: string, id: string, views:
 export const homeConverted = Effect.fn('homeConverted')(function* (views: readonly TaskView[]) {
   const home = yield* StoreRoot;
   let known = KNOWN.get(home);
-  if (known !== undefined && 'done' in known) return { converted: 0, aside: 0, waiting: 0 } satisfies HomeConversion;
+  if (known !== undefined && 'done' in known) return { converted: 0, removed: 0, waiting: 0 } satisfies HomeConversion;
   const keyspace = yield* keyspaceAt(keyspaceFile(home));
   if (known === undefined && (yield* keyspace.docGet(HOME_CONVERTED_KEY)) !== undefined) {
     KNOWN.set(home, { done: true });
-    return { converted: 0, aside: 0, waiting: 0 } satisfies HomeConversion;
+    return { converted: 0, removed: 0, waiting: 0 } satisfies HomeConversion;
   }
   const ids =
     known !== undefined && 'waiting' in known ? [...known.waiting].sort() : yield* fromThrow(() => [...formerHomeRunsOf(home)].sort());
   const waiting = new Set<string>();
   let converted = 0;
-  let aside = 0;
+  let removed = 0;
   for (const id of ids) {
     const { did, newly } = yield* converting(home, id, views).pipe(
       Effect.catch((err) =>
@@ -119,7 +118,7 @@ export const homeConverted = Effect.fn('homeConverted')(function* (views: readon
       ),
     );
     if (did === 'wait') waiting.add(id);
-    if (did === 'aside') aside += 1;
+    if (did === 'remove') removed += 1;
     if (newly) converted += 1;
   }
   known = { waiting };
@@ -130,9 +129,9 @@ export const homeConverted = Effect.fn('homeConverted')(function* (views: readon
       .pipe(Effect.catchTag('KeyRefused', (err) => (err.refusal === 'exists' ? Effect.void : Effect.die(err))));
     KNOWN.set(home, { done: true });
   }
-  if (converted + aside > 0 || waiting.size > 0)
+  if (converted + removed > 0 || waiting.size > 0)
     yield* Effect.logInfo(
-      `frozen homes: ${converted} runs converted, ${aside} copies moved aside, ${waiting.size} waiting for the run to end`,
+      `frozen homes: ${converted} runs converted, ${removed} copies removed, ${waiting.size} waiting for the run to end`,
     );
-  return { converted, aside, waiting: waiting.size } satisfies HomeConversion;
+  return { converted, removed, waiting: waiting.size } satisfies HomeConversion;
 });

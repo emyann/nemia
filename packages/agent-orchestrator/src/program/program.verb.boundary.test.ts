@@ -1,8 +1,8 @@
 /**
  * A program's task, as the programs' controller files it (`programsBeat`), over the runtime's own engine under the store's own admission
- * (`storeAdmission`, `storeLimits`) and a planted machine: it asks the memory a program holds at rest (`PROGRAM_RESOURCES`) and no limit,
- * admission counts it at that, where a session with none of its own keeps the store's default ask (`WF_MEMORY_REQUEST`), and it starts
- * under the store's default limit (`WF_MEMORY_LIMIT`); and on a host with no limit set, whose harness refuses a limited start as the
+ * (`storeAdmission`, `storeLimits`), its tasks rows of the store as the daemon's are, and a planted machine: it asks the memory a program
+ * holds at rest (`PROGRAM_RESOURCES`) and no limit, admission counts it at that, where a session with none of its own keeps the store's
+ * default ask (`WF_MEMORY_REQUEST`), and it starts under the store's default limit (`WF_MEMORY_LIMIT`); and on a host with no limit set, whose harness refuses a limited start as the
  * runtime's host backend does on a host that makes no scope, the program starts bare; and it goes before the steps and checks that wait
  * for memory (`PROGRAM_PRIORITY`). And, on the runtime's own program harness, a program finds what it kept in its state folder after a
  * restart and an upgrade, and one stopped on request runs again under its own id once declared again, by a daemon started since; one
@@ -21,7 +21,7 @@ import { until, WAITED } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
 import { StoreRoot } from '../config/root.store.ts';
 import { settingsOf, type Env } from '../config/config.store.ts';
-import { engineOf, EngineService, HARNESSES, storeAdmission, storeLimits } from '../runtime-client.ts';
+import { engineOf, EngineService, HARNESSES, storeAdmission, storeLimits, taskStoreOps } from '../runtime-client.ts';
 import { sessionSecrets, tokenDoorAt } from '../token/token.store.ts';
 import { secretFiles } from '../secret/secret.store.ts';
 import { plantFactory } from '../../testing.ts';
@@ -84,6 +84,7 @@ const engineAt = (root: string, env: Env, h: AsyncRunner) => {
     RuntimeEngine.layer({
       secrets: secretsStandIn,
       root: path.join(root, 'engine'),
+      journal: taskStoreOps(root),
       harnesses: { command: runner, program: runner, claude: runner },
       defaultHarness: 'claude',
       ...storeAdmission(root, settingsOf(env), () => 4 * GI),
@@ -118,6 +119,7 @@ const programEngine = (
       secrets,
       inherits,
       root: path.join(root, 'engine'),
+      journal: taskStoreOps(root),
       harnesses: { program: HARNESSES.program },
       defaultHarness: 'program',
       ...storeAdmission(root, settingsOf(env), () => 4 * GI),

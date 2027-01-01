@@ -11,7 +11,8 @@ nemia inbox add "<idea>"|<file> [--workflow <name>] [--factory <name>] [--after 
 nemia inbox queue <name> [--workflow <w>] [--off]
 
 An inbox is cards before they are started, each a row of the store's database. A Markdown file put in the store's inbox/
-folder is no card and is not read: nemia inbox add <file> files it. A card is a plan's card with two differences — its keys optional, and its after: names cards, not steps:
+folder is no card and is not read: nemia inbox add <file> files it. A card is a plan's card with two differences — its keys
+optional, and its after: names cards, not steps:
 
     ---
     workflow: dev              # what runs it, by name, chosen at start when the card does not say

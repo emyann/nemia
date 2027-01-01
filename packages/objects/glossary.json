@@ -755,6 +755,11 @@
       "type": "ViewCatalog"
     },
     {
+      "term": "View preview",
+      "meaning": "a view seen before any run (`ViewPreview`, `packages/objects/src/view-api.ts`, answered by `POST /api/view-previews`, `nemia views preview`): what is refused of an output schema, a view and a sample output, each with its place, or the view filled as a closeout or a gate serves it. Nothing of it is kept.",
+      "type": "ViewPreview"
+    },
+    {
       "term": "View chip",
       "meaning": "one of the parts a served view is read in, one at a time: in the default view the first holds the texts, the numbers, the yes or no's and the plain lists, named by what the step produces or `report`, and each list of objects and each shaped field has its own with its count; in an authored view each titled group is one, and the rest is on the first (`viewChipsOf`, `packages/objects/src/view-chips.ts`).",
       "type": "ViewChip"

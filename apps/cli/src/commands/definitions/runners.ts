@@ -14,6 +14,7 @@ import { agentsRun } from './library.ts';
 import { answered } from '../answer.ts';
 import { policy, policyConfirm, policyPropose, policyRm } from './policy.ts';
 import { policyReach } from './reach.ts';
+import { viewsPreview } from './views.ts';
 
 /** Each of the group's commands' runner. */
 export const DEFINITION_RUNNERS: Readonly<Record<DefinitionCommand, Runner>> = {
@@ -37,4 +38,5 @@ export const DEFINITION_RUNNERS: Readonly<Record<DefinitionCommand, Runner>> = {
   'policy reach': policyReach,
   'workflows keys': (args) => answered('workflows keys', args, (c) => c.workflows.keys()),
   'views catalog': (args) => answered('views catalog', args, (c) => c.views.catalog()),
+  'views preview': viewsPreview,
 };

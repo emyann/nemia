@@ -101,6 +101,12 @@ export type GateAsking = { asks: StepAsk[]; waits: number; toDo: number; toFile:
 export const askLine = (ask: Pick<StepAsk, 'kind' | 'words' | 'why' | 'state' | 'command'>) =>
   `${ask.kind}: ${ask.words} — ${ask.why} (${ask.state}${ask.command === null ? '' : `: ${ask.command}`})`;
 
+/**
+ * What a wait asks, in one line.
+ * @param on The run or the card it waits on.
+ */
+export const waitWords = (on: AskTarget) => (on.kind === 'Run' ? `${on.name} succeeds` : `the work of card ${on.name} succeeds`);
+
 /** The keys an ask of each kind has, sorted. */
 const ASK_KEYS = { wait: ['kind', 'name', 'on', 'why'], do: ['kind', 'name', 'what', 'why'] };
 

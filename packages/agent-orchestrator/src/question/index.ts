@@ -7,6 +7,7 @@ export {
   askedQuestions,
   closeoutRefusals,
   expandShapes,
+  questionFields,
   questionRefusals,
   questionsOf,
   SHAPE_KEY,

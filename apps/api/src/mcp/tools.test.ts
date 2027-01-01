@@ -49,9 +49,11 @@ const streams = (schema: unknown) => {
  * object of a kind, so no general tool serves them. And from 101 to 102 once, for `retention`, which the owner asked for on the port by
  * name, with its dry run: how long a factory's runs keep their folders is a row beside the Factory and no field of its spec, so `apply`
  * does not write it. And from 102 to 103 once, for the restart of a program, which the owner asked for on the port as on the CLI: a restart
- * is an act on a program's process and no field of its object, so no general tool does it.
+ * is an act on a program's process and no field of its object, so no general tool does it. And from 103 to 104 once, for the preview of a
+ * view, which the owner asked for on the port by name: it fills a view sent with its schema, neither an object of a kind nor kept, so no
+ * general tool answers it.
  */
-const TOOL_CEILING = 103;
+const TOOL_CEILING = 104;
 
 /** The tools, as the port serves them. */
 const TOOLS = portTools(TABLE, CLI_VERBS, Api);

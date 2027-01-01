@@ -14,6 +14,7 @@ import { StoreRoot } from '../config/root.store.ts';
 import { feedLinesPut } from '../feed/feed.store.ts';
 import { strayLine } from '../feed/index.ts';
 import { fileReads } from '../file-reads/file-reads.store.ts';
+import { STATE_LEFT } from '../keyspace/daemon-state.store.ts';
 import { keyspaceFile, storeKeyspace, type DocRecord } from '../keyspace/keyspace.store.ts';
 import {
   IMPORTED_FOUND_NOTE,
@@ -23,6 +24,7 @@ import {
   importedKeptNote,
   importedNote,
   KEEP,
+  stateLeftNote,
   type ImportedSeen,
 } from './imported.ts';
 import { importedRoot } from './paths.store.ts';
@@ -108,6 +110,33 @@ export const importedJudged = Effect.fn('importedJudged')(function* (home: strin
               ? strayLine('StrayFilesRemoved', importedGoneNote(announced?.bytes ?? bytes), at, false)
               : undefined;
         return { fate, said: line === undefined ? undefined : yield* feedLinesPut(tx, [line]) };
+      }),
+    )
+    .pipe(Effect.catchTag('KeyRefused', (err) => Effect.die(err)));
+});
+
+/** The key of the mark that names the old files the upgrade left where they are (`daemon-state.store.ts`). */
+const STATE_LEFT_KEY = `/registry/conversions/${STATE_LEFT}`;
+
+const StateFilesLeft = Schema.fromJsonString(Schema.Array(Schema.Struct({ at: Schema.String, why: Schema.String })));
+
+/**
+ * The feed's line of the old files of the daemon's state the upgrade left where they are, written once: in the transaction that drops the
+ * mark naming them. Undefined where there is no mark, which a read alone says.
+ * @param home The store's root folder.
+ */
+export const stateLeftSaid = Effect.fn('stateLeftSaid')(function* (home: string) {
+  const keyspace = yield* storeKeyspace(home);
+  if ((yield* keyspace.docGet(STATE_LEFT_KEY)) === undefined) return undefined;
+  const at = new Date(yield* Clock.currentTimeMillis).toISOString();
+  return yield* keyspace
+    .within((tx) =>
+      Effect.gen(function* () {
+        const row = yield* tx.docGet(STATE_LEFT_KEY);
+        if (row === undefined) return undefined;
+        yield* tx.docWrite(STATE_LEFT_KEY, { verb: 'delete', expected: row.revision, value: '' });
+        const files = Option.getOrElse(Schema.decodeUnknownOption(StateFilesLeft)(row.value), () => []);
+        return files.length === 0 ? undefined : yield* feedLinesPut(tx, [strayLine('StrayFilesFound', stateLeftNote(files), at, true)]);
       }),
     )
     .pipe(Effect.catchTag('KeyRefused', (err) => Effect.die(err)));

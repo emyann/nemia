@@ -174,12 +174,12 @@ describe('a step changed keeps the text of each key its write does not change, a
     '',
     '# how much it reads',
     'context: 200000',
-    "budget: '20'",
+    'budget: 1.50 # cap',
     '# what proves it',
     'checks: [ { name: size, run: "true" }, { name: unit, run: \'npm test\', after: size } ]',
     'env:',
     "  MODE: 'fast'  # not slow",
-    'retries: 1',
+    'retries: 02 # at most',
     '',
   ].join('\n');
   const FILE = `---\n${HEAD}---\n\nDo the work.\n`;
@@ -187,19 +187,19 @@ describe('a step changed keeps the text of each key its write does not change, a
     kind: 'step',
     place: 'git',
     context: 200_000,
-    budget: 20,
+    budget: 1.5,
     checks: JSON.stringify([
       { name: 'size', run: 'true' },
       { name: 'unit', run: 'npm test', after: 'size' },
     ]),
     env: { MODE: 'fast' },
-    retries: 1,
+    retries: 2,
   };
   const body = 'Do the work.';
   const rows: [row: string, file: string, draft: object, wanted: string][] = [
-    ['one key', FILE, { ...keys, budget: 30, body }, FILE.replace("'20'", '30')],
+    ['one key', FILE, { ...keys, budget: 30, body }, FILE.replace('1.50 # cap', '30')],
     ['the body', FILE, { ...keys, body: 'Do it again.' }, `---\n${HEAD}---\nDo it again.\n`],
-    ['a key taken out', FILE, { ...keys, budget: undefined, body }, FILE.replace("budget: '20'\n", '')],
+    ['a key taken out', FILE, { ...keys, budget: undefined, body }, FILE.replace('budget: 1.50 # cap\n', '')],
     ['a key added', FILE, { ...keys, model: 'opus', body }, FILE.replace('works\n', 'works\nmodel: opus\n')],
     ['a key of a map', FILE, { ...keys, env: { MODE: 'slow' }, body }, FILE.replace("'fast'  # not slow", 'slow')],
     [
@@ -209,12 +209,31 @@ describe('a step changed keeps the text of each key its write does not change, a
       '---\nkind: step\nplace: git\nclaude:\n  fence:\n    disallowedTools: [ "Bash(a)", Write ]\nmemoryRequest: "${{ settings.room }}"\nretries: 2\n---\nDo the work.\n',
     ],
     [
+      'a fence key in its former place, beside one that changed',
+      '---\nkind: step\nplace: git\npermissionMode: "auto" # f\ndisallowedTools: Write\n---\nDo the work.\n',
+      { kind: 'step', place: 'git', permissionMode: 'auto', disallowedTools: ['Edit'], body },
+      '---\nkind: step\nplace: git\npermissionMode: "auto" # f\nclaude:\n  fence:\n    disallowedTools: Edit\n---\nDo the work.\n',
+    ],
+    [
       'a key added under blank lines that were a value, where the text kept would read otherwise',
       '---\nkind: "step"\nplace: git\nenv:\n  MODE: |+\n    fast\n\n---\nDo the work.\n',
       { kind: 'step', place: 'git', env: { MODE: 'fast\n\n' }, retries: 1, body },
       '---\nkind: step\nplace: git\nenv:\n  MODE: |+\n    fast\n\nretries: 1\n---\nDo the work.\n',
     ],
   ];
+  test('a step loaded and written back with another body keeps its after: line, or none, where resume: names a step', () => {
+    const dir = path.join(STORE, 'kept-resume');
+    const start = '---\nkind: step\nplace: git\n---\nStart.\n';
+    const both = '---\nkind: step\nplace: git\nafter: [ "c" ] # why\nresume: "a"\n---\n';
+    const alone = '---\nkind: step\nplace: git\nresume: "a"\n---\n';
+    fs.mkdirSync(dir, { recursive: true });
+    for (const [name, text] of Object.entries({ a: start, c: start, both: `${both}Go on.\n`, alone: `${alone}Go on.\n` }))
+      fs.writeFileSync(path.join(dir, `${name}.md`), text);
+    const steps = loadWorkflows(dir).map((one) => (one.resume === undefined ? one : { ...one, body: 'Go again.' }));
+    assert.deepEqual(writeWorkflow(ROOT, dir, steps).written, ['alone.md', 'both.md']);
+    assert.equal(fs.readFileSync(path.join(dir, 'both.md'), 'utf8'), `${both}Go again.\n`);
+    assert.equal(fs.readFileSync(path.join(dir, 'alone.md'), 'utf8'), `${alone}Go again.\n`);
+  });
   const page = '---\ndescription: d\nsettings:\n  room:\n    type: string\n    description: The memory.\n    default: 1Gi\n---\n';
   test.each(rows)('%s', (row, file, draft, wanted) => {
     const dir = path.join(STORE, `kept-${row.replaceAll(/\W+/g, '-')}`);

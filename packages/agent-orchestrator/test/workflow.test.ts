@@ -241,6 +241,18 @@ test('a page written keeps the text of each key the write does not change, and r
     if (given.settings === undefined) assert.deepEqual(settings, workflowPageParts(onDisk).settings, what);
     assert.deepEqual(others, { owner: 'ops' }, what);
   }
+  assert.equal(
+    workflowPageComposed('---\ndescription: |-\n  Plan\n  # not a comment\n  # about the owner\nowner: "x"\n---\n', {
+      description: 'Build.',
+    }),
+    '---\ndescription: Build.\nowner: "x"\n---\n',
+    "a literal block's line that opens on a # goes with its key",
+  );
+  assert.equal(
+    workflowPageComposed('---\ndescription: Plan.\nhandsBack:\n  - a\n  # about the owner\nowner: "x"\n---\n', { handsBack: ['b'] }),
+    '---\ndescription: Plan.\nhandsBack:\n  - b\n  # about the owner\nowner: "x"\n---\n',
+    'an indented comment above a key kept is kept',
+  );
   const anchored = '---\ndescription: &d Plan.\nowner: *d\n---\n';
   assert.equal(
     workflowPageComposed(anchored, { description: 'Build.' }),

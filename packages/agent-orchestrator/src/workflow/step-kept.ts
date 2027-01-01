@@ -4,7 +4,15 @@
  * nobody changed. Pure.
  */
 import { isDeepStrictEqual } from 'node:util';
-import { blockKept, MAP_KEYS, readFrontmatter, type FrontmatterValue } from '../frontmatter/frontmatter.ts';
+import {
+  blockKept,
+  isTextKey,
+  MAP_KEYS,
+  readFrontmatter,
+  renderFrontmatter,
+  type FrontmatterPair,
+  type FrontmatterValue,
+} from '../frontmatter/frontmatter.ts';
 import { isHarnessBlock } from '../former/former.ts';
 import { tokensOf } from '../keys/index.ts';
 import { FRONTMATTER, LIST_KEYS, splitFrontmatter, WorkflowError } from '../step/step.ts';
@@ -26,7 +34,7 @@ function mapRendered(key: string, value: FrontmatterValue) {
   }
 }
 
-/** The value of a step's key in one form, so two spellings a step reads alike compare alike: a list, a context window, a map. */
+/** The value of a step's key in one form, so two spellings a step reads alike compare alike: a list, a context window, a number, a map. */
 // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
 function inOneForm(key: string, value: FrontmatterValue): FrontmatterValue {
   if (isHarnessBlock(key) && isMapped(value) && value.fence !== undefined && isMapped(value.fence))
@@ -37,6 +45,7 @@ function inOneForm(key: string, value: FrontmatterValue): FrontmatterValue {
       .map((item) => item.trim())
       .filter(Boolean);
   if (key === 'context' && typeof value === 'string') return String(tokensOf(value) ?? value);
+  if (typeof value === 'string' && !isTextKey(key) && value.trim() !== '' && Number.isFinite(Number(value))) return String(Number(value));
   return MAP_KEYS.includes(key) ? mapRendered(key, value) : value;
 }
 
@@ -44,10 +53,37 @@ function inOneForm(key: string, value: FrontmatterValue): FrontmatterValue {
 const valuesIn = (name: string, block: string) =>
   new Map(readFrontmatter(name, block).entries.map(({ key, value }) => [key, inOneForm(key, value)]));
 
+/** The steps `values` wait on as a step is read: those `after:` lists, and the one `resume:` names. */
+const waitedOn = (values: ReadonlyMap<string, FrontmatterValue>) => [
+  ...new Set<FrontmatterValue>([values.get('after') ?? [], values.get('resume') ?? []].flat()),
+];
+
+/**
+ * The block `rendered` with each fence key the file `held` writes at the top level, the former spelling, taken out of its harness's block
+ * and said there too, where its value is the one held: the line nobody changed is then kept. One that changed stays in the block, the form
+ * a write gives it.
+ */
+function fenceAsHeld(name: string, held: ReadonlyMap<string, FrontmatterValue>, rendered: string) {
+  let lifted = false;
+  const pairs = readFrontmatter(name, rendered).entries.flatMap(({ key, value }) => {
+    if (!isHarnessBlock(key) || !isMapped(value) || value.fence === undefined || !isMapped(value.fence)) return [[key, value]];
+    const { fence, ...rest } = value;
+    const same = Object.entries(fence).filter(([own, asked]) => isDeepStrictEqual(held.get(own), inOneForm(own, asked)));
+    if (same.length === 0) return [[key, value]];
+    lifted = true;
+    const left = Object.entries(fence).filter(([own]) => !same.some(([one]) => one === own));
+    const block = { ...(left.length > 0 && { fence: Object.fromEntries(left) }), ...rest };
+    return [...same, ...(Object.keys(block).length > 0 ? [[key, block]] : [])];
+  }) as FrontmatterPair[];
+  return lifted ? renderFrontmatter(pairs) : rendered;
+}
+
 /**
  * The file a write of a step leaves: each key whose value `rendered` does not change as `onDisk` writes it, its quotes, its comments and
- * its place with it (`blockKept`), and so the body; the rest as `rendered` writes it. `rendered` itself where the folder has no such
- * file, or one whose frontmatter does not read. The caller reads the two back and takes this one only where they are the same step.
+ * its place with it (`blockKept`), and so the body; the rest as `rendered` writes it. A fence key at the top level, the former spelling,
+ * stays there unless it changed (`fenceAsHeld`); any other former word, as `workspace: folder`, becomes today's, as `nemia start` says
+ * a save writes it (`placeLine`). `rendered` itself where the folder has no such file, or one whose frontmatter does not read. The caller reads the two
+ * back and takes this one only where they are the same step.
  * @param name The step's name.
  * @param onDisk The step's file as the folder has it, or undefined where it has none.
  * @param rendered The step's file as `renderStep` writes it whole.
@@ -57,8 +93,13 @@ export function stepTextKept(name: string, onDisk: string | undefined, rendered:
   try {
     const [was, now] = [splitFrontmatter(name, onDisk), splitFrontmatter(name, rendered)];
     if (was.block === null || now.block === null) return rendered;
-    const [held, asked] = [valuesIn(name, was.block), valuesIn(name, now.block)];
-    const block = blockKept(was.block, now.block, (key) => asked.has(key) && isDeepStrictEqual(held.get(key), asked.get(key)));
+    const held = valuesIn(name, was.block);
+    const whole = fenceAsHeld(name, held, now.block);
+    const asked = valuesIn(name, whole);
+    const block = blockKept(was.block, whole, (key) => {
+      if (!asked.has(key)) return false;
+      return key === 'after' ? isDeepStrictEqual(waitedOn(held), waitedOn(asked)) : isDeepStrictEqual(held.get(key), asked.get(key));
+    });
     if (block === undefined) return rendered;
     const bodyOf = (text: string) =>
       text

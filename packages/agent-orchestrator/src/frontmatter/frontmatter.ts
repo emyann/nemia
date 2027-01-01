@@ -591,6 +591,22 @@ export function withKey(name: string, block: string, key: string, value: Frontma
   return doc.toString({ lineWidth: 0, minContentWidth: 0 });
 }
 
+/** The places, from 0, of a block's lines that hold a comment alone, at any indentation: a line of a literal block's text is none. */
+function commentLines(block: string) {
+  const places = new Set<number>();
+  let at = 0;
+  let inText = false;
+  for (const lexeme of new Lexer().lex(block)) {
+    const type: CST.TokenType | null = inText ? null : CST.tokenType(lexeme);
+    inText = type === 'scalar';
+    if (type === 'scalar' || type === 'doc-mode' || type === 'flow-error-end') continue;
+    const above = block.slice(0, at);
+    if (type === 'comment' && above.slice(above.lastIndexOf('\n') + 1).trim() === '') places.add(above.split('\n').length - 1);
+    at += lexeme.length;
+  }
+  return places;
+}
+
 /** Lines of a block: a key's own, and the blank and comment lines under it, which stand on their own and go with no key. */
 type KeyLines = { key: string; own: string; loose: string };
 
@@ -602,6 +618,7 @@ function keyLines(block: string) {
   const entries = frontmatterOrNull(block)?.entries;
   if (entries === undefined || new Set(entries.map(({ key }) => key)).size < entries.length) return undefined;
   const lines = block.replace(/\n$/, '').split('\n');
+  const comments = commentLines(block);
   const starts = entries.map(({ line }) => line - FIRST_LINE);
   if (starts.some((start, i) => start === starts[i - 1] || !/^[^\s{]/.test(lines[start] ?? ''))) return undefined;
   const textOf = (from: number, to: number) =>
@@ -612,7 +629,7 @@ function keyLines(block: string) {
   const keys = entries.map(({ key }, i) => {
     const start = starts[i] ?? 0;
     const end = starts[i + 1] ?? lines.length;
-    const own = lines.slice(start, end).map((line, at) => (at === 0 || (line.trim() !== '' && !line.startsWith('#')) ? at : 0));
+    const own = lines.slice(start, end).map((line, at) => (line.trim() !== '' && !comments.has(start + at) ? at : 0));
     const close = start + Math.max(...own) + 1;
     return { key, own: textOf(start, close), loose: textOf(close, end) } satisfies KeyLines;
   });
@@ -624,11 +641,12 @@ function keyLines(block: string) {
  * The block `was` with the keys and values of `now`, each key `kept` names left as `was` writes it, byte for byte and where it is, with
  * every comment that stands on its own line between two keys: what a write of a file whose other keys nobody changed goes through, where
  * `withKey` and `withValuesAt` write the block again and keep its comments but not each quote and space. A key `now` changes is written as
- * `now` writes it, in its place, one `now` has not is taken out, and one `was` has not goes after the key it follows in `now`. Undefined
- * where either block cannot be cut at its keys (`keyLines`), for the caller to write `now` whole.
+ * `now` writes it, in its place, one `now` has not is taken out, and one `was` has not goes after the key it follows in `now`, but
+ * where `kept` says `was` says it already. Undefined where either block cannot be cut at its keys (`keyLines`), for the caller to write
+ * `now` whole.
  * @param was The block as the file holds it.
  * @param now The block as a writer writes it whole.
- * @param kept Whether a key of `was` keeps its text, its value being what the write asks for.
+ * @param kept Whether a key stays as `was` has it, its text or its absence, since that says what the write asks for.
  */
 export function blockKept(was: string, now: string, kept: (key: string) => boolean) {
   const [old, next] = [keyLines(was), keyLines(now)];
@@ -641,6 +659,7 @@ export function blockKept(was: string, now: string, kept: (key: string) => boole
   for (const lines of written) {
     const there = out.findIndex(({ key }) => key === lines.key);
     const above = out[after];
+    if (there < 0 && kept(lines.key)) continue;
     if (there < 0 && above !== undefined) out.splice(after, 1, { ...above, loose: '' }, { ...lines, loose: above.loose });
     after = there < 0 ? after + 1 : there;
   }

@@ -36,8 +36,8 @@ import { HARNESS_KNOBS, passRefusal } from 'agent-runtime/vocabulary';
  * The fence keys a file once wrote at the top level, each now under its harness's block: `permissionMode:`, `tools:`, `allowedTools:` and
  * `disallowedTools:` under the default harness's block, `<harness>: { fence: … }`, and `sandbox:` under the sandboxed one's
  * (`fenceKeysOf`). A top-level line is still read as the key in the block of the file's harness (`readKeys`); `nemia start` names each
- * file that writes one (`formerFenceLine`), and `nemia frontmatter rewrite` moves it (`fenceMoved`). Nothing writes one: `renderStep` and
- * `renderAgent` write the block (`fencedPairs`).
+ * file that writes one (`formerFenceLine`), and `nemia frontmatter rewrite` moves it (`fenceMoved`). Nothing writes one anew: `renderStep`
+ * and `renderAgent` write the block (`fencedPairs`), and a step's write leaves one it does not change where it is (`stepTextKept`).
  */
 const FORMER_FENCE_KEYS: readonly string[] = HARNESS_FENCE_KEYS;
 
@@ -605,7 +605,7 @@ export function formerFenceIn(text: string) {
  * @param key The fence key it writes at the top level.
  */
 export const formerFenceLine = (file: string, key: string) =>
-  `${file}: \`${key}:\` at the top level is read as the fence of the file's harness, \`<harness>: { fence: { ${key}: … } }\`. The former line is still read; move it into the block: nemia frontmatter rewrite <folder>, or save the file from the board.`;
+  `${file}: \`${key}:\` at the top level is read as the fence of the file's harness, \`<harness>: { fence: { ${key}: … } }\`. The former line is still read; move it into the block: nemia frontmatter rewrite <folder>.`;
 
 /**
  * What `nemia start` says of an agent file with no `overridable:` line, whose steps may override everything a step may change of its agent

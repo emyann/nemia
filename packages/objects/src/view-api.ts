@@ -114,7 +114,7 @@ export const ViewPreview = Schema.Struct({
       }),
       reason: Schema.Literals(PREVIEW_REASONS).annotate({
         description:
-          "Why, in a word. Invalid is what a save or a run refuses too. Each other is the preview's own, which a save does not check: TooLong and TooDeep, the part is past its size or its nesting; Timeout and OutOfMemory, the check of the output was stopped; Uncheckable, the schema cannot be checked with; Unsampled, the value made for a field is not one its schema takes; Undrawable, the output holds more than one view draws.",
+          "Why, in a word. Invalid is what a save or a run refuses too. TooLong, the part is past its size: a save refuses a view this long too, and checks no such size of the schema or the output. Each other is the preview's own, which a save does not check: TooDeep, the part is past its nesting; Timeout and OutOfMemory, the check of the output was stopped; Uncheckable, the schema cannot be checked with; Unsampled, the value made for a field is not one its schema takes; Undrawable, the output holds more than one view draws.",
       }),
       message: Schema.String.annotate({ description: 'What is wrong, and what to do.' }),
     }),

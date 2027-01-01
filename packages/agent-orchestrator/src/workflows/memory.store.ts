@@ -149,6 +149,7 @@ export function workflowDoorMemory(defs?: WorkflowDefs) {
         return read(dir, found, fills);
       },
       named: () => ({ agents: [], added: [] }),
+      text: (dir, file) => workflows.get(dir)?.carried?.get(file),
       there: (dir) => {
         const held = workflows.get(dir);
         return held === undefined ? { kind: 'none' } : { kind: 'folder', version: versionOf(held) };

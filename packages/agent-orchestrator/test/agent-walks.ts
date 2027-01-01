@@ -16,6 +16,7 @@ import type { AgentAt, AgentDoorShape } from '../src/agents/agent-door.store.ts'
 import { AgentName } from '../src/agents/agents.model.ts';
 import type { AgentDraft } from '../src/agents/agents.ts';
 import { besideOf } from '../src/agents/beside/beside.ts';
+import { VIEW_MOST } from '../src/view/index.ts';
 
 type Walk = DoorWalk<AgentDoorShape>;
 type Side = DoorSide<AgentDoorShape>;
@@ -43,6 +44,18 @@ const viewed = (placed: string) => ({
       text: `{"root":"all","elements":{"all":{"type":"Stack","props":{},"children":["field:${placed}"]}}}`,
     },
   },
+});
+
+/** A view that places the field `placed`, `size` characters as JSON with no spaces, laid out with them. */
+export const viewSized = (placed: string, size: number) => {
+  const view = (title: string) => ({ root: 'all', elements: { all: { type: 'Group', props: { title }, children: [`field:${placed}`] } } });
+  return JSON.stringify(view('x'.repeat(size - JSON.stringify(view('')).length)), null, 2);
+};
+
+/** What a refusal is, and the reason and the field of each of its causes. */
+export const causesOf = ({ refused, details }: ReturnType<typeof refusal>) => ({
+  refused,
+  causes: (details as { causes?: { reason: string; field?: string }[] } | undefined)?.causes?.map(({ reason, field }) => [reason, field]),
 });
 
 /** The name `name` as the door takes it. */
@@ -236,6 +249,32 @@ export const AGENT_WALKS: Readonly<Record<string, readonly Walk[]>> = {
         return { dry: write(true), write: write(false), listed: listed(side) };
       },
       says: { dry: { refused: 'Invalid' }, write: { refused: 'Invalid' }, listed: [] },
+    },
+    {
+      name: 'REFUSED: a view or a gate view one character past the size a save takes is Invalid, on its own key, nothing written, dry or not',
+      walk: (side) =>
+        (['view', 'gateView'] as const).map((key) => {
+          const draft = anAgent('scribe', { keys: { output: 'scribe.schema.json', [key]: 'scribe.sized.json' } });
+          const { output } = viewed('notes').beside;
+          const beside = { output, [key]: { file: 'scribe.sized.json', text: viewSized('notes', VIEW_MOST + 1) } };
+          const write = (dryRun: boolean) =>
+            causesOf(refusal(side.door.agents.write(named('scribe'), draft, undefined, { ...yoursAt(side), beside, dryRun })));
+          return { dry: write(true), write: write(false), listed: listed(side) };
+        }),
+      says: ['view', 'gateView'].map((key) => {
+        const refused = { refused: 'Invalid', causes: [['FieldValueInvalid', key]] };
+        return { dry: refused, write: refused, listed: [] };
+      }),
+    },
+    {
+      name: 'with a view at the size a save takes, its file longer by its spaces: written',
+      walk: (side) => {
+        const { draft, beside } = viewed('notes');
+        const text = viewSized('notes', VIEW_MOST);
+        const at = { ...yoursAt(side), beside: { ...beside, view: { ...beside.view, text } } };
+        return [text.length > VIEW_MOST, done(side.door.agents.write(named('scribe'), draft, undefined, at)).written];
+      },
+      says: [true, ['scribe.schema.json', 'scribe.view.json', 'scribe.md']],
     },
     {
       name: 'REFUSED: a new agent at a name taken is AlreadyExists, the agent as it was',

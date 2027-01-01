@@ -1483,13 +1483,17 @@ agent's view reads its agent's own fields: one that places a field only a step a
 agent's view is judged alone; a step's refusal says to correct the name or declare the field in the step's `output:`. An agent on disk is
 read unchecked, as before.
 
+A write, and its dry run, also refuses a view of more than 32,768 characters as JSON with no spaces (`VIEW_MOST`, view/size.ts), by the one
+constant a preview reads; one the agent or the workflow already has is taken when it is sent again unchanged. Nothing that reads a view asks
+its size, so one on disk or frozen with a run is read whatever it is, in time in proportion to it, and refused in 20 faults at most.
+
 **A view is previewed before any run** by `nemia views preview` (`POST /api/view-previews`, `viewPreviewed`, view-preview/): a schema, a view or
 none, and a sample output or none, for a closeout or a gate. It is filled by the function that fills a try's (`viewsOf`, view-fill/), so the two
 cannot differ, and it reads and writes no store. What a run alone has is absent (files, spending, where a wait stands), and a gate is taken to be
 followed by what it needs: a step that applies its changes, and each step a budget names. With no sample, one is made from the schema
 (`sampleSourceOf`, proved). A schema comes from its caller and can hold whoever checks with it for minutes, so the sample is checked in a worker
 thread that loads ajv alone, stopped at 3 seconds or 128 MB (`SAMPLE_LIMITS`), two at once; each part is refused by its size and its nesting first
-(`PREVIEW_SIZES`, `PREVIEW_LEVELS`), and each refusal says its `reason`. A save checks no sample, so it has none of these limits, and a refusal by one says so.
+(`PREVIEW_SIZES`, `PREVIEW_LEVELS`), and each refusal says its `reason`. Of these limits a save has the view's size alone, and a refusal says whether a save refuses it too.
 
 A list of objects is drawn by `Items`: the list, and the item picked read whole. Its `name` and `tag` are the keys that name and tag an item, which
 Nemia picks from the items' schema alone (`itemKeysOf`, objects): the first text it declares, with a number declared right after it, and the first

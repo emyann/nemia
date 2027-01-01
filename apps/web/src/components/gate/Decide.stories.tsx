@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Meta, StoryObj } from '@storybook/react-vite';
+import type { Decorator, Meta, StoryObj } from '@storybook/react-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { delay, http, HttpResponse } from 'msw';
 import { expect, waitFor, within } from 'storybook/test';
@@ -11,20 +11,13 @@ import { settled } from 'ui/stories/play';
 import { saysReading, Unread } from '../../../.storybook/unread';
 import { Commands, Decide, DecideSection, UnloadedSkills } from './Decide';
 
-/** What a person reads to decide on a run: what each branch touched, what it used and its commands, a story a state. */
-const meta: Meta<typeof DecideSection> = {
-  title: 'Run/Decide',
-  component: DecideSection,
-};
-export default meta;
-
 /** A branch that touched four parts: the root, a binary file alone, and two packages, one with a name longer than a narrow column. */
 const LONG = 'packages/agent-orchestrator-with-a-name-longer-than-its-column';
 const TOUCHED: Touched = {
   branch: 'wf/cap-the-runs-in-flight-k2p7/implement',
   radius: {
     changes: [
-      { path: 'CLAUDE.md', added: 2, removed: 0 },
+      { path: 'README.md', added: 2, removed: 0 },
       { path: 'assets/logo.png', added: null, removed: null },
       { path: 'packages/x/src/add.ts', added: 40, removed: 12 },
       { path: `${LONG}/src/cap.ts`, added: 1204, removed: 318 },
@@ -64,12 +57,23 @@ const DECISION: Decidable = {
   awaiting: null,
 };
 
-/** The section of a finished run whose branches are `touched`, in a column `width` wide at most. */
-const touching = (touched: Touched[], width: number) => (
-  <div style={{ maxWidth: width, padding: 16 }}>
-    <DecideSection runId="r-1" decision={{ ...DECISION, touched }} run={FAILED} />
-  </div>
-);
+/** What a person reads to decide on a run: what each branch touched, what it used and its commands, a story a state. */
+const meta: Meta<typeof DecideSection> = {
+  title: 'Run/Decide',
+  component: DecideSection,
+  args: { runId: 'r-1', run: FAILED, decision: DECISION },
+};
+export default meta;
+
+/** The section in a column `width` wide at most. */
+const inColumn = (width: number) => {
+  const Column: Decorator = (Shown) => (
+    <div style={{ maxWidth: width, padding: 16 }}>
+      <Shown />
+    </div>
+  );
+  return Column;
+};
 
 /** Each group's row stands inside the section, a name with no room cut in its middle and whole in its title, and no file is marked. */
 const showsGroups = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
@@ -91,18 +95,26 @@ const showsGroups = async ({ canvasElement }: { canvasElement: HTMLElement }) =>
 type Story = StoryObj<typeof DecideSection>;
 
 /** What a branch touched in a narrow column: the long name gives way in its middle, and every count is whole. */
-export const TouchedNarrow: Story = { render: () => touching([TOUCHED], 360), play: showsGroups };
+export const TouchedNarrow: Story = {
+  args: { decision: { ...DECISION, touched: [TOUCHED] } },
+  decorators: [inColumn(360)],
+  play: showsGroups,
+};
 
 /** The same with room for every name whole. */
-export const TouchedWide: Story = { render: () => touching([TOUCHED], 1200), play: showsGroups };
+export const TouchedWide: Story = { ...TouchedNarrow, decorators: [inColumn(1200)] };
 
 /** A branch whose changes are not known: the sentence of the api, and no row. */
 export const TouchedNotKnown: Story = {
-  render: () =>
-    touching(
-      [{ branch: 'wf/gone', radius: { error: 'what this run changed is not known: the place has no branch wf/gone in /code/app' } }],
-      560,
-    ),
+  args: {
+    decision: {
+      ...DECISION,
+      touched: [
+        { branch: 'wf/gone', radius: { error: 'what this run changed is not known: the place has no branch wf/gone in /code/app' } },
+      ],
+    },
+  },
+  decorators: [inColumn(560)],
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByText(/the place has no branch wf\/gone/)).toBeVisible();
     await expect(canvasElement.querySelector('[data-group]')).toBeNull();

@@ -82,11 +82,15 @@ test('the plan of the upgrade says each setting this sdlc took away removed, one
   );
 });
 
-test('REFUSED: a --set of a setting this sdlc took away, told it is gone', async () => {
+test('REFUSED: a --set of a setting this sdlc took away, its way out the same upgrade without it', async () => {
   const at = TREES.dry ?? assert.fail('dry');
   await assert.rejects(
     handled(storeEnv(path.dirname(at.store)), FACTORY_UPGRADE, ['dry', ...TO_NOW, '--set', 'radiusLessons=docs/', '--dry-run']),
-    (refused: { _tag?: string; message: string }) =>
-      refused._tag === 'Invalid' && refused.message.includes('radiusLessons') && refused.message.includes('is gone'),
+    (refused: { _tag?: string; details?: { causes?: { field: string }[]; remedies?: { command?: string }[] } }) => {
+      assert.deepEqual([refused._tag, refused.details?.causes?.map(({ field }) => field)], ['Invalid', ['settings']]);
+      const ways = refused.details?.remedies?.map(({ command }) => command ?? '') ?? [];
+      assert.ok(ways.length > 0 && ways.every((line) => !line.includes('radiusLessons')), ways.join('\n'));
+      return true;
+    },
   );
 });

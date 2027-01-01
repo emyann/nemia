@@ -301,7 +301,6 @@ erDiagram
     object labelValues "optional"
     list requiredLabels "optional"
     object programs "optional"
-    object radius "optional"
     string firstWorkflow "optional"
     number generation "optional"
   }

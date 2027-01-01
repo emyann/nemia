@@ -1,7 +1,8 @@
 /**
  * A file opened in the viewer's sheet, kept in the address: one a step has (`?view=<step>/<path>`), one its gate asks a yes for
  * (`?view=.gate/<step>/<path>`), a picture a branch changed (`?view=.changed/<branch>:<path>`) or a file of the list of every run's, by
- * its name there (`?view=.product/<name>`), whose run may be gone, so the sheet is a place of its own: a link opens it, and Back closes it, since it is opened by a push (`viewOpened`). Validated at the root beside `bar` (`viewSearch`). Pure.
+ * its name there (`?view=.product/<name>`), whose run may be gone, so the sheet is a place of its own: a link opens it, and Back closes
+ * it, since it is opened by a push (`viewOpened`). Validated at the root beside `bar` (`viewSearch`). Pure.
  */
 import type { ViewedAt, ViewOf } from '../../contracts/view-address.contract.ts';
 

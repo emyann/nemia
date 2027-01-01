@@ -3,7 +3,8 @@ import { TextLink } from '@/components/look';
 import { FileName } from 'ui/parts';
 
 /**
- * The run and the step a file came from: each a link to its page, or its name alone where the run was deleted, a long one cut in its middle.
+ * The run and the step a file came from: each a link to its page, or its name alone where the run was deleted, a long one cut in its
+ * middle.
  * @param props.file The file, as the list has it.
  */
 export function FileOrigin({ file: { spec, status } }: { file: Product }) {

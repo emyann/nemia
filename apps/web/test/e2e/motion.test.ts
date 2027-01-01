@@ -323,6 +323,34 @@ test('a row that leaves fades and folds, and the frame follows; under reduced mo
   });
 });
 
+test('a file removed folds out of the Files page, its gap closed; under reduced motion it is gone at once', WAITED, async () => {
+  const story = 'pages-filespage--wide';
+  const removed = async (page: Page, count: number) => {
+    const files = page.locator('[data-files-page] li[data-file]');
+    const before = await files.count();
+    await page.locator('[data-files-page] li[data-file]').last().locator('[data-file-away="remove"]').click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).waitFor();
+    return { before, frames: await pressed(page, 'Remove', '[data-files-page] li[data-file]', '[data-files-page] ul', count) };
+  };
+  await stepped(story, false, async (page) => {
+    const { before, frames } = await removed(page, 120);
+    const leaving = frames.filter((frame) => frame.leaving === 1);
+    assert.ok(leaving.length > 0, 'the row is still drawn as it leaves');
+    assert.ok(
+      leaving.every((frame) => frame.reached === 1),
+      'and out of reach',
+    );
+    const folded = leaving.map((frame) => Math.min(...frame.height));
+    assert.ok(Math.min(...folded) < Math.min(...(frames[0]?.height ?? [0])), `the row folds before it goes: ${folded}`);
+    const last = frames.at(-1);
+    assert.ok(last?.count === before - 1 && last.box < (frames[0]?.box ?? 0), 'and the frame closes the gap');
+  });
+  await stepped(story, true, async (page) => {
+    const { before, frames } = await removed(page, 60);
+    assert.ok(frames.every((frame) => frame.leaving === 0) && frames.at(-1)?.count === before - 1, 'gone at once');
+  });
+});
+
 test("a problem whose fix was written folds out of the check's list; under reduced motion it is gone at once", WAITED, async () => {
   const story = 'run-stepcheck--folds';
   await stepped(story, false, async (page) => {

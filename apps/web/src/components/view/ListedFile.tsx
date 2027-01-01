@@ -1,7 +1,7 @@
 /**
- * A file of the list of every run's, in the viewer's sheet: read by its name in the list (`productQuery`), never through its run, which may be
- * gone, so it stands alone, with no tree of files beside it. Over it, the run and the step it came from, Download and Remove; then the
- * file in the board's one frame or reader (`ViewedFile`), or why there is nothing to show.
+ * A file of the list of every run's, in the viewer's sheet: read by its name in the list (`productQuery`), never through its run, which
+ * may be gone, so it stands alone, with no tree of files beside it. Over it, the run and the step it came from, Download and Remove; then
+ * the file in the board's one frame or reader (`ViewedFile`), or why there is nothing to show.
  */
 import { useQuery } from '@tanstack/react-query';
 import { ReadTrouble } from '@/components/look';

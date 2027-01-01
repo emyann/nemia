@@ -118,7 +118,10 @@ const HEIGHTS = {
  */
 type Where = { inDrawer: boolean; onGo?: () => void };
 
-/** A store line of the sidebar: Home, Waiting, Library, Files or Stats, its glyph, its name and, for Waiting, the count of what waits on you. */
+/**
+ * A store line of the sidebar: Home, Waiting, Library, Files or Stats, its glyph, its name and, for Waiting, the count of what waits on
+ * you.
+ */
 function StoreLine({ line, lit, count, where }: { line: (typeof STORE_LINES)['top'][number]; lit: boolean; count?: number; where: Where }) {
   return (
     <div className="flex items-center" onClickCapture={where.onGo}>
@@ -340,11 +343,10 @@ function HerRoleLine({ line, lit, onGo }: { line: string; lit: boolean; onGo?: (
 }
 
 /**
- * The sidebar's body, top to bottom: Nemia's face with her name and her role line (a link to her page; her face opens her chat),
- * and the fold button; Home and Waiting; the caption
- * Factories, the + that creates one at its end, over the list of every factory, which scrolls, the open one showing its places on a
- * hairline and its Settings at the end of its line; Library, Files and Stats at the foot, over the account block. `inDrawer` draws the lines 48
- * tall for a finger, and a press of a line calls `onGo`, which closes the drawer.
+ * The sidebar's body, top to bottom: Nemia's face with her name and her role line (a link to her page; her face opens her chat), and the
+ * fold button; Home and Waiting; the caption Factories, the + that creates one at its end, over the list of every factory, which scrolls,
+ * the open one showing its places on a hairline and its Settings at the end of its line; Library, Files and Stats at the foot, over the
+ * account block. `inDrawer` draws the lines 48 tall for a finger, and a press of a line calls `onGo`, which closes the drawer.
  */
 function SidebarBody({
   path,

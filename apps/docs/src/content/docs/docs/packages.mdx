@@ -111,7 +111,7 @@ The manifest's spec has these keys, each optional except the version:
 
 ### When an add-on changes its name
 
-A new version's manifest says what it renamed, so a factory that upgrades keeps what it has:
+A new version's manifest says what it renamed:
 
 ```yaml
 kind: AddOn
@@ -125,15 +125,13 @@ spec:
         programs: { watch: beacon, land: beacon }
 ```
 
-- `version` is the new major the rename was made in; `addOn` is the add-on's old name; `programs` gives each old program's new name, and
-  two may become one.
-- `settings` says which setting gave way: `{ from, whenValue, to, valueOf, says }`. Where `from` held `whenValue`, `to` takes the value of
-  `valueOf`. The preview shows `says`.
+- `version` is the new major; `addOn` is the old name; `programs` gives each old program's new name, and two may become one.
+- `settings` lists settings that gave way: where `from` held `whenValue`, `to` takes the value of `valueOf`. The preview shows `says`.
 
-- Keep each entry in later versions, with today's names.
+- Keep each entry, with today's names.
 - Raise `needs.nemia`: an older Nemia refuses the key.
 
-The add-on keeps its place and settings, and the role bindings in the factory's tree follow. The upgrade is refused when:
+The add-on keeps its place and settings, and the tree's role bindings follow. The upgrade is refused when:
 
 - a role binding written in the store names only the old program: add the new name beside it;
 - the factory has the add-on under both names: detach one.

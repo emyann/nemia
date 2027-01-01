@@ -17,7 +17,7 @@ import { entriesIn, type Entry } from '../factory/applied/applied.store.ts';
 import { textIn } from '../folder/folder.ts';
 import { agentSkillsGiven, stepsFilled } from '../roster/fills.store.ts';
 import { volumeSkillsOf } from '../skills/read.store.ts';
-import { librarySkillOrigin } from '../skills/skill-list.store.ts';
+import { librarySkillOrigin, readSkillList } from '../skills/skill-list.store.ts';
 import { HOME_FOLDER } from '../step/step.ts';
 import { homeSkillsBeside, skillsHolder, treeDir, type ProposalPlace } from './current.verb.ts';
 import { namersAfter, namersInTree, namersSaid, skillRemoval, type SkillNamer } from './skill-removal.ts';
@@ -78,8 +78,9 @@ const hiredNamers = (home: string, factory: Factory & { readonly tree: string },
 
 /**
  * The removal of the skill `name` of a factory's files or its home: the folder it is in, whether its name is found elsewhere once it is
- * gone, and what the approver is told of who names it still. Refused (`Conflict`) where one does and would find none of that name; none is
- * refused while the upgrade whose conflicts it resolves is judged by the tree that upgrade composes, which `resolving` says.
+ * gone, and what the approver is told: who names it still, and that the factory's choice of who gets it goes with it. Refused
+ * (`Conflict`) where one names it and would find none of that name; none is refused while the upgrade whose
+ * conflicts it resolves is judged by the tree that upgrade composes, which `resolving` says.
  * @param place Where the factory's tree is.
  * @param factory The factory's name.
  * @param name The skill's name.
@@ -101,12 +102,13 @@ export const skillRemovalJudged = Effect.fn('skillRemovalJudged')(function* (
   const filed = yield* factoryOrNone(factory).pipe(Effect.provideService(StoreRoot, place.home));
   const tree = filed?.tree;
   if (filed === undefined || tree === undefined) return { at, foundElsewhere: false, warnings: [] as string[] };
-  const { now, foundElsewhere } = yield* tried(() => {
+  const { now, foundElsewhere, chosen } = yield* tried(() => {
     const files = pagesOf(given.against ?? entriesIn(tree, 'workflows'));
     const shared = volumeSkillsOf(undefined, libraryVolumesOf(filed)).some((one) => one.name === name);
     const inFiles = at !== skills && fs.existsSync(path.join(skills, name, 'SKILL.md'));
     return {
       now: [...namersInTree(files, name), ...hiredNamers(place.home, { ...filed, tree }, name)],
+      chosen: readSkillList(place.home, factory)[name] !== undefined,
       foundElsewhere: inFiles || shared || librarySkillOrigin(place.home, name) !== undefined,
     };
   });
@@ -117,11 +119,15 @@ export const skillRemovalJudged = Effect.fn('skillRemovalJudged')(function* (
       message: `Skill ${name}: ${named.join(', ')} still ${named.length === 1 ? 'names' : 'name'} it, and would find none of that name. Take it off ${named.length === 1 ? 'its' : 'their'} skills first: give that change in the same proposal, before this removal.`,
       details: { kind: 'Skill', name, causes: named.map((field) => ({ reason: 'InUse' as const, field })) },
     });
-  const warnings =
-    named.length === 0
+  const warnings = [
+    ...(named.length === 0
       ? []
       : [
           `${named.join(', ')} still ${named.length === 1 ? 'names' : 'name'} ${name}, and ${named.length === 1 ? 'is' : 'are'} given the skill of that name found elsewhere.`,
-        ];
+        ]),
+    ...(chosen && !foundElsewhere
+      ? [`The factory's choice of who gets ${name} goes with it, and no undo brings it back: choose again once the skill is back.`]
+      : []),
+  ];
   return { at, foundElsewhere, warnings };
 });

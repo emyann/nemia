@@ -210,6 +210,8 @@ describe('a skill is removed, and put back by its undo', () => {
     const file = path.join(tree, 'workflows', 'skills', 'charts', 'SKILL.md');
     assert.equal(fs.existsSync(path.dirname(file)), false);
     assert.deepEqual(readSkillList(ROOT, 'frees'), {});
+    const removal = done.status.changes.find((change) => change.name === 'charts');
+    assert.match(removal?.warnings?.join() ?? '', /choice of who gets charts/, 'the gate says the choice goes');
     const undo = await run(undoProgram(OWNER, 'frees', done.metadata.name, PLACE));
     const back = await run(approveProgram(OWNER, 'frees', undo.metadata.name, PLACE));
     assert.equal(back.status.phase, 'applied', back.status.message);
@@ -231,6 +233,7 @@ describe('a skill is removed, and put back by its undo', () => {
     const file = path.join(tree, 'home', '.claude', 'skills', 'board', 'SKILL.md');
     const done = await applied('homeskill', [await at('homeskill', 'Skill', 'board')]);
     assert.equal(fs.existsSync(path.dirname(file)), false);
+    assert.equal(done.status.changes[0]?.warnings, undefined, 'the list held no choice of it');
     const undo = await run(undoProgram(OWNER, 'homeskill', done.metadata.name, PLACE));
     await run(approveProgram(OWNER, 'homeskill', undo.metadata.name, PLACE));
     assert.include(fs.readFileSync(file, 'utf8'), 'Read it first.');

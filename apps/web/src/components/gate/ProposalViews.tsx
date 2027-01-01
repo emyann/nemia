@@ -3,7 +3,7 @@
  */
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { PROPOSAL_NOT_YET_APPLIED, type Proposal, type ProposableKind } from 'objects';
+import { PROPOSAL_NOT_YET_APPLIED, PROPOSAL_OFFERS, type Proposal, type ProposableKind } from 'objects';
 import { Body, Disclosure, DisclosurePanel, DisclosureTrigger, Label } from 'ui/ds';
 import { definitionNowQuery } from '@/lib/api/proposals';
 import { troubleLine } from '@/lib/api/read';
@@ -133,7 +133,7 @@ export function ProposalViews({ factory, proposal, entries }: { factory: string;
             entries={entries}
             view={view}
             past={!PROPOSAL_NOT_YET_APPLIED.includes(phase)}
-            opens={at === 0 && phase === 'waiting'}
+            opens={at === 0 && PROPOSAL_OFFERS[phase].approve}
           />
         ))}
       </div>

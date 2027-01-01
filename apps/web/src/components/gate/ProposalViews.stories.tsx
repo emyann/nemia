@@ -45,7 +45,7 @@ const rowOf = (canvasElement: HTMLElement, name: string) => within(canvasElement
 
 /** The first drawing in, and nothing wider than its column. */
 const drawsTheFirst: Story['play'] = async ({ canvasElement }) => {
-  await expect(await rowOf(canvasElement, 'seldon · View')).toHaveAttribute('aria-expanded', 'true');
+  await expect(await rowOf(canvasElement, 'implementer · View')).toHaveAttribute('aria-expanded', 'true');
   await waitFor(() => expect(within(canvasElement).getByText('Sample notes')).toBeVisible());
   const column = canvasElement.querySelector<HTMLElement>('[data-width]')!;
   await expect(column.scrollWidth).toBeLessThanOrEqual(column.clientWidth);
@@ -67,9 +67,9 @@ export const Waiting: Story = {
 
 /** Applied: every row closed at first, and the step's agent, read as it stands now, said to be newer, perhaps, than the view. */
 export const Settled: Story = {
-  args: { proposal: viewsChanged('nemia-v2s3t', 'declined', 'agora') },
+  args: { proposal: viewsChanged('nemia-v2s3t', 'declined', 'reviewer') },
   play: async ({ canvasElement }) => {
-    await expect(await rowOf(canvasElement, 'seldon · View')).toHaveAttribute('aria-expanded', 'false');
+    await expect(await rowOf(canvasElement, 'implementer · View')).toHaveAttribute('aria-expanded', 'false');
     await expect(heard).toEqual([]);
     await userEvent.click(await rowOf(canvasElement, 'plan · Gate view'));
     await waitFor(() => expect(within(canvasElement).getByText('Which option should it take?')).toBeVisible());

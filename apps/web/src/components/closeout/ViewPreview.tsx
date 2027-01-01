@@ -15,7 +15,7 @@ const wordOf = ({ stand, drawn }: PreviewShown) => {
   return stand === 'now' && drawn?.sample === 'made' ? 'Example' : '';
 };
 
-/** Keeps Enter in a field of the drawing from sending the form round it: heard on its way down, since an amount's field never lets it up. */
+/** Keeps Enter in a field of the drawing from sending the form round it: heard on its way down, since an amount's field keeps it. */
 const keepEnter = (event: KeyboardEvent) => {
   if (event.key === 'Enter' && event.target instanceof HTMLInputElement) event.preventDefault();
 };

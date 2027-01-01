@@ -1,6 +1,7 @@
 /**
- * The one output schema of a step an agent fills: the fields the agent's own schema declares, then those the step's adds. The orchestrator
- * merges a step's output by it as a workflow is read, and the board a proposed step's, to draw its views. Pure; one copy.
+ * The one output schema of a step an agent fills: the fields the agent's own schema declares, then those the step's adds. The board merges
+ * a proposed step's by it, to draw its views. The orchestrator's loader, whose pure files load no value of this package, merges its own
+ * (`mergedOutput`), and its `src/keys/merged-output.test.ts` holds the two equal. Pure.
  */
 
 /** An output schema as its file holds it, as far as the merge reads it: an object's fields, and those it requires. */

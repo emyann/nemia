@@ -29,11 +29,11 @@ test("an agent's view is one where its text changes, with the agent's schema, an
 test("a step's view says who fills the step: the agent it names, else its hire, and nobody where it runs a command", () => {
   const after = {
     nodes: [
-      { name: 'plan', keys: { agent: 'seldon', gateView: 'plan.gate.json', output: 'plan.schema.json' }, body: '' },
+      { name: 'plan', keys: { agent: 'implementer', gateView: 'plan.gate.json', output: 'plan.schema.json' }, body: '' },
       { name: 'build', keys: { view: 'build.view.json' }, body: '' },
       { name: 'count', keys: { run: 'node count.ts', view: 'count.view.json', output: 'count.schema.json' }, body: '' },
       { name: 'kept', keys: { view: 'kept.view.json' }, body: '' },
-      { name: 'sent', file: '---\nkind: step\nagent: "agora"\nview: sent.view.json\n---\nview: not a key.\n' },
+      { name: 'sent', file: '---\nkind: step\nagent: "reviewer"\nview: sent.view.json\n---\nview: not a key.\n' },
     ],
     files: [
       beside('plan.gate.json', 'PLAN'),
@@ -47,10 +47,10 @@ test("a step's view says who fills the step: the agent it names, else its hire, 
   };
   const before = { nodes: [after.nodes[3]], files: [beside('kept.view.json', 'KEPT')] };
   assert.deepEqual(proposedViewsOf([entry('Workflow', 'ship', before, after)]), [
-    { object: 'ship', step: 'plan', view: 'gateView', text: 'PLAN', schema: 'PLAN FIELDS', filler: { kind: 'agent', name: 'seldon' } },
+    { object: 'ship', step: 'plan', view: 'gateView', text: 'PLAN', schema: 'PLAN FIELDS', filler: { kind: 'agent', name: 'implementer' } },
     { object: 'ship', step: 'build', view: 'view', text: 'BUILD', schema: null, filler: { kind: 'hire', name: 'ship.build' } },
     { object: 'ship', step: 'count', view: 'view', text: 'COUNT', schema: 'COUNT FIELDS', filler: null },
-    { object: 'ship', step: 'sent', view: 'view', text: 'SENT', schema: null, filler: { kind: 'agent', name: 'agora' } },
+    { object: 'ship', step: 'sent', view: 'view', text: 'SENT', schema: null, filler: { kind: 'agent', name: 'reviewer' } },
   ]);
 });
 

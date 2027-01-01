@@ -103,7 +103,8 @@ test('a red whose log names a failing line writes False, naming the head, the jo
 
 /**
  * The failed step of two red jobs as GitHub serves its log, which no test failed: the command's faults, its count of them, the list it
- * goes on printing (cut to its first and last three files) and npm's own lines, the runner's folder written `<repo>` (Actions jobs 164316898900 and 164392002955).
+ * goes on printing (cut to its first and last three files) and npm's own lines, the runner's folder written `<repo>`
+ * (Actions jobs 164316898900 and 164392002955).
  */
 const COUNTED = [
   {

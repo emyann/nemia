@@ -114,8 +114,8 @@ const VolumeEntrySchema = Schema.StructWithRest(
  * spec, absent on
  * a file written before the counter; a volume's `name`; its own card triggers, by name (`triggers`), kept here as its schedules are; and
  * the values each label key it names takes (`labelValues`) and the keys every card carries (`requiredLabels`), where it is made from no
- * template (one made from a template keeps them in its tree's wiring, rendered from its manifest); and, kept the same way, its `radius`
- * and `firstWorkflow`. A key a later `nemia` writes is kept.
+ * template (one made from a template keeps them in its tree's wiring, rendered from its manifest); and, kept the same way, its
+ * `firstWorkflow`. A key a later `nemia` writes is kept.
  */
 const FactoryFileSchema = Schema.StructWithRest(
   Schema.Struct({
@@ -131,13 +131,6 @@ const FactoryFileSchema = Schema.StructWithRest(
     triggers: Schema.optionalKey(Schema.Record(Schema.String, CardTriggerSchema)),
     labelValues: Schema.optionalKey(Schema.Record(Schema.String, Schema.Array(Schema.String))),
     requiredLabels: Schema.optionalKey(Schema.Array(Schema.String)),
-    radius: Schema.optionalKey(
-      Schema.Struct({
-        agentFacing: Schema.Array(Schema.String),
-        checkAffecting: Schema.Array(Schema.String),
-        lessons: Schema.Array(Schema.String),
-      }),
-    ),
     firstWorkflow: Schema.optionalKey(Schema.String),
     generation: Schema.optionalKey(Schema.Number),
     settings: Schema.optionalKey(Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Number, Schema.Boolean]))),
@@ -223,7 +216,7 @@ function treeWiringOf(home: string, name: string, over?: TreeWiringNext) {
   const read = over === undefined ? readTreeWiring(home, name) : { wiring: over };
   if ('absent' in read) return { workflows: [], hires: {} };
   if ('error' in read) return read;
-  const { workflows, hires, revisions, workflowRepos, labelValues, requiredLabels, programs, radius, firstWorkflow } = read.wiring;
+  const { workflows, hires, revisions, workflowRepos, labelValues, requiredLabels, programs, firstWorkflow } = read.wiring;
   return {
     workflows,
     hires,
@@ -232,7 +225,6 @@ function treeWiringOf(home: string, name: string, over?: TreeWiringNext) {
     ...(labelValues === undefined ? {} : { labelValues }),
     ...(requiredLabels === undefined ? {} : { requiredLabels }),
     ...(programs === undefined ? {} : { programs }),
-    ...(radius === undefined ? {} : { radius }),
     ...(firstWorkflow === undefined ? {} : { firstWorkflow }),
   };
 }
@@ -269,7 +261,6 @@ function factoryOf(home: string, name: string, content: FactoryFile, over?: Tree
     ...(content.workflowRepos === undefined ? {} : { workflowRepos: content.workflowRepos }),
     ...(content.labelValues === undefined ? {} : { labelValues: content.labelValues }),
     ...(content.requiredLabels === undefined ? {} : { requiredLabels: content.requiredLabels }),
-    ...(content.radius === undefined ? {} : { radius: content.radius }),
     ...(content.firstWorkflow === undefined ? {} : { firstWorkflow: content.firstWorkflow }),
   };
   const wiring =
@@ -440,7 +431,6 @@ function fileContentOf(content: FactoryFile | undefined, factory: Factory) {
     );
     kept('labelValues', factory.labelValues);
     kept('requiredLabels', factory.requiredLabels);
-    kept('radius', factory.radius);
     kept('firstWorkflow', factory.firstWorkflow);
   }
   named('schedules', factory.schedules, Object.keys(factory.schedules).length > 0);

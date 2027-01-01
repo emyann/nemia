@@ -35,14 +35,14 @@ import {
 
 const { createElement } = await import('react');
 const { renderToStaticMarkup } = await import('react-dom/server');
-const { Chips, DecideSection, DiffFileView, GroupBar, LessonChip, TouchedBranch } = await import('../src/components/gate/Decide.tsx');
+const { DecideSection, GroupBar, TouchedBranch } = await import('../src/components/gate/Decide.tsx');
 const { instantWhole } = await import('ui/facts/instant');
 type Decidable = import('../src/lib/api/decision.ts').Decidable;
 const facts = await import('../src/components/step/StepFacts.tsx');
 const { RecommendButton } = await import('../src/components/gate/QuestionsForm.tsx');
 type Question = import('ui/facts/closeoutParts').Question;
 const Answering = await import('../src/components/gate/Decide.tsx');
-const { container, ringed } = await import('ui/facts/meaning');
+const { container } = await import('ui/facts/meaning');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const Gates = await import('../src/components/gate/Gate.tsx');
 const Held = await import('../src/components/gate/GateHeld.tsx');
@@ -58,24 +58,19 @@ const barsOf = (html: string) =>
 const group = (name: string, files: number, added: number, removed: number, binary = 0) => ({ name, files, added, removed, binary });
 
 /** A branch that touched a package and a test in it, the root's CLAUDE.md and package.json, and a binary logo. */
-function radiusWith(lists: { agentFacing?: string[]; checkAffecting?: string[] } = {}) {
-  return {
-    changes: [
-      { path: 'CLAUDE.md', added: 2, removed: 0 },
-      { path: 'logo.png', added: null, removed: null },
-      { path: 'packages/x/test/add.test.ts', added: 450, removed: 0 },
-    ],
-    groups: [group('(root)', 2, 2, 0, 1), group('assets', 1, 0, 0, 1), group('packages/x', 2, 453, 1)],
-    agentFacing: lists.agentFacing ?? [],
-    checkAffecting: lists.checkAffecting ?? [],
-    lessons: [],
-  };
-}
+const RADIUS = {
+  changes: [
+    { path: 'CLAUDE.md', added: 2, removed: 0 },
+    { path: 'logo.png', added: null, removed: null },
+    { path: 'packages/x/test/add.test.ts', added: 450, removed: 0 },
+  ],
+  groups: [group('(root)', 2, 2, 0, 1), group('assets', 1, 0, 0, 1), group('packages/x', 2, 453, 1)],
+};
 
 test("each group's bar is its share of the most lines a group changed: the largest fills the track, a binary-only group draws none", () => {
   assert.deepEqual(barsOf(renderToStaticMarkup(createElement(GroupBar, { group: { added: 30, removed: 10 }, most: 80 }))), [[37.5, 12.5]]);
 
-  const html = renderToStaticMarkup(createElement(TouchedBranch, { touched: { branch: 'wf/r-1/implement', radius: radiusWith() } }));
+  const html = renderToStaticMarkup(createElement(TouchedBranch, { touched: { branch: 'wf/r-1/implement', radius: RADIUS } }));
   assert.deepEqual(
     barsOf(html),
     [
@@ -90,47 +85,7 @@ test("each group's bar is its share of the most lines a group changed: the large
   assert.match(html, /data-group="\(root\)"[\s\S]*?>−0<\/span><\/span><span[^>]*> · 1 binary<\/span>/);
 });
 
-test("the agent-facing files are the kit's outlined Tag in its hairline and the check-affecting ones outlined in yours, each titled with why — and neither is drawn when there are none", () => {
-  const both = renderToStaticMarkup(
-    createElement(Chips, { agentFacing: ['CLAUDE.md'], checkAffecting: ['package.json', 'packages/x/test/add.test.ts'] }),
-  );
-  const chips = [
-    ...both.matchAll(
-      /<span data-slot="tag" data-variant="([^"]+)"[^>]*data-chip="([^"]+)" title="([^"]+)" class="([^"]+)">[\s\S]*?<span class="[^"]*font-mono[^"]*">([^<]+)<\/span>/g,
-    ),
-  ].map((m) => ({ variant: m[1], kind: m[2], title: m[3], cls: m[4], file: m[5] }));
-  assert.deepEqual(
-    chips.map(({ kind, title, file }) => [kind, title, file]),
-    [
-      ['agent-facing', 'the next agent reads this', 'CLAUDE.md'],
-      ['check-affecting', 'could make its check pass', 'package.json'],
-      ['check-affecting', 'could make its check pass', 'packages/x/test/add.test.ts'],
-    ],
-    both,
-  );
-  assert.ok(
-    chips.every((chip) => chip.variant === 'outlined'),
-    "each is the kit's outlined Tag",
-  );
-  const hairline =
-    'border-[color:var(--tag-outline,var(--md-sys-color-outline-variant))] text-[color:var(--tag-on-outline,var(--md-sys-color-on-surface-variant))]';
-  assert.ok(holds(chips[0].cls, hairline), 'a note: the hairline, at rest');
-  for (const chip of chips.slice(1)) {
-    assert.ok(holds(chip.cls, 'border-yours text-yours'), 'what a person weighs: yours, drawn light');
-    assert.doesNotMatch(chip.cls, /outline-variant|on-surface-variant/, "yours takes the hairline's place");
-    assert.doesNotMatch(chip.cls, /\bbg-/, 'an outline, not a fill');
-  }
-
-  assert.equal(renderToStaticMarkup(createElement(Chips, { agentFacing: [], checkAffecting: [] })), '');
-  const onlyCheck = renderToStaticMarkup(createElement(Chips, { agentFacing: [], checkAffecting: ['package.json'] }));
-  assert.doesNotMatch(onlyCheck, /agent-facing/);
-  assert.match(onlyCheck, /data-chip="check-affecting"/);
-  const plain = renderToStaticMarkup(createElement(TouchedBranch, { touched: { branch: 'wf/r-1/implement', radius: radiusWith() } }));
-  assert.doesNotMatch(
-    plain,
-    /data-chip|agent-facing|check-affecting/,
-    "on a branch with neither, the branch's rows are drawn and no chip is",
-  );
+test('a branch whose changes are not known says so in the words of the api, and draws no row', () => {
   const unread = renderToStaticMarkup(
     createElement(TouchedBranch, {
       touched: { branch: 'wf/gone', radius: { error: 'what this run changed is not known: the place has no branch wf/gone in /r' } },
@@ -142,61 +97,6 @@ test("the agent-facing files are the kit's outlined Tag in its hairline and the 
     'a branch the place did not say says so, in the sentence the api gave',
   );
   assert.doesNotMatch(unread, /data-bar|data-group/, 'and draws no row');
-});
-
-test('the lesson chip is sage with what was written, a grey ring when nothing was, and dotted when a branch could not be read', () => {
-  const chip = (lesson: { said: string; state: 'written' | 'nothing' | 'unknown' }) => {
-    const m = /<span (?=[^>]*data-lesson="(\w+)" title="[^"]*")[^>]*class="([^"]+)"[^>]*>([^<]+)<\/span>/.exec(
-      renderToStaticMarkup(createElement(LessonChip, { lesson })),
-    );
-    assert.ok(m, lesson.state);
-    return { state: m[1], cls: m[2], text: m[3] };
-  };
-  const written = chip({ said: 'CLAUDE.md +2 −0', state: 'written' });
-  assert.deepEqual([written.state, written.text], ['written', 'lesson · CLAUDE.md +2 −0']);
-  assert.ok(holds(written.cls, container.sage));
-  assert.doesNotMatch(written.cls, /\bring-/);
-
-  const nothing = chip({ said: 'nothing written where the next agent reads', state: 'nothing' });
-  assert.deepEqual([nothing.state, nothing.text], ['nothing', 'nothing written where the next agent reads']);
-  assert.ok(holds(nothing.cls, ringed.grey));
-  assert.doesNotMatch(nothing.cls, /\bbg-/);
-
-  const unknown = chip({ said: 'not known — wf/gone could not be read', state: 'unknown' });
-  assert.equal(unknown.text, 'lesson not known — wf/gone could not be read');
-  assert.match(unknown.cls, /\bborder-dotted\b/);
-  assert.doesNotMatch(unknown.cls, /\bbg-|\bring-/);
-});
-
-test('a diff is folded under its file, coloured by line, and a capped one says how many more lines `wf decide` prints', () => {
-  const lines = [
-    'diff --git a/package.json b/package.json',
-    '--- a/package.json',
-    '+++ b/package.json',
-    '@@ -1 +1 @@',
-    '-{"a":1}',
-    '+{"a":2}',
-    ' }',
-  ];
-  const capped = renderToStaticMarkup(
-    createElement(DiffFileView, { file: { path: 'package.json', lines, cut: 26 }, counts: { added: 1, removed: 1 } }),
-  );
-  assert.match(capped, /^<details data-diff="package\.json"/, 'collapsed: a details element with no open attribute');
-  assert.doesNotMatch(capped, /<details[^>]*\bopen\b/);
-  assert.match(capped, /<summary[^>]*>.*package\.json.*data-diff-count[^>]*><span[^>]*>\+1<\/span> <span[^>]*>−1<\/span>/);
-  assert.match(capped, /data-line="removed" data-was="1"/, 'a removed line says where it was');
-  assert.match(capped, /data-line="added" data-now="1"/, 'an added line says where it is');
-  assert.match(capped, /<span[^>]*>\{&quot;a&quot;:/, 'its text has no mark in it');
-  assert.doesNotMatch(capped, />-\{/);
-  assert.deepEqual(
-    [...capped.matchAll(/data-line="(\w+)"/g)].map((m) => m[1]),
-    ['meta', 'meta', 'meta', 'hunk', 'removed', 'added', 'context'],
-  );
-  assert.match(capped, /<p [^>]*data-cut="26"[^>]*>26 more lines<\/p>/);
-
-  const whole = renderToStaticMarkup(createElement(DiffFileView, { file: { path: 'package.json', lines, cut: 0 } }));
-  assert.doesNotMatch(whole, /data-cut|more line/);
-  assert.match(renderToStaticMarkup(createElement(DiffFileView, { file: { path: 'package.json', lines, cut: 1 } })), />1 more line</);
 });
 
 test('the Decide section copies its commands and runs none: a button per command, and each only copies', () => {
@@ -213,11 +113,8 @@ test('the Decide section copies its commands and runs none: a button per command
   ] as const;
   const decision: Decidable = {
     standings: [],
-    touched: [{ branch: 'wf/r-1/implement', radius: radiusWith({ agentFacing: ['CLAUDE.md'] }) }],
-    lesson: { said: 'CLAUDE.md +2 −0', state: 'written' },
-    sensitive: [
-      { branch: 'wf/r-1/implement', files: [{ path: 'packages/x/test/add.test.ts', lines: ['@@ -1 +1,451 @@'], cut: 3 }], error: null },
-    ],
+    touched: [{ branch: 'wf/r-1/implement', radius: RADIUS }],
+    sensitive: [],
     used: {},
     total: {
       ...UNMEASURED,
@@ -248,11 +145,6 @@ test('the Decide section copies its commands and runs none: a button per command
   );
   assert.match(html, /<dt[^>]*>used<\/dt><dd[^>]*>responses not measured · 34 tool calls/, "the run's total, in `wf decide`'s words");
   assert.match(html, /<dt[^>]*>cost<\/dt><dd[^>]*>not measured<\/dd>/, 'never a 0 for what nobody measured');
-  assert.match(
-    html,
-    /data-diff="packages\/x\/test\/add\.test\.ts"[\s\S]*?\+450<\/span> <span[^>]*>−0<\/span>[\s\S]*?3 more lines/,
-    "the capped file, with the file's lines off the branch's radius in its summary",
-  );
 });
 
 test('a step something stops is drawn as its fixes, and no form of the page beside them', () => {
@@ -375,7 +267,6 @@ test('the Decide section puts the answers first, before what there is to decide,
   const decision: Decidable = {
     standings: [],
     touched: [],
-    lesson: { said: 'nothing written where the next agent reads', state: 'nothing' },
     sensitive: [],
     used: {},
     total: UNMEASURED,
@@ -396,7 +287,7 @@ test('the Decide section puts the answers first, before what there is to decide,
     }),
   );
   const html = renderToStaticMarkup(createElement(DecideSection, { runId: 'r-1', decision, offers }));
-  assert.ok(html.indexOf('aria-label="Answer"') < html.indexOf('data-lesson'), html);
+  assert.ok(html.indexOf('aria-label="Answer"') < html.indexOf('aria-label="Used"'), html);
   const commands = /<section aria-label="Commands"[\s\S]*?<\/section>/.exec(html)![0];
   assert.deepEqual(
     [...commands.matchAll(/<button [^>]*>/g)].map((m) => /data-copy="true"/.test(m[0])),
@@ -462,7 +353,6 @@ test("the Decide section says why a step past its budget is held — `wf decide`
   const decision: Decidable = {
     standings: [],
     touched: [],
-    lesson: { said: 'nothing written where the next agent reads', state: 'nothing' },
     sensitive: [],
     used: {},
     total: UNMEASURED,
@@ -496,7 +386,6 @@ test("the Decide section says the brief names a skill no session loaded, in the 
   const decision: Decidable = {
     standings: [],
     touched: [],
-    lesson: { said: 'nothing written where the next agent reads', state: 'nothing' },
     sensitive: [],
     used: {},
     total: UNMEASURED,
@@ -518,7 +407,6 @@ test('the Decide section shows its trial merges: the runs in flight and each it 
   const decision: Decidable = {
     standings: [],
     touched: [],
-    lesson: { said: 'nothing written where the next agent reads', state: 'nothing' },
     sensitive: [],
     used: {},
     total: UNMEASURED,
@@ -608,7 +496,6 @@ test('what sessions read, by price: beside the cost, the peak marked at a cap or
   const decision: Decidable = {
     standings: [],
     touched: [],
-    lesson: { said: 'nothing written where the next agent reads', state: 'nothing' },
     sensitive: [],
     used: {},
     total: used('read 7.3M · wrote 455k · peak 250k, past 200k with no cap', 'large'),
@@ -758,7 +645,6 @@ test('the Decide section with no command says a run in flight may yet offer some
   const decision: Decidable = {
     standings: [],
     touched: [],
-    lesson: { said: 'nothing written where the next agent reads', state: 'nothing' },
     sensitive: [],
     used: {},
     total: UNMEASURED,

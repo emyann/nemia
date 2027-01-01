@@ -35,6 +35,8 @@ describe("a template's settings given values: typed, defaulted, substituted, and
     for (const word of ['budget=lots', 'budget=']) assert.deepEqual(refused([word]), [{ key: 'budget', why: 'Mistyped', word }]);
   });
   test('a setting refused carries its type, its description and the names declared, for a way out of it', () => {
+    const [gone] = resolveSettings(DECLARED, ['colour=red'], {}, ['colour']).refusals;
+    assert.deepEqual([gone?.key, gone?.why, gone?.message.includes('gone')], ['colour', 'Undeclared', true]);
     const [unknown, unset] = resolveSettings(DECLARED, ['colour=red'], {}).refusals;
     assert.deepEqual(unknown.declared, ['budget', 'gated', 'model']);
     assert.deepEqual([unset.type, unset.description], ['number', 'dollars a step']);

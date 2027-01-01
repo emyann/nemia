@@ -133,13 +133,6 @@ export const Factory = Schema.Struct({
       }),
     ),
   ),
-  radius: Schema.optional(
-    Schema.Struct({
-      agentFacing: Schema.Array(Schema.String),
-      checkAffecting: Schema.Array(Schema.String),
-      lessons: Schema.Array(Schema.String),
-    }),
-  ),
   firstWorkflow: Schema.optional(Schema.String),
   generation: Schema.optional(Schema.Number),
 })

@@ -21,6 +21,7 @@ import { APPROVE, decisionRead, FACTORY_ADD, FACTORY_UPGRADE, OWNER, parseArgv, 
 import { BuiltinTemplates, factoryText } from 'agent-orchestrator/testing';
 import { scratch } from 'test-kit/scratch';
 import { board, commit, drivenRun, type Files, on } from './driven.ts';
+import { withoutRadius } from './history.ts';
 import { gitIn } from './origin.ts';
 import { copyOf, filesUnder, rendered, SDLC, storeEnv, TEMPLATES } from './template.ts';
 
@@ -128,6 +129,7 @@ function shippedAt(what: string, is: (record: Readonly<Record<string, { version:
     input: history('archive', found, 'packages/templates/sdlc', 'packages/templates/add-ons'),
   });
   assert.equal(untar.status, 0, String(untar.stderr));
+  withoutRadius(path.join(folder, 'sdlc'));
   return folder;
 }
 
@@ -136,8 +138,8 @@ test('a factory that asked about every added file goes on doing so through the u
   const first = ['--add-on', path.join(before, 'add-ons', 'accept-files'), '--set', 'acceptPaths=docs/** *.lock'];
   const now = ['--add-on', path.join(TEMPLATES, 'add-ons', 'accept-files')];
   const crossed = await rendered([
-    { name: 'asked', template: COPY, upgrades: [[...first, '--set', 'acceptAdded=true'], now] },
-    { name: 'silent', template: COPY, upgrades: [first, now] },
+    { name: 'asked', template: copyOf(path.join(before, 'sdlc')), upgrades: [[...first, '--set', 'acceptAdded=true'], now] },
+    { name: 'silent', template: copyOf(path.join(before, 'sdlc')), upgrades: [first, now] },
   ]);
   const settingsOf = (name: 'asked' | 'silent') => {
     const store = crossed[name]?.store ?? assert.fail(name);

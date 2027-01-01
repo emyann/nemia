@@ -218,7 +218,7 @@ export {
   TRANSCRIPT_ROLES,
   type TranscriptRole,
 } from './words.ts';
-export { DECIDE_LABELS, type DecideLabel, LESSON_STATES, type LessonState, AGENT_SOURCE_PLACES, type AgentSourcePlace } from './words.ts';
+export { DECIDE_LABELS, type DecideLabel, AGENT_SOURCE_PLACES, type AgentSourcePlace } from './words.ts';
 export {
   FINISHING_KINDS,
   type FinishingKind,

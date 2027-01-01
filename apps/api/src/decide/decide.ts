@@ -20,10 +20,10 @@ const globsOf = (sensitive: string | undefined) => {
 /**
  * The handler of the runs group's `decision` endpoint, the run `runId`'s decision read over the request's services, its judgement through
  * the app's informer as the run object's is (`informed`, objects/runs.ts), so the two say the run alike; `sensitive`, the query's
- * comma-separated globs, names the files shown in full in place of the defaults; `diffs`, the comma-separated paths whose diffs are
+ * comma-separated globs, names the files shown in full, none where it is not given; `diffs`, the comma-separated paths whose diffs are
  * answered whole (`*` every one), none where it is not given (`objects`' `decisionNarrowed`, as every read of a decision is).
  * @param runId The run whose decision is read.
- * @param sensitive The query's comma-separated globs of the files shown in full, or undefined for the defaults.
+ * @param sensitive The query's comma-separated globs of the files shown in full, or undefined for none.
  * @param diffs The query's comma-separated paths whose diffs are answered whole, * every one, or undefined for none.
  */
 export const decisionHandler = (runId: string, sensitive?: string, diffs?: string) =>

@@ -1,10 +1,10 @@
 /**
  * What a run's decision says on the board (src/lib/decide.ts): the bars of what it changed, when the
- * decision is asked for and read again, a diff's lines, and the step `accept` is pressed on.
+ * decision is asked for and read again, and the step `accept` is pressed on.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { barOf, changeOf, decidableRun, decisionStamp, isDecidable, mostLines } from '../src/lib/decide.ts';
+import { barOf, decidableRun, decisionStamp, isDecidable, mostLines } from '../src/lib/decide.ts';
 import { type Decidable, type Radius, type Touched } from '../src/lib/api/decision.ts';
 import { type RunStatus } from '../src/lib/api/judged.ts';
 import { coded, type Word } from './run.fixture.ts';
@@ -20,12 +20,8 @@ const radius: Radius = {
   ],
   /** The rename counts in both packages, as `radius` counts it. */
   groups: [group('(root)', 2, 2, 0, 1), group('packages/a', 1, 10, 3), group('packages/b', 1, 10, 3)],
-  agentFacing: ['CLAUDE.md'],
-  checkAffecting: ['packages/a/test/x.test.ts → packages/b/test/x.test.ts'],
-  lessons: [{ path: 'CLAUDE.md', added: 2, removed: 0 }],
 };
 const read: Touched = { branch: 'wf/r/implement', radius };
-const unread = (branch: string) => ({ branch, radius: { error: `git could not diff abc...${branch}` } });
 
 describe('barOf, mostLines: the bars of what a run changed', () => {
   test("a bar is its group's share of the most lines a group on the branch changed: the largest fills the track, a binary-only group has none", () => {
@@ -85,7 +81,6 @@ describe("decidableRun, decisionStamp: when a run's decision is asked for and re
     const decidable: Decidable = {
       standings: [],
       touched: [read],
-      lesson: { said: 'CLAUDE.md +2 −0', state: 'written' },
       sensitive: [],
       used: {},
       total: {
@@ -166,15 +161,5 @@ describe("decidableRun, decisionStamp: when a run's decision is asked for and re
       held,
       'its run landed',
     );
-  });
-});
-
-describe("changeOf: a file among the branch's changes", () => {
-  test("a diff's file is found among the branch's changes by its name, a rename by both ends — and not on a branch not read", () => {
-    assert.deepEqual(changeOf(read, 'CLAUDE.md'), { path: 'CLAUDE.md', added: 2, removed: 0 });
-    assert.equal(changeOf(read, 'packages/a/test/x.test.ts → packages/b/test/x.test.ts')?.added, 10);
-    assert.equal(changeOf(read, 'README.md'), undefined);
-    assert.equal(changeOf(unread('wf/r/gone'), 'CLAUDE.md'), undefined);
-    assert.equal(changeOf(undefined, 'CLAUDE.md'), undefined);
   });
 });

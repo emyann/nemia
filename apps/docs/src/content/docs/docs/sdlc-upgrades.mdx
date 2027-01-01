@@ -28,6 +28,23 @@ nemia factory resolve myapp 'RULES.md:23-23' --both
 The command prints the text it made. Read it: the two sides can still contradict each other, which is why Nemia never combines them
 without asking.
 
+## Upgrading to 23.0.0
+
+Version 23.0.0 removes three settings: `radiusAgentFacing`, `radiusCheckAffecting` and `radiusLessons`. They only flagged files on a
+decision, and nothing else read them. A decision still shows what a run changed, by folder, and `nemia decide <run> --sensitive '<globs>'`
+still prints the files you name in full.
+
+```bash
+nemia factory upgrade myapp --to 23.0.0 --dry-run
+```
+
+- If your factory set one of them, the preview lists it as removed. You have nothing to do.
+- If a script passes one with `--set`, take it out: the command is now refused.
+- If you wrote a template of your own, remove its `spec.radius` block. Nemia no longer reads a template that has one, and the factory's
+  status says `TemplateInvalid`. Runs still start on the files the factory already has. Say what a reviewer should look at in the reviewer's
+  instructions instead.
+- To be asked about certain files before a change lands, use `acceptPaths` of the add-on accept-files, which hasn't changed.
+
 ## Upgrading accept-files to 2.0.0
 
 Version 2.0.0 of the add-on accept-files replaces the setting `acceptAdded` with `acceptAddedPaths`, which names the added files to ask

@@ -13,7 +13,7 @@ import { loadRefusals } from './loads.ts';
 import type { Unrendered } from './pins.ts';
 import { LOCK_FILE, lockedDigestIn, lockText, settingsFollowed, type SettingsGaveWay } from './packages.ts';
 import { acceptedInto } from './accepted-wiring.store.ts';
-import { addOnRenamesIn, declaredSettings, listensUnheld, type FactorySpec } from '../../template/index.ts';
+import { addOnRenamesIn, declaredSettings, listensUnheld, upgradeDeclaredIn, type FactorySpec } from '../../template/index.ts';
 import { templateDigestOf, treeWiringOf, type Entry, type Status } from './applied.store.ts';
 import { stepFiles } from '../../folder/folder.ts';
 import { homeFilesRefused } from '../home/home.ts';
@@ -189,7 +189,7 @@ function renderOpened(read: OpenTemplate, digest: string, { sets: given, held, o
   const spec = (read.folder.documents.get('nemia.yaml') as { spec: FactorySpec }).spec;
   const declared = declaredSettings(read.folder, read.text);
   const { sets, dropped } = held === undefined ? { sets: given, dropped: [] } : overlaid(declared, held, given, offered);
-  const { settings: params, refusals } = resolveSettings(declared, sets, offered);
+  const { settings: params, refusals } = resolveSettings(declared, sets, offered, upgradeDeclaredIn(read.folder).removed);
   const unrendered = { version: spec.version, name: read.name, settings: { declared, offered } };
   if (refusals.length)
     return { problems: refusals.map(settingWords), ...unrendered, settingsRefused: refusals } satisfies RenderedAt | Unrendered as

@@ -107,8 +107,8 @@ function stepOf(decided: Decided, used: Record<string, { used: string }>, name: 
 /**
  * A run's whole decision as facts, for a pin to compare whole as a screen once was: the decision itself where it is not one a person
  * makes, with what still runs, what its harness waits for and the tries and rounds the next tick files; else the verdicts, the tries
- * and rounds offered once more, what each branch read touched (its groups, the agent-facing and check-affecting files, or why it is
- * not known), the lesson, the files read in full, each step that has a closeout, a check or a task (`stepOf`), in the order the steps
+ * and rounds offered once more, what each branch read touched (its groups, or why it is
+ * not known), the files read in full, each step that has a closeout, a check or a task (`stepOf`), in the order the steps
  * run, the run's cost and time, each result branch's counts and the notes it added, where each branch stands, the collisions, and the
  * commands offered.
  */
@@ -131,11 +131,8 @@ export function decisionFacts(read: DecisionRead) {
     overBudget: d.overBudget,
     touched: d.touched.map((t) => [
       t.branch,
-      'error' in t.radius
-        ? t.radius.error
-        : [t.radius.groups.map((g) => [g.name, g.files, g.added, g.removed, g.binary]), t.radius.agentFacing, t.radius.checkAffecting],
+      'error' in t.radius ? t.radius.error : t.radius.groups.map((g) => [g.name, g.files, g.added, g.removed, g.binary]),
     ]),
-    lesson: d.lesson.said,
     inFull: d.sensitive.map((b) => [b.branch, b.error ?? b.files.map((f) => [f.path, f.lines])]),
     steps: Object.fromEntries(steps.map((n) => [n, stepOf(decided, d.used, n)])),
     run: [d.cost, decided.timeline.run.queued, decided.timeline.run.ran, decided.timeline.run.wall],

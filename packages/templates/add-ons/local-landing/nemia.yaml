@@ -4,8 +4,8 @@ metadata:
   name: local-landing
   description: Lands each change of build and quick in the repository's own checkout. The implement step's local check judges each round, and a landing program merges the result once the same check passes on the merged tree, with no session.
 spec:
-  version: 4.4.1
-  needs: { nemia: ">=1.124.0", template: { name: sdlc, version: ">=22 <23" } }
+  version: 4.5.0
+  needs: { nemia: ">=1.124.0", template: { name: sdlc, version: ">=22 <24" } }
   settings:
     landingCheckMemoryRequest:
       type: string

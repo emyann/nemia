@@ -1,11 +1,11 @@
 /**
  * A run's decision, the orchestrator's read model (`runDecision`, `decisionRead`), off a real repository and the git place: what a result
- * branch touched, the lesson, the check-affecting diffs cut per file, what each step consumed, and the commands — and nothing of it, and
+ * branch touched, the diffs asked for in full cut per file, what each step consumed, and the commands — and nothing of it, and
  * no `git` at all, for a run still running, held, or called off. The route that serves it is the api's (`apps/api/src/decide/`).
  *
  * Walked through the real engine over journals this file writes, and the git place. Its store is at `root`, given as `ENV`.
  */
-import { keepSteps, plantFactory, plantMarker, plantRun, runsNow, taskJournalWritten } from '../../testing.ts';
+import { keepSteps, plantMarker, plantRun, runsNow, taskJournalWritten } from '../../testing.ts';
 import { describe, test } from 'vitest';
 import { story } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -119,18 +119,11 @@ const workflow = [
   { name: 'review', kind: 'step' as const, after: ['implement'], body: 'Review it.', harness: 'codex' },
 ];
 
-const RADIUS = {
-  agentFacing: ['**/CLAUDE.md', '**/AGENTS.md', '**/.claude/', '**/.codex/', '**/.mcp.json', '**/README.md'],
-  checkAffecting: ['**/package.json', '**/package-lock.json', '**/tsconfig*.json', '**/.oxlintrc.json', '**/*.test.*', '**/test/'],
-  lessons: ['**/CLAUDE.md', '**/AGENTS.md', 'docs/', 'packages/*/docs/', 'apps/*/docs/'],
-};
-
-/** The factory every run here is filed in, which sets the radius its decision flags files by. */
-const FACTORY = 'radiused';
+/** The globs a decision here asks the files of in full. */
+const ASKED = ['**/package.json', '**/test/'];
 
 function writeRun(run: { id: string; repo: string; baseRef: string } & Record<string, unknown>) {
   fs.mkdirSync(path.join(root, 'runs'), { recursive: true });
-  plantFactory(root, FACTORY, JSON.stringify({ volumes: [], workflows: [], hires: {}, schedules: {}, radius: RADIUS }));
   plantRun(
     root,
     run.id,
@@ -138,7 +131,6 @@ function writeRun(run: { id: string; repo: string; baseRef: string } & Record<st
       workspace: run.repo,
       branch: 'main',
       isolate: true,
-      factory: FACTORY,
       brief: 'Decide it',
       createdAt: at,
       workflowDir: path.join(root, 'no-such-workflow'),
@@ -152,15 +144,23 @@ function writeRun(run: { id: string; repo: string; baseRef: string } & Record<st
  * The decision of the run `id` (`runDecision`), read over `env` — the app's environment, where the cap on runs in flight is read — and the
  * place `place` gives: the git place unless a test counts what it is asked.
  */
-const decisionOf = async (id: string, env: Env = ENV, place: Layer.Layer<PlaceService> = gitPlaceLayer) => {
-  const read = await runEngine(e, runDecision(id).pipe(Effect.provide(place), Effect.provide(storeConfigLayer({ ...env, WF_ROOT: root }))));
+const decisionOf = async (
+  id: string,
+  env: Env = ENV,
+  place: Layer.Layer<PlaceService> = gitPlaceLayer,
+  sensitive: readonly string[] = [],
+) => {
+  const read = await runEngine(
+    e,
+    runDecision(id, { sensitive }).pipe(Effect.provide(place), Effect.provide(storeConfigLayer({ ...env, WF_ROOT: root }))),
+  );
   assert.ok('decision' in read, JSON.stringify(read));
   return read.decision;
 };
 
-/** A decision there is to make: `nemia decide`'s whole reading (`Decidable`), not `running` nor `nothing`. */
+/** A decision there is to make, `ASKED`'s files in full: `nemia decide`'s whole reading (`Decidable`), not `running` nor `nothing`. */
 const decidable = async (id: string, env?: Env) => {
-  const body = await decisionOf(id, env);
+  const body = await decisionOf(id, env, undefined, ASKED);
   assert.ok('commands' in body, JSON.stringify(body));
   return body;
 };
@@ -218,17 +218,16 @@ function countedStanding() {
   return { layer: PlaceService.layer(place), asks: () => asks };
 }
 
-describe("a finished run's decision: what its branch touched, the lesson, the diffs cut per file, what each step consumed and the commands, off the tick's last pass of where the branches stand, and its total's peak against its own step's cap", () => {
+describe("a finished run's decision: what its branch touched, the diffs cut per file, what each step consumed and the commands, off the tick's last pass of where the branches stand, and its total's peak against its own step's cap", () => {
   const s = story(test);
   s.test(
-    'a finished run, after a pass: what its result branch touched, the lesson, the check-affecting diffs cut per file, what each step consumed, and the commands',
+    'a finished run, after a pass: what its result branch touched, the diffs asked for in full cut per file, what each step consumed, and the commands',
     async () => {
       await aPass();
       const body = await decidable('r-d1');
       assert.deepEqual(Object.keys(body), [
         'standings',
         'touched',
-        'lesson',
         'sensitive',
         'used',
         'total',
@@ -285,22 +284,13 @@ describe("a finished run's decision: what its branch touched, the lesson, the di
         ],
         'the package and the root, each once',
       );
-      assert.deepEqual(touched.radius.agentFacing, ['CLAUDE.md'], 'the files an agent reads, named');
-      assert.deepEqual(
-        touched.radius.checkAffecting,
-        ['package.json', 'packages/x/test/add.test.ts'],
-        'the files a check is decided by, named',
-      );
-
-      assert.deepEqual(body.lesson, { said: 'CLAUDE.md +2 −0', state: 'written' });
-
       const [sensitive] = body.sensitive;
       assert.equal(body.sensitive.length, 1);
       assert.deepEqual([sensitive.branch, sensitive.error], [branch, null]);
       assert.deepEqual(
         sensitive.files.map((f: { path: string }) => f.path),
         ['package.json', 'packages/x/test/add.test.ts'],
-        "only the check-affecting files, a file each, in git's order; the source file is in the radius, not in full",
+        "only the files a glob names, a file each, in git's order; the source file is in the radius, not in full",
       );
       const [pkg, testFile] = sensitive.files;
       assert.deepEqual(pkg, { path: 'package.json', lines: diffOf('package.json'), cut: 0, added: 1, removed: 1 });
@@ -552,7 +542,7 @@ describe('the commands a decision offers are bare `nemia` lines, by the state th
 });
 
 describe('a decision where the place cannot say: a branch it has not is an error on its entry, and a report not heard is what the run changed not known', () => {
-  test('a branch the place has not is an `error` on its entry — the lesson not known, its diff not known — and the request still answers', async () => {
+  test('a branch the place has not is an `error` on its entry, its diff not known, and the request still answers', async () => {
     settledTask('t-d3-implement', blocked);
     const gone = 'wf/r-d3/gone';
     writeRun({
@@ -565,7 +555,6 @@ describe('a decision where the place cannot say: a branch it has not is an error
     const body = await decidable('r-d3');
     const unread = `what this run changed is not known: the place has no branch ${gone} in ${repo}`;
     assert.deepEqual(body.touched, [{ branch: gone, radius: { error: unread } }], "implement's branch is read, though nobody made it");
-    assert.deepEqual(body.lesson, { said: `not known — ${gone} could not be read`, state: 'unknown' });
     assert.deepEqual(body.sensitive, [{ branch: gone, files: [], error: unread }]);
     assert.equal(body.commands.length, 1, 'no result branch to land or drop');
     assert.deepEqual(
@@ -587,7 +576,6 @@ describe('a decision where the place cannot say: a branch it has not is an error
       [{ branch: gone, radius: { error: refused } }],
       'a repository that is not there at all: the place refuses',
     );
-    assert.equal(nowhere.lesson.state, 'unknown');
   });
   test('a place whose report is not heard says what the run changed is not known, never that it changed nothing', async () => {
     const before = process.env.PATH;
@@ -598,8 +586,7 @@ describe('a decision where the place cannot say: a branch it has not is an error
       const unknown = /^what this run changed is not known: the place's report was not heard: /;
       assert.ok('error' in touched.radius, `with no git to run, the place's report exits 1: ${JSON.stringify(touched.radius)}`);
       assert.match(touched.radius.error, unknown);
-      assert.match(body.sensitive[0]?.error ?? '', unknown, 'its check-affecting diff is not known either');
-      assert.equal(body.lesson.state, 'unknown');
+      assert.match(body.sensitive[0]?.error ?? '', unknown, 'its diff in full is not known either');
       for (const s of body.standings) assert.match(s.stat ?? '', unknown, `${s.branch}'s counts are not known, never none`);
     } finally {
       process.env.PATH = before;

@@ -1,6 +1,7 @@
 /** A template or an add-on as an earlier version shipped it, read from git's history: a clone without history refuses here, saying so. */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { TEMPLATES } from './template.ts';
@@ -19,6 +20,18 @@ const git = (...args: string[]) => {
 };
 
 /**
+ * The shipped sdlc in a folder made one this Nemia reads: its manifest without the `radius:` block, which a template may no longer write.
+ * What is asked of an old sdlc here is what its upgrade does, never that block. An add-on, or an sdlc before the block, is left as it is.
+ * @param folder The template's folder, its `nemia.yaml` in it.
+ */
+export function withoutRadius(folder: string) {
+  const manifest = path.join(folder, 'nemia.yaml');
+  const text = fs.readFileSync(manifest, 'utf8');
+  fs.writeFileSync(manifest, text.replace(/^ {2}radius:\n(?: {4}.*\n)+/m, ''));
+  return folder;
+}
+
+/**
  * A scratch copy of a template as the newest commit that recorded the version had it.
  * @param template Its name in `released.json`: `sdlc`, or `add-ons/<name>`.
  * @param version The version, or the start of one: `17.`.
@@ -35,5 +48,5 @@ export function shippedAt(template: string, version: string) {
   assert.equal(archive.status, 0, String(archive.stderr));
   const untar = spawnSync('tar', ['-x', '-C', folder, '--strip-components=2'], { input: archive.stdout });
   assert.equal(untar.status, 0, String(untar.stderr));
-  return path.join(folder, template);
+  return withoutRadius(path.join(folder, template));
 }

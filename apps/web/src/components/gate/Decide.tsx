@@ -1,33 +1,21 @@
 import { useId, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronRight } from 'lucide-react';
-import {
-  decisionQuery,
-  type Decidable,
-  type DecideCommand,
-  type DiffFile,
-  type Group,
-  type Lesson,
-  type SensitiveDiff,
-  type Touched,
-} from '../../lib/api/decision.ts';
+import { decisionQuery, type Decidable, type DecideCommand, type Group, type Touched } from '../../lib/api/decision.ts';
 import type { RunDetail } from '../../lib/runView';
 import { askedSaid, type Answer } from '../../lib/asks';
-import { barOf, changeOf, decidableRun, decisionStamp, isDecidable, mostLines } from '../../lib/decide';
+import { barOf, decidableRun, decisionStamp, isDecidable, mostLines } from '../../lib/decide';
 import { inFlight } from '../../lib/factory';
-import { markedRows, unifiedRows } from 'ui/facts/diffRows';
 import { readShown } from '../../lib/readShown';
-import { cn } from '../../lib/utils';
 import { type AnswerMode, useAsk } from './Ask';
 import { CommandLine } from '../command/CommandLine';
 import { HEADING, pathRow, readRows, TrialMerges } from '../step/StepFacts';
 import { AskedRow, Asks, ModeChoice, QuestionsForm } from './QuestionsForm';
 import { RaiseRow } from './Raise';
 import { StepFixes } from './StepFixes';
-import { container, dotted, ringed } from 'ui/facts/meaning';
+import { container } from 'ui/facts/meaning';
 import { OFFERS } from '../../lib/words';
-import { Body, Tag, TextField } from 'ui/ds';
-import { DiffBar, DiffCount, DiffLines, FileName, Reading, ReadingLines, Refusal } from 'ui/parts';
+import { Body, TextField } from 'ui/ds';
+import { DiffBar, DiffCount, FileName, Reading, ReadingLines, Refusal } from 'ui/parts';
 import { Rereading, PendingButton, Facts, ReadTrouble } from '@/components/look';
 
 /**
@@ -87,8 +75,8 @@ function DecideFrame({ children }: { children: ReactNode }) {
 }
 
 /**
- * What there is to decide, in the CLI `decide`'s order: the OVER BUDGET line where a step is held on its budget, what each branch touched
- * and the lesson line, the check-affecting files in full, what the run consumed and cost, and the commands — copyable, and none of them run
+ * What there is to decide, in the CLI `decide`'s order: the OVER BUDGET line where a step is held on its budget, what each branch touched,
+ * what the run consumed and cost, and the commands — copyable, and none of them run
  * from here: what the board presses is an answer's (`Offers`). `offers` go first. The OVER BUDGET
  * line says why each step past its budget is held, as the CLI's `decide` prints it first: its own amounts, or the step its loop's round
  * would file. A folder run has no branch and nothing to merge, so nothing is said of one: where its work is instead, as the CLI's `decide`
@@ -121,7 +109,7 @@ type DecisionProps = {
 
 /** What there is to decide, after the answers, as `DecideSection` lists it; a fragment, so its parts sit in the frame's own spacing. */
 function DecisionParts({ runId, decision, run = null }: DecisionProps) {
-  const { touched, lesson, sensitive, total, cost, overBudget, commands } = decision;
+  const { touched, total, cost, overBudget, commands } = decision;
   const inFolders = run?.place === 'folder';
   return (
     <>
@@ -142,12 +130,9 @@ function DecisionParts({ runId, decision, run = null }: DecisionProps) {
         ) : (
           <Body size="medium">No branch to read: no step worked on one.</Body>
         )}
-        {!inFolders && <LessonChip lesson={lesson} />}
       </div>
 
       {decision.collisions && <TrialMerges runId={runId} collisions={decision.collisions} />}
-
-      {!inFolders && <InFull sensitive={sensitive} touched={touched} />}
 
       <section aria-label="Used" className="space-y-1">
         <Body size="small" component="h3" className={HEADING}>
@@ -311,8 +296,8 @@ export function Continue({ runId, step, line }: { runId: string; step: string; l
 }
 
 /**
- * What one branch touched: a row per group with its +/− bar, then the agent-facing and check-affecting files, each only when there are any
- * — or, where the run's place did not say, the api's sentence saying what the run changed is not known, as it is given.
+ * What one branch touched: a row per group with its +/− bar; or, where the run's place did not say, the api's sentence saying what the run
+ * changed is not known, as it is given.
  */
 export function TouchedBranch({ touched: { branch, radius } }: { touched: Touched }) {
   return (
@@ -328,10 +313,7 @@ export function TouchedBranch({ touched: { branch, radius } }: { touched: Touche
           {radius.error}
         </Body>
       ) : radius.changes.length ? (
-        <>
-          <GroupRows groups={radius.groups} />
-          <Chips agentFacing={radius.agentFacing} checkAffecting={radius.checkAffecting} />
-        </>
+        <GroupRows groups={radius.groups} />
       ) : (
         <Body size="medium">nothing — the branch changed no file against the base</Body>
       )}
@@ -339,6 +321,7 @@ export function TouchedBranch({ touched: { branch, radius } }: { touched: Touche
   );
 }
 
+/** A row a group: its name, cut in its middle where there is no room for it and whole in its title, its files, its bar and its lines. */
 function GroupRows({ groups }: { groups: readonly Group[] }) {
   const most = mostLines(groups);
   return (
@@ -351,8 +334,8 @@ function GroupRows({ groups }: { groups: readonly Group[] }) {
           const counted = g.files - g.binary;
           return (
             <li key={g.name} data-group={g.name} className="contents">
-              <span className="truncate font-mono" title={g.name}>
-                {g.name}
+              <span className="flex min-w-0 font-mono">
+                <FileName name={g.name} />
               </span>
               <span className="text-right tabular-nums text-on-surface-variant">
                 {g.files} file{g.files === 1 ? '' : 's'}
@@ -378,141 +361,6 @@ function GroupRows({ groups }: { groups: readonly Group[] }) {
 export function GroupBar({ group, most }: { group: Pick<Group, 'added' | 'removed'>; most: number }) {
   const { added, removed } = barOf(group, most);
   return <DiffBar added={added} removed={removed} label={`+${group.added} −${group.removed}`} />;
-}
-
-const AGENT_FACING = 'the next agent reads this';
-const CHECK_AFFECTING = 'could make its check pass';
-
-/**
- * The files an agent reads as instructions, each the kit's outlined `Tag` in its hairline, and those that decide what a check means, its
- * outline and ink in yours: what a person weighs, drawn light. Each is titled with why. Nothing for a list that is empty.
- */
-export function Chips({ agentFacing, checkAffecting }: { agentFacing: readonly string[]; checkAffecting: readonly string[] }) {
-  if (!agentFacing.length && !checkAffecting.length) return null;
-  const row = (label: string, files: readonly string[], kind: string, title: string, className: string) =>
-    files.length > 0 && (
-      <p className="flex items-start gap-1.5">
-        <span className="w-28 shrink-0 py-0.5 text-on-surface-variant">{label}</span>
-        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-          {files.map((file) => (
-            <Tag
-              key={file}
-              variant="outlined"
-              data-chip={kind}
-              title={title}
-              className={cn('h-auto min-h-6 min-w-0 max-w-full shrink whitespace-normal py-0.5', className)}
-            >
-              <span className="break-all font-mono">{file}</span>
-            </Tag>
-          ))}
-        </span>
-      </p>
-    );
-  return (
-    <Body size="small" component="div" className="space-y-1.5">
-      {row('agent-facing', agentFacing, 'agent-facing', AGENT_FACING, '')}
-      {row('check-affecting', checkAffecting, 'check-affecting', CHECK_AFFECTING, 'border-yours text-yours')}
-    </Body>
-  );
-}
-
-/** The check-affecting files of each branch in full, collapsed a file each. */
-function InFull({ sensitive, touched }: { sensitive: readonly SensitiveDiff[]; touched: readonly Touched[] }) {
-  return (
-    <section aria-label="In full" className="space-y-2">
-      <Body size="small" component="h3" className={HEADING} title="Files a change could edit to pass its check.">
-        Check-affecting files
-      </Body>
-      {sensitive.map(({ branch, files, error }) => (
-        <div key={branch} className="space-y-1.5">
-          {sensitive.length > 1 && (
-            <Body size="small" colorRole="on-surface-variant" className="break-all font-mono">
-              {branch}
-            </Body>
-          )}
-          {error ? (
-            <Body size="medium" className="text-failure">
-              {error}
-            </Body>
-          ) : files.length ? (
-            files.map((file) => (
-              <DiffFileView
-                key={file.path}
-                file={file}
-                counts={changeOf(
-                  touched.find((t) => t.branch === branch),
-                  file.path,
-                )}
-              />
-            ))
-          ) : (
-            <Body size="medium" colorRole="on-surface-variant">
-              none
-            </Body>
-          )}
-        </div>
-      ))}
-    </section>
-  );
-}
-
-/**
- * One file's unified diff, folded under its name, in green and rose with both line numbers (`DiffLines`); where the api cut it, how much
- * more the CLI's `decide` prints. Its summary is a flex row, which draws no marker of its own: a chevron says it opens, and turns when
- * it has.
- */
-export function DiffFileView({ file, counts }: { file: DiffFile; counts?: { added: number | null; removed: number | null } }) {
-  return (
-    <details data-diff={file.path} className="group border border-outline-variant">
-      <Body size="small" component="summary" className="flex cursor-pointer items-center gap-2 px-2 py-1 hover:bg-surface-container-high">
-        <ChevronRight aria-hidden className="size-3.5 shrink-0 text-on-surface-variant transition-transform group-open:rotate-90" />
-        <span className="flex min-w-0 flex-1 font-mono">
-          <FileName name={file.path} />
-        </span>
-        {counts &&
-          (counts.added === null ? (
-            <span className="shrink-0 font-mono">binary</span>
-          ) : (
-            <DiffCount added={counts.added} removed={counts.removed ?? 0} />
-          ))}
-      </Body>
-      <DiffLines rows={markedRows(unifiedRows(file.lines))} />
-      {file.cut > 0 && (
-        <Body
-          size="small"
-          colorRole="on-surface-variant"
-          data-cut={file.cut}
-          title="The CLI's decide prints them all."
-          className="border-t border-outline-variant px-2 py-1"
-        >
-          {file.cut} more line{file.cut === 1 ? '' : 's'}
-        </Body>
-      )}
-    </details>
-  );
-}
-
-/** The lesson line: sage when the run wrote where the next agent reads, a grey ring when it wrote nothing, dotted when nobody can say. */
-export function LessonChip({ lesson }: { lesson: Lesson }) {
-  const [text, title, className] =
-    lesson.state === 'written'
-      ? [`lesson · ${lesson.said}`, 'The run changed a file where the next agent reads.', container.sage]
-      : lesson.state === 'nothing'
-        ? [lesson.said, 'Nothing learned was written where agents read.', ringed.grey]
-        : [`lesson ${lesson.said}`, 'A branch did not read.', dotted.grey];
-  return (
-    <p>
-      <Body
-        size="small"
-        component="span"
-        data-lesson={lesson.state}
-        title={title}
-        className={cn('inline-block px-2 py-0.5 font-mono', className)}
-      >
-        {text}
-      </Body>
-    </p>
-  );
 }
 
 /**

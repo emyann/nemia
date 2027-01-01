@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { FACTORY_UPGRADE } from 'agent-orchestrator';
 import { readStatus, reconciledOnceAt } from 'agent-orchestrator/testing';
 import { shippedAt } from './history.ts';
-import { copyOf, handled, rendered, SDLC, storeEnv } from './template.ts';
+import { copyOf, handled, planOf, rendered, SDLC, storeEnv } from './template.ts';
 
 const OLD = shippedAt('sdlc', '22.1.');
 const NEW = copyOf(SDLC);
@@ -37,7 +37,8 @@ async function upgradedWith(name: string, schema: string) {
   assert.notEqual(own, agora, "the reviewer takes an output of the factory's own");
   fs.writeFileSync(path.join(agents, 'agora.md'), own);
   fs.writeFileSync(path.join(agents, 'own.schema.json'), schema);
-  await handled(storeEnv(path.dirname(store)), FACTORY_UPGRADE, [name, '--to', NOW, '--template', NEW]);
+  const [env, words] = [storeEnv(path.dirname(store)), ['--to', NOW, '--template', NEW]];
+  await handled(env, FACTORY_UPGRADE, [name, ...words, '--plan', await planOf(env, name, words)]);
   await reconciledOnceAt(store);
   return {
     status: readStatus(store, name),

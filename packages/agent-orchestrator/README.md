@@ -3431,15 +3431,6 @@ kept nowhere:
   touched  wf/add-sub-3j75
     (root)      2 files  +2 −0 · 1 binary
     packages/x  2 files  +2 −1
-    agent-facing     CLAUDE.md
-    check-affecting  packages/x/test/add.test.ts
-  lesson  CLAUDE.md +2 −0
-
-  ── in full: the check-affecting files — what a change could edit to make its check pass ───
-  diff --git a/packages/x/test/add.test.ts b/packages/x/test/add.test.ts
-  …
-  -assert.equal(add(1, 1), 2);
-  +assert.ok(true);
 
   implement
     check  npm test  →  exit 0 ✓
@@ -3458,23 +3449,14 @@ kept nowhere:
   in our words (`3 files: +14 −1`, and `, 1 binary` where there is one), grouped by workspace package (the base's
   own `workspaces`, which no step could edit, read as npm reads them: `./packages/*` is `packages/*`) or
   else by top-level directory. A `workspaces` glob with `**` is not refused, since the repository's file is
-  not ours, but a `workspaces` line names it: a file still counts once, in the outermost package on its
-  way. A move counts in both
-  places it touched, a binary file as a file with no lines. Then, each only when true, the
-  *agent-facing* files — what an agent reads as instructions — and the *check-affecting* ones — what decides what a check means.
-  Which files they are is the run's factory's own setting, its `radius` (`agentFacing`, `checkAffecting`, `lessons`: lists of globs,
-  set by a template's `spec.radius` or a hand-made factory's file); the core names none, and a factory that sets none flags nothing. Before a
+  not ours: a file still counts once, in the outermost package on its way. A move counts in both
+  places it touched, a binary file as a file with no lines. Before a
   terminal step has a branch — the first step's check refused it — the screen reads every branch a
   step worked on.
-- **in full** is the whole diff of the factory's check-affecting files, because a check that passed says
-  nothing about a check that was changed to pass. `wf decide <run> --sensitive <globs>` prints other
-  files in full, for one screen; the touched lines still say which files are check-affecting. The
-  heading with `none` under it means nothing on the list changed, not that nobody looked.
-- **lesson** says whether the run changed a file where the next agent reads — the factory's `radius.lessons` globs — or that it wrote
-  nothing there. Writing down what a run learned is the factory's rule, and this line holds a person to it.
+- **in full** is the whole diff of each changed file the globs of `wf decide <run> --sensitive <globs>` name, for one screen. Without the
+  flag nothing is printed in full.
 - **not known**: where the place refused the report or was not heard — git not there, a repository gone, a branch it has not — each
-  line says `what this run changed is not known: <what the place said>`, and the lesson that it could not be read, never that the
-  branch changed nothing.
+  line says `what this run changed is not known: <what the place said>`, never that the branch changed nothing.
 - **used** and **cost** are the engine's `usage` for the step's current try itself, summed over its own attempts: of a session a person
   answered, the attempts of that answer's turn, and after a recheck, which runs none, those of the try it checked again.
   A count nobody measured says `not measured`, never `0`, and so does a cost. Beside the counts, the time the
@@ -3504,10 +3486,6 @@ kept nowhere:
   steps that round files again, and none before or after the loop; named by its looping step when two loops
   went round — then the run's, every step's: queued and ran summed — so steps side by side add up to more than the wall — and the wall,
   first filed → last ended, `still going` while anything is in flight.
-
-The three lists are globs, written once in `src/branches/branches.ts` and printed by `wf decide --help`. A branch
-git cannot diff says it was not read, and the lesson line says it does not know. Neither reads it as a
-branch that changed nothing.
 
 ## The end of a run is its branch
 
@@ -6056,7 +6034,7 @@ holding a concurrency slot forever.
 | `src/resource/file-type.ts` | the type a file is served with and what the board does with it, by its extension — pure (`typeOf`) |
 | `src/picture-header/picture-header.ts` | a picture's format and sides, off its first bytes — pure (`headerOf`) |
 | `src/template/icon.ts` | the picture an add-on names as its icon — pure: what its bytes say it is (`iconRead`), why it is refused (`iconRefusal`, proved by `contracts/add-on-icon.contract.ts`; `iconRefusals`) and what it is served as (`iconTaken`) |
-| `src/branches/branches.ts` | a run's result branches — pure: the steps that are its result (`resultSteps`) and their branches (`resultBranchesOf`), the checks its work was judged by (`workChecks`), the tips a pass records (`tipBranches`, `tipsSeen`), and what `wf decide` shows of a branch: the numstat grouped by blast radius (`radius`), the agent-facing, check-affecting and lesson lists, and the lesson line; `branches/branches.store.ts` reads git |
+| `src/branches/branches.ts` | a run's result branches — pure: the steps that are its result (`resultSteps`) and their branches (`resultBranchesOf`), the checks its work was judged by (`workChecks`), the tips a pass records (`tipBranches`, `tipsSeen`), and what `wf decide` shows of a branch: the numstat grouped by blast radius (`radius`); `branches/branches.store.ts` reads git |
 | `src/base-file/base-file.ts` | what a read of a file at a run's base comes to — pure, proved by `contracts/base-file.contract.ts`: the file served, or the one reason it is not (`baseFileVerdict`) |
 | `src/changed-file/changed-pictures.ts` | which pictures a branch of a run changed — pure: those of one changed file, a rename as its two ends (`changedPicturesOf`, proved by `contracts/changed-pictures.contract.ts`), of every one (`picturesIn`), and the addresses each is read at before and after (`picturesServed`) |
 | `src/repository/repository.ts` | which commit a read of a factory's repository takes, and which branch a run's work is on — pure, proved by `contracts/repository-asked.contract.ts` (`repositoryAsked`) and `contracts/run-branch-read.contract.ts` (`runBranchRead`) — with a page's token, a file's address and where a long line is cut |

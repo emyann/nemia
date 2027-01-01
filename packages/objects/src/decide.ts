@@ -10,7 +10,7 @@ import { Blocker, ServedAct } from './remedy.ts';
 import { GateChanges, GateFiles, LoadedSkill, relativePath, saidOfFile } from './run-step.ts';
 import { StepAsk } from './step-ask.ts';
 import { GONE_STATES } from './product-state.ts';
-import { DECIDE_LABELS, LESSON_STATES } from './words.ts';
+import { DECIDE_LABELS } from './words.ts';
 
 const List = <S extends Schema.Top>(item: S) => Schema.mutable(Schema.Array(item));
 const Strings = List(Schema.String);
@@ -25,19 +25,10 @@ const Change = Schema.Struct({
   }),
 });
 
-/**
- * What a branch touched, and among it what an agent reads and what decides a check (`Radius`, branches.ts); `deepWorkspaces`, the base's
- * `workspaces` globs with `**`, absent where nobody read them.
- */
+/** What a branch touched (`Radius`, branches.ts). */
 const Radius = Schema.Struct({
   changes: List(Change).annotate({ description: 'Each file the branch changed, with its line counts.' }),
   groups: List(BranchGroup).annotate({ description: 'The parts of the repository the branch touched, with what it changed in each.' }),
-  agentFacing: Strings.annotate({ description: 'The changed files an agent reads.' }),
-  checkAffecting: Strings.annotate({ description: 'The changed files that decide a check.' }),
-  lessons: List(Change).annotate({ description: 'The changes to a file where the next agent reads, for the lesson line.' }),
-  deepWorkspaces: Schema.optionalKey(
-    Strings.annotate({ description: "The base's workspaces globs that have **, as written; absent where nobody read them." }),
-  ),
 });
 
 /** What a branch touched, or the sentence saying what it changed is not known. */
@@ -47,13 +38,12 @@ export const DecisionTouched = Schema.Struct({
     Radius,
     Schema.Struct({ error: Schema.String.annotate({ description: 'The sentence saying what the branch changed is not known.' }) }),
   ]).annotate({
-    description:
-      'What the branch touched: its files and their counts, its groups, what an agent reads and what decides a check; or the sentence saying it is not known.',
+    description: 'What the branch touched: its files and their counts, its groups; or the sentence saying it is not known.',
   }),
 }).annotate({ identifier: 'DecisionTouched' });
 export type DecisionTouched = typeof DecisionTouched.Type;
 
-/** One file of a branch's check-affecting diff: its unified diff, cut at the read model's cap, and how many lines were cut. */
+/** One file of a branch's diffs the read asked for in full: its unified diff, cut at the read model's cap, and how many lines were cut. */
 export const DiffFile = Schema.Struct({
   path: Schema.String.annotate({ description: 'The file, by its path in the repository.' }),
   lines: Strings.annotate({ description: "Its unified diff, a line each, cut at the read's cap; empty where its lines were left out." }),
@@ -78,28 +68,15 @@ export const DiffFile = Schema.Struct({
 }).annotate({ identifier: 'DiffFile' });
 export type DiffFile = typeof DiffFile.Type;
 
-/** A branch's check-affecting diff, a file each; `error`, the sentence saying it is not known, when the place did not say. */
+/** The diffs of a branch's files the read's globs name, a file each; `error`, the sentence saying why not, when the place did not say. */
 export const SensitiveDiff = Schema.Struct({
   branch: Schema.String.annotate({ description: 'The branch whose diff this is.' }),
-  files: List(DiffFile).annotate({ description: 'Each file of its check-affecting diff.' }),
+  files: List(DiffFile).annotate({ description: 'Each changed file the globs name; empty where they name none it changed.' }),
   error: Schema.NullOr(Schema.String).annotate({
     description: 'The sentence saying its diff is not known, where the place did not say; null where it is.',
   }),
 }).annotate({ identifier: 'SensitiveDiff' });
 export type SensitiveDiff = typeof SensitiveDiff.Type;
-
-/** The lesson line in the package's words, without its label, and which of its three it is (`LESSON_STATES`). */
-export const Lesson = Schema.Struct({
-  said: Schema.String.annotate({ description: "The lesson line in the package's words, without its label." }),
-  state: Schema.Literals(LESSON_STATES).annotate({
-    description: 'Which of its three the line is: written where the next agent reads, nothing, or unknown.',
-  }),
-}).annotate({
-  identifier: 'Lesson',
-  description:
-    'The lesson line of the decision: whether the run wrote a lesson where the next agent reads, in words, and which of its three states it is.',
-});
-export type Lesson = typeof Lesson.Type;
 
 /** A command `nemia decide` offers: its label, the bare line, the act it is where it is one of Nemia's, its sentence, and its step. */
 export const DecideCommand = Schema.Struct({
@@ -337,9 +314,9 @@ export const StepBlocker = Schema.Struct({
 export type StepBlocker = typeof StepBlocker.Type;
 
 /**
- * What there is to decide about a run: where each result branch stands, what each branch read touched, the lesson, the check-affecting
- * diffs, what each filed step consumed and their total, the run's cost and OVER BUDGET line (each the package's words without a screen's
- * label), the commands, what the finished run awaits
+ * What there is to decide about a run: where each result branch stands, what each branch read touched, the diffs asked for in full, what
+ * each filed step consumed and their total, the run's cost and OVER BUDGET line (each the package's words without a screen's label), the
+ * commands, what the finished run awaits
  * (`direct` for one that worked on its base branch itself; null for a run still running with a step waiting on you), and the collisions
  * read at an ending's decision; and the questions each step waiting on you asks now (`questions`, a step that asks none left out, and
  * absent where none asks or from a decision read before them), which `answers` names back by title and label.
@@ -350,8 +327,9 @@ export const Decidable = Schema.Struct({
       'Where each result branch stands against the base now: on it, ahead, gone or unread, with what it changed and whether it still merges.',
   }),
   touched: List(DecisionTouched).annotate({ description: 'What each branch read touched.' }),
-  lesson: Lesson,
-  sensitive: List(SensitiveDiff).annotate({ description: "Each branch's check-affecting diff." }),
+  sensitive: List(SensitiveDiff).annotate({
+    description: 'The changed files the globs of the read name, in full, an entry a branch; empty where the read gave no globs.',
+  }),
   used: Schema.Record(Schema.String, StepUsed).annotate({ description: 'What each filed step consumed, by its name.' }),
   total: StepUsed,
   cost: Schema.NullOr(Schema.String).annotate({ description: "The run's cost, in the package's words; null where none was measured." }),
@@ -441,7 +419,7 @@ export const RunDecision = Schema.Union([
 export type RunDecision = typeof RunDecision.Type;
 
 /**
- * `decision` read narrowly, as every read of it is: each check-affecting file's diff answered whole where `diffs` names its path (`*`
+ * `decision` read narrowly, as every read of it is: each file's diff answered whole where `diffs` names its path (`*`
  * naming every one; `?diffs=`, comma-separated, an empty one naming none), every other with its lines left out (`linesLeftOut`), its path
  * and its counts kept; not given, none is whole, a decision reading as its summary. Anything but a decidable run is answered as it is.
  * Pure.

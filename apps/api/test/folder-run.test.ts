@@ -192,7 +192,6 @@ describe("a folder run read on the board: listed by its kind and place, its page
       touched: unknown[];
       sensitive: unknown[];
       commands: { label: string; command: string; said: string | null }[];
-      lesson: { said: string };
       overBudget: string | null;
     };
     assert.deepEqual(

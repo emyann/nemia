@@ -1815,7 +1815,7 @@ Calls `GET /api/runs/:runId/decision`.
 Its arguments:
 
 - runId (<runId> at a shell): The run's id.
-- sensitive (--sensitive at a shell): Comma-separated globs whose changed files the decision shows in full (nemia decide --sensitive); else the `radius.checkAffecting` of its factory, none where it sets none.
+- sensitive (--sensitive at a shell): Comma-separated globs whose changed files the decision shows in full (nemia decide --sensitive); none is where it is not given.
 - diffs: Comma-separated paths whose diffs it answers whole, * for every one; every other file's lines are left out, its path and counts kept. Not given, no diff is answered whole.
 
 - On the port: Sends diffs= where the call gives no diffs: give it to ask otherwise.

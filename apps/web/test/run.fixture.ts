@@ -447,7 +447,7 @@ export const detail = (extra: Partial<RunDetail> = {}) =>
     ...extra,
   }) satisfies RunDetail;
 
-/** A run's decision with every fact of it: a branch in each standing, a radius and a git error, a sensitive diff. */
+/** A run's decision with every fact of it: a branch in each standing, a radius and a git error, a diff asked for in full. */
 export const decidable = (extra: Partial<Decidable> = {}) =>
   ({
     standings: [
@@ -481,14 +481,10 @@ export const decidable = (extra: Partial<Decidable> = {}) =>
             { path: 'b.png', from: 'old.png', added: null, removed: null },
           ],
           groups: [{ name: '(root)', files: 2, added: 2, removed: 1, binary: 1 }],
-          agentFacing: ['CLAUDE.md'],
-          checkAffecting: ['package.json'],
-          lessons: [{ path: 'CLAUDE.md', added: 2, removed: 0 }],
         },
       },
       { branch: 'wf/r-1/e', radius: { error: 'no such branch' } },
     ],
-    lesson: { said: 'CLAUDE.md +2 −0', state: 'written' },
     sensitive: [{ branch: 'wf/r-1/b', files: [{ path: 'package.json', lines: ['+x'], cut: 0 }], error: null }],
     used: { implement: used() },
     total: used(),

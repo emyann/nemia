@@ -1,12 +1,12 @@
 /**
  * A run's result branches: the steps whose branch is its result (`resultSteps`), the
  * branch tips a pass records (`tipBranches`, `tipsSeen`), and the decider screen's reading of what a branch touched, told by where it is
- * and by what reads it (`radius`, `radiusLines`, `touchedLines`, `inFullLines`, `lessonLine`).
+ * (`radius`, `countsLine`).
  *
- * Data in, lines out. `changes.store.ts` asks the place's `report` what each branch changed, `cli/main.ts` prints, and nothing here reads
- * a disk or spawns a thing — so every line the screen shows a person can be tested as a string.
+ * Data in, lines out. `changes.store.ts` asks the place's `report` what each branch changed, and nothing here reads
+ * a disk or spawns a thing.
  *
- * The lists are written once, here, and `nemia decide --help` prints them. A glob is a path from the
+ * A glob is a path from the
  * repository root: `*` and `?` stay within a directory, `**` crosses any number of them — a leading
  * `**` and its slash cross none as well, so the root's `package.json` is in the list — and a trailing
  * `/` takes everything below.
@@ -17,7 +17,6 @@ import { consumedOf, terminalSteps } from '../workflow/index.ts';
 import { isRepositoryRun, type Run } from '../record/record.ts';
 import type { Assessment } from '../tick/assess.ts';
 import type { BranchStood } from '../place/place.ts';
-import type { LessonState } from 'objects';
 import type { BranchesAsked } from '../../contracts/branches-asked.contract.ts';
 
 /**
@@ -159,19 +158,7 @@ export type Group = { name: string; files: number; added: number; removed: numbe
 export type Radius = {
   changes: Change[];
   groups: Group[];
-  agentFacing: string[];
-  checkAffecting: string[];
-  /** The changes to a file where the next agent reads (`isLesson`), for the lesson line. */
-  lessons: Change[];
-  /**
-   * The base's `workspaces` globs that have `**`, as written (`deepWorkspaces`): each file still counts once, and the screen names
-   * them. Absent on a radius nobody read workspaces for.
-   */
-  deepWorkspaces?: string[];
 };
-
-/** A branch the screen read, and what it touched — or the sentence saying it is not known (`notKnown`). */
-export type Touched = { branch: string; radius: Radius | { error: string } };
 
 /**
  * The sentence for a branch whose changes could not be read, with what the place said: never read as a branch that changed nothing.
@@ -179,30 +166,12 @@ export type Touched = { branch: string; radius: Radius | { error: string } };
  */
 export const notKnown = (said: string) => `what this run changed is not known: ${said}`;
 
-/** The globs a factory's radius names (`Factory.radius`): the files its team wants shown at decide, each a list; none flags nothing. */
-export type RadiusGlobs = {
-  readonly agentFacing: readonly string[];
-  readonly checkAffecting: readonly string[];
-  readonly lessons: readonly string[];
-};
-
-/** A radius that names no file: the core knows none of a repository's own. */
-export const NO_RADIUS: RadiusGlobs = { agentFacing: [], checkAffecting: [], lessons: [] };
-
 /**
  * A `workspaces` glob as the radius matches it: a leading `./` and a trailing `/` dropped, so `./packages/*` is `packages/*`, with or
  * without a slash after it. npm reads them the same, and a regexp built from `./packages/*` as written matches no path git prints.
  * @param written The glob as the `package.json` writes it.
  */
 const workspaceGlob = (written: string) => written.replace(/^(?:\.\/+)+/, '').replace(/\/+$/, '');
-
-/**
- * The globs among a repository's `workspaces` that have `**`, as written. Not refused — the repository's `package.json` is not
- * ours — but named on the screen (`radiusLines`), since such a glob names a package at any depth: each file counts once all the
- * same, in the outermost package on its way (`packageOf`).
- * @param workspaces The repository's `workspaces` globs, as written.
- */
-export const deepWorkspaces = (workspaces: readonly string[]) => workspaces.filter((w) => workspaceGlob(w).includes('**'));
 
 /** The group of a file in no directory. */
 export const ROOT_GROUP = '(root)';
@@ -237,8 +206,6 @@ export const matches = (file: string, globs: readonly string[]) => globs.some((g
 
 /** Both ends of a rename: moving a test out of `test/` changes the check as much as editing it. */
 const pathsOf = (c: Change) => (c.from ? [c.from, c.path] : [c.path]);
-const nameOf = (c: Change) => (c.from ? `${c.from} → ${c.path}` : c.path);
-const linesOf = (c: Change) => (c.added === null || c.removed === null ? 'binary' : `+${c.added} −${c.removed}`);
 
 /**
  * The workspace package a file is in: the outermost directory on its way that a `workspaces` glob names (`packages/agent-orchestrator`),
@@ -268,20 +235,12 @@ export function groupOf(file: string, workspaces: readonly string[] = []) {
 }
 
 /**
- * Whether a file is where the next agent reads what this one learned: one a factory's `lessons` globs name.
- * @param file The file's path from the repository's root.
- * @param lessons The factory's `lessons` globs.
- */
-export const isLesson = (file: string, lessons: readonly string[]) => matches(file, lessons);
-
-/**
  * What a branch touched, grouped by blast radius, from the files the place's `report` says it changed. A file counts in every group it
  * touched — a move from one package to another is a change to both — and a binary file counts as a file, with no lines.
  * @param files The files the branch changed, each with its lines added and removed.
  * @param workspaces The repository's `workspaces` globs, as written; none where absent.
- * @param globs The factory's radius: the globs of the agent-facing, check-affecting and lesson files; a list left empty flags none.
  */
-export function radius(files: readonly Change[], workspaces: readonly string[] = [], globs: RadiusGlobs = NO_RADIUS) {
+export function radius(files: readonly Change[], workspaces: readonly string[] = []) {
   const changes = [...files];
   const groups = new Map<string, Group>();
   for (const c of changes) {
@@ -296,43 +255,10 @@ export function radius(files: readonly Change[], workspaces: readonly string[] =
       groups.set(name, g);
     }
   }
-  const touching = (globs: readonly string[]) => changes.filter((c) => pathsOf(c).some((p) => matches(p, globs)));
   return {
     changes,
     groups: [...groups.values()].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)),
-    agentFacing: touching(globs.agentFacing).map(nameOf),
-    checkAffecting: touching(globs.checkAffecting).map(nameOf),
-    lessons: changes.filter((c) => pathsOf(c).some((p) => isLesson(p, globs.lessons))),
-    deepWorkspaces: deepWorkspaces(workspaces),
   };
-}
-
-/**
- * The radius for a person: a line per group, then the agent-facing and check-affecting lines, each only when true — and a line naming
- * a `workspaces` glob with `**`, when the base has one, since the groups above are read through it.
- * @param r What the branch touched, grouped.
- */
-export function radiusLines(r: Radius) {
-  if (!r.changes.length) return ['nothing — the branch changed no file against the base'];
-  const width = Math.max(...r.groups.map((g) => g.name.length));
-  const files = Math.max(...r.groups.map((g) => `${g.files}`.length));
-  const groups = r.groups.map((g) => {
-    const counted = g.files - g.binary;
-    const lines = [counted ? `+${g.added} −${g.removed}` : '', g.binary ? (counted ? `${g.binary} binary` : 'binary') : '']
-      .filter(Boolean)
-      .join(' · ');
-    return `${g.name.padEnd(width)}  ${`${g.files}`.padStart(files)} file${g.files === 1 ? ' ' : 's'}  ${lines}`;
-  });
-  return [
-    ...groups,
-    ...(r.agentFacing.length ? [`agent-facing     ${r.agentFacing.join(', ')}`] : []),
-    ...(r.checkAffecting.length ? [`check-affecting  ${r.checkAffecting.join(', ')}`] : []),
-    ...(r.deepWorkspaces?.length
-      ? [
-          `workspaces       ${r.deepWorkspaces.join(', ')} in the base's package.json ${r.deepWorkspaces.length > 1 ? 'cross' : 'crosses'} directories: a file counts once, in the outermost package on its way`,
-        ]
-      : []),
-  ];
 }
 
 /**
@@ -363,25 +289,6 @@ export const sensitivePaths = (changes: readonly Change[], globs: readonly strin
   changes.filter((c) => pathsOf(c).some((p) => matches(p, globs))).map((c) => c.path);
 
 /**
- * `--sensitive a,b` read into globs; empty entries dropped.
- * @param arg The words `--sensitive` was given.
- */
-export const parseGlobs = (arg: string) =>
-  arg
-    .split(',')
-    .map((g) => g.trim())
-    .filter(Boolean);
-
-/**
- * The heading over the files printed in full, saying why they are.
- * @param globs The globs `--sensitive` names; undefined where it was not given, and the check-affecting files are printed.
- */
-export const sensitiveHeading = (globs: readonly string[] | undefined) =>
-  globs
-    ? `in full: the files --sensitive names (${globs.join(', ')}), in place of what decides a check`
-    : 'in full: the check-affecting files — what a change could edit to make its check pass';
-
-/**
  * How much a branch changed: its files, the lines added and removed over those that have counts, and how many files are binary.
  * @param r What the branch touched, grouped.
  */
@@ -403,60 +310,6 @@ export function countsLine(r: Radius) {
   const counted = files > binary ? ` +${added} −${removed}` : '';
   return `${files} file${files === 1 ? '' : 's'}:${counted}${binary ? `${counted ? ',' : ''} ${binary} binary` : ''}`;
 }
-
-/**
- * What each branch touched, for a person: the branch, then its radius beneath it — or the sentence saying it is not known.
- * @param touched Each branch read, and what it touched or why it is not known.
- */
-export const touchedLines = (touched: readonly Touched[]) =>
-  touched.flatMap(({ branch, radius: r }) =>
-    'error' in r ? [`touched  ${branch}  —  ${r.error}`] : [`touched  ${branch}`, ...radiusLines(r).map((line) => `  ${line}`)],
-  );
-
-/**
- * The files printed in full on one branch, under a heading that says why: the diff the place gave, `none`
- * when no changed file is on the list — said, so an empty section is not mistaken for one never
- * looked at — or the sentence saying it is not known.
- * @param t The branch, and what it touched or why it is not known.
- * @param globs The globs `--sensitive` names; undefined for the check-affecting files.
- * @param diff The diff the place gave, or what it said instead.
- * @param many Whether the run has more than one branch, so the heading names this one; false where absent.
- */
-export function inFullLines(t: Touched, globs: readonly string[] | undefined, diff: string | { error: string }, many = false) {
-  const heading = `${sensitiveHeading(globs)}${many ? `, on ${t.branch}` : ''}`;
-  const body =
-    'error' in t.radius
-      ? [t.radius.error]
-      : typeof diff !== 'string'
-        ? [diff.error]
-        : diff.trim()
-          ? diff.replace(/\n+$/, '').split('\n')
-          : ['none'];
-  return [`── ${heading} ${'─'.repeat(Math.max(3, 64 - heading.length))}`, ...body];
-}
-
-/**
- * The lesson, for the whole run: whether its branches changed a file the next agent reads, in words without the screen's label, and which
- * of its three it is. A branch that could not be read is not a branch that wrote nothing, and it says it does not know.
- * @param touched Each branch read, and what it touched or why it is not known.
- */
-export function lessonOf(touched: readonly Touched[]) {
-  const unread = touched.filter((t) => 'error' in t.radius).map((t) => t.branch);
-  if (unread.length)
-    return { said: `not known — ${unread.join(', ')} could not be read`, state: 'unknown' } satisfies { said: string; state: LessonState };
-  const written = touched.flatMap(({ branch, radius: r }) =>
-    (r as Radius).lessons.map((c) => `${nameOf(c)} ${linesOf(c)}${touched.length > 1 ? ` (${branch})` : ''}`),
-  );
-  if (!written.length)
-    return { said: 'nothing written where the next agent reads', state: 'nothing' } satisfies { said: string; state: LessonState };
-  return { said: written.join(' · '), state: 'written' } satisfies { said: string; state: LessonState };
-}
-
-/**
- * The lesson line `nemia decide` prints (`lessonOf`), under its label.
- * @param touched Each branch read, and what it touched or why it is not known.
- */
-export const lessonLine = (touched: readonly Touched[]) => `lesson  ${lessonOf(touched).said}`;
 
 /**
  * Which of a run's result branches its reading asks where they stand (`BranchesAsked`, contracts/branches-asked.contract.ts): every one

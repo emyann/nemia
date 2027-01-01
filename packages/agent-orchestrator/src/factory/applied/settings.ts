@@ -101,10 +101,19 @@ const renderedOf = ({ declared, offered }: Sources, name: string, given: Paramet
 /** The names of the settings `sources` declare, in order. */
 const declaredNames = ({ declared, offered }: Sources) => [...new Set([...Object.keys(declared), ...Object.keys(offered)])].sort();
 
-/** A setting neither the template nor a workflow offered declares, refused. */
-const undeclared = (sources: Sources, key: string, word: string) => {
+/** A setting neither the template nor a workflow offered declares, refused: told as gone where the template lists it in `removed`. */
+const undeclared = (sources: Sources, key: string, word: string, removed: readonly string[]) => {
   const names = declaredNames(sources);
   const off = `take ${key} off the factory's settings`;
+  if (removed.includes(key))
+    return {
+      key,
+      why: 'Undeclared',
+      word,
+      declared: names,
+      message: `${word}: the setting ${key} is gone, removed by the template, and nothing reads it.`,
+      way: `Leave --set ${key} out, or ${off}.`,
+    } satisfies SettingRefused;
   return {
     key,
     why: 'Undeclared',
@@ -115,14 +124,17 @@ const undeclared = (sources: Sources, key: string, word: string) => {
   } satisfies SettingRefused;
 };
 
-/** The value each `--set <key>=<value>` of `sets` gives a key `sources` declare, the last winning; a `--set` refused into `refusals`. */
-function givenOf(sources: Sources, sets: readonly string[], refusals: SettingRefused[]) {
+/**
+ * The value each `--set <key>=<value>` of `sets` gives a key `sources` declare, the last winning; a `--set` refused into `refusals`, one
+ * the template lists in `removed` told so.
+ */
+function givenOf(sources: Sources, sets: readonly string[], removed: readonly string[], refusals: SettingRefused[]) {
   const given = new Map<string, string>();
   for (const set of sets) {
     const at = set.indexOf('=');
     const key = set.slice(0, at);
     if (at <= 0) refusals.push({ key: '', why: 'Malformed', word: set, message: `${set}: a setting is given as <key>=<value>.`, way: '' });
-    else if (renderedOf(sources, key, 'set').kind === 'refused') refusals.push(undeclared(sources, key, set));
+    else if (renderedOf(sources, key, 'set').kind === 'refused') refusals.push(undeclared(sources, key, set, removed));
     else given.set(key, set.slice(at + 1));
   }
   return given;
@@ -136,11 +148,17 @@ function givenOf(sources: Sources, sets: readonly string[], refusals: SettingRef
  * @param declared The settings the template declares, by name.
  * @param sets The `--set` words given, each `<key>=<value>`.
  * @param offered The settings the workflows the factory offers beside the template's own declare, by name.
+ * @param removed The settings the template says it removed (`spec.upgrade.removedSettings`): a `--set` of one is told it is gone.
  */
-export function resolveSettings(declared: SettingsDeclared, sets: readonly string[], offered: SettingsDeclared) {
+export function resolveSettings(
+  declared: SettingsDeclared,
+  sets: readonly string[],
+  offered: SettingsDeclared,
+  removed: readonly string[] = [],
+) {
   const refusals: SettingRefused[] = [];
   const sources = { declared, offered } satisfies Sources;
-  const given = givenOf(sources, sets, refusals);
+  const given = givenOf(sources, sets, removed, refusals);
   const resolved: Record<string, SettingValue> = {};
   for (const name of [...new Set([...Object.keys(declared), ...given.keys()])].sort((a, b) => a.localeCompare(b))) {
     const written = given.get(name);

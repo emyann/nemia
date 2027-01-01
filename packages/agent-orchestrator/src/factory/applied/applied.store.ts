@@ -93,13 +93,6 @@ const TreeWiringSchema = Schema.StructWithRest(
         }),
       ),
     ),
-    radius: Schema.optionalKey(
-      Schema.Struct({
-        agentFacing: Schema.Array(Schema.String),
-        checkAffecting: Schema.Array(Schema.String),
-        lessons: Schema.Array(Schema.String),
-      }),
-    ),
     firstWorkflow: Schema.optionalKey(Schema.String),
     schedules: Schema.optionalKey(
       Schema.Record(

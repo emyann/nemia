@@ -1,63 +1,123 @@
 import { useState } from 'react';
-import type { Meta, StoryObj } from '@storybook/react-vite';
+import type { Decorator, Meta, StoryObj } from '@storybook/react-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { delay, http, HttpResponse } from 'msw';
 import { expect, waitFor, within } from 'storybook/test';
 import { Button } from 'ui/ds';
+import type { Decidable, Touched } from '@/lib/api/decision';
 import type { RunDetail } from '@/lib/runView';
 import { clientFor, FAILED } from '../../../.storybook/fixtures/runPage';
 import { settled } from 'ui/stories/play';
 import { saysReading, Unread } from '../../../.storybook/unread';
-import { Chips, Commands, Decide, UnloadedSkills } from './Decide';
+import { Commands, Decide, DecideSection, UnloadedSkills } from './Decide';
 
-/**
- * What Decide marks on a branch's files, a story a state: the files the next agent reads as instructions, each the kit's outlined `Tag`
- * in its hairline, beside those that could make its check pass, outlined in yours; and those alone.
- */
-const meta: Meta<typeof Chips> = {
-  title: 'Run/Decide/Chips',
-  component: Chips,
-  args: { agentFacing: [], checkAffecting: [] },
-  render: (args) => (
-    <div style={{ width: 560, padding: 16 }}>
-      <Chips {...args} />
-    </div>
-  ),
+/** A branch that touched four parts: the root, a binary file alone, and two packages, one with a name longer than a narrow column. */
+const LONG = 'packages/agent-orchestrator-with-a-name-longer-than-its-column';
+const TOUCHED: Touched = {
+  branch: 'wf/cap-the-runs-in-flight-k2p7/implement',
+  radius: {
+    changes: [
+      { path: 'README.md', added: 2, removed: 0 },
+      { path: 'assets/logo.png', added: null, removed: null },
+      { path: 'packages/x/src/add.ts', added: 40, removed: 12 },
+      { path: `${LONG}/src/cap.ts`, added: 1204, removed: 318 },
+    ],
+    groups: [
+      { name: '(root)', files: 1, added: 2, removed: 0, binary: 0 },
+      { name: 'assets', files: 1, added: 0, removed: 0, binary: 1 },
+      { name: LONG, files: 1, added: 1204, removed: 318, binary: 0 },
+      { name: 'packages/x', files: 1, added: 40, removed: 12, binary: 0 },
+    ],
+  },
+};
+
+/** The decision of a finished run that leaves nothing else to read. */
+const DECISION: Decidable = {
+  standings: [],
+  touched: [],
+  sensitive: [],
+  used: {},
+  total: {
+    usage: null,
+    used: '14 responses · 31 tool calls · 112k in · 6.35k out',
+    cost: '$1.25',
+    costUsd: 1.25,
+    apiMs: null,
+    toolMs: null,
+    read: null,
+    peak: null,
+    rebuilt: 0,
+  },
+  cost: null,
+  overBudget: null,
+  skills: [],
+  unloaded: null,
+  collisions: null,
+  commands: [],
+  awaiting: null,
+};
+
+/** What a person reads to decide on a run: what each branch touched, what it used and its commands, a story a state. */
+const meta: Meta<typeof DecideSection> = {
+  title: 'Run/Decide',
+  component: DecideSection,
+  args: { runId: 'r-1', run: FAILED, decision: DECISION },
 };
 export default meta;
 
-type Story = StoryObj<typeof Chips>;
-
-/** Both kinds of file, a long path among them wrapping in its tag. */
-export const AgentFacingAndCheckAffecting: Story = {
-  args: {
-    agentFacing: ['README.md', 'prompts/implementer.md'],
-    checkAffecting: ['package.json', 'packages/agent-orchestrator/test/a-test-whose-path-runs-longer-than-its-row-has-room-for.test.ts'],
-  },
-  play: async ({ canvasElement }) => {
-    const marks = within(canvasElement);
-    const note = marks.getByText('README.md').closest('[data-slot="tag"]');
-    await expect(note).toHaveAttribute('data-chip', 'agent-facing');
-    await expect(note).toHaveAttribute('title', 'the next agent reads this');
-    const weighed = marks.getByText('package.json').closest('[data-slot="tag"]');
-    await expect(weighed).toHaveAttribute('data-chip', 'check-affecting');
-    await expect(weighed).toHaveAttribute('title', 'could make its check pass');
-    const long = marks.getByText(/a-test-whose-path/).closest('[data-slot="tag"]');
-    await expect(long?.getBoundingClientRect().left, "a long path stays in the files' column, beside its label, never under it").toBe(
-      weighed?.getBoundingClientRect().left,
-    );
-    await expect(long?.getBoundingClientRect().right, 'a long path wraps inside the row').toBeLessThanOrEqual(
-      canvasElement.querySelector('div')!.getBoundingClientRect().right,
-    );
-  },
+/** The section in a column `width` wide at most. */
+const inColumn = (width: number) => {
+  const Column: Decorator = (Shown) => (
+    <div style={{ maxWidth: width, padding: 16 }}>
+      <Shown />
+    </div>
+  );
+  return Column;
 };
 
-/** The files that could make its check pass, and no file an agent reads. */
-export const CheckAffectingOnly: Story = {
-  args: { checkAffecting: ['packages/x/test/add.test.ts'] },
+/** Each group's row stands inside the section, a name with no room cut in its middle and whole in its title, and no file is marked. */
+const showsGroups = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+  const section = canvasElement.querySelector('[aria-label="Decide"]')!;
+  const edge = section.getBoundingClientRect().right;
+  const rows = [...section.querySelectorAll('[data-group]')];
+  await expect(rows.map((row) => row.querySelector('[data-file-name]')?.getAttribute('title'))).toEqual([
+    '(root)',
+    'assets',
+    LONG,
+    'packages/x',
+  ]);
+  for (const cell of rows.flatMap((row) => [...row.children]))
+    await expect(cell.getBoundingClientRect().right, cell.textContent).toBeLessThanOrEqual(edge);
+  await expect(section.scrollWidth, 'nothing is wider than the section').toBeLessThanOrEqual(section.clientWidth);
+  await expect(section.querySelector('[data-chip], [data-lesson], [aria-label="In full"]')).toBeNull();
+};
+
+type Story = StoryObj<typeof DecideSection>;
+
+/** What a branch touched in a narrow column: the long name gives way in its middle, and every count is whole. */
+export const TouchedNarrow: Story = {
+  args: { decision: { ...DECISION, touched: [TOUCHED] } },
+  decorators: [inColumn(360)],
+  play: showsGroups,
+};
+
+/** The same with room for every name whole. */
+export const TouchedWide: Story = { ...TouchedNarrow, decorators: [inColumn(1200)] };
+
+/** A branch whose changes are not known: the sentence of the api, and no row. */
+export const TouchedNotKnown: Story = {
+  args: {
+    decision: {
+      ...DECISION,
+      touched: [
+        { branch: 'wf/gone', radius: { error: 'what this run changed is not known: the place has no branch wf/gone in /code/app' } },
+      ],
+    },
+  },
+  decorators: [inColumn(560)],
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelectorAll('[data-chip="agent-facing"]').length).toBe(0);
-    await expect(canvasElement.querySelectorAll('[data-chip="check-affecting"]').length).toBe(1);
+    await expect(within(canvasElement).getByText(/the place has no branch wf\/gone/)).toBeVisible();
+    await expect(canvasElement.querySelector('[data-group]')).toBeNull();
   },
 };
 

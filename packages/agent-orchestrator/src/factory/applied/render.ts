@@ -53,8 +53,8 @@ export type TemplateRead = {
  * The wiring a factory made from a template is given: every workflow it holds, by name, who fills each `<workflow>/<step>`, and whether
  * its runs follow merged revisions, where the manifest says (`spec.revisions`), and the values each label key it names takes, where the
  * manifest's `spec.labelValues` renders any (`renderedLabelValues`), the label keys every card carries, where `spec.requiredLabels`
- * renders any (`renderedRequiredLabels`), the globs of its radius (`renderedSettings`) and the workflow its first card runs in, where the
- * manifest names them.
+ * renders any (`renderedRequiredLabels`), and the workflow its first card runs in, where the
+ * manifest names it (`firstWorkflowRendered`).
  */
 export type Wiring = {
   workflows: string[];
@@ -64,7 +64,6 @@ export type Wiring = {
   labelValues?: Readonly<Record<string, readonly string[]>>;
   requiredLabels?: readonly string[];
   programs?: Record<string, Program>;
-  radius?: { agentFacing: string[]; checkAffecting: string[]; lessons: string[] };
   firstWorkflow?: string;
 };
 
@@ -154,23 +153,11 @@ function unreadTriggerRefusal(name: string, selector: string, unread: string, wr
 }
 
 /**
- * The settings of a template's manifest the wiring carries beside its hires, settings rendered: the globs of `spec.radius`, each list
- * split on whitespace with the empty words dropped, none where the manifest names no radius, and the workflow of `spec.firstWorkflow`.
+ * The workflow a template's first card runs in as the wiring carries it, its settings rendered: none where the manifest names none.
  * @param manifest The manifest's spec, settings substituted.
  */
-function renderedSettings(manifest: Spec) {
-  const { radius, firstWorkflow } = manifest;
-  const globs = (key: string) => {
-    const written = isMap(radius) ? radius[key] : undefined;
-    return typeof written === 'string' ? written.split(/\s+/).filter((glob) => glob !== '') : [];
-  };
-  return {
-    ...(isMap(radius)
-      ? { radius: { agentFacing: globs('agentFacing'), checkAffecting: globs('checkAffecting'), lessons: globs('lessons') } }
-      : {}),
-    ...(typeof firstWorkflow === 'string' && firstWorkflow !== '' ? { firstWorkflow } : {}),
-  } satisfies Pick<Wiring, 'radius' | 'firstWorkflow'>;
-}
+const firstWorkflowRendered = ({ firstWorkflow }: Spec) =>
+  typeof firstWorkflow === 'string' && firstWorkflow !== '' ? { firstWorkflow } : {};
 
 /**
  * The values each label key takes that a template's manifest states, its settings rendered (`labelValuesOf`): none where it renders
@@ -501,7 +488,7 @@ export function renderFactory(read: TemplateRead, settings: Settings, builtin: r
     ...triggers.wiring,
     ...labelValues.wiring,
     ...requiredLabels.wiring,
-    ...renderedSettings(manifest),
+    ...firstWorkflowRendered(manifest),
   };
   const out: Rendered = {
     files: [],

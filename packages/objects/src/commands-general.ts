@@ -218,13 +218,13 @@ export const PROPOSE_WORDS = {
 const DECIDE_MANUAL = `nemia decide <runId> [--sensitive <globs>]
 
 What the run produced, and the choice it leaves you, as the api reads it (GET /api/runs/<runId>/decision):
-what it waits on, or the branches it touched, the lesson, the check-affecting diffs in full, what each
+what it waits on, or the branches it touched, the diffs --sensitive asks for in full, what each
 step consumed, the skills its sessions loaded and the skills the brief names that none did, where each branch stands against the base, the collisions with other runs, the
 questions each step waiting on you asks, numbered as --answer <n>=<letter> names them, and the
 commands left to you, numbered. At a terminal it asks which to run: a nemia command runs as you would
 type it, its placeholders asked first; a git command is printed and never run.
 
---sensitive <globs>: the files whose diffs are shown in full, comma-separated globs, in place of those its factory names.
+--sensitive <globs>: the files whose diffs are shown in full, comma-separated globs; none is without it.
 
 A step's closeout is \`nemia step <runId> <step>\`; its steps and waits, \`nemia get runs <runId>\`.`;
 

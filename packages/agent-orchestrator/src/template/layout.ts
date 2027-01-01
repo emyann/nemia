@@ -67,12 +67,6 @@ export type FactorySpec = {
    * filed without one is filed all the same and answers a warning. None where it renders empty.
    */
   requiredLabels?: string;
-  /**
-   * The files a branch changes that the team wants shown at decide, each a list of globs apart by whitespace, often a setting's value:
-   * `agentFacing` (read by its agents as instructions), `checkAffecting` (change what its checks judge) and `lessons` (keep what was
-   * learned). A list none is named for renders empty and flags nothing.
-   */
-  radius?: { agentFacing?: string; checkAffecting?: string; lessons?: string };
   /** The workflow of the template a first card on a factory made from it runs in. */
   firstWorkflow?: string;
   /**
@@ -296,7 +290,8 @@ type Leaf =
 
 /**
  * A document's shape: a leaf, a list of one shape, or named fields, some required, the shape of any other key (`rest`), and each key
- * that was renamed, by its former name (`renamed`), whose refusal names the key to write.
+ * that was renamed, by its former name (`renamed`), whose refusal names the key to write, or taken out (`removed`), whose refusal says to
+ * remove it and where what it was for is said now.
  */
 type Shape =
   | Leaf
@@ -306,6 +301,7 @@ type Shape =
       readonly required?: readonly string[];
       readonly rest?: Shape;
       readonly renamed?: Readonly<Record<string, string>>;
+      readonly removed?: Readonly<Record<string, string>>;
     };
 
 /** The fence keys of every harness, the package's one list of them (`harness/harness.ts`), read by the template's shape. */
@@ -415,7 +411,6 @@ const SPECS: Readonly<Record<Exclude<DocumentFile['kind'], 'Lock'>, Shape>> = {
       },
       labelValues: 'string',
       requiredLabels: 'string',
-      radius: { fields: { agentFacing: 'string', checkAffecting: 'string', lessons: 'string' } },
       firstWorkflow: 'string',
       addOns: {
         list: {
@@ -435,6 +430,7 @@ const SPECS: Readonly<Record<Exclude<DocumentFile['kind'], 'Lock'>, Shape>> = {
     },
     required: ['version', 'hires'],
     renamed: { parameters: 'settings' },
+    removed: { radius: "what a reviewer weighs in a change is said in the reviewer's instructions" },
   },
   AddOn: {
     fields: {
@@ -615,10 +611,13 @@ function fieldsRefusals(file: string, shape: Extract<Shape, { fields: unknown }>
     const inner = shape.fields[key] ?? shape.rest;
     if (inner !== undefined) return shapeRefusals(file, inner, held, [...at, key]);
     const now = Object.hasOwn(shape.renamed ?? {}, key) ? shape.renamed?.[key] : undefined;
+    const gone = Object.hasOwn(shape.removed ?? {}, key) ? shape.removed?.[key] : undefined;
     const message =
-      now === undefined
-        ? `${spelled([...at, key])} is no key of ${spelled(at)}, which holds ${known.join(', ')}: rename it, or remove it.`
-        : `${spelled([...at, key])} is the former name of ${spelled([...at, now])}: write ${now}: in its place.`;
+      now !== undefined
+        ? `${spelled([...at, key])} is the former name of ${spelled([...at, now])}: write ${now}: in its place.`
+        : gone !== undefined
+          ? `${spelled([...at, key])} was removed from Nemia: remove the ${key}: block; ${gone}.`
+          : `${spelled([...at, key])} is no key of ${spelled(at)}, which holds ${known.join(', ')}: rename it, or remove it.`;
     return [{ file, at: [...at, key], message }];
   });
   return [...missing, ...each];

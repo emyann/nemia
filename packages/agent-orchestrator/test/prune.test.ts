@@ -793,7 +793,7 @@ describe('after a prune: what waits on a person is still offered, and nobody is 
         ]),
         [[`wf/${run.id}/run`, [['(root)', 1, 1, 0]]]],
       );
-      assert.deepEqual([w.lesson.state, w.sensitive.map((x) => x.files)], ['nothing', [[]]]);
+      assert.deepEqual(w.sensitive, []);
       const closeout = decided.closeouts.implement;
       assert.deepEqual(closeout && !('error' in closeout) ? [closeout.outcome, closeout.summary, closeout.needs] : closeout, [
         'blocked',

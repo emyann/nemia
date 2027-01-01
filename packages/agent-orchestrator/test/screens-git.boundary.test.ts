@@ -10,7 +10,6 @@
  * The store is the file's own, at `ROOT`, given as `ENV`.
  */
 import { listRuns, plantRun, runRecord } from '../testing.ts';
-import { inRadiusFactory, RADIUS } from './radius.fixture.ts';
 import { describe, test } from 'vitest';
 import { Effect } from 'effect';
 import assert from 'node:assert/strict';
@@ -36,7 +35,6 @@ import {
   list,
   retryRun,
   startRun,
-  touchedLines,
   runWith as runEngine,
   gitPlaceLayer,
 } from '../src/runner.ts';
@@ -229,11 +227,8 @@ const repositoryRunOf = (run: Run) => {
   return run;
 };
 
-/** The run `placed` started, filed in a factory of its own that sets `RADIUS`: what its decision flags is that factory's. */
-const radiused = async (placed: Promise<Run>) => repositoryRunOf(inRadiusFactory(ROOT, (await placed).id));
-
 /** `nemia start`, for real, over a fresh repository. */
-const started = async (dir: string) => radiused(runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: dir })));
+const started = async (dir: string) => repositoryRunOf(await runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: dir })));
 
 /** `run`'s whole decision as facts (`decisionFacts`), read on the git place over this file's store, the globs `sensitive` names in full. */
 const whole = async (e: Engine, run: RepositoryRun, sensitive?: readonly string[]) =>
@@ -372,7 +367,7 @@ describe("what a step is told and what it shows, in the git place's words: a fan
       fs.writeFileSync(path.join(dir, 'right.md'), '---\nkind: step\nplace: git\n---\nthe right half\n');
       fs.writeFileSync(path.join(dir, 'join.md'), '---\nkind: step\nafter: left, right\nplace: git\n---\njoin them\n');
       const joined = async (left: [string, string], right: [string, string]) => {
-        const run = await radiused(runPlaced(startRun({ brief: 'two halves', repo: aRepo(), workflowDir: dir })));
+        const run = repositoryRunOf(await runPlaced(startRun({ brief: 'two halves', repo: aRepo(), workflowDir: dir })));
         const b = board();
         assert.deepEqual((await runWith(b.e, advanceRun(runRecord(ROOT, run.id)))).filed.sort(), ['left', 'right']);
         for (const [step, [file, text]] of [
@@ -454,9 +449,8 @@ const readIt = (run: RepositoryRun) => [['read it', `git -C ${run.repo} diff ${r
 /** What a run in the checkout of a repository on master touched, read and decided, when nothing it did is on its branch. */
 const onMaster = {
   overBudget: null,
-  touched: [['master', [[], [], []]]],
-  lesson: 'nothing written where the next agent reads',
-  inFull: [['master', []]],
+  touched: [['master', []]],
+  inFull: [],
   run: ['run not measured', '—', '—', 'not known'],
 };
 
@@ -616,7 +610,7 @@ const ADD_TEST_DIFF = [
   '+assert.ok(true);',
 ];
 
-/** The whole decision of the run waiting on you on `branch`, the files `inFull` read whole. */
+/** The whole decision of the run waiting on you on `branch`, `inFull` what it reads whole. */
 const waiting = (run: RepositoryRun, branch: string, inFull: unknown[]) => ({
   verdicts: { outcome: 'succeeded', unverified: ['review'] },
   blockers: [],
@@ -625,17 +619,12 @@ const waiting = (run: RepositoryRun, branch: string, inFull: unknown[]) => ({
     [
       branch,
       [
-        [
-          ['(root)', 2, 2, 0, 1],
-          ['packages/x', 2, 2, 1, 0],
-        ],
-        ['CLAUDE.md'],
-        ['packages/x/test/add.test.ts'],
+        ['(root)', 2, 2, 0, 1],
+        ['packages/x', 2, 2, 1, 0],
       ],
     ],
   ],
-  lesson: 'CLAUDE.md +2 −0',
-  inFull: [[branch, inFull]],
+  inFull,
   steps: {
     implement: {
       closeout: DID_IT,
@@ -660,10 +649,10 @@ describe("a run waiting on you, on git: its whole decisions, what its branches t
   const s = story(test);
   let a = { run: undefined as unknown as RepositoryRun, repo: '', branch: '', b: timed() };
   s.test(
-    'the whole decision of a run waiting on you, once a pass has read where its branch stands: verdicts, touched with a binary file, lesson, in full, each step, the totals, the branch and its notes, and land and drop — each task viewed once and the feed never read',
+    'the whole decision of a run waiting on you, once a pass has read where its branch stands: verdicts, touched with a binary file, the files asked for in full, each step, the totals, the branch and its notes, and land and drop — each task viewed once and the feed never read',
     async () => {
       const repo = aPackage();
-      const run = await radiused(runPlaced(startRun({ brief: 'add sub', repo, workflowDir: checked() })));
+      const run = repositoryRunOf(await runPlaced(startRun({ brief: 'add sub', repo, workflowDir: checked() })));
       const branch = `wf/${run.id}/work`;
       branchOff(repo, branch, () => {
         fs.appendFileSync(path.join(repo, 'packages/x/src/add.ts'), 'export const sub = (a, b) => a - b;\n');
@@ -690,7 +679,10 @@ describe("a run waiting on you, on git: its whole decisions, what its branches t
 
       b.viewed.clear();
       b.fed.reads = 0;
-      assert.deepEqual(await whole(b.e, run), waiting(run, branch, [['packages/x/test/add.test.ts', ADD_TEST_DIFF]]));
+      assert.deepEqual(
+        await whole(b.e, run, ['**/test/']),
+        waiting(run, branch, [[branch, [['packages/x/test/add.test.ts', ADD_TEST_DIFF]]]]),
+      );
       assert.deepEqual(
         Object.fromEntries(b.viewed),
         { [`${run.id}-implement`]: 1, [`${run.id}-implement-check`]: 1, [`${run.id}-review`]: 1 },
@@ -705,8 +697,9 @@ describe("a run waiting on you, on git: its whole decisions, what its branches t
       assert.ok(git(repo, 'branch', '--list', branch).trim(), 'the branch is still there');
     },
   );
-  s.test('the whole decision with --sensitive naming nothing: no file in full, in place of the check files', async () => {
-    assert.deepEqual(await whole(a.b.e, a.run, ['nothing/**']), waiting(a.run, a.branch, []));
+  s.test('the whole decision with globs that match no file reads none in full, and with no glob has no such part', async () => {
+    assert.deepEqual(await whole(a.b.e, a.run, ['nothing/**']), waiting(a.run, a.branch, [[a.branch, []]]));
+    assert.deepEqual(await whole(a.b.e, a.run), waiting(a.run, a.branch, []));
   });
   s.test(
     "what a branch touched is the place's report: a rename at both ends, a binary file, a file in no directory, today's lines — and a branch that is gone is not read as nothing",
@@ -717,7 +710,7 @@ describe("a run waiting on you, on git: its whole decisions, what its branches t
         write(a.repo, 'logo.png', new Uint8Array([0, 1, 2, 0, 255]));
         write(a.repo, 'NOTES', 'one\n');
       });
-      const [moved] = await Effect.runPromise(changesOf(builtinGitPlace, a.run, ['wf/moved'], RADIUS));
+      const [moved] = await Effect.runPromise(changesOf(builtinGitPlace, a.run, ['wf/moved'], ['**/test/']));
       const r = moved.radius;
       assert.ok(!('error' in r), JSON.stringify(r));
       assert.deepEqual(
@@ -729,14 +722,12 @@ describe("a run waiting on you, on git: its whole decisions, what its branches t
         ],
       );
       assert.deepEqual(
-        touchedLines([moved]),
+        r.groups,
         [
-          'touched  wf/moved',
-          '  (root)      2 files  +1 −0 · 1 binary',
-          '  packages/x  1 file   +0 −0',
-          '  check-affecting  packages/x/test/add.test.ts → packages/x/spec/add.test.ts',
+          { name: '(root)', files: 2, added: 1, removed: 0, binary: 1 },
+          { name: 'packages/x', files: 1, added: 0, removed: 0, binary: 0 },
         ],
-        "grouped by the base's workspaces, a binary file counted with no lines and a rename at both ends, as the lines were",
+        "grouped by the base's workspaces, a binary file counted with no lines",
       );
       assert.equal(typeof moved.inFull, 'string');
       assert.match(
@@ -746,19 +737,18 @@ describe("a run waiting on you, on git: its whole decisions, what its branches t
       );
       assert.match(moved.inFull as string, /^rename to packages\/x\/spec\/add\.test\.ts$/m);
 
-      const [gone] = await Effect.runPromise(changesOf(builtinGitPlace, a.run, ['wf/never'], RADIUS));
+      const [gone] = await Effect.runPromise(changesOf(builtinGitPlace, a.run, ['wf/never'], ['**/test/']));
       const notKnown = `what this run changed is not known: the place has no branch wf/never in ${a.repo}`;
       assert.deepEqual(gone, { branch: 'wf/never', radius: { error: notKnown }, inFull: { error: notKnown }, notes: { error: notKnown } });
     },
   );
-  s.test("a branch that touched a lint config lists it as check-affecting, with its whole diff from the place's diffs", async () => {
+  s.test("a file a glob names is read whole from the place's diffs, and no other is", async () => {
     branchOff(a.repo, 'wf/lint', () => {
       write(a.repo, '.oxlintrc.json', '{ "rules": { "no-console": "off" } }\n');
       write(a.repo, 'packages/x/src/add.ts', 'export const add = (a, b) => a + b + 0;\n');
     });
-    const [lint] = await Effect.runPromise(changesOf(builtinGitPlace, a.run, ['wf/lint'], RADIUS));
+    const [lint] = await Effect.runPromise(changesOf(builtinGitPlace, a.run, ['wf/lint'], ['**/.oxlintrc.json']));
     assert.ok(!('error' in lint.radius), JSON.stringify(lint.radius));
-    assert.deepEqual(lint.radius.checkAffecting, ['.oxlintrc.json']);
     assert.match(lint.inFull as string, /^\+\{ "rules": \{ "no-console": "off" \} \}$/m);
     assert.doesNotMatch(lint.inFull as string, /add\.ts/, 'a file no glob names is not printed in full');
   });
@@ -804,9 +794,8 @@ const blockedOnBranch = (run: RepositoryRun, implement: Record<string, unknown>,
   verdicts: { outcome: 'waiting', awaitingAnswer: ['implement'] },
   blockers: [],
   overBudget: null,
-  touched: [[`wf/${run.id}/run`, [[], [], []]]],
-  lesson: 'nothing written where the next agent reads',
-  inFull: [[`wf/${run.id}/run`, []]],
+  touched: [[`wf/${run.id}/run`, []]],
+  inFull: [],
   steps: { implement },
   run: ['run not measured', ...total],
   results: [],
@@ -820,7 +809,7 @@ describe('the whole decisions of a run through its tries and on two branches', (
   s.test(
     'the whole decision of a running run, of a try asked for, of a step blocked with its question, and of a try a person answered',
     async () => {
-      const run = repositoryRunOf(await radiused(runPlaced(startRun({ brief: 'add sub', repo: aPackage(), workflowDir: checked() }))));
+      const run = repositoryRunOf(await runPlaced(startRun({ brief: 'add sub', repo: aPackage(), workflowDir: checked() })));
       const { e, settle } = timed();
       const running = (retrying: unknown[]) => ({
         decision: { running: true },
@@ -884,7 +873,7 @@ describe('the whole decisions of a run through its tries and on two branches', (
       fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
       fs.writeFileSync(path.join(dir, 'implement.md'), '---\nkind: step\nplace: git\n---\nimplement it\n');
       fs.writeFileSync(path.join(dir, 'docs.md'), '---\nkind: step\nplace: git\n---\nwrite it down\n');
-      const run = await radiused(runPlaced(startRun({ brief: 'add sub', repo: aPackage(), workflowDir: dir })));
+      const run = repositoryRunOf(await runPlaced(startRun({ brief: 'add sub', repo: aPackage(), workflowDir: dir })));
       const { e, settle } = timed();
       await runWith(e, advanceRun(runRecord(ROOT, run.id)));
       const committed = (step: string, file: string, text: string) => {
@@ -914,14 +903,10 @@ describe('the whole decisions of a run through its tries and on two branches', (
         blockers: [],
         overBudget: null,
         touched: [
-          [runBranch, [[['(root)', 1, 123, 0, 0]], [], []]],
-          [implementBranch, [[['(root)', 1, 1, 0, 0]], [], []]],
+          [runBranch, [['(root)', 1, 123, 0, 0]]],
+          [implementBranch, [['(root)', 1, 1, 0, 0]]],
         ],
-        lesson: 'nothing written where the next agent reads',
-        inFull: [
-          [runBranch, []],
-          [implementBranch, []],
-        ],
+        inFull: [],
         steps: { docs: plain(0), implement: plain(1) },
         run: ['run not measured', '24s', '9m36s', '15m00s'],
         results: [

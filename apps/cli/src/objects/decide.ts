@@ -1,7 +1,7 @@
 /**
  * `nemia decide <run>`, a verb of the client's own (the untangle intent's Q14): the run's decision read from the api
  * (`GET /api/runs/:runId/decision`, `objects`' `RunDecision`, the one read model the board reads too) and its screen printed — what it
- * waits on, or what it produced: the over-budget line, what each branch touched, the lesson, the check-affecting diffs in full, what each
+ * waits on, or what it produced: the over-budget line, what each branch touched, the diffs asked for in full, what each
  * step consumed, where each branch stands, the collisions, the files each step waiting on you handed on, the questions it asks, numbered as
  * `--answer` names them, what stops each step, or the run waited on, with the ways out of it, and the commands it leaves a person: the
  * ways out and the commands are one numbered list. At a terminal it then asks which to run: what the pick leaves open is asked first, a
@@ -47,7 +47,7 @@ export type DecideIo = {
 /** `n` with its unit, plural where it is not one. */
 const counted = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
 
-/** What each branch touched, by group, and the agent-facing and check-affecting files among it; or why it is not known. */
+/** What each branch touched, by group; or why it is not known. */
 const touchedLines = (d: Decidable) =>
   d.touched.flatMap(({ branch, radius }) =>
     'error' in radius
@@ -57,12 +57,10 @@ const touchedLines = (d: Decidable) =>
           ...radius.groups.map(
             (g) => `  ${g.name}  ${counted(g.files, 'file')}  +${g.added} −${g.removed}${g.binary ? `  ${g.binary} binary` : ''}`,
           ),
-          ...(radius.agentFacing.length ? [`  agent-facing: ${radius.agentFacing.join(', ')}`] : []),
-          ...(radius.checkAffecting.length ? [`  check-affecting: ${radius.checkAffecting.join(', ')}`] : []),
         ],
   );
 
-/** Each branch's check-affecting files in full, each cut where the read model cut it; or why they are not known. */
+/** The files `--sensitive` names on each branch in full, each cut where the read model cut it; or why they are not known. */
 const inFullLines = (d: Decidable) =>
   d.sensitive.flatMap(({ branch, files, error }) =>
     error !== null
@@ -270,7 +268,6 @@ export function decisionLines(runId: string, decision: RunDecision) {
   const sections = [
     d.overBudget !== null ? [d.overBudget] : [],
     touchedLines(d),
-    [`lesson  ${d.lesson.said}`],
     inFullLines(d),
     usedLines(d),
     skillLines(d),

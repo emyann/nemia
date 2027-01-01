@@ -1078,7 +1078,7 @@ test('the whole decision of a loop out of rounds, once a pass has read where its
     [[`wf/${loop.id}/run`, []]],
     'the branch changed no file against the base',
   );
-  assert.deepEqual([d.lesson.state, d.sensitive.map((x) => x.files)], ['nothing', [[]]]);
+  assert.deepEqual(d.sensitive, []);
   assert.deepEqual(stepsSaid(decided, d), {
     implement: [['did it', {}], 'not measured', 'not measured', 1],
     review: [['did it', { again: true }], 'not measured', 'not measured', 1],
@@ -1130,7 +1130,7 @@ test('the whole decision of a loop a person accepted as it stands, once a pass h
     ]),
     [[`wf/${loop.id}/run`, [['(root)', 1, 1, 0]]]],
   );
-  assert.deepEqual([d.lesson.state, d.sensitive.map((x) => x.files)], ['nothing', [[]]]);
+  assert.deepEqual(d.sensitive, []);
   assert.deepEqual(decided.accepted, { review: 'accepted as it stands 08:00Z, its findings open — "as it stands"' });
   assert.deepEqual(stepsSaid(decided, d), {
     implement: [['did it', {}], 'not measured', 'not measured', 1],

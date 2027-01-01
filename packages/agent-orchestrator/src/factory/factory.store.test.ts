@@ -519,15 +519,26 @@ describe('the values each label key takes: a hand-made factory reads its record,
     assert.deepEqual(fileOf('mill').requiredLabels, ['team', 'stage']);
     assert.deepEqual(readFactoryAt(ROOT, 'mill').requiredLabels, ['team', 'stage']);
   });
-  test("a hand-made factory's record states its radius and first workflow, and a verb that writes it back keeps them", () => {
+  test("a hand-made factory's record states its first workflow, and a verb that writes it back keeps it", () => {
     const repo = fresh();
     addFactoryAt(ROOT, { name: 'mill', volumes: [`${repo}:rw`] });
-    const radius = { agentFacing: ['**/GUIDE.md'], checkAffecting: ['**/Makefile'], lessons: ['docs/'] };
-    plantFactory(ROOT, 'mill', JSON.stringify({ ...fileOf('mill'), radius, firstWorkflow: 'build' }));
-    assert.deepEqual(readFactoryAt(ROOT, 'mill').radius, radius);
+    plantFactory(ROOT, 'mill', JSON.stringify({ ...fileOf('mill'), firstWorkflow: 'build' }));
     assert.equal(readFactoryAt(ROOT, 'mill').firstWorkflow, 'build');
     attachWorkflowAt(ROOT, { factory: 'mill', workflow: 'build' });
-    assert.deepEqual([fileOf('mill').radius, fileOf('mill').firstWorkflow], [radius, 'build']);
+    assert.equal(fileOf('mill').firstWorkflow, 'build');
+  });
+  test("a record and a tree's wiring written before `radius` left the factory still read, and the factory answers none of it", () => {
+    fresh();
+    const radius = { agentFacing: ['**/GUIDE.md'], checkAffecting: ['**/Makefile'], lessons: ['docs/'] };
+    plantFactory(ROOT, 'mill', JSON.stringify({ volumes: [], workflows: ['build'], radius }));
+    plantFactory(ROOT, 'acme', JSON.stringify({ volumes: [], template: { source: 't', version: '1.0.0', params: {} } }));
+    const tree = treeDir(ROOT, 'acme');
+    fs.mkdirSync(tree, { recursive: true });
+    fs.writeFileSync(path.join(tree, 'factory.json'), JSON.stringify({ workflows: ['build'], hires: {}, radius }));
+    for (const name of ['mill', 'acme']) {
+      const read = readFactoryAt(ROOT, name);
+      assert.deepEqual([read.workflows, 'radius' in read], [['build'], false], name);
+    }
   });
   test("a templated factory reads its tree's wiring, never its record's", () => {
     fresh();

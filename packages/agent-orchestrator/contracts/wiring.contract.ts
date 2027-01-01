@@ -473,7 +473,6 @@ const rewiredSpec = spec<(factory: Factory, change: WiringChange) => Factory>({
     'output.labelValues',
     'output.requiredLabels',
     'output.programs',
-    'output.radius',
     'output.firstWorkflow',
   ],
   ensures: {

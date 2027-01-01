@@ -3,18 +3,17 @@
  * of `LIST_PAGE.most` and read on from each `continue` until a page answers none (`everyPage`), the runs not judged joined as their items
  * are, and a list asked for one page (`limit`) is read that once; a step's conversation is read on at once from each page's `cursor`
  * while the api says `more` (`readTranscript`); a step's tries are asked with every output field (`fields=*`) and each closeout's body
- * read on from its `bodyNext`; and a decision asks every diff whole (`diffs=*`). Each read on a stand-in `fetch` that answers by the query.
+ * read on from its `bodyNext`. Each read on a stand-in `fetch` that answers by the query.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { BODY_PAGE, LIST_PAGE, TRANSCRIPT_PAGE } from 'objects';
-import { decisionQuery, type RunDecision } from '../src/lib/api/decision.ts';
 import { runs, steps, workflows } from '../src/lib/api/objects.ts';
 import { everyPage } from '../src/lib/api/read.ts';
 import { QueryClient } from '@tanstack/react-query';
 import { readTranscript, transcriptQuery } from '../src/lib/api/steps.ts';
 import { listOfItems, workflow, workflowObject } from './library.fixture.ts';
-import { decidable, step, transcript } from './run.fixture.ts';
+import { step, transcript } from './run.fixture.ts';
 import { apiAnswers } from './network.ts';
 
 /** Every request the test's `fetch` was asked, its url read against a stand-in origin, answered by `answer` as JSON. */
@@ -170,11 +169,4 @@ test("a step's tries are asked with every output field, and a closeout's body re
       ['/api/runs/r-1/steps/implement', String(current.try), '4', String(BODY_PAGE.most)],
     ],
   );
-});
-
-test('a decision asks every diff whole, which the gate shows in full', async (t) => {
-  const asked = answering(t, () => decidable());
-  const readDecision = decisionQuery('r-1', 'stamp').queryFn as unknown as () => Promise<RunDecision>;
-  await readDecision();
-  assert.equal(asked[0]?.searchParams.get('diffs'), '*');
 });

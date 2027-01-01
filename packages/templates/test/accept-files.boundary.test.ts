@@ -1,10 +1,11 @@
 /**
  * The accept-files add-on as a factory runs it: quick, rendered from sdlc with the add-on, started on a scratch repository and store and
  * driven pass by pass on an engine settled by hand. A file modified or removed under the factory's `acceptPaths` holds the run before
- * `land` though no closeout names it, and accepted lets it on; a branch with no such file, or that only adds one, is not held, nor is any
- * where the setting is empty. The gate takes an answer from whoever holds the role it names alone. And the way across: a factory that
- * holds approve-candidates, which Nemia ships no more, keeps its tree and its runs on it, and one upgrade puts accept-files in its place
- * while a run already started keeps the step it froze.
+ * `land` though no closeout names it, and accepted lets it on, as is one added under `acceptAddedPaths`; a branch with no such file, or
+ * that only adds one elsewhere, is not held, nor is any where the setting is empty. The gate takes an answer from whoever holds the role
+ * it names alone. And the two ways across: a factory that asked about every added file (`acceptAdded`, before the major 2) goes on doing so
+ * through one upgrade; and one that holds approve-candidates, which Nemia ships no more, keeps its tree and its runs on it, and one
+ * upgrade puts accept-files in its place while a run already started keeps the step it froze.
  *
  * What a landing does with the answers is `land.boundary.test.ts`, the gate's own walk the orchestrator's
  * (`gate-files-walk.boundary.test.ts`). The add-on taken away is read from git's history, the newest commit that shipped it: a clone
@@ -52,7 +53,7 @@ const COPY = copyOf(SDLC);
 const ATTACH = ['--add-on', 'accept-files', '--set', 'acceptPaths=docs/**'];
 const TREES = await rendered([
   { name: 'held', template: COPY, upgrades: [ATTACH] },
-  { name: 'added', template: COPY, upgrades: [[...ATTACH, '--set', 'acceptAdded=true']] },
+  { name: 'added', template: COPY, upgrades: [[...ATTACH, '--set', 'acceptAddedPaths=docs/pages/**']] },
   { name: 'unset', template: COPY, upgrades: [['--add-on', 'accept-files']] },
 ]);
 const STORE = TREES.held?.store ?? assert.fail('the factories were rendered');
@@ -83,10 +84,11 @@ test.each([
   assert.equal(landing(await brought(name, files)), true);
 });
 
-test('with acceptAdded, a file added holds the run too', async () => {
-  const run = await brought('added', { 'docs/new.md': 'n\n' });
-  assert.deepEqual(await run.owed(), ['added docs/new.md']);
+test('a file added under acceptAddedPaths holds the run, and one added elsewhere does not', async () => {
+  const run = await brought('added', { 'docs/new.md': 'n\n', 'docs/pages/new.md': 'n\n' });
+  assert.deepEqual(await run.owed(), ['added docs/pages/new.md']);
   assert.equal(landing(run), false);
+  assert.equal(landing(await brought('added', { 'docs/other.md': 'n\n' })), true);
 });
 
 test('REFUSED: the yes of a user who holds admin and not the role, until the role is bound to them', async () => {
@@ -114,15 +116,13 @@ const history = (...args: string[]) => {
   return ran.stdout;
 };
 
-/** The templates Nemia shipped at the newest commit that still recorded approve-candidates. */
-function shippedBefore() {
+/** The templates Nemia shipped at the newest commit whose record `is` what is looked for, said as `what` where none is. */
+function shippedAt(what: string, is: (record: Readonly<Record<string, { version: string } | undefined>>) => boolean) {
   const commits = String(history('log', '--format=%H', '--', 'packages/templates/released.json'))
     .split('\n')
     .filter(Boolean);
-  const found = commits.find(
-    (at) => 'add-ons/approve-candidates' in JSON.parse(String(history('show', `${at}:packages/templates/released.json`))),
-  );
-  assert.ok(found, 'no commit of this history ships approve-candidates');
+  const found = commits.find((at) => is(JSON.parse(String(history('show', `${at}:packages/templates/released.json`)))));
+  assert.ok(found, `no commit of this history ships ${what}`);
   const folder = scratch('nemia-shipped-before-');
   const untar = spawnSync('tar', ['-x', '-C', folder, '--strip-components=2'], {
     input: history('archive', found, 'packages/templates/sdlc', 'packages/templates/add-ons'),
@@ -130,6 +130,23 @@ function shippedBefore() {
   assert.equal(untar.status, 0, String(untar.stderr));
   return folder;
 }
+
+test('a factory that asked about every added file goes on doing so through the upgrade to the major 2, and one that did not asks about none', async () => {
+  const before = shippedAt('accept-files 1', (shipped) => shipped['add-ons/accept-files']?.version.startsWith('1.') ?? false);
+  const first = ['--add-on', path.join(before, 'add-ons', 'accept-files'), '--set', 'acceptPaths=docs/** *.lock'];
+  const now = ['--add-on', path.join(TEMPLATES, 'add-ons', 'accept-files')];
+  const crossed = await rendered([
+    { name: 'asked', template: COPY, upgrades: [[...first, '--set', 'acceptAdded=true'], now] },
+    { name: 'silent', template: COPY, upgrades: [first, now] },
+  ]);
+  const settingsOf = (name: 'asked' | 'silent') => {
+    const store = crossed[name]?.store ?? assert.fail(name);
+    return (JSON.parse(factoryText(store, name) ?? '{}') as { settings: Record<string, unknown> }).settings;
+  };
+  const [asked, silent] = [settingsOf('asked'), settingsOf('silent')];
+  assert.deepEqual([asked.acceptAddedPaths, asked.acceptAdded], ['docs/** *.lock', undefined]);
+  assert.deepEqual([silent.acceptAddedPaths ?? '', silent.acceptAdded], ['', undefined]);
+});
 
 test('a factory that holds approve-candidates, shipped no more, runs on its own tree, and one upgrade puts accept-files in its place while its run in flight keeps the old step', async () => {
   const root = scratch('nemia-crossing-');
@@ -139,7 +156,7 @@ test('a factory that holds approve-candidates, shipped no more, runs on its own 
   gitIn(repo, 'init', '-q', '-b', 'main');
   commit(repo, FIRST);
   const run = on(store, board().e);
-  const before = shippedBefore();
+  const before = shippedAt('approve-candidates', (shipped) => 'add-ons/approve-candidates' in shipped);
   const then = <A, E, R>(program: Effect.Effect<A, E, R>) => run(Effect.provideService(program, BuiltinTemplates, before));
   const words = <I>(entry: { spec: Parameters<typeof parseArgv>[0] }, ...typed: string[]) =>
     (parseArgv(entry.spec, typed) ?? assert.fail(typed.join(' '))) as I;

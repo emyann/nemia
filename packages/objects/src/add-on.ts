@@ -77,8 +77,30 @@ const AddOnUpgrade = Schema.Struct({
             description: 'The name each program renamed has in this version, by the name it had; two may have become one.',
           }),
         ),
+        settings: Schema.optionalKey(
+          Schema.Array(
+            Schema.Struct({
+              from: Schema.String.annotate({ description: 'The setting that gave way, which this version no longer declares.' }),
+              to: Schema.String.annotate({ description: 'The setting that took its place.' }),
+              whenValue: Schema.optionalKey(
+                Schema.Union([Schema.String, Schema.Finite, Schema.Boolean]).annotate({
+                  description:
+                    'The one value of the old setting that is carried on, any other leaving the new one at its default; absent where each is.',
+                }),
+              ),
+              valueOf: Schema.optionalKey(
+                Schema.String.annotate({
+                  description: "The setting whose value the new one takes; absent where it takes the old one's own.",
+                }),
+              ),
+              says: Schema.optionalKey(
+                Schema.String.annotate({ description: "What an upgrade's plan says beside it, in a sentence; absent where nothing." }),
+              ),
+            }),
+          ).annotate({ description: 'The settings that gave way to others; absent where none did.' }),
+        ),
       }),
-    ).annotate({ description: 'What it renamed: the add-on itself, and its programs.' }),
+    ).annotate({ description: 'What it renamed: the add-on itself, its programs, and its settings that gave way to others.' }),
   ),
 }).annotate({ description: 'What an upgrade from an older version follows: the names it changed.' });
 

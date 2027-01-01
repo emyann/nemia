@@ -500,6 +500,78 @@ test('the port says how a session is told of the feed without polling, most dire
   await client.close();
 });
 
+test('the files a gate shows and does not ask about are read over the port apart from those asked about, each by its content, and one is declined by name', async () => {
+  const id = 'r-port-files';
+  const unasked = [{ path: 'docs/new.md', change: 'added', content: 'c0ffee' }];
+  plantRun(
+    root,
+    id,
+    JSON.stringify({
+      id,
+      repo: '/code/app',
+      workspace: '/code/app',
+      baseRef: 'abc123',
+      branch: 'main',
+      isolate: true,
+      brief: 'Show the files',
+      workflowDir: path.join(root, 'no-such-workflow'),
+      createdAt: '2026-11-11T09:00:00.000Z',
+      stepsFiles: keepSteps(root, [
+        { name: 'implement', after: [], body: 'Do it.', gate: true, gateFiles: { paths: ['docs/**'], changes: ['modified'] } },
+        { name: 'land', after: ['implement'], body: 'Land it.' },
+      ]),
+      steps: {
+        implement: {
+          taskId: `${id}-implement`,
+          branch: `wf/${id}/implement`,
+          gateFiles: {
+            taskId: `${id}-implement`,
+            asked: '',
+            base: 'abc123',
+            head: 'def456',
+            owed: [{ path: 'docs/a.md', change: 'modified', content: 'beef' }],
+            unasked,
+            unaskedMore: 3,
+          },
+        },
+        land: { taskId: null },
+      },
+    }),
+  );
+  Effect.runSync(engineFor(standIn()).file({ id: `${id}-implement`, brief: 'Do it.', cwd: '/code/app', harness: 'codex' }));
+  standIn().settle(`${id}-implement`, 'succeeded', {
+    exitCode: 0,
+    closeout: { outcome: 'done', summary: 'Did it.', needs: null, artifacts: [] },
+  });
+  const client = await connected(app);
+  const decided = await client.callTool({ name: 'decide', arguments: { runId: id } });
+  assert.notEqual(decided.isError, true, textOf(decided));
+  const files = (decided.structuredContent as Decidable).gateFiles?.[0]?.files;
+  const named = (list: readonly { path: string; change: string; content: string | null }[] = []) =>
+    list.map(({ path: at, change, content }) => ({ path: at, change, content }));
+  assert.deepEqual(named(files?.items), [{ path: 'docs/a.md', change: 'modified', content: 'beef' }]);
+  assert.deepEqual([named(files?.unasked), files?.unaskedMore], [unasked, 3]);
+  assert.ok(textOf(decided).includes('docs/new.md'), 'the words of the answer name it too');
+  const given = (answer: 'accept' | 'decline') => ({
+    name: 'approve',
+    arguments: {
+      namespace: 'default',
+      name: id,
+      step: 'implement',
+      files: [
+        { path: 'docs/a.md', answer: 'accept' },
+        { path: 'docs/new.md', answer, content: 'c0ffee', ...(answer === 'decline' && { message: 'say it plainly' }) },
+      ],
+    },
+  });
+  const yes = await client.callTool(given('accept'));
+  assert.equal(yes.isError, true, 'a yes to a file nobody is asked about is refused');
+  const no = await client.callTool(given('decline'));
+  assert.notEqual(no.isError, true, textOf(no));
+  assert.equal((no.structuredContent as { sentBack?: { step: string } }).sentBack?.step, 'implement');
+  await client.close();
+});
+
 test("an agent answers a gate's questions over the port as the tools say: decide lists them, an approval of their titles and labels is taken", async () => {
   const id = 'r-port-asks';
   askingAtGate(id);

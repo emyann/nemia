@@ -212,14 +212,27 @@ export function changesNamed(flag: 'accept' | 'decline', typed: readonly string[
   });
 }
 
-/** The `--decline-file`s given for `step`, each cut at a path its gate lists now; the gate is read only where one was typed. */
+/** The `--decline-file`s given for `step`, each cut at a path its gate lists or shows now; the gate is read only where one was typed. */
 async function declinesOf(command: string, runId: string, step: string, typed: readonly string[]) {
   if (!typed.length) return [];
   const run = wholeOf(await asked(command, (c) => c.runs.show({ params: { name: runId }, query: {} })));
   const gate = run.status.steps?.find((s) => s.name === step)?.gate;
-  const listed = (gate?.files?.items ?? []).map((f) => f.path);
+  const listed = [...(gate?.files?.items ?? []), ...(gate?.files?.unasked ?? [])].map((f) => f.path);
   return typed.map((value) => ({ ...declineTyped(value, listed), answer: 'decline' as const }));
 }
+
+/** A count of files, in words. */
+const filesWords = (count: number) => (count === 1 ? '1 file' : `${count} files`);
+
+/** What an approval gave beside its words: each cap, each change accepted or declined, and how many files go on with no yes. */
+const givenLines = ({ caps, accepted, declined, notAccepted }: RunApproved) => [
+  ...(caps ?? []).map(
+    (c) => `   cap  ${c.step} ${dollars(c.usd)}${c.above && c.workflow !== null ? ` (above the workflow's ${dollars(c.workflow)})` : ''}`,
+  ),
+  ...(accepted ?? []).map((d) => `   accepted  ${d.node}/${d.name}`),
+  ...(declined ?? []).map((d) => `   declined  ${d.node}/${d.name}`),
+  ...(notAccepted ? [`   not accepted  ${filesWords(notAccepted)}, shown at the gate and landing as they are`] : []),
+];
 
 /** What the next tick files once a step is approved, in words. */
 const thenWords = ({ step, next, hold }: RunApproved) =>
@@ -239,7 +252,7 @@ const thenWords = ({ step, next, hold }: RunApproved) =>
  * @param answered Whether answers were given with the approval.
  */
 export const approveLines = (approved: RunApproved, runId: string, answered: boolean) => {
-  const { step, try: tryNo, message, file, loop, caps, takenBack, stray, declined, accepted, hold, sentBack, unanswered } = approved;
+  const { step, try: tryNo, message, file, loop, takenBack, stray, hold, sentBack, unanswered } = approved;
   if (takenBack && stray)
     return [
       `${runId}  taken back: a record at the approval of try ${tryNo} of ${step} that read as no approval, set aside as it was — ${loop ? `${step}'s loop waits on you again` : `${step} waits at its gate again`}: nemia approve ${runId} ${step}`,
@@ -278,11 +291,7 @@ export const approveLines = (approved: RunApproved, runId: string, answered: boo
     ...(hold
       ? [`   held until ${runList(awaitedNames(hold.runs, hold.cards))} succeeds — nemia hold ${runId} --off goes on without it`]
       : []),
-    ...(caps ?? []).map(
-      (c) => `   cap  ${c.step} ${dollars(c.usd)}${c.above && c.workflow !== null ? ` (above the workflow's ${dollars(c.workflow)})` : ''}`,
-    ),
-    ...(accepted ?? []).map((d) => `   accepted  ${d.node}/${d.name}`),
-    ...(declined ?? []).map((d) => `   declined  ${d.node}/${d.name}`),
+    ...givenLines(approved),
     `   ${file}`,
   ];
 };

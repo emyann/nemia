@@ -696,7 +696,7 @@ export function gateAsksOf(
   return {
     questions: askedQuestions(step, said).flatMap(({ field, questions }) => (questions.length > 0 ? [field] : [])),
     asks: [...new Set(stepAsksOf(step, said).flatMap((ask) => (ask.kind === 'do' ? [ask.field] : [])))],
-    files: files !== undefined && (files.items.length > 0 || files.message !== null),
+    files: files !== undefined && (files.items.length > 0 || files.unasked !== undefined || files.message !== null),
     changes: gateChanges(run, step, steps, closeoutOf) !== undefined,
     budgets: gateBudgets(run, step, steps, said, spendOf)?.from === 'proposed',
   } satisfies GateAsks;

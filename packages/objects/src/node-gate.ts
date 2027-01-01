@@ -5,8 +5,9 @@ import { GATE_FILE_CHANGES } from './words.ts';
 /**
  * A step's `gate:`, as written: `true`, answered by whoever may approve a run's step; or a map of one of these at least: `role`, answered
  * only by who holds the role, by a rule on `gates/answer` (`GATE_RESOURCES`) that names it; and `files`, which holds the run only while a
- * file its branch changed is still owed a yes. `paths` and `changes` are each a list, or one text split on spaces as a file may write it;
- * a setting's expression in either is kept as written, for the load to fill, and the orchestrator's reader judges the words of a text.
+ * file its branch changed is still owed a yes. `paths`, `changes` and `added`, the globs under which an added file needs one whatever
+ * `changes` says, are each a list, or one text split on spaces as a file may write it; a setting's expression in any is kept as written,
+ * for the load to fill, and the orchestrator's reader judges the words of a text.
  */
 export const NodeGate = Schema.Union([
   Schema.Literal(true),
@@ -29,9 +30,15 @@ export const NodeGate = Schema.Union([
           description:
             "Which changes of those files need a yes: modified, removed, added; a list, or one text split on spaces, where a setting's expression may stand for a word. A renamed file is one removed and one added.",
         }),
+        added: Schema.optionalKey(
+          Schema.Union([Schema.Array(Schema.String), Schema.String]).annotate({
+            description:
+              'The path globs under which an added file needs a yes, whatever the changes say: a list, or one text split on spaces; absent, or none, where no other added file does.',
+          }),
+        ),
       }).annotate({
         description:
-          "The files that need a yes each: the gate holds only while the run's branch changes one that nobody said yes to at its present content.",
+          "The files that need a yes each: the gate holds only while the run's branch changes one that nobody said yes to at its present content. Every other file it changes under the paths is shown as not accepted, holding nothing.",
       }),
     ),
   }),

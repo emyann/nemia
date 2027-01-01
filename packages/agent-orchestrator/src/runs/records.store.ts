@@ -273,18 +273,22 @@ function spentNames(
   run: Run,
   asks: readonly RetryAsk[],
   rounds: readonly RoundAsk[],
-  voided: readonly RetryAsk[],
+  voided: readonly (RetryAsk | RoundAsk)[],
   waiting: readonly AskEntry[],
 ) {
   return [
-    ...[...new Set([...spentAsks(run, asks), ...voided])].map((a) => askName({ of: 'try', step: a.step, n: a.try })),
+    ...[...new Set([...spentAsks(run, asks), ...voided.filter((a) => 'try' in a)])].map((a) =>
+      askName({ of: 'try', step: a.step, n: a.try }),
+    ),
     ...spentRoundAsks(
       run,
       rounds.filter((a) => !a.merge),
     ).map((a) => askName({ of: 'round', step: a.step, n: a.round })),
     ...spentApprovals({ ...run, approvals: approvalsIn(waiting).approvals }).map((a) => askName({ of: 'gate', step: a.step, n: a.try })),
     ...spentAcceptances(run).map((a) => askName({ of: 'loop', step: a.step, n: a.try })),
-    ...rounds.flatMap((a) => (a.merge && mergeSpent(run, a) ? [askName({ of: 'base', step: a.merge.target, n: a.merge.try })] : [])),
+    ...[...new Set([...rounds, ...voided.filter((a) => !('try' in a))])].flatMap((a) =>
+      a.merge && (voided.includes(a) || mergeSpent(run, a)) ? [askName({ of: 'base', step: a.merge.target, n: a.merge.try })] : [],
+    ),
   ];
 }
 

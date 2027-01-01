@@ -22,6 +22,7 @@ import { Effect } from 'effect';
 import { runGiven, runOver } from './placed.ts';
 import { advanceRun, startRun, runWith as runEngine, gitPlaceLayer } from '../src/runner.ts';
 import { APPROVE } from '../src/gate/commands.verb.ts';
+import { CONDITION } from '../src/runner.ts';
 import { RETRY } from '../src/retry/commands.verb.ts';
 import { decisionRead } from '../src/decide/decision.verb.ts';
 import { roundOf } from '../src/run.ts';
@@ -204,6 +205,11 @@ async function started(other: Files = {}) {
     const asked = 'decision' in read && 'gateFiles' in read.decision ? read.decision.gateFiles?.find((g) => g.step === gate) : undefined;
     return asked?.files.items.map((f) => `${f.change} ${f.path}`);
   };
+  const shown = async () => {
+    const read = await runWith(e, decisionRead(id));
+    const asked = 'decision' in read && 'gateFiles' in read.decision ? read.decision.gateFiles : undefined;
+    return asked?.flatMap((g) => (g.files.unasked ?? []).map((f) => `${f.change} ${f.path}`));
+  };
   const kept = async () => {
     const read = await runWith(e, decisionRead(id));
     const asked =
@@ -233,7 +239,7 @@ async function started(other: Files = {}) {
       ),
     );
   await tick();
-  return { repo, id, e, tasks, settle, record, tick, work, done, rework, listed, kept, approve, answers, seen };
+  return { repo, id, e, tasks, settle, record, tick, work, done, rework, listed, shown, kept, approve, answers, seen };
 }
 
 /** A run whose `implement` committed `change`, reviewed, with `publish` done: at its gate, or past it. `rework` does it all again. */
@@ -251,6 +257,92 @@ test('a modified file stops the run though no closeout names it, and once accept
   assert.deepEqual(await run.listed(), ['modified docs/a.md'], 'neither a path nor a change the gate does not name');
   await run.approve({ files: [{ path: 'docs/a.md', answer: 'accept' }] });
   assert.deepEqual((await run.tick()).filed, ['land']);
+});
+
+test('a file the gate does not ask about is shown as not accepted: never accepted, declined with words, then asked about until a person accepts it', async () => {
+  const run = await reviewed({ 'docs/a.md': 'a2\n', 'docs/more.md': 'm\n', 'docs/new.md': 'n\n', 'add.ts': 'add2\n' });
+  assert.deepEqual([await run.listed(), await run.shown()], [['modified docs/a.md'], ['added docs/more.md', 'added docs/new.md']]);
+  const acceptFile = ['docs/a.md'];
+  await assert.rejects(run.approve({ acceptFile: [...acceptFile, 'docs/new.md'] }), 'a yes to a file nobody is asked about');
+  await assert.rejects(run.approve({ acceptFile, files: [{ path: 'docs/new.md', answer: 'decline' }] }), 'a no with no words');
+  const back = await run.approve({ acceptFile, declineFile: ['docs/new.md=say it plainly'] });
+  assert.deepEqual(back.sentBack, { step: 'implement', try: 2 });
+  await run.tick();
+  assert.ok(run.tasks.get(run.work().taskId!)!.spec.brief.includes('docs/new.md: say it plainly'));
+  await run.rework({ 'docs/new.md': 'n2\n' });
+  assert.deepEqual([await run.listed(), await run.shown()], [['added docs/new.md'], ['added docs/more.md']]);
+  assert.equal((await run.approve()).notAccepted, 1, 'the answer says how many go on with no yes');
+  assert.deepEqual((await run.tick()).filed, ['land']);
+  const said = (await run.answers()).map((tried) => tried.map((a) => a.items.map((f) => [f.path, f.answer, f.message ?? null])));
+  const first = [
+    ['docs/a.md', 'accept', null],
+    ['docs/new.md', 'decline', 'say it plainly'],
+  ];
+  assert.deepEqual(said, [[first], [[['docs/new.md', 'accept', null]]]], 'the record keeps each no, and no yes to the file shown');
+});
+
+/** `land` as an add-on that lands writes it: a wait on a condition, and no work of its own. */
+const LAND = { 'land.md': '---\nkind: wait\nplace: git\nafter: publish\nwaitsFor: landed\n---\n' };
+
+/** A run whose branch only adds a doc, past its gate, its landing under way; and the word that it has landed. */
+const passed = async () => {
+  const run = await started(LAND);
+  await run.rework({ 'docs/new.md': 'n\n' });
+  const said = { step: 'land', condition: 'landed', status: 'True' as const, try: 1, message: 'Merged.', caller: OWNER };
+  const landed = () => {
+    git(run.repo, 'merge', '-q', '--no-ff', '-m', 'land', run.work().branch!);
+    return runWith(run.e, CONDITION.handler({ runId: run.id, ...said }));
+  };
+  return { ...run, landed };
+};
+
+describe('a gate that held nothing takes a no to a file it shows until the step after it is done', () => {
+  const NO = { declineFile: ['docs/new.md=say it plainly'] };
+
+  test('while the landing waits, the work goes back', async () => {
+    const run = await passed();
+    assert.deepEqual((await run.approve(NO)).sentBack, { step: 'implement', try: 2 });
+    await run.tick();
+    assert.equal(run.work().taskId, `${run.id}-implement-try2`);
+    await run.rework({ 'docs/new.md': 'n2\n' });
+    assert.deepEqual(await run.listed(), ['added docs/new.md']);
+  });
+
+  test('REFUSED once it is done: the files have landed', async () => {
+    const run = await passed();
+    await run.landed();
+    await assert.rejects(run.approve(NO), refusedFor('Conflict', 'HandedOn', { kind: 'Run', name: run.id }));
+    assert.equal(run.work().taskId, `${run.id}-implement`);
+  });
+
+  test('REFUSED while a command after it is at work, which the work cannot go back under', async () => {
+    const run = await reviewed({ 'docs/new.md': 'n\n' });
+    assert.deepEqual(run.last.filed, ['land']);
+    await assert.rejects(run.approve(NO), conflicts);
+  });
+
+  test('REFUSED by the pass that would file it where the step was done in between: the no is kept with why, never dropped', async () => {
+    const run = await passed();
+    await run.approve(NO);
+    await run.landed();
+    const pass = await run.tick();
+    assert.deepEqual([pass.filed, pass.tried], [[], []]);
+    assert.ok(pass.notes.some((note) => note.startsWith('publish')));
+    assert.equal(run.work().taskId, `${run.id}-implement`, 'no work goes back');
+    const [answer] = (await run.answers()).flat();
+    assert.deepEqual(
+      answer?.items.map((f) => [f.path, f.answer, f.message]),
+      [['docs/new.md', 'decline', 'say it plainly']],
+    );
+    assert.ok(answer?.refused);
+    assert.deepEqual(
+      askNames(ROOT, run.id).filter((name) => name.includes('merge-')),
+      ['done/merge-implement-2'],
+      'the ask is spent',
+    );
+    const again = await run.tick();
+    assert.deepEqual([again.filed, (await run.answers()).flat().length], [[], 1]);
+  });
 });
 
 test('work sent back over a question names it, and an approval says its answer first', async () => {

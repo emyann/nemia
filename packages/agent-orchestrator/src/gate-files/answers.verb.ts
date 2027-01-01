@@ -5,24 +5,24 @@
  * asks, reaching the runtime through the client (`runtime-client.ts`).
  */
 import { Effect } from 'effect';
-import type { FileAt } from '../../contracts/gate-files.contract.ts';
+import type { FileAt, GateNo } from '../../contracts/gate-files.contract.ts';
 import { type Actor, declineTyped, type RunApprove } from 'objects';
 import { actorOf, type ProposalCaller } from '../caller/index.ts';
 import { answerJudged } from '../gate/answer.verb.ts';
 import { mergeMoves } from '../merge/merge.ts';
+import { resultBranches } from '../branches/branches.store.ts';
 import { mergeRun } from '../merge/merge.verb.ts';
 import { RunId } from '../record/record.model.ts';
-import { tryOf, type Run } from '../record/record.ts';
+import { isRepositoryRun, tryOf, type Run } from '../record/record.ts';
 import { Conflict, Invalid } from '../refusal/refusal.ts';
 import type { RetryHow } from '../retry/index.ts';
 import { retryRun } from '../retry/retry.verb.ts';
 import { RunDoor } from '../runs/runs.store.ts';
+import { standingLive } from '../standing/standing.verb.ts';
 import { ownStatus } from '../status/status.ts';
-import { satisfiesAfter } from '../step-meaning/step-meaning.ts';
 import type { StepSpec } from '../step/step.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
 import { closeoutAsked, closeoutReader, spendReader, taskPhasesRead } from '../views/views.verb.ts';
-import { waitFiled } from '../wait-node/index.ts';
 import { approvalOf } from '../wait-point/wait-point.ts';
 import {
   declinedWords,
@@ -31,9 +31,11 @@ import {
   filesAnswered,
   filesAnswerOf,
   filesReadOf,
+  gateNo,
   loopBefore,
   type FileDeclined,
 } from './gate-files.ts';
+import { gateStands, landedWords } from './gate-no.ts';
 
 /** One file's answer as a caller gives it: accepted or declined, at the content it saw where it says it, with words where it has them. */
 export type FileSaid = NonNullable<(typeof RunApprove.Type)['files']>[number];
@@ -51,6 +53,8 @@ export type SentBack = {
 /** Why an answer of a file is refused, in words that show the line to type. */
 const REFUSED = {
   Unlisted: (path: string) => `${path} is no file this gate lists`,
+  Unasked: (path: string) =>
+    `${path} is only shown as not accepted: the gate asks no yes for it, and it lands as it is unless you decline it with --decline-file`,
   Twice: (path: string) => `${path} is answered twice`,
   Moved: (path: string) => `${path} changed since it was read, so the answer is of a content the branch no longer has`,
   Wordless: (path: string) => `${path} is declined with no words, and the step that made it is told only what you say`,
@@ -59,7 +63,7 @@ const REFUSED = {
 
 /**
  * The answers given at a gate as typed (`--accept-file <path>`, `--decline-file <path>[=<words>]`) and as sent (`files`), a typed
- * decline cut at a path the gate lists.
+ * decline cut at a path the gate asks about or shows.
  * @param run The run's record.
  * @param step The gated step.
  * @param given The paths accepted and declined as typed, and the answers as sent.
@@ -69,7 +73,8 @@ export function filesSaid(
   step: string,
   given: { readonly accept: readonly string[]; readonly decline: readonly string[]; readonly sent: readonly FileSaid[] },
 ) {
-  const listed = (filesReadOf(run.steps[step])?.owed ?? []).map((f) => f.path);
+  const read = filesReadOf(run.steps[step]);
+  const listed = [...(read?.owed ?? []), ...(read?.unasked ?? [])].map((f) => f.path);
   return [
     ...given.accept.map((path) => ({ path, answer: 'accept' as const })),
     ...given.decline.map((typed) => ({ ...declineTyped(typed, listed), answer: 'decline' as const })),
@@ -81,7 +86,10 @@ export function filesSaid(
 const notNow = (run: Run, step: string, message: string) =>
   new Conflict({ message, details: { kind: 'Run', name: run.id, causes: [{ reason: 'NotWaiting', field: `steps[${step}]` }] } });
 
-/** The files a gate lists for the try its step is on; refused while none are read, or while a send-back that moves the step waits. */
+/**
+ * What was read of a gate's files for the try its step is on: those it asks about and those it shows; refused while none are read, or while
+ * a send-back that moves the step waits.
+ */
 const listedNow = Effect.fnUntraced(function* (run: Run, steps: readonly StepSpec[], step: StepSpec) {
   const read = filesReadOf(run.steps[step.name]);
   if (read === undefined) {
@@ -103,7 +111,7 @@ const listedNow = Effect.fnUntraced(function* (run: Run, steps: readonly StepSpe
         `${step.name}'s work is already sent back, and the next tick files it. Wait for the rework: nemia get runs ${run.id}. To answer now instead, take the send-back back first: nemia approve ${run.id} ${step.name} --off.`,
       ),
     );
-  return read.owed;
+  return read;
 });
 
 /**
@@ -132,10 +140,11 @@ export const filesAnsweredAt = Effect.fnUntraced(function* (
       invalid('FieldValueNotSupported', `the gate of ${at} asks about no file. Approve it whole: nemia approve ${run.id} ${at}.`),
     );
   }
-  const listed = yield* listedNow(run, steps, step);
+  const { owed, unasked = [] } = yield* listedNow(run, steps, step);
   const words = message?.trim() ? message : undefined;
   const refused = fileAnswersRefused(
-    listed,
+    owed,
+    unasked,
     said.map((a) => ({
       path: a.path,
       answer: a.answer,
@@ -151,7 +160,8 @@ export const filesAnsweredAt = Effect.fnUntraced(function* (
       ),
     );
   const { accepted, declined } = filesAnswered(
-    listed,
+    owed,
+    unasked,
     said.map((a) => ({ path: a.path, answer: a.answer, worded: true })),
   );
   return {
@@ -206,20 +216,47 @@ export const sentBackWith = Effect.fnUntraced(function* (
 });
 
 /**
- * Whether a step's gate takes a no: its work is done, and it waits at its gate, or is approved with nothing after it filed yet.
+ * Whether the run's work is on its base already, asked of its place now: a merge comes before the step that lands it is done. False for a
+ * folder run, and where the place does not say.
+ * @param run The run's record.
+ * @param steps The run's steps.
  */
-const takesNo = Effect.fnUntraced(function* (run: Run, steps: readonly StepSpec[], step: StepSpec) {
-  const followers = steps.filter((s) => s.after.includes(step.name));
-  const handedOn = followers.length === 0 || followers.some((s) => waitFiled(s, run.steps[s.name]));
-  if (handedOn && approvalOf(run, step.name) !== undefined) return false;
-  const { views, phaseOf } = yield* taskPhasesRead(run);
-  return satisfiesAfter(ownStatus(step, run, phaseOf, closeoutReader(views, run, steps), closeoutAsked(views), steps, spendReader(views)));
+export const workLanded = Effect.fn('workLanded')(function* (run: Run, steps: readonly StepSpec[]) {
+  if (!isRepositoryRun(run)) return false;
+  const git = yield* standingLive([run]);
+  return resultBranches(run, steps).some((branch) => git.merged(run, branch) === true);
 });
+
+/** Whether a step's gate takes a no now, or why not (`gateNo`), off the run's tasks as they stand. */
+const gateNow = Effect.fnUntraced(function* (run: Run, steps: readonly StepSpec[], step: StepSpec) {
+  const { views, phaseOf } = yield* taskPhasesRead(run);
+  const ownOf = (one: StepSpec) =>
+    ownStatus(one, run, phaseOf, closeoutReader(views, run, steps), closeoutAsked(views), steps, spendReader(views));
+  return gateNo(gateStands(run, steps, step, ownOf, yield* workLanded(run, steps)));
+});
+
+/** The refusal of a no the gate of `step` does not take, by what `gateNo` said; an approval that stands is the first thing said of it. */
+const noRefused = (run: Run, steps: readonly StepSpec[], step: StepSpec, why: Exclude<GateNo, 'takes'>) => {
+  const { id } = run;
+  const { name } = step;
+  if (why === 'approved')
+    return notNow(
+      run,
+      name,
+      `${name} is approved, which accepts the files it lists. Take that back, then decline: nemia approve ${id} ${name} --off.`,
+    );
+  if (why === 'gone-on' && approvalOf(run, name) === undefined)
+    return new Conflict({
+      message: `${landedWords(step)}: none can be declined now. File what is wrong with one as new work: nemia inbox add.`,
+      details: { kind: 'Run', name: id, causes: [{ reason: 'HandedOn', field: `steps[${name}]` }] },
+    });
+  return notNow(run, name, `${name} does not wait at its gate, so nothing is sent back. See where the run stands: nemia get runs ${id}.`);
+};
 
 /**
  * Files declined at a gate, and those accepted beside them: no approval is written, and the work goes back to the step that made it
- * (`sentBackWith`). Refused of a step that does not wait at its gate, of one approved until that is taken back, for what
- * `filesAnsweredAt` refuses, and as raced where the run moves before the ask is written.
+ * (`sentBackWith`). Refused where `gateNo` takes none (a step not done, one approved until that is taken back, a run that went on past
+ * the gate), for what `filesAnsweredAt` refuses, and as raced where the run moves before the ask is written.
  * @param id The run's id.
  * @param name The gated step.
  * @param said The answers, one a no at least.
@@ -239,18 +276,12 @@ export const declineAtGate = Effect.fn('decline-files')(function* (
   const steps = yield* stepsOf(run);
   const step = steps.find((s) => s.name === name);
   yield* answerJudged(run, step, caller);
-  if (step === undefined || run.cancelledAt || !(yield* takesNo(run, steps, step)))
+  if (step === undefined || run.cancelledAt)
     return yield* Effect.fail(
       notNow(run, name, `${name} does not wait at its gate, so nothing is sent back. See where the run stands: nemia get runs ${id}.`),
     );
-  if (approvalOf(run, name) !== undefined)
-    return yield* Effect.fail(
-      notNow(
-        run,
-        name,
-        `${name} is approved, which accepts the files it lists. Take that back, then decline: nemia approve ${id} ${name} --off.`,
-      ),
-    );
+  const now = yield* gateNow(run, steps, step);
+  if (now !== 'takes') return yield* Effect.fail(noRefused(run, steps, step, now));
   const answered = yield* filesAnsweredAt(run, steps, step, said, message);
   const answers = { message, declined: answered?.declined ?? [], accepted: answered?.accepted ?? [] };
   return yield* sentBackWith(run, steps, name, answers, caller, stamp);
@@ -273,7 +304,8 @@ export const retryAtGate = Effect.fnUntraced(function* (id: string, name: string
   const steps = yield* stepsOf(run);
   const step = steps.find((s) => s.name === name);
   if (step?.gateFiles === undefined || run.cancelledAt || !filesReadOf(run.steps[name])?.owed.length) return undefined;
-  if (!(yield* takesNo(run, steps, step))) return undefined;
+  const now = yield* gateNow(run, steps, step);
+  if (now !== 'takes' && now !== 'approved') return undefined;
   yield* answerJudged(run, step, caller);
   const other = how.mode === 'recheck' ? 'check' : how.model !== undefined ? 'model' : how.budget !== undefined ? 'budget' : undefined;
   if (other !== undefined || !how.message?.trim())
@@ -292,7 +324,9 @@ export const retryAtGate = Effect.fnUntraced(function* (id: string, name: string
       }),
     );
   const accepted = approvalOf(run, name)?.files ?? [];
-  const declined = (yield* listedNow(run, steps, step)).filter((f) => !accepted.some((a) => a.path === f.path && a.content === f.content));
+  const declined = (yield* listedNow(run, steps, step)).owed.filter(
+    (f) => !accepted.some((a) => a.path === f.path && a.content === f.content),
+  );
   return yield* sentBackWith(run, steps, name, { message: how.message, declined, accepted }, caller, stamp);
 });
 

@@ -4,8 +4,8 @@ metadata:
   name: accept-files
   description: Holds a run of build or quick before its landing until a person accepts each file it changed under the paths the factory names.
 spec:
-  version: 1.2.0
-  needs: { template: { name: sdlc, version: ">=20.12 <23" } }
+  version: 2.0.0
+  needs: { nemia: ">=1.124.0", template: { name: sdlc, version: ">=20.12 <23" } }
   hires: { build/accept-files: grace, quick/accept-files: grace }
   settings:
     acceptPaths:
@@ -13,11 +13,20 @@ spec:
       description: "The files a person accepts before a run lands, globs from the repository's root apart by spaces, such as assets/** *.lock. A run of build or quick whose branch modifies or removes one waits before its landing, and nemia decide lists each file. Write a path that holds a space with ? in its place. Empty, the default, holds no run."
       default: ""
       group: Review
-    acceptAdded:
-      type: boolean
-      description: "Whether a file a run adds under acceptPaths waits for a yes too. false, the default, asks only about files modified or removed: a renamed file is one removed and one added, so its new path lands without being asked about."
-      default: false
+    acceptAddedPaths:
+      type: string
+      description: "The files a person accepts where a run adds them, globs as acceptPaths has them, such as assets/pages/**. Any other file a run adds under acceptPaths, a renamed file's new path among them, is shown as not accepted and lands unless a person declines it. Empty, the default, asks about no added file."
+      default: ""
       group: Review
+  upgrade:
+    renames:
+      - version: 2.0.0
+        settings:
+          - from: acceptAdded
+            whenValue: true
+            to: acceptAddedPaths
+            valueOf: acceptPaths
+            says: "A file added under acceptPaths and not under acceptAddedPaths is now shown as not accepted, at the gate and on the run's page; it still lands unless a person declines it."
   insert:
     - { workflow: [build, quick], node: accept-files, before: land }
   extend:

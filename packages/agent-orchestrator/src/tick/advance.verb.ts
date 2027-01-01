@@ -51,6 +51,8 @@ import { readJoins } from '../joined/joined.verb.ts';
 import { doneWith, waitsForWord } from '../views/views-words.ts';
 import { gateBranches } from '../gate-files/gate-files.ts';
 import { readGateFiles } from '../gate-files/gate-files.verb.ts';
+import { workLanded } from '../gate-files/answers.verb.ts';
+import { lateNoes } from '../gate-files/gate-no.ts';
 import { withinEffect } from '../meter/tally.store.ts';
 import { PlaceService, type Place } from '../place/place.store.ts';
 import { onceFacts, roundsGranted, settledOnce, timelineFacts, type StepFact } from '../meter/index.ts';
@@ -187,8 +189,8 @@ const dueOf = (
  * - reads where the parts each open join waits for stand, and keeps what it saw where it differs (`readJoins`): a join whose parts are
  *   all over keeps what they concluded, then is marked passed, and what waits on it is filed on this same pass.
  * - reads the files the run's branch changed for each gate that asks a yes for them, once a task and again when the branch's tip moves,
- *   and keeps which are still owed one (`readGateFiles`): a gate that is owed none holds nothing, and what waits on it is filed on this
- *   same pass.
+ *   and keeps which are still owed one and which are only shown (`readGateFiles`): a gate that is owed none holds nothing, and what waits
+ *   on it is filed on this same pass.
  * - marks each task whose settle it hands the metrics as counted (`settlesCounted`, `settledOnce`), on the pass that first reads it
  *   settled.
  * - hands the metrics the run's timeline on the first pass that reads it over with nothing in flight, and marks it (`runTimed`,
@@ -199,7 +201,8 @@ const dueOf = (
  *   branch a person deleted after its merge is on the base (`BranchReader.merged`).
  * - writes the record only where the pass changed it and only while it is there, and sets the asks it holds aside under `done/` in the
  *   same transaction (the Run door's `runs.settle`), never apart: a pass that died before settling leaves both for the next. An ask `nemia
- *   pause --now` wrote that is void on this pass (`pauseAsksVoid`) is set aside with them, paused or not.
+ *   pause --now` wrote that is void on this pass (`pauseAsksVoid`) is set aside with them, paused or not, and so is a no at a gate of files
+ *   that the run went on past before this pass, kept on its step with why (`readInTime`).
  *
  * A try goes on in the workspace and on the branch the step had, under its next try's id; A try of a step whose task has not settled —
  * its session blocked by its
@@ -234,7 +237,7 @@ export const advancePass = Effect.fn('advancePass')(
     const home = yield* StoreRoot;
     const took = yield* pinPass(run, revisions);
     const unrecorded = Boolean(run.cancelledAt);
-    const { read: reads, askNotes, adopted } = yield* readAndAdopt(e, run, { earlierTries: 'budgeted', unrecorded });
+    const { reads, askNotes, adopted, late } = yield* readInTime(e, run, unrecorded);
     const { steps, phaseOf, spendOf, asks, roundAsks } = reads;
     const stopped = run.cancelledAt ? yield* stopCancelled(e, run, reads) : false;
     const place = yield* PlaceService;
@@ -290,12 +293,12 @@ export const advancePass = Effect.fn('advancePass')(
       noteOmissions(ran, steps, assessed) ||
       [filed, checked, tried, looped, adopted].some((names) => names.length > 0) ||
       [tips, heldFirst, handed.wrote, lacking.read, asksJudged.read, joins.wrote, gateFiles.wrote, marked.length, timed].some(Boolean) ||
-      Boolean(settled.marks.settlesCounted || next.told) ||
+      Boolean(settled.marks.settlesCounted || next.told || late.length) ||
       [ran.setup, ran.installs].some((now, i) => now !== before[i]);
     yield* pinsWritten(ran, next.pinned, wrote, {
       asks,
       rounds: roundAsks,
-      voided: pauseAsksVoid(steps, ran, asks, phaseOf, spendOf),
+      voided: [...pauseAsksVoid(steps, ran, asks, phaseOf, spendOf), ...late],
       ...(rows ? { rows } : {}),
     });
 
@@ -310,6 +313,19 @@ export const advancePass = Effect.fn('advancePass')(
   },
   (advanced, _e: Engine, run: Run, _slot?: RunSlot, _pass?: PassRead) => advanced.pipe(Effect.annotateLogs({ run: run.id })),
 );
+
+/**
+ * The pass's read of the run (`readAndAdopt`) without the noes of gates of files that come too late (`lateNoes`), which nothing of this
+ * pass files: each is kept on its gated step with why it was refused, and set aside with the record (`late`).
+ */
+const readInTime = Effect.fnUntraced(function* (e: Engine, run: Run, unrecorded: boolean) {
+  const { read, askNotes, adopted } = yield* readAndAdopt(e, run, { earlierTries: 'budgeted', unrecorded });
+  const noes = read.asks.some((ask) => ask.files) || read.roundAsks.some((ask) => ask.merge?.files);
+  const { notes, late } = lateNoes(run, read, noes && (yield* workLanded(run, read.steps)));
+  const inTime = <A extends (typeof late)[number]>(asks: readonly A[]) => asks.filter((ask) => !late.includes(ask));
+  const reads = late.length ? { ...read, asks: inTime(read.asks), roundAsks: inTime(read.roundAsks) } : read;
+  return { reads, askNotes: [...askNotes, ...notes], adopted, late };
+});
 
 /** What `followedDue` judges by: the head of the pass's pins, its assessment and admission, and what it shares with every other run. */
 type FollowGiven = {

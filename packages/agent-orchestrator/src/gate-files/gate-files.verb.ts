@@ -1,6 +1,7 @@
 /**
  * What the pass reads of a gate that asks a yes for files (`readGateFiles`): the files its run's branch changed, asked of the place
- * (`changed`), and which are still owed a yes, kept on the gated step's record. A verb: it asks the place.
+ * (`changed`), which are still owed a yes and which are only shown as not accepted, kept on the gated step's record. A verb: it asks the
+ * place.
  */
 import { Effect } from 'effect';
 import type { FileAt } from '../../contracts/gate-files.contract.ts';
@@ -13,10 +14,19 @@ import { satisfiesAfter } from '../step-meaning/step-meaning.ts';
 import type { StepSpec } from '../step/step.ts';
 import type { RunRead } from '../tick/told.verb.ts';
 import { approvalsOf, dropApprovals } from '../wait-point/wait-point.ts';
-import { approvalOutrun, approvalsKept, filesOwed, filesReadOf, gateBranchOf } from './gate-files.ts';
+import {
+  approvalOutrun,
+  approvalsKept,
+  declinedOf,
+  filesOwed,
+  filesReadOf,
+  filesUnasked,
+  gateBranchOf,
+  unaskedKept,
+} from './gate-files.ts';
 
-/** What a gate asks about, as one word the record keeps: a workflow refreshed to other paths or changes is read again. */
-const askedOf = (step: StepSpec) => JSON.stringify([step.gateFiles?.paths ?? [], step.gateFiles?.changes ?? []]);
+/** What a gate asks about, as one word the record keeps: a workflow refreshed to others is read again. */
+const askedOf = ({ gateFiles }: StepSpec) => JSON.stringify([gateFiles?.paths ?? [], gateFiles?.changes ?? [], gateFiles?.added ?? []]);
 
 /** The steps of a run whose gate asks about files and whose task did its own work, each with that task. */
 const gatesReady = (run: Run, r: RunRead) =>
@@ -64,7 +74,7 @@ function outrunDropped(run: Run) {
 /**
  * Read the files of each gate of `run` that asks about them, once its step did its own work: where no pass read them for the step's
  * task, and again where the branch's tip is no longer the commit last read, or could not be read. What is still owed a
- * yes is kept on the step's record, and an
+ * yes is kept on the step's record, with the files only shown as not accepted, and an
  * approval that no longer covers it is over, the files it accepted kept. Where the place does not answer, the gate holds and says why,
  * and the next pass asks again. Changes `run` in place, and answers the notes to say and whether anything changed.
  * @param run The run's record, as the pass holds it.
@@ -90,10 +100,12 @@ export const readGateFiles = Effect.fnUntraced(function* (run: Run, r: RunRead, 
       continue;
     }
     if (kept !== undefined && read.tip === kept.head && read.base === kept.base) continue;
-    const changed = read.files.map((f) => ({ ...f, named: matches(f.path, files.paths) }));
+    const changed = read.files.map((f) => ({ ...f, named: matches(f.path, files.paths), namedAdded: matches(f.path, files.added ?? []) }));
     const accepted: readonly FileAt[] = record.filesAccepted ?? [];
-    const owed = filesOwed(changed, files.changes, accepted);
-    run.steps[step.name] = readRecord(record, { taskId, base: read.base, head: read.tip, owed, asked });
+    const declined = declinedOf(record);
+    const owed = filesOwed(changed, files.changes, accepted, declined);
+    const shown = unaskedKept(filesUnasked(changed, files.changes, accepted, declined));
+    run.steps[step.name] = readRecord(record, { taskId, base: read.base, head: read.tip, owed, ...shown, asked });
     wrote = true;
   }
   return { notes, wrote: outrunDropped(run) || wrote };

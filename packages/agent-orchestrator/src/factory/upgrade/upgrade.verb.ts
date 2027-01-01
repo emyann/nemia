@@ -169,7 +169,7 @@ const renderTo = Effect.fn('renderTo')(function* (
   const sets = setsGiven(args);
   const params = factory.settings ?? {};
   const offered = yield* offeredSettings(factory, yield* StoreRoot);
-  const read = yield* renderedOrNot(renderedAt(at, { sets, held: params, addOns, offered }));
+  const read = yield* renderedOrNot(renderedAt(at, { sets, held: params, was: factory.template.addOns, addOns, offered }));
   const call = upgradeCall(factory.name, args);
   return yield* judgedTo({ verb, factory, at, to, notDone, args, call, picks }, read);
 });
@@ -347,7 +347,7 @@ const upgradeAsked = Effect.fn('upgradeAsked')(function* (args: Args, verb: stri
   );
   const behind = yield* bindingsBehind({ factory: factory.name, call }, renamesSince(base, render.renames), verb, notDone);
   if (behind !== undefined) return yield* Effect.fail(behind);
-  const moves = yield* movesPicked(addOnMoves(factory.template.addOns, attached, render.renames), attached, declared.picks);
+  const moves = yield* movesPicked(addOnMoves(factory.template.addOns, attached, render.renames, render.gaveWay), attached, declared.picks);
   const { countsOnWall } = switched === undefined ? declared : yield* declaredAt(at);
   const unwalled = countsOnWall ? yield* unwalledNow() : undefined;
   return yield* tried(() =>

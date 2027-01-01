@@ -7,5 +7,6 @@ gate:
   role: file-approver
   files:
     paths: "${{ settings.acceptPaths }}"
-    changes: "modified removed ${{ case(settings.acceptAdded, 'added', '') }}"
+    changes: "modified removed"
+    added: "${{ settings.acceptAddedPaths }}"
 ---

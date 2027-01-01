@@ -346,7 +346,7 @@ function gateMap(gate: string) {
 export const GATE_FILE_CHANGES = ['modified', 'removed', 'added'] as const;
 
 /** An example of a gate that asks a yes for files, as a refusal shows it. */
-const GATE_FILES_EXAMPLE = '`gate: { files: { paths: [docs/**], changes: [modified, removed] } }`';
+const GATE_FILES_EXAMPLE = '`gate: { files: { paths: [docs/**], changes: [modified, removed], added: [docs/api/**] } }`';
 
 /** The first key of `map` that is none of `takes`, refused, or nothing. */
 function gateKeyRefused(step: string, at: string, map: Readonly<Record<string, unknown>>, takes: readonly string[]) {
@@ -388,11 +388,11 @@ function gateFilesOf(step: string, files: unknown) {
     refuse({
       reason: 'FieldValueInvalid',
       field: 'gate',
-      message: `${step}: ${what}. Name the files that need a yes by path globs from the root of the repository, and the changes of them that do, any of ${GATE_FILE_CHANGES.join(', ')}: ${GATE_FILES_EXAMPLE}; each a list, or one text split on spaces.`,
+      message: `${step}: ${what}. Name the files that need a yes by path globs from the root of the repository, and the changes of them that do, any of ${GATE_FILE_CHANGES.join(', ')}, and as \`added\`, where there are any, the globs under which an added file needs one whatever the changes say: ${GATE_FILES_EXAMPLE}; each a list, or one text split on spaces.`,
     });
   if (typeof files !== 'object' || files === null || Array.isArray(files)) return no("`gate:`'s `files` is no map");
   const map = files as Readonly<Record<string, unknown>>;
-  gateKeyRefused(step, 'gate: { files }', map, ['paths', 'changes']);
+  gateKeyRefused(step, 'gate: { files }', map, ['paths', 'changes', 'added']);
   const paths = wordsListed(map.paths);
   if (paths === undefined) return no("`gate:`'s `files` gives no list of `paths`");
   const changes = wordsListed(map.changes);
@@ -400,7 +400,9 @@ function gateFilesOf(step: string, files: unknown) {
   const known = changes.flatMap((word) => GATE_FILE_CHANGES.filter((change) => change === word));
   if (known.length !== changes.length)
     return no(`\`${changes.find((word) => !(GATE_FILE_CHANGES as readonly string[]).includes(word))}\` is no change of a file`);
-  return { paths: [...paths], changes: [...new Set(known)] } satisfies GateFiles;
+  const added = map.added === undefined ? undefined : wordsListed(map.added);
+  if (map.added !== undefined && added === undefined) return no("`gate:`'s `files` gives `added` as no list of paths");
+  return { paths: [...paths], changes: [...new Set(known)], ...(added === undefined ? {} : { added: [...added] }) } satisfies GateFiles;
 }
 
 /** Whether a value a draft writes holds an expression, which only a load fills: a text that does, or a list with one that does. */
@@ -410,14 +412,15 @@ const holdsExpression = (written: unknown): written is string | readonly string[
     : Array.isArray(written) && written.every((one) => typeof one === 'string') && written.some((one) => one.includes('${{'));
 
 /**
- * The files a draft's gate asks a yes for, read as a file's are (`gateFilesOf`), but for `paths` or `changes` that hold an expression,
- * kept as written: the load fills it, and refuses there a value the gate cannot take.
+ * The files a draft's gate asks a yes for, read as a file's are (`gateFilesOf`), but for `paths`, `changes` or `added` that hold an
+ * expression, kept as written: the load fills it, and refuses there a value the gate cannot take.
  */
 function gateFilesDrafted(step: string, files: unknown) {
   const map = (typeof files === 'object' && files !== null ? files : {}) as Readonly<Record<string, unknown>>;
   const kept = {
     ...(holdsExpression(map.paths) ? { paths: map.paths } : {}),
     ...(holdsExpression(map.changes) ? { changes: map.changes } : {}),
+    ...(holdsExpression(map.added) ? { added: map.added } : {}),
   };
   const filled = Object.fromEntries(Object.keys(kept).map((key) => [key, '']));
   const read: { readonly paths: string | readonly string[]; readonly changes: string | readonly string[] } = {

@@ -20,7 +20,11 @@ export type AddOnRename = { readonly major: number; readonly from: string };
 export type ProgramRename = { readonly major: number; readonly from: string; readonly to: string };
 
 /** What a version of an add-on declares it renamed, every entry of its `spec.upgrade.renames` together. */
-export type AddOnRenames = { readonly addOns: readonly AddOnRename[]; readonly programs: readonly ProgramRename[] };
+export type AddOnRenames = {
+  readonly addOns: readonly AddOnRename[];
+  readonly programs: readonly ProgramRename[];
+  readonly settings: readonly SettingGaveWay[];
+};
 
 /** An add-on a factory holds: its name, and the major of the version pinned. */
 export type AddOnHeld = { readonly name: string; readonly major: number };
@@ -260,6 +264,9 @@ export type SettingRename = {
   readonly whenValue: SettingHeldValue | null;
   readonly valueOf: string | null;
 };
+
+/** A setting that gave way as a manifest declares it, with what an upgrade's plan says of it, where it says anything. */
+export type SettingGaveWay = SettingRename & { readonly says?: string };
 
 /** What a factory holds of the settings a rename names, each null where it holds none: the old, the new, and the one `valueOf` names. */
 export type RenameHeld = {

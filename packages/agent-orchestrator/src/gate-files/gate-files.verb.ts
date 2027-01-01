@@ -23,14 +23,12 @@ import {
   filesOwed,
   filesReadOf,
   filesUnasked,
+  gateAsked,
   gateBranchOf,
   gateNo,
   noFileOwed,
   unaskedKept,
 } from './gate-files.ts';
-
-/** What a gate asks about, as one word the record keeps: a workflow refreshed to others is read again. */
-const askedOf = ({ gateFiles }: StepSpec) => JSON.stringify([gateFiles?.paths ?? [], gateFiles?.changes ?? [], gateFiles?.added ?? []]);
 
 /** The steps of a run whose gate asks about files and whose task did its own work, each with that task. */
 const gatesReady = (run: Run, r: RunRead) =>
@@ -91,7 +89,7 @@ export const readGateFiles = Effect.fnUntraced(function* (run: Run, r: RunRead, 
   for (const { step, files, record, taskId } of gatesReady(run, r)) {
     const branch = gateBranchOf(r.steps, run, step);
     const had = filesReadOf(record);
-    const asked = askedOf(step);
+    const asked = gateAsked(step);
     const kept = had?.asked === asked ? had : undefined;
     if (kept !== undefined && branch !== undefined && tipStands(heads(), branch, kept.head)) continue;
     const { read, failed } = yield* branchRead(run, branch);
@@ -124,7 +122,8 @@ const followersOf = (steps: readonly StepSpec[], step: StepSpec) => steps.filter
  * @param steps The run's steps.
  * @param step The gated step.
  * @param ownOf What a step's own work has come to.
- * @param merged Whether the run's work is on its base already (`workMerged`), which may be before the step that lands it is done.
+ * @param merged Whether the files of this gate are on the run's base already (`workMerged`), which may be before the step that lands them
+ *   is done.
  */
 export function gateStands(run: Run, steps: readonly StepSpec[], step: StepSpec, ownOf: (step: StepSpec) => StepStatus, merged: boolean) {
   const followers = followersOf(steps, step);
@@ -139,19 +138,21 @@ export function gateStands(run: Run, steps: readonly StepSpec[], step: StepSpec,
 }
 
 /**
- * Why a no comes too late for a gate that opened by itself.
+ * Why a no comes too late for a gate that opened by itself: its files are merged, or the run went on past it with them not merged yet.
  * @param step The gated step.
+ * @param merged Whether its files are on the run's base (`workMerged`).
  */
-export const mergedWords = (step: StepSpec) => `${step.name} held nothing, and its files are merged as they are`;
+export const lateWords = (step: StepSpec, merged: boolean) =>
+  `${step.name} held nothing, and ${merged ? 'its files are merged as they are' : 'the run went on past it'}`;
 
 /**
  * The noes of gates of files that wait for a pass and come too late: the gate opened by itself, and its files are merged or the step
  * after it is done. Each is kept on its gated step with why it was refused, and its ask is void. Changes `run` in place.
  * @param run The run's record, as the pass holds it.
  * @param read The pass's read of the run: its steps, what their work has come to, and the asks that wait.
- * @param merged Whether the run's work is on its base already (`workMerged`).
+ * @param mergedOf Whether the files of a gate are on the run's base already (`workMerged`).
  */
-export function lateNoes(run: Run, read: RunRead, merged: boolean) {
+export function lateNoes(run: Run, read: RunRead, mergedOf: (step: StepSpec) => boolean) {
   const { steps } = read;
   const notes: string[] = [];
   const ownOf = (step: StepSpec) => ownStatus(step, run, read.phaseOf, read.signedOff, read.asked, steps, read.spendOf);
@@ -160,8 +161,9 @@ export function lateNoes(run: Run, read: RunRead, merged: boolean) {
     const record = step === undefined ? undefined : run.steps[step.name];
     if (files?.answer === undefined || step === undefined || record === undefined) return false;
     if (files.answer.try !== tryOf(run, step.name) || approvalOf(run, step.name) !== undefined) return false;
+    const merged = mergedOf(step);
     if (gateNo(gateStands(run, steps, step, ownOf, merged)) !== 'gone-on') return false;
-    const refused = `${mergedWords(step)}: what you declined was not sent back`;
+    const refused = `${lateWords(step, merged)}: what you declined was not sent back`;
     run.steps[step.name] = filesKept(record, [], { ...files.answer, refused });
     notes.push(`${step.name}: ${refused}.`);
     return true;

@@ -3700,7 +3700,8 @@ what a gate needs — a closeout to read, and a run that files nothing until it 
     branch changed under `paths`, neither asked about nor accepted, is served as `gate.files.unasked`, apart from `items`, whether the gate held
     anything or not: for any gate of files, a team's own included. The record keeps the first 100 of a reading, and `unaskedMore` counts the
     rest, which no answer can name. One is declined with words, never accepted, while the gate waits or, where it held nothing, until the
-    run's work is on its base or the step after the gate is done: a no later than that is refused as landed. A file once declined is asked about
+    run's work is on its base or the step after the gate is done: a no later than that is refused, as merged only where a
+    branch that holds the gate's files is (`landingBranches`). `nemia decide` lists them on a run still running too, while a no is taken. A file once declined is asked about
     like any other until it is accepted. An approval says how many go on not accepted (`notAccepted`).
   - *Seen before and after.* The run's `gate.files` gives each file's `before` and `after`, the addresses it is read at on the base and on
     the branch, at the two commits the list was read at (`GATE_FILE`). An address from before the branch moved is refused, but for a file

@@ -201,6 +201,24 @@ export const gateBranches = (steps: readonly StepSpec[], run: Run) => [
   ...new Set(steps.flatMap((s) => (s.gateFiles !== undefined && run.steps[s.name]?.taskId ? (gateBranchOf(steps, run, s) ?? []) : []))),
 ];
 
+/**
+ * The branches whose merge lands the files of a gate: the one it reads, and those of the steps after it, whose work holds it.
+ * @param steps The workflow's steps.
+ * @param run The run's record.
+ * @param step The gated step.
+ */
+export function landingBranches(steps: readonly StepSpec[], run: Run, step: StepSpec) {
+  const own = gateBranchOf(steps, run, step);
+  const found = new Set<string>(own === undefined ? [] : [own]);
+  const past = new Set([step.name]);
+  for (const name of past) for (const next of steps) if (next.after.includes(name)) past.add(next.name);
+  for (const name of past) {
+    const branch = run.steps[name]?.branch;
+    if (branch !== undefined) found.add(branch);
+  }
+  return [...found];
+}
+
 /** The files of `kept` and those of `more` it does not hold at that content. */
 const filesJoined = (kept: readonly FileAt[], more: readonly FileAt[]) => [
   ...kept,
@@ -264,6 +282,13 @@ export function approvalsKept(run: Run, spent: readonly Approval[]) {
 export const declinedOf = (record: StepRecord) => [
   ...new Set((record.filesAnswered ?? []).flatMap((a) => a.files.filter((f) => f.answer === 'decline').map((f) => f.path))),
 ];
+
+/**
+ * What a gate asks about, as one word the record keeps: a workflow refreshed to others is read again.
+ * @param step The gated step.
+ */
+export const gateAsked = (step: Pick<StepSpec, 'gateFiles'>) =>
+  JSON.stringify([step.gateFiles?.paths ?? [], step.gateFiles?.changes ?? [], step.gateFiles?.added ?? []]);
 
 /** The most files shown as not accepted that a step's record keeps, each of which can be declined; the rest are counted. */
 const UNASKED_MOST = 100;

@@ -308,12 +308,20 @@ export type StepChangesAtGate = typeof StepChangesAtGate.Type;
 
 /** The files the gate of a step waiting on a person asks a yes for, each answered by name or all at once. */
 export const StepGateFiles = Schema.Struct({
-  step: Schema.String.annotate({ description: 'The step waiting at its gate.' }),
+  step: Schema.String.annotate({ description: 'The step whose gate it is.' }),
   files: GateFiles.annotate({
     description: 'The files its gate asks about, those it only shows (unasked), and why where they are not read yet.',
   }),
 }).annotate({ identifier: 'StepGateFiles' });
 export type StepGateFiles = typeof StepGateFiles.Type;
+
+/** The files of a run's gates, as its decision lists them, waited on or running. */
+const GateFilesDecided = Schema.optionalKey(
+  List(StepGateFiles).annotate({
+    description:
+      'The files the gate of each step waiting on a person asks about, each answered yes or no, and apart from them those it only shows, each of which may be declined; a gate that held nothing is listed while it still takes a no. Absent where there is none.',
+  }),
+);
 
 /** What blocks a step waiting on a person: the check or the part of a split it is stopped by, and the ways out of it. */
 export const StepBlocker = Schema.Struct({
@@ -405,12 +413,7 @@ export const Decidable = Schema.Struct({
         'The changes behind the gate of each step waiting on a person, which the approval carries out unless declined with --decline; absent where none is listed.',
     }),
   ),
-  gateFiles: Schema.optionalKey(
-    List(StepGateFiles).annotate({
-      description:
-        'The files the gate of each step waiting on a person asks about, each answered yes or no, and apart from them those it only shows, each of which may be declined; absent where no gate asks about files.',
-    }),
-  ),
+  gateFiles: GateFilesDecided,
 }).annotate({ identifier: 'Decidable' });
 export type Decidable = typeof Decidable.Type;
 
@@ -428,6 +431,7 @@ export const RunDecision = Schema.Union([
   Schema.Struct({
     running: Schema.Literal(true).annotate({ description: 'The run runs, and nobody is waited on.' }),
     held: Schema.optionalKey(RunSlot),
+    gateFiles: GateFilesDecided,
   }),
   Schema.Struct({
     nothing: Schema.String.annotate({ description: "The sentence saying there is nothing to decide, in the package's words." }),

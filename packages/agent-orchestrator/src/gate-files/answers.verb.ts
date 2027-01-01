@@ -11,7 +11,6 @@ import { actorOf, type ProposalCaller } from '../caller/index.ts';
 import { answerJudged } from '../gate/answer.verb.ts';
 import { approvedFixes, lateNoFixes, notWaitingFixes } from '../fixes/index.ts';
 import { mergeMoves } from '../merge/merge.ts';
-import { resultBranches } from '../branches/branches.store.ts';
 import { mergeRun } from '../merge/merge.verb.ts';
 import { RunId } from '../record/record.model.ts';
 import { isRepositoryRun, tryOf, type Run } from '../record/record.ts';
@@ -33,10 +32,11 @@ import {
   filesAnswerOf,
   filesReadOf,
   gateNo,
+  landingBranches,
   loopBefore,
   type FileDeclined,
 } from './gate-files.ts';
-import { gateStands, mergedWords } from './gate-files.verb.ts';
+import { gateStands, lateWords } from './gate-files.verb.ts';
 
 /** One file's answer as a caller gives it: accepted or declined, at the content it saw where it says it, with words where it has them. */
 export type FileSaid = NonNullable<(typeof RunApprove.Type)['files']>[number];
@@ -217,15 +217,15 @@ export const sentBackWith = Effect.fnUntraced(function* (
 });
 
 /**
- * Whether the run's work is on its base already, asked of its place now: a merge comes before the step that lands it is done. False for a
- * folder run, and where the place does not say.
+ * Whether the files of a gate are on the run's base already, asked of its place now: a merge comes before the step that lands it is done.
+ * Only a branch that holds the gate's files counts (`landingBranches`), never another result of the run. False for a folder run, and where
+ * the place does not say.
  * @param run The run's record.
  * @param steps The run's steps.
  */
 export const workMerged = Effect.fn('workMerged')(function* (run: Run, steps: readonly StepSpec[]) {
-  if (!isRepositoryRun(run)) return false;
-  const git = yield* standingLive([run]);
-  return resultBranches(run, steps).some((branch) => git.merged(run, branch) === true);
+  const git = isRepositoryRun(run) ? yield* standingLive([run]) : undefined;
+  return (step: StepSpec) => isRepositoryRun(run) && landingBranches(steps, run, step).some((branch) => git?.merged(run, branch) === true);
 });
 
 /** Whether a step's gate takes a no now, or why not (`gateNo`), off the run's tasks as they stand. */
@@ -233,23 +233,35 @@ const gateNow = Effect.fnUntraced(function* (run: Run, steps: readonly StepSpec[
   const { views, phaseOf } = yield* taskPhasesRead(run);
   const ownOf = (one: StepSpec) =>
     ownStatus(one, run, phaseOf, closeoutReader(views, run, steps), closeoutAsked(views), steps, spendReader(views));
-  return gateNo(gateStands(run, steps, step, ownOf, yield* workMerged(run, steps)));
+  const merged = (yield* workMerged(run, steps))(step);
+  return { no: gateNo(gateStands(run, steps, step, ownOf, merged)), merged };
+});
+
+/**
+ * The steps whose gate held nothing and still takes a no to a file it shows, among those that show some.
+ * @param run The run's record.
+ * @param steps The run's steps.
+ */
+export const showingSteps = Effect.fn('showing-steps')(function* (run: Run, steps: readonly StepSpec[]) {
+  const showing = steps.filter((step) => step.gateFiles !== undefined && filesReadOf(run.steps[step.name])?.unasked?.length);
+  return yield* Effect.filter(showing, (step) => Effect.map(gateNow(run, steps, step), ({ no }) => no === 'takes'));
 });
 
 /** The refusal of a no the gate of `step` does not take, by what `gateNo` said; an approval that stands is the first thing said of it. */
-const noRefused = (run: Run, steps: readonly StepSpec[], step: StepSpec, why: Exclude<GateNo, 'takes'>) => {
+const noRefused = (run: Run, step: StepSpec, why: Exclude<GateNo, 'takes'>, merged: boolean) => {
   const { id, factory } = run;
   const { name } = step;
   const approved = approvalOf(run, name) !== undefined;
   const late = why === 'gone-on' && !approved;
-  const said = late ? `${mergedWords(step)}: none can be declined now` : `${name} does not wait at its gate, so nothing is sent back`;
+  const said = late ? `${lateWords(step, merged)}: none can be declined now` : `${name} does not wait at its gate, so nothing is sent back`;
   return new Conflict({
     message: why === 'approved' ? `${name} is approved, which accepts the files it lists: take that back, then decline` : said,
     details: {
       kind: 'Run',
       name: id,
       causes: [{ reason: late ? 'HandedOn' : 'NotWaiting', field: `steps[${name}]` }],
-      remedies: why === 'approved' ? approvedFixes(id, name, factory) : late ? lateNoFixes(factory) : notWaitingFixes(id, factory),
+      remedies:
+        why === 'approved' ? approvedFixes(id, name, factory) : late && merged ? lateNoFixes(factory) : notWaitingFixes(id, factory),
     },
   });
 };
@@ -282,7 +294,7 @@ export const declineAtGate = Effect.fn('decline-files')(function* (
       notNow(run, name, `${name} does not wait at its gate, so nothing is sent back. See where the run stands: nemia get runs ${id}.`),
     );
   const now = yield* gateNow(run, steps, step);
-  if (now !== 'takes') return yield* Effect.fail(noRefused(run, steps, step, now));
+  if (now.no !== 'takes') return yield* Effect.fail(noRefused(run, step, now.no, now.merged));
   const answered = yield* filesAnsweredAt(run, steps, step, said, message);
   const answers = { message, declined: answered?.declined ?? [], accepted: answered?.accepted ?? [] };
   return yield* sentBackWith(run, steps, name, answers, caller, stamp);
@@ -305,7 +317,7 @@ export const retryAtGate = Effect.fnUntraced(function* (id: string, name: string
   const steps = yield* stepsOf(run);
   const step = steps.find((s) => s.name === name);
   if (step?.gateFiles === undefined || run.cancelledAt || !filesReadOf(run.steps[name])?.owed.length) return undefined;
-  const now = yield* gateNow(run, steps, step);
+  const { no: now } = yield* gateNow(run, steps, step);
   if (now !== 'takes' && now !== 'approved') return undefined;
   yield* answerJudged(run, step, caller);
   const other = how.mode === 'recheck' ? 'check' : how.model !== undefined ? 'model' : how.budget !== undefined ? 'budget' : undefined;

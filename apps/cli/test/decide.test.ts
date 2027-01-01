@@ -412,14 +412,14 @@ test('the files a gate only shows are said apart from those it asks about, each 
     before: null,
     after: null,
   });
-  const asked = { ...shown('prices.json', 'a'.repeat(40)), change: 'modified' as const, accepted: false };
+  const asked = { ...shown('prices.json', `100644:${'a'.repeat(40)}`), change: 'modified' as const, accepted: false };
   const files = {
     base: 'b0',
     head: 'h0',
     message: null,
     items: [asked],
     kept: [],
-    unasked: [shown('new.png', 'c'.repeat(40))],
+    unasked: [shown('new.png', `100644:${'c'.repeat(40)}`)],
     unaskedMore: 7,
   };
   const lines = decisionLines('r-1', { ...d, gateFiles: [{ step: 'plan', files }] });
@@ -434,6 +434,15 @@ test('the files a gate only shows are said apart from those it asks about, each 
     order.every((n, i) => n >= 0 && (i === 0 || n > (order[i - 1] ?? -1))),
     JSON.stringify(order),
   );
+});
+
+test('a run nobody is waited on lists the files its gate only shows, and asks no yes', () => {
+  const shown = { path: 'new.png', change: 'added' as const, content: '100644:c0ffee', kind: 'other' as const, before: null, after: null };
+  const files = { base: 'b0', head: 'h0', message: null, items: [], unasked: [shown] };
+  const lines = decisionLines('r-1', { running: true, gateFiles: [{ step: 'plan', files }] });
+  assert.ok(lines.some((l) => /added {2}new\.png {2}c0ffee$/.test(l)));
+  assert.ok(lines.some((l) => l.includes('--decline-file')));
+  assert.ok(!lines.some((l) => /asks a yes/.test(l)));
 });
 
 test('the questions a step waiting on you asks are said after the collisions and before the commands, numbered and lettered as --answer names them', () => {

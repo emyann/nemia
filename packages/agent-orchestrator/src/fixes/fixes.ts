@@ -673,7 +673,7 @@ export const lateNoFixes = (factory?: string) => served([fileACard], factory);
  * @param factory The run's factory, undefined for none.
  */
 export const notWaitingFixes = (run: string, factory?: string) =>
-  served([{ name: 'See where the run stands', acts: [{ command: 'get', args: { resource: { value: `runs/${run}` } } }] }], factory);
+  served([{ name: 'See where the run stands', acts: [{ command: 'decide', args: { runId: { value: run } } }] }], factory);
 
 /**
  * The ways out of a retry of a step that joins parts: the failed step of each part whose run takes a retry, tried again in its place.

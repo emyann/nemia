@@ -24,6 +24,7 @@ import { advanceRun, startRun, runWith as runEngine, gitPlaceLayer } from '../sr
 import { APPROVE } from '../src/gate/commands.verb.ts';
 import { CONDITION } from '../src/runner.ts';
 import { RETRY } from '../src/retry/commands.verb.ts';
+import type { StatusDetails } from 'objects';
 import { decisionRead } from '../src/decide/decision.verb.ts';
 import { roundOf } from '../src/run.ts';
 import { actorOf, OWNER } from '../src/caller/index.ts';
@@ -289,15 +290,22 @@ const passed = async () => {
   const run = await started(LAND);
   await run.rework({ 'docs/new.md': 'n\n' });
   const said = { step: 'land', condition: 'landed', status: 'True' as const, try: 1, message: 'Merged.', caller: OWNER };
+  const merged = () => git(run.repo, 'merge', '-q', '--no-ff', '-m', 'land', run.work().branch!);
   const landed = () => {
-    git(run.repo, 'merge', '-q', '--no-ff', '-m', 'land', run.work().branch!);
+    merged();
     return runWith(run.e, CONDITION.handler({ runId: run.id, ...said }));
   };
-  return { ...run, landed };
+  return { ...run, merged, landed };
 };
 
 describe('a gate that held nothing takes a no to a file it shows until the step after it is done', () => {
   const NO = { declineFile: ['docs/new.md=say it plainly'] };
+  const wayOut = (refused: Promise<unknown>) =>
+    refused.then(
+      () => assert.fail('it was taken'),
+      (err: { details: StatusDetails }) =>
+        err.details.remedies?.flatMap((remedy) => ('acts' in remedy ? remedy.acts : []).map((act) => act.command)),
+    );
 
   test('while the landing waits, the work goes back', async () => {
     const run = await passed();
@@ -313,6 +321,37 @@ describe('a gate that held nothing takes a no to a file it shows until the step 
     await run.landed();
     await assert.rejects(run.approve(NO), refusedFor('Conflict', 'HandedOn', { kind: 'Run', name: run.id }));
     assert.equal(run.work().taskId, `${run.id}-implement`);
+  });
+
+  test('the files it shows are read by the decision of the running run, until they are merged', async () => {
+    const run = await passed();
+    assert.deepEqual([await run.listed(), await run.shown()], [[], ['added docs/new.md']]);
+    run.merged();
+    assert.equal(await run.shown(), undefined);
+  });
+
+  test('REFUSED once the branch is merged, its landing still waiting on its word', async () => {
+    const run = await passed();
+    run.merged();
+    await assert.rejects(run.approve(NO), refusedFor('Conflict', 'HandedOn', { kind: 'Run', name: run.id }));
+    assert.deepEqual(await wayOut(run.approve(NO)), ['inbox add'], 'what is merged is put right by new work');
+  });
+
+  test('REFUSED by the pass where the branch was merged in between, its landing still waiting on its word', async () => {
+    const run = await passed();
+    await run.approve(NO);
+    run.merged();
+    const pass = await run.tick();
+    assert.deepEqual([pass.filed, pass.tried], [[], []]);
+    assert.equal(run.work().taskId, `${run.id}-implement`, 'no work goes back');
+    assert.match((await run.answers()).flat()[0]?.refused ?? '', /merged/);
+  });
+
+  test('REFUSED once the step after it is done with nothing merged, which no word calls merged', async () => {
+    const run = await reviewed({ 'docs/new.md': 'n\n' });
+    await run.done('land');
+    await assert.rejects(run.approve(NO), refusedFor('Conflict', 'HandedOn', { kind: 'Run', name: run.id }));
+    assert.deepEqual(await wayOut(run.approve(NO)), ['decide'], 'nothing is merged, so no new work is asked for');
   });
 
   test('REFUSED while a command after it is at work, which the work cannot go back under', async () => {

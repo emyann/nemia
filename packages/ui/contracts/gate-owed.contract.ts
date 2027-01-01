@@ -106,6 +106,10 @@ const filesSentSpec = spec<
       description: 'Each file asked about is answered at the content it is listed at',
       condition: ({ input: [listed], output }) => listed.every((f) => output.some((o) => isOf(o, f))),
     },
+    noFileIsAnsweredTwice: {
+      description: 'No path is sent more than one answer',
+      condition: ({ output }) => once(output),
+    },
     aShownFileIsSentOnlyDeclined: {
       description: 'A file only shown is sent exactly where the person declined it at that content, and then as a no',
       condition: ({ input: [, unasked, drafts], output }) =>

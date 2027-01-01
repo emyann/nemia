@@ -9,14 +9,13 @@
  * api's tests exercise, and not a stand-in for it. It sets `WF_VERIFY_REST=1`: every answer the informer of each run's judgement gives
  * (`Informer`) is judged afresh too, and a difference fails the request. And the store is a scratch folder too (`root`, `WF_ROOT`), never
  * this machine's. It sets the daemon's two ceilings, `WF_MAX_RUNS` and `WF_MAX_CONCURRENT`, to `set-it-in-the-test`, which the package
- * refuses by name: a run's check inherits the daemon's environment, so a test that reads a ceiling sets or deletes it itself. It sets
+ * refuses by name, whatever the shell that runs them has: a test that reads a ceiling sets or deletes it itself. It sets
  * `WF_DEFAULT_FACTORY_STARTS=1`, so a start made in a scratch repository no factory holds, or of a card that names no factory, goes to the
  * default factory: a test of the refusal those starts meet by default deletes it first. And it sets `NEMIA_DAEMON_START=off`, so a `nemia`
  * a test spawns, or a command that ticks it types, starts no daemon of this checkout. And it deletes `OTEL_EXPORTER_OTLP_ENDPOINT`: the api
  * is the daemon, and one a test starts would post its spans to the collector the shell names; a test that exports sets the address of a
  * collector it made itself. And it deletes the daemon's per-session variables (`SESSION_VARIABLES`, the package's one list):
- * `WF_SESSION_TOKEN`, minted for each session, which a `nemia` a test spawns would send to an api that never minted it, and
- * `WF_MEMORY_LIMIT` and `WF_CGROUP_PARENT`, the daemon unit's, which a test that files through the real engine would inherit; CI sets none,
+ * `WF_SESSION_TOKEN`, minted for each session, which a `nemia` a test spawns would send to an api that never minted it; CI sets none,
  * and a test that means one sets it in its own scope. And neither store is the person's and neither is their home: it points `WF_ROOT`,
  * `AE_ROOT` and `HOME` each at a scratch folder (`root`, `engineRoot`, `away`), so a module that pins a root as it loads pins a throwaway
  * one and `os.homedir()` answers a throwaway too — the engine's store and `~/.claude.json` with it. A test that needs something of the
@@ -115,13 +114,12 @@ export const away = scratch('nemia-api-home-');
 process.env.HOME = away;
 
 /**
- * No api test starts with a per-session variable of the daemon's (`SESSION_VARIABLES`), nor a serving one (`SERVING_VARIABLES`: the
- * address its api listens on, the store marked exposed): a test that means one sets it itself. The package is imported here, after
- * every variable above is set, since its modules read some as they load (`CLAUDE_CONFIG_DIR`).
+ * No api test starts with a per-session variable of the daemon's (`SESSION_VARIABLES`): a test that means one sets it itself. The
+ * package is imported here, after every variable above is set, since its modules read some as they load (`CLAUDE_CONFIG_DIR`).
  */
-const { RoleDoor, SERVING_VARIABLES, SESSION_VARIABLES, StoreRoot, TokenDoor, tokenDoorAt } = await import('agent-orchestrator');
+const { RoleDoor, SESSION_VARIABLES, StoreRoot, TokenDoor, tokenDoorAt } = await import('agent-orchestrator');
 const { plantStandingToken } = await import('agent-orchestrator/testing');
-for (const name of [...SESSION_VARIABLES, ...SERVING_VARIABLES]) delete process.env[name];
+for (const name of SESSION_VARIABLES) delete process.env[name];
 
 /**
  * The person's token every request a test makes presents where it presents none of its own: no route the api answers takes a request

@@ -286,7 +286,7 @@ function spentNames(
     ).map((a) => askName({ of: 'round', step: a.step, n: a.round })),
     ...spentApprovals({ ...run, approvals: approvalsIn(waiting).approvals }).map((a) => askName({ of: 'gate', step: a.step, n: a.try })),
     ...spentAcceptances(run).map((a) => askName({ of: 'loop', step: a.step, n: a.try })),
-    ...[...new Set([...rounds, ...voided.filter((a) => !('try' in a))])].flatMap((a) =>
+    ...[...new Set([...rounds, ...voided.filter((a): a is RoundAsk => !('try' in a))])].flatMap((a) =>
       a.merge && (voided.includes(a) || mergeSpent(run, a)) ? [askName({ of: 'base', step: a.merge.target, n: a.merge.try })] : [],
     ),
   ];

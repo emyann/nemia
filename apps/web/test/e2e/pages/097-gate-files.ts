@@ -12,6 +12,9 @@ const answering = (r: { request: () => { method: () => string }; url: () => stri
 /** What the person says is wrong with the picture they decline. */
 const WRONG = 'The rail is cut at the right edge.';
 
+/** What they say is wrong with the one the gate only shows. */
+const WRONG_SHOWN = 'Nobody asked for this page.';
+
 export default {
   /**
    * A gate that asks a yes for each file its branch changed: REGATED is written with two pictures its build changed in a repository of its
@@ -19,8 +22,8 @@ export default {
    * second; Open wide shows that pair in the viewer's sheet, at an address of its own, and one Back closes it on the gate with its one
    * file still left: on the run's page, which compares the same pictures under Changed, and in the window its card opens on the runs page
    * with the same run in the side sheet beside it. On the run's page the second is then declined with words, and the press, which waited,
-   * then sends the work back. The store holds the ask for build's next try, with the words, the path declined and the file accepted. The
-   * run is then taken back, from the runs page.
+   * then sends the work back, with the picture the gate only shows declined too. The store holds the ask for
+   * build's next try, with the words, each path declined and the file accepted. The run is then taken back, from the runs page.
    */
   name: 'gate-files',
   route: '/runs',
@@ -36,7 +39,7 @@ export default {
     const pair = (name: string) =>
       owed.locator('[data-pair-state="compared"]', { has: page.locator(`img[src*="${encodeURIComponent(name)}"]`) });
     const opensWide = async (from: typeof gate) => {
-      await from.getByRole('link', { name: 'Open wide' }).click();
+      await from.locator('[data-files-asked]').getByRole('link', { name: 'Open wide' }).click();
       const sheet = page.locator(`[data-viewer-sheet=".gate/build/${second}"]`);
       await expectVisible(sheet.locator(':not([data-ahead]) > [data-pair-state="compared"]'), `${second} is compared in the sheet`);
       const view = new URL(page.url()).searchParams.get('view');
@@ -83,6 +86,18 @@ export default {
       await no.click();
       await expectVisible(owed.locator('[data-files-left="0"]'), 'both answered, none is left');
 
+      const shown = gate.locator('[data-unasked]');
+      await expectVisible(
+        shown.locator(`img[src*="${encodeURIComponent(REGATED.shown)}"]`).first(),
+        'the picture added is shown as unaccepted',
+      );
+      await shown.getByRole('button', { name: `Decline ${REGATED.shown}` }).click();
+      await shown.getByRole('textbox', { name: 'What is wrong' }).fill(WRONG_SHOWN);
+      const noToShown = shown.getByRole('button', { name: 'Decline', exact: true });
+      await atRest(noToShown, 'the words box has unfolded');
+      await noToShown.click();
+      await expectVisible(shown.getByText(WRONG_SHOWN), 'its words are kept until the press');
+
       const send = gate.getByRole('button', { name: 'Send back', exact: true });
       await expectCount(send, 1, 'one press sends the answers, and it says Send back');
       const [sent] = await Promise.all([page.waitForResponse(answering, { timeout: WAIT_MS }), send.click()]);
@@ -93,6 +108,8 @@ export default {
         throw new Refused(
           `the store holds the send-back, its words, ${second} declined and ${first} accepted — it holds ${JSON.stringify(asks)}`,
         );
+      if (!ask.message.includes(WRONG_SHOWN) || !ask.message.includes(REGATED.shown))
+        throw new Refused(`the send-back holds the no to ${REGATED.shown} and its words — it holds ${JSON.stringify(asks)}`);
       await goTo('/runs');
     } finally {
       if (size) await page.setViewportSize(size);

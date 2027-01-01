@@ -5,7 +5,9 @@ import { expect, waitFor, within } from 'storybook/test';
 import { RunAtRest } from './RunAtRest';
 import type { RunChanged, RunRecordRead } from 'objects';
 import type { RunDetail } from '@/lib/runView';
-import { answersChanged, clientFor, ENDS_ON_ITS_CLOSEOUT, MERGED, WAITS_ON_YOU } from '../../../.storybook/fixtures/runPage';
+import { OWED, owed } from 'ui/stories/asked';
+import { ON_GATE } from '../../../.storybook/viewer';
+import { answersChanged, CHECK_QUEUED, clientFor, ENDS_ON_ITS_CLOSEOUT, MERGED, WAITS_ON_YOU } from '../../../.storybook/fixtures/runPage';
 import { holding } from 'ui/stories/held';
 import { saysReading } from '../../../.storybook/unread';
 
@@ -182,5 +184,59 @@ export const ChangedNotRead: Story = {
   parameters: { msw: [http.get('/api/runs/:name/record', () => new HttpResponse(null, { status: 502 }))] },
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelector('[data-at-rest="changed"] [data-read-trouble]')).toBeVisible());
+  },
+};
+
+/** `run` whose first step has a gate that held nothing and shows two files, its tries having the answers `filesAnswered`. */
+const showing = (run: RunDetail, filesAnswered: RunDetail['steps'][number]['tries'][number]['filesAnswered'] = []) => {
+  const gate = WAITS_ON_YOU.steps[0].gate!;
+  const files = { ...owed(), unasked: [OWED.added, OWED.text] };
+  return {
+    ...run,
+    steps: run.steps.map((step, at) =>
+      at > 0
+        ? step
+        : { ...step, gate: { ...gate, awaiting: false, approval: null, files }, tries: step.tries.map((t) => ({ ...t, filesAnswered })) },
+    ),
+  } satisfies RunDetail;
+};
+
+/** In flight, files nobody is asked about: shown as unaccepted with no button, and how one is declined in a few words. */
+export const Unaccepted: Story = {
+  args: { run: showing(CHECK_QUEUED), width: 360 },
+  parameters: { at: ON_GATE },
+  play: async ({ canvasElement }) => {
+    const shown = within(canvasElement).getByRole('region', { name: 'Unaccepted' });
+    await expect(within(shown).getByText(/--decline-file/)).toBeVisible();
+    await expect(within(shown).queryByRole('button', { name: /Decline/ })).toBeNull();
+    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
+    await changedNothing(canvasElement);
+  },
+};
+
+/** The same in a wide column. */
+export const UnacceptedWide: Story = { ...Unaccepted, args: { run: showing(CHECK_QUEUED), width: 960 } };
+
+/** Landed: still unaccepted, no way to decline one any more, and the no that came too late said with its words. */
+export const UnacceptedLanded: Story = {
+  args: {
+    run: showing(MERGED, [
+      {
+        at: '2026-10-12T17:09:00.000Z',
+        actor: { kind: 'user', user: 'operator' },
+        base: 'a1b2',
+        head: 'b2c3',
+        refused: 'its files have landed',
+        items: [{ ...OWED.added, answer: 'decline', message: 'The title is cut.' }],
+      },
+    ]),
+    width: 360,
+  },
+  parameters: { at: ON_GATE },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('region', { name: 'Unaccepted' })).toBeVisible();
+    await expect(within(canvasElement).queryByText(/--decline-file/)).toBeNull();
+    await expect(canvasElement.querySelector('[data-late-no]')).toHaveTextContent('The title is cut.');
+    await changedNothing(canvasElement);
   },
 };

@@ -26,9 +26,9 @@ export type GateAnswers = {
   readonly does: { readonly [K in 'amounts' | 'changes' | 'files']: NonNullable<ViewDoes[K]> };
 };
 
-/** The files a gate asks about, null where it lists none and says nothing of them. */
+/** The files a gate asks about and those it only shows, null where it lists none and says nothing of them. */
 const owedOf = (files: NonNullable<StepView['gate']>['files']) =>
-  files !== undefined && (files.items.length > 0 || files.message !== null) ? files : null;
+  files !== undefined && (files.items.length + (files.unasked?.length ?? 0) > 0 || files.message !== null) ? files : null;
 
 /** What the parts read of a step: of its gate only while the try shown is the one that stands, and what the viewer answered so far. */
 const dataOf = (run: ViewRun, step: StepView, old: boolean, { draft, held }: { draft: Draft; held: GateAnswers | null }) => {

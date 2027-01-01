@@ -30,6 +30,7 @@ import {
   keepSteps,
   markerText,
   plantFactory,
+  plantKey,
   plantRun,
   runRecord,
   testPlace,
@@ -864,6 +865,27 @@ test("in an exposed store a person's call reaches its endpoint with their token,
     assert.notEqual(result.isError, true, textOf(result));
     await client.close();
   }
+});
+
+test('a factory read through the port says which files of its home nobody owns, by its condition', async () => {
+  const name = 'port-home';
+  const homeOwned = {
+    type: 'HomeOwned',
+    status: 'False',
+    reason: 'UnownedFiles',
+    message: 'The home holds 1 file nobody owns: .mcp.json.',
+  };
+  plantFactory(root, name, JSON.stringify({ volumes: [], template: { source: '/t/team', version: '1.0.0', params: {} } }));
+  plantKey(root, `/registry/applied/${name}`, JSON.stringify({ version: '1.0.0', digest: null, params: {}, conditions: [homeOwned] }));
+  const client = await connected(app);
+  const result = await client.callTool({ name: 'get', arguments: { resource: 'factories', name } });
+  assert.notEqual(result.isError, true, textOf(result));
+  const { status } = JSON.parse(textOf(result)) as { status?: { conditions?: readonly { type: string }[] } };
+  assert.deepEqual(
+    status?.conditions?.find((c) => c.type === 'HomeOwned'),
+    homeOwned,
+  );
+  await client.close();
 });
 
 test("an agent's standing token reaches the port, the store marked exposed or not, and its call reaches its endpoint, in both eras", async () => {

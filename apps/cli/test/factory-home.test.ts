@@ -3,12 +3,13 @@
  * whose tree holds a home: a memory file, a skill and an executable script. The person's `claude` is a stub first on PATH that writes
  * the folder it was started in, its arguments and the memory variable to a file, and exits 7. Opened, the home is rendered under the
  * client's cache by its digest, no file of it writable, and the session started there with the repository added beside it, the copy's
- * edits denied and the project's settings alone, its exit code the command's; `--claude-md on` turns the repository's memory on. A home
- * changed renders a new copy and removes the old one, a render in flight kept. Refused: a repository inside the copy, exit 2 naming the
- * command, nothing started; no `claude` on PATH, exit 2 naming the install, the copy rendered all the same; a factory with no home, its
- * refusal's exit 2 naming the takeover. Each refusal asserts its code and the command it names, never its sentence.
+ * edits denied, the project's settings alone and the servers the factory records but one that needs a Secret, its exit code the command's;
+ * `--claude-md on` turns the repository's memory on. A home changed renders a new copy and removes the old one, a render in flight kept.
+ * Refused: a repository inside the copy, exit 2 naming the command, nothing started; no `claude` on PATH, exit 2 naming the install, the
+ * copy rendered all the same; a factory with no home, its refusal's exit 2 naming the takeover. Each refusal asserts its code and the
+ * command it names, never its sentence.
  */
-import { plantFactory } from 'agent-orchestrator/testing';
+import { plantFactory, plantKey } from 'agent-orchestrator/testing';
 import { afterAll, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -26,6 +27,21 @@ const HOME: Record<string, { text: string; mode: number }> = {
   'bin/run.sh': { text: '#!/bin/sh\necho run\n', mode: 0o755 },
 };
 
+/** The servers `mill` records: a remote one, a local one, and one whose header is a key of a Secret, which no client is served. */
+const SERVERS = {
+  docs: { type: 'http', url: 'https://docs.example/mcp', headers: { 'X-Team': 'mill' } },
+  browser: {
+    type: 'stdio',
+    package: { registryType: 'npm', identifier: 'some-browser', version: '1.2.3' },
+    args: ['--out=${WF_STEP_FILES}'],
+  },
+  tracker: {
+    type: 'http',
+    url: 'https://tracker.example/mcp',
+    headers: { Authorization: { valueFrom: { secretKeyRef: { name: 'tracker', key: 'token' } } } },
+  },
+};
+
 /** The store: `mill`, made from a template, its tree's home planted; `hand`, made by hand, which has none. */
 const store = await servedStore('nemia-home-', (root) => {
   plantFactory(root, 'mill', JSON.stringify({ volumes: [], template: { source: '/templates/mill', version: '1.0.0', params: {} } }));
@@ -35,6 +51,7 @@ const store = await servedStore('nemia-home-', (root) => {
     write(file, text);
     fs.chmodSync(file, mode);
   }
+  plantKey(root, '/registry/servers/mill', JSON.stringify({ servers: SERVERS }));
   plantFactory(root, 'hand', JSON.stringify({ volumes: [] }));
 });
 afterAll(store.stop);
@@ -101,7 +118,7 @@ function filesIn(dir: string, rel = '') {
 }
 
 test("opened, mill's home is rendered by its digest, read-only, and the session started there, the repository beside it", async () => {
-  await typed(['factory', 'home', 'mill', REPO], 7);
+  const said = await typed(['factory', 'home', 'mill', REPO], 7);
   const [copy, ...more] = copies();
   assert.ok(copy !== undefined && /^[0-9a-f]{64}$/.test(copy) && more.length === 0, `one copy named by a digest: ${copies().join(', ')}`);
   const at = path.join(COPIES, copy);
@@ -114,7 +131,17 @@ test("opened, mill's home is rendered by its digest, read-only, and the session 
   const started = saw() ?? assert.fail('the session was started');
   assert.equal(fs.realpathSync(started.cwd), fs.realpathSync(at), 'started in the copy');
   const real = fs.realpathSync(at);
-  assert.deepEqual(started.argv, [
+  const config = started.argv.indexOf('--mcp-config');
+  const { mcpServers } = JSON.parse(started.argv[config + 1] ?? '') as { mcpServers: Record<string, Record<string, unknown>> };
+  assert.deepEqual(mcpServers.docs, SERVERS.docs);
+  const [, at123, out] = (mcpServers.browser?.args ?? []) as string[];
+  assert.equal(at123, 'some-browser@1.2.3');
+  const files = out?.replace('--out=', '') ?? '';
+  assert.ok(path.isAbsolute(files) && !fs.existsSync(files), 'a folder of its own, removed at its end');
+  assert.deepEqual(Object.keys(mcpServers).sort(), ['browser', 'docs'], 'the one that needs a Secret is left out');
+  assert.ok(said.err.includes('tracker/token'), said.err);
+  assert.ok(started.argv.includes('--strict-mcp-config'), 'and no other server is read');
+  assert.deepEqual(started.argv.slice(0, config), [
     '--add-dir',
     fs.realpathSync(REPO),
     '--disallowedTools',

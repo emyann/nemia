@@ -119,6 +119,11 @@ describe('a proposal removes files of the home nobody owns, and keeps their text
     );
     assert.deepEqual(await refusalOf(listed), { tag: 'Invalid', field: 'spec.homeFiles' });
   });
+  test('a proposal of another object, while the home holds them, is filed and applied as any other', async () => {
+    const skill = await at('homed', 'Skill', 'charts', { description: 'Draw a chart well.', body: 'Draw it.\n' });
+    await applied('homed', [skill, await at('homed', 'Agent', 'planner', { role: 'Planner', instructions: 'Plan well.' })]);
+    assert.equal(fs.readFileSync(path.join(tree, 'home', '.mcp.json'), 'utf8'), SERVERS);
+  });
   test('a file edited after the proposal read it leaves the proposal stale, and the file there', async () => {
     const made = await run(proposing('homed', [await removes('.mcp.json')]));
     fs.appendFileSync(path.join(tree, 'home', '.mcp.json'), '\n');

@@ -111,6 +111,7 @@ describe('every other write of the door, in a dry run', () => {
       ['instruction.clear', (d) => d.instruction.clear(nameOf('acme'))],
       ['status.write', (d) => d.status.write(nameOf('acme'), { version: '1', digest: null, params: {}, conditions: [] })],
       ['folder.place', (d) => d.folder.place(nameOf('acme'), [])],
+      ['home.remove', (d) => d.home.remove(nameOf('acme'), 'notes.md')],
       ['folder.remove', (d) => d.folder.remove(nameOf('acme'))],
     ];
     for (const [method, write] of writes) assert.throws(() => dry(door, Effect.andThen(FactoryDoor, write)), Error, `${method} dies`);

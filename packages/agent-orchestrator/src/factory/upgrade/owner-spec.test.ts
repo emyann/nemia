@@ -63,6 +63,29 @@ describe('an owner as the choices compose it, row by row: a removal of the rules
       agent: 'mine',
     });
   });
+  test('a skill the choices remove is its removal, refused Invalid where the composed tree still names it', () => {
+    const at = 'workflows/skills/draw/SKILL.md';
+    const held = (line: string, text: string) => ({ [at]: text, 'workflows/agents/mine.md': `---\nrole: Mine\n${line}---\nDo it.\n` });
+    const owner = { kind: 'Skill', name: 'draw' } as const;
+    const chosen = (line: string) => {
+      const { [at]: _gone, ...theirs } = held(line, '');
+      const ours = tree(held(line, 'mine\n'));
+      return objectsOf(
+        { factory: 'acme', owner, conflicts: [at] },
+        mergeTrees(tree(held(line, 'one\n')), ours, tree(theirs)),
+        { [at]: 'theirs' },
+        texts(ours),
+      );
+    };
+    assert.deepEqual(
+      chosen('').map((o) => [o.kind, o.name, o.spec]),
+      [['Skill', 'draw', undefined]],
+    );
+    assert.throws(
+      () => chosen('skills: draw\n'),
+      (err: { _tag?: string }) => err._tag === 'Invalid',
+    );
+  });
   describe('an agent the choices remove', () => {
     const wiring = (hires: Record<string, string>) => ({ 'factory.json': `${JSON.stringify({ workflows: ['flow'], hires }, null, 2)}\n` });
     const agent = { kind: 'Agent', name: 'implementer' } as const;

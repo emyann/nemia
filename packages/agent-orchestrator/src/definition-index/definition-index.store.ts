@@ -31,6 +31,7 @@ import { Conflict } from '../refusal/refusal.ts';
 import { recordDue } from '../observed/observed.ts';
 import { indexedRevision } from './definition-index.ts';
 import { AGENTS_FOLDER, HOME_FOLDER, SKILLS_FOLDER } from '../step/step.ts';
+import { unownedHomeTexts } from '../factory/home/home.store.ts';
 import {
   BUILTIN_SKILLS,
   BUILTIN_WORKFLOW_SKILLS,
@@ -223,8 +224,9 @@ const builtinFound = Effect.fn('builtinFound')(function* (templates: string) {
 });
 
 /**
- * What a factory's rules and its instruction hold, as one record of the index (`<factory>/factory/<factory>`): the words they are
- * kept in files for, which no record of the keyspace holds, so a Factory's revision moves when either is edited.
+ * What a factory's rules, its instruction and the files of its home nobody owns hold, as one record of the index
+ * (`<factory>/factory/<factory>`): what is kept in files, which no record of the keyspace holds, so a Factory's revision moves when one
+ * is edited.
  * @param factory The factory, with the folder of its tree.
  */
 const factoryWordsOf = Effect.fn('factoryWordsOf')(function* (factory: { readonly name: string; readonly tree?: string | undefined }) {
@@ -234,8 +236,9 @@ const factoryWordsOf = Effect.fn('factoryWordsOf')(function* (factory: { readonl
     Effect.gen(function* () {
       const rules = (yield* door.rules.read(named)).words;
       const instruction = (yield* door.instruction.read(named)).words;
+      const unowned = unownedHomeTexts(factory.tree);
       return createHash('sha256')
-        .update(JSON.stringify([rules, instruction]))
+        .update(JSON.stringify(Object.keys(unowned).length === 0 ? [rules, instruction] : [rules, instruction, unowned]))
         .digest('hex')
         .slice(0, 16);
     }),

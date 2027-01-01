@@ -356,3 +356,7 @@ export const STALE = (factory: string) =>
 /** What the `Applied` condition of the factory made from `mill` says where only its add-ons have other versions. */
 export const DRIFT =
   `${FACTORY}'s add-ons have other versions: night-shift 1.0.0 → 2.2.0. Its runs go on as they are. Preview the upgrade in the factory's settings, or with nemia factory upgrade ${FACTORY} --add-on night-shift --dry-run.`;
+
+/** What the condition `HomeOwned` says of a home that holds two files nobody owns, the longer one cut in its middle. */
+export const HOME_UNOWNED =
+  'The home holds settings.json, rules/grinding/n…ling-the-finest-flour.md, which belong to nobody: a home holds its page and its skills alone. Propose their removal: nemia propose -n mill --title \'Remove home files\' --objects \'[{"kind":"Factory","metadata":{"name":"mill"},"spec":{"homeFiles":{"settings.json":null,"rules/grinding/notes-on-milling-the-finest-flour.md":null}}}]\'';

@@ -269,7 +269,7 @@ export function closeoutIn(
   asks: GateAsks | null,
   turn?: number,
 ) {
-  const { said, c } = signedOffIn(step, taskId, taskId ? lastAttempt(views.get(taskId)?.state, turn) : undefined, printed);
+  const { said, c } = signedOffIn(run.id, step, taskId, taskId ? lastAttempt(views.get(taskId)?.state, turn) : undefined, printed);
   if (!c || 'error' in c) return null;
   const fields = outputFields(step).filter((field) => field !== LOOP_REPLIES);
   const { given, missing: lacked } = declaredOutput(step, c, fields);
@@ -309,17 +309,24 @@ export function closeoutIn(
 /**
  * What a try's last attempt said, as the statement the engine recorded and the closeout read off it: a session's own, or, for a
  * command node, the one its exit and answer sign (`commandSignedOff`) off its answer's text.
+ * @param runId The run's id.
  * @param step The step's spec.
  * @param taskId The try's task, or null where it has none.
  * @param attempt The try's last attempt on its turn.
  * @param printed What each ended command try printed last (`commandPrinted`).
  */
-function signedOffIn(step: StepSpec, taskId: string | null, attempt: ReturnType<typeof lastAttempt>, printed: CommandPrintedRead) {
+function signedOffIn(
+  runId: string,
+  step: StepSpec,
+  taskId: string | null,
+  attempt: ReturnType<typeof lastAttempt>,
+  printed: CommandPrintedRead,
+) {
   if (!isCommandNode(step)) {
     const said = attempt?.closeout;
     return { said, c: said === undefined ? undefined : parseCloseout(said) };
   }
-  const c = taskId ? commandSignedOff(taskId, attempt, commandAnswer(step), printed.get(taskId)) : undefined;
+  const c = taskId ? commandSignedOff(runId, step.name, attempt, commandAnswer(step), printed.get(taskId)) : undefined;
   return { said: attempt?.terminationMessage ?? null, c };
 }
 
@@ -472,7 +479,9 @@ export function triesOf(
   };
   const turnAt = (t: EarlierTry, i: number) => turnOfTry(earlier.slice(0, i), t);
   const askedAt = (taskId: string | null, turn?: number) =>
-    defined ? askedIn(step, signedOffIn(step, taskId, taskId ? lastAttempt(views.get(taskId)?.state, turn) : undefined, printed)) : null;
+    defined
+      ? askedIn(step, signedOffIn(run.id, step, taskId, taskId ? lastAttempt(views.get(taskId)?.state, turn) : undefined, printed))
+      : null;
   const recordAt = (n: number) => ({ taskId: null, tries: earlier.slice(0, n - 1) });
   const askAt = (n: number) => answerOf({ ...run, steps: { ...run.steps, [name]: recordAt(n) } }, name, answers);
   const answerAt = (n: number) => (askAt(n)?.message ?? null) satisfies string | null;

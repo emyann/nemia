@@ -143,6 +143,7 @@ const changeLines = (d: Decidable, runId: string) =>
               : [`      unanswered: say yes or no, nemia approve ${runId} ${step} --accept ${c.node}/${c.name} (or --decline)`]),
           ]
         : []),
+      ...(c.warnings ?? []).map((line) => `      to know: ${line}`),
       ...(c.message === null ? [] : [`      cannot apply as it stands: ${c.message}`]),
     ]),
   ]);

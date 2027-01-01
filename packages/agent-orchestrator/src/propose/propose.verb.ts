@@ -3,8 +3,9 @@
  * whole before a byte is written — the caller may propose there (`mayPropose`); each object of a kind a proposal carries, its spec
  * as that kind's spec says it, a Workflow's steps checked as a write of them is (`workflowStepsWritten`) (objects'
  * `WorkflowWriteSpec`, each step its keys and note or its whole file, `AgentSpec` with the files beside it its `output`, `view` and
- * `gateView` carry, `SkillSpec` with the folder's other text files its `files` carry, `HireSpec`, `McpServerSpec`, and the Factory's
- * attached workflows, rules, instruction and the settings its workflows and template declare, judged by `settingsAsked`), never what of a
+ * `gateView` carry, `SkillProposed` with the folder's other text files its `files` carry, `HireSpec`, `McpServerSpec`, and the Factory's
+ * attached workflows, rules, instruction, the settings its workflows and template declare, judged by `settingsAsked`, and the files of its
+ * home nobody owns, removed), never what of a
  * Factory is the person's nor an agent's custom instructions; each at the version it was
  * read at, still the one served, one sent as edits made whole first (`objectsWhole`) — then its changes, what each does to access
  * (`accessOf`, `accessChange`) and whether the whole widens it, written as a proposal that waits, named from its title and proposed by
@@ -23,7 +24,6 @@ import {
   proposedOf,
   type ProposalUndo,
   RESOURCE_PLURALS,
-  SkillSpec,
   WorkflowWriteSpec,
   type ChangeVerb,
   PROPOSAL_OFFERS,
@@ -59,23 +59,29 @@ import { useLine } from '../secret/index.ts';
 import { workflowUses } from '../secret/users.verb.ts';
 import { factoryOrNone } from '../factory/door/factories.store.ts';
 import type { Access } from '../../contracts/proposal-access.contract.ts';
+import type { HomeFilesSent } from '../factory/home/home.ts';
+import { homeFilesJudged, homeFilesWarnings } from './home-files.verb.ts';
+import { skillPlace, skillRemovalJudged } from './skill-place.verb.ts';
+import { SkillProposed } from './skill-proposed.model.ts';
 
 /**
  * What a proposal of the Factory may change: its attached workflows, its rules, its instruction and its settings, by name: each one named
- * set, or taken off where null so its default is read again, and each left out kept.
+ * set, or taken off where null so its default is read again, and each left out kept; and the files of its home nobody owns, by path, each
+ * null, its removal: no proposal writes one.
  */
 const FactoryProposed = Schema.Struct({
   workflows: Schema.optionalKey(Schema.Array(Schema.String)),
   rules: Schema.optionalKey(Schema.String),
   instruction: Schema.optionalKey(Schema.String),
   settings: Schema.optionalKey(Schema.Record(Schema.String, Schema.NullOr(Schema.Union([Schema.String, Schema.Number, Schema.Boolean])))),
+  homeFiles: Schema.optionalKey(Schema.Record(Schema.String, Schema.Null)),
 });
 
 /** Each kind's spec as a proposal carries it. */
 const SPECS = {
   Workflow: WorkflowWriteSpec,
   Agent: AgentSpec,
-  Skill: SkillSpec,
+  Skill: SkillProposed,
   Hire: HireSpec,
   McpServer: McpServerWrite,
   Factory: FactoryProposed,
@@ -129,17 +135,15 @@ function personsRefusal(object: ProposedObject, label: string, verb: ChangeVerb)
     if (setting !== undefined)
       return `${label}: ${setting} is the person's, and no proposal carries it: the person changes it with ${PERSONS_SETTINGS[setting]}.`;
     if (verb !== 'update')
-      return `${label}: a proposal changes a factory's wiring, rules, instruction and settings, never makes or removes the factory: say verb update.`;
+      return `${label}: a proposal changes a factory's wiring, rules, instruction and settings and removes files of its home, never makes or removes the factory: say verb update.`;
   }
   if (object.kind === 'Agent' && spec !== undefined && 'custom' in spec)
     return `${label}: an agent's custom instructions are the person's, and no proposal carries them: the person writes them with nemia agents custom ${object.metadata.name} --file <path>.`;
   return undefined;
 }
 
-/** Why `object`'s verb does not go with what it carries, or undefined where it does: a spec, a version, a Skill removed. */
+/** Why `object`'s verb does not go with what it carries, or undefined where it does: a spec, a version. */
 function verbRefusal(object: ProposedObject, label: string, verb: ChangeVerb, factory: string) {
-  if (object.kind === 'Skill' && verb === 'delete')
-    return `${label}: a skill of the factory's tree or its home is changed by a proposal, never removed: take it off the agents that name it instead.`;
   if (verb === 'delete' && object.spec !== undefined) return `${label}: a removal carries no spec: leave spec out.`;
   if (verb !== 'delete' && object.spec === undefined)
     return `${label}: a ${verb} carries the object's spec: give it${verb === 'update' ? ', or, for a few lines of a Workflow, an Agent or a Skill, its edits' : ''}.`;
@@ -201,7 +205,7 @@ function specRefusal(object: ProposedObject, label: string) {
   if (object.kind === 'Agent') return agentSpecRefusal(object, label);
   if (object.kind === 'Factory') return factorySpecRefusal(object, label);
   if (object.kind === 'Skill') {
-    const files = skillFilesRefusal((object.spec as SkillSpec).files);
+    const files = skillFilesRefusal((object.spec as SkillProposed).files);
     return files === undefined ? undefined : `${label}: ${files}`;
   }
   if (object.kind !== 'Hire') return undefined;
@@ -270,13 +274,31 @@ const settingsAccess = (place: ProposalPlace, factory: string, object: ProposedO
   return asked === undefined ? Effect.succeed<readonly AccessPair[]>([]) : settingsAsked(place.home, factory, asked as SettingsSent);
 };
 
+/** What the objects of a proposal are judged by beside the store: those written before this one, and an upgrade's resolutions held. */
+type Beside = { readonly earlier: readonly ProposedObject[]; readonly resolving: boolean };
+
+/**
+ * What the approver is told of `object` before a yes: who names a skill it removes, and what is kept of a home's files it removes. Refused
+ * as `skillPlace`, `skillRemovalJudged` and `homeFilesJudged` refuse.
+ */
+const warned = (place: ProposalPlace, factory: string, object: ProposedObject, verb: ChangeVerb, beside: Beside) =>
+  Effect.gen(function* () {
+    const { kind, metadata } = object;
+    if (kind === 'Factory')
+      return homeFilesWarnings(yield* homeFilesJudged(place, factory, recordOf(object.spec)?.homeFiles as HomeFilesSent));
+    if (kind !== 'Skill') return [];
+    if (verb === 'delete') return (yield* skillRemovalJudged(place, factory, metadata.name, beside)).warnings;
+    yield* skillPlace(place, factory, metadata.name, object.spec as SkillProposed, verb === 'create');
+    return [];
+  });
+
 /**
  * The change `object` makes, read against what is there now: its resource, name, verb and access, a Factory's settings judged and
- * compared step by step beside the rest of it (`settingsAccess`). Refused: settings the factory does not take (`Invalid`); a creation
- * where something is there already (`Conflict`), a change or removal of nothing (`NotFound`), and one read at a version no longer served
- * (`Conflict`).
+ * compared step by step beside the rest of it (`settingsAccess`), and what the approver is told of it (`warned`). Refused: settings the
+ * factory does not take (`Invalid`); a creation where something is there already (`Conflict`), a change or removal of nothing (`NotFound`),
+ * and one read at a version no longer served (`Conflict`).
  */
-const changeOf = (place: ProposalPlace, factory: string, object: ProposedObject, judged: boolean) =>
+const changeOf = (place: ProposalPlace, factory: string, object: ProposedObject, judged: boolean, beside: Beside) =>
   Effect.gen(function* () {
     const verb = verbOf(object);
     const label = labelOf(object);
@@ -290,6 +312,7 @@ const changeOf = (place: ProposalPlace, factory: string, object: ProposedObject,
       );
     const refused = verb === 'create' ? undefined : thereRefusal(factory, object, verb, now);
     if (refused !== undefined) return yield* Effect.fail(refused);
+    const warnings = yield* warned(place, factory, object, verb, beside);
     const merged = verb === 'delete' ? undefined : mergedSpec(object, now.spec);
     const accessed = (spec: unknown) =>
       Effect.gen(function* () {
@@ -307,6 +330,7 @@ const changeOf = (place: ProposalPlace, factory: string, object: ProposedObject,
       verb,
       access: accessTogether([accessChange(before, after), ...settings.map((pair) => accessChange(pair.before, pair.after))]),
       ...(widened.length > 0 && { widenedBy: widened }),
+      ...(warnings.length > 0 && { warnings }),
     };
     return change;
   });
@@ -373,7 +397,7 @@ const workflowAsWritten = (spec: Readonly<Record<string, unknown>>, now: Readonl
 
 /**
  * The spec an object will hold once written: a Factory's parts it names over what it holds, its settings name by name (`proposedOf`); a
- * Workflow's page parts as its apply writes them (`workflowAsWritten`); any other kind's spec whole.
+ * Skill's with where it is stored; a Workflow's page parts as its apply writes them (`workflowAsWritten`); any other kind's spec whole.
  * @param object The object proposed.
  * @param now The spec the object holds now; undefined where nothing is there.
  */
@@ -382,7 +406,7 @@ export const mergedSpec = (object: ProposedObject, now: unknown) => {
   const was = recordOf(now);
   if (spec === undefined) return object.spec;
   if (object.kind === 'Workflow') return workflowAsWritten(spec, was);
-  return object.kind === 'Factory' ? proposedOf(object.kind, now, object.spec) : object.spec;
+  return object.kind === 'Factory' || object.kind === 'Skill' ? proposedOf(object.kind, now, object.spec) : object.spec;
 };
 
 /**
@@ -432,7 +456,7 @@ const changesJudged = (
       for (const [at, object] of objects.entries()) {
         const refused = refusedOf(object, objects.slice(at + 1));
         const judged = saved || (!resolving && !leftToApply(objects, at, undo));
-        const change = changeOf(place, factory, object, judged).pipe(refused);
+        const change = changeOf(place, factory, object, judged, { earlier: objects.slice(0, at), resolving }).pipe(refused);
         changes.push(yield* agents === undefined || object.kind !== 'Workflow' ? change : agentsFoundUnder(agents, change));
         if (agents !== undefined && object.kind === 'Agent') yield* agentProposed(agents, object).pipe(refused);
         if (agents !== undefined && object.kind === 'Workflow') yield* workflowProposed(agents, place, factory, object);
@@ -440,6 +464,21 @@ const changesJudged = (
       return changes;
     }),
   );
+
+/**
+ * Refuses (`Invalid`) the removal of a home's files in a list a run's gate answers: anyone who reads the run reads that list, and a file
+ * there may hold a secret, so it is proposed by itself, where only who may approve it reads its text.
+ */
+const homeFilesAlone = (objects: readonly ProposedObject[]) =>
+  objects.some(({ kind, spec }) => kind === 'Factory' && recordOf(spec)?.homeFiles !== undefined)
+    ? Effect.fail(
+        new Invalid({
+          message:
+            "the removal of a home's files is no item of a run's list, since anyone who reads the run would read their text: propose it by itself.",
+          details: { kind: 'Proposal', causes: [{ reason: 'FieldValueNotSupported', field: 'spec.homeFiles' }] },
+        }),
+      )
+    : Effect.void;
 
 /** A spec read for a proposal, refused (`Invalid`) where it is no proposal's: the body as `ProposalCreate` decodes it. */
 const specRead = (body: unknown) => {
@@ -504,6 +543,7 @@ export const proposalMade = Effect.fn('proposalMade')(function* (
   const asked = yield* specRead(body);
   const whole = yield* objectsWhole(place, factory, asked.objects);
   yield* objectsChecked(whole, factory);
+  if (named !== undefined) yield* homeFilesAlone(whole);
   const spec = { ...asked, objects: yield* addsFilled(place.home, whole, { gated: named !== undefined, undo }) };
   const changes = yield* changesJudged(place, factory, spec.objects, { saved, undo });
   yield* proposedServersJudged(place, factory, spec.objects);
@@ -559,10 +599,24 @@ const notAppliedMessage = (factory: string, name: string, phase: keyof typeof PR
     ? `${name} has not applied, so there is nothing to undo: decline it, \`nemia proposals decline ${name} -n ${factory}\`.`
     : `${name} is ${phase}, not applied, so there is nothing to undo: see it, \`nemia get proposal ${name} -n ${factory} -o yaml\`.`;
 
+/** The refusal of an undo of a proposal that removed files of its factory's home, naming where their text is kept. */
+const goneForGood = (factory: string, name: string, files: readonly string[]) =>
+  new Invalid({
+    message: `${name} removed ${files.join(', ')} from the home of ${factory}, and no proposal writes a file there. Their text is kept in it: read it there, and propose what it did besides by hand.`,
+    details: {
+      kind: 'Proposal',
+      name,
+      causes: [{ reason: 'FieldValueNotSupported', field: 'spec.homeFiles' }],
+      remedies: [{ name: 'Read its text', hint: `The proposal ${name} holds each file's text in its status, under before.` }],
+    },
+  });
+
 /**
  * The undo of the proposal `name` of `factory`, proposed by `caller` as a new proposal: each object it changed put back as `before` holds
- * it, at the version it is served at now, and each object it made removed, titled `Undo <name>` where `asked` gives no title. Refused: a
- * proposal not applied (`Conflict`, naming the command that declines or reads it), and as `proposeProgram` refuses the undo.
+ * it, at the version it is served at now, and each object it made removed, a skill put back before what names it and one it made removed
+ * after, titled `Undo <name>` where `asked` gives no title. Refused: a
+ * proposal not applied (`Conflict`, naming the command that declines or reads it), one that removed files of the home, which no proposal
+ * writes (`goneForGood`), and as `proposeProgram` refuses the undo.
  * @param caller Who proposes the undo.
  * @param factory The factory whose proposal is undone.
  * @param name The proposal undone.
@@ -593,6 +647,10 @@ export const undoProgram = Effect.fn('undoProgram')(function* (
       }),
     );
   const before = applied.status.before;
+  const gone = applied.spec.objects.flatMap(({ kind, spec }) =>
+    kind === 'Factory' ? Object.keys(recordOf(recordOf(spec)?.homeFiles) ?? {}) : [],
+  );
+  if (gone.length > 0) return yield* Effect.fail(goneForGood(factory, name, gone));
   const objects: ProposedObject[] = [];
   for (const object of applied.spec.objects) {
     const now = yield* currentOf(place, factory, object.kind, object.metadata.name);
@@ -602,6 +660,8 @@ export const undoProgram = Effect.fn('undoProgram')(function* (
       if (now.version !== null) objects.push({ kind: object.kind, metadata: meta, verb: 'delete' });
     } else objects.push({ kind: object.kind, metadata: meta, spec: was.spec, verb: now.version === null ? 'create' : 'update' });
   }
+  const order = (object: ProposedObject) => (object.kind !== 'Skill' ? 1 : object.verb === 'delete' ? 2 : 0);
+  objects.sort((a, b) => order(a) - order(b));
   return yield* proposeProgram(
     caller,
     factory,

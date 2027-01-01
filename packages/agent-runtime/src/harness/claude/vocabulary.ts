@@ -522,6 +522,7 @@ export const CLAUDE_MARKETPLACE_FILE = ['.claude-plugin', 'marketplace.json'] as
  */
 export const CLAUDE_ADDED_FOLDER_READS = {
   skills: ['.claude', 'skills'],
+  memory: 'CLAUDE.md',
   memoryEnv: 'CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD',
   memoryExcludes: 'claudeMdExcludes',
 } as const;

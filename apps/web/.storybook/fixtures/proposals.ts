@@ -9,6 +9,7 @@
  */
 import { QueryClient } from '@tanstack/react-query';
 import { OWNER_USER, PROPOSAL_OFFERS, type Proposal, type ProposalPhase } from 'objects';
+import { GOOD_VIEW, NOTES_SCHEMA } from './views';
 import type { InboxEntry } from '../../src/lib/api/inbox';
 import { definitionNowKey } from '../../src/lib/api/proposals';
 import type { ProposalListed } from '../../src/lib/proposals';
@@ -381,6 +382,77 @@ export const settingWidened = (name: string) =>
     },
   }) satisfies Proposal;
 
+/** A file of the home nobody owns, whole, as it stands. */
+const HOME_SETTINGS = JSON.stringify({ permissions: { allow: ['Read'], deny: ['Bash(rm *)'] } }, null, 2);
+
+/** The factory as it stands with its home's files, which `homeChanged` reads. */
+export const homeNow = [
+  [
+    definitionNowKey(FACTORY, 'Factory', FACTORY, true),
+    { workflows: ['build'], homeFiles: { 'CLAUDE.md': '# Here\n', '.claude/settings.json': `${HOME_SETTINGS}\n` } },
+  ],
+  [definitionNowKey(FACTORY, 'Skill', 'charts'), { description: 'Draw a chart.', body: 'Draw it from the figures.\n', storedIn: 'home' }],
+] as const;
+
+/**
+ * A proposal on the factory's home, waiting: a skill made in it, one taken out, and a file nobody owns removed; each says what the
+ * approver should know.
+ * @param name The proposal's name.
+ */
+export const homeChanged = (name: string) =>
+  ({
+    ...proposal(name, 'waiting'),
+    spec: {
+      objects: [
+        {
+          kind: 'Skill',
+          verb: 'create',
+          metadata: { name: 'write-a-report' },
+          spec: { description: 'Write a report.', body: 'Say what was found first.\n', storedIn: 'home' },
+        },
+        { kind: 'Skill', verb: 'delete', metadata: { name: 'charts', resourceVersion: 'skill-1' } },
+        {
+          kind: 'Factory',
+          verb: 'update',
+          metadata: { name: FACTORY, resourceVersion: 'factory-3' },
+          spec: { homeFiles: { '.claude/settings.json': null } },
+        },
+      ],
+      title: 'the home holds what is used',
+    },
+    status: {
+      phase: 'waiting',
+      proposedBy: { agent: 'nemia' },
+      changes: [
+        {
+          resource: 'skills',
+          name: 'write-a-report',
+          verb: 'create',
+          access: 'widens',
+          widenedBy: ['skill write-a-report: every step is offered it'],
+        },
+        {
+          resource: 'skills',
+          name: 'charts',
+          verb: 'delete',
+          access: 'narrows',
+          warnings: ['agent planner still names charts, and is given the skill of that name found elsewhere.'],
+        },
+        {
+          resource: 'factories',
+          name: FACTORY,
+          verb: 'update',
+          access: 'widens',
+          widenedBy: ['home .claude/settings.json: no longer denies Bash(rm *)'],
+          warnings: [
+            'Once applied, no undo writes it back. The text of .claude/settings.json stays in this proposal as long as the factory is kept, and only who may approve it reads it there.',
+          ],
+        },
+      ],
+      widens: true,
+    },
+  }) satisfies Proposal;
+
 /** An agent's spec as it stands: its tools, comma-joined. */
 const AGENT_NOW = { keys: { tools: 'Read, Grep, Glob, Edit, Write, Bash(git log --format=%H,%s)' } };
 
@@ -696,3 +768,69 @@ export const LISTED = [
 
 /** A list that holds the owner's list less its waiting proposal: what the picture of the rows draws. */
 export const LISTED_AT_REST = LISTED.filter((proposal) => !PROPOSAL_OFFERS[proposal.status.phase].approve);
+
+/** A view's text that places one field more than `GOOD_VIEW`, so a proposal of it changes the file. */
+const LONGER_VIEW = GOOD_VIEW.replace('"field:notes"', '"field:notes", "field:files"');
+
+/** An agent's spec that holds `view`, over the schema every fixture of a view is of. */
+const viewedAgent = (view: string) => ({
+  keys: { output: 'implementer.schema.json', view: 'implementer.view.json' },
+  output: { file: 'implementer.schema.json', text: JSON.stringify(NOTES_SCHEMA) },
+  view: { file: 'implementer.view.json', text: view },
+});
+
+/** A workflow's spec whose step `plan` is `agent`'s and holds `gateView`. */
+const viewedWorkflow = (agent: string, gateView: string) => ({
+  nodes: [{ name: 'plan', keys: { kind: 'step', agent, gateView: 'plan.gate-view.json' }, body: 'Write the plan.' }],
+  files: [{ path: 'plan.gate-view.json', text: gateView }],
+});
+
+/**
+ * A proposal that changes the view of an agent, `implementer`, and the gate view of a step that `filler` fills.
+ * @param name The proposal's name.
+ * @param phase Where it stands.
+ * @param filler The step's agent: `implementer`, which the proposal carries, by default.
+ */
+export const viewsChanged = (name: string, phase: ProposalPhase, filler = 'implementer') => {
+  const made = proposal(name, phase);
+  return {
+    ...made,
+    spec: {
+      title: 'the plan reads better',
+      objects: [
+        { kind: 'Agent', verb: 'update', metadata: { name: 'implementer', resourceVersion: 'agent-1' }, spec: viewedAgent(LONGER_VIEW) },
+        { kind: 'Workflow', verb: 'update', metadata: { name: 'build', resourceVersion: 'build-1' }, spec: viewedWorkflow(filler, LONGER_VIEW) },
+      ],
+    },
+    status: {
+      ...made.status,
+      changes: [
+        { resource: 'agents', name: 'implementer', verb: 'update', access: 'same' },
+        { resource: 'workflows', name: 'build', verb: 'update', access: 'same' },
+      ],
+    },
+  } satisfies Proposal as Proposal;
+};
+
+/**
+ * `changed` with its agent's output schema left out, as an apply may leave it: the one the definition holds stays.
+ * @param changed The proposal, as `viewsChanged` makes it.
+ */
+export const outputLeftOut = (changed: Proposal) =>
+  ({
+    ...changed,
+    spec: {
+      ...changed.spec,
+      objects: changed.spec.objects.map((object) =>
+        object.kind === 'Agent' ? { ...object, spec: { ...viewedAgent(LONGER_VIEW), output: undefined } } : object,
+      ),
+    },
+  }) satisfies Proposal as Proposal;
+
+/** The definitions `viewsChanged` changes, as they stand now, with `reviewer`, an agent there is, and `nobody`, one there is not. */
+export const viewsNow = [
+  [definitionNowKey(FACTORY, 'Agent', 'implementer'), viewedAgent(GOOD_VIEW)],
+  [definitionNowKey(FACTORY, 'Workflow', 'build'), viewedWorkflow('implementer', GOOD_VIEW)],
+  [definitionNowKey(FACTORY, 'Agent', 'reviewer'), viewedAgent(GOOD_VIEW)],
+  [definitionNowKey(FACTORY, 'Agent', 'nobody'), null],
+] as const;

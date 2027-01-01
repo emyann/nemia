@@ -1,0 +1,68 @@
+2027-01-01T04:22:29.3282442Z ##[group]Run npm run design-system -- --out .design-system
+2027-01-01T04:22:29.3283052Z [36;1mnpm run design-system -- --out .design-system[0m
+2027-01-01T04:22:29.3320648Z shell: /usr/bin/bash -e {0}
+2027-01-01T04:22:29.3321033Z env:
+2027-01-01T04:22:29.3326030Z   GITHUB_TOKEN: ***
+2027-01-01T04:22:29.3326596Z ##[endgroup]
+2027-01-01T04:22:29.5160321Z 
+2027-01-01T04:22:29.5161343Z > nemia@1.124.0 design-system
+2027-01-01T04:22:29.5162146Z > npm run produce --workspace design-system -- --out .design-system
+2027-01-01T04:22:29.5162495Z 
+2027-01-01T04:22:29.8402068Z 
+2027-01-01T04:22:29.8403201Z > design-system@1.0.0 produce
+2027-01-01T04:22:29.8403862Z > node src/produce.ts --out .design-system
+2027-01-01T04:22:29.8404187Z 
+2027-01-01T04:34:35.9017158Z design-system: 126 s to build the parts and the cards' pages, 597 s to draw the cards in 992 pages, 2 s to check the faces and the icons
+2027-01-01T04:34:35.9145782Z design-system: 368 board cards, 65 kit cards and the cover; bundle.js 5842307 bytes, 449149 left under its cap (7.1%); grounds {"dark":["rgb(14, 15, 16)"],"light":["rgb(250, 249, 250)"]}
+2027-01-01T04:34:35.9585692Z design-system: AgentForm Yours: its parameters name MSW handlers and it carries no tag: tag it 'network' (or 'overlay')
+2027-01-01T04:34:35.9587289Z design-system: AgentForm New: its parameters name MSW handlers and it carries no tag: tag it 'network' (or 'overlay')
+2027-01-01T04:34:35.9588477Z design-system: AgentForm PicksItsModel: its parameters name MSW handlers and it carries no tag: tag it 'network' (or 'overlay')
+2027-01-01T04:34:35.9589699Z design-system: AgentForm Viewed: its parameters name MSW handlers and it carries no tag: tag it 'network' (or 'overlay')
+2027-01-01T04:34:35.9598209Z design-system: AgentForm ViewedNarrow: its parameters name MSW handlers and it carries no tag: tag it 'network' (or 'overlay')
+2027-01-01T04:34:35.9599145Z design-system: AgentForm ViewsAsked: its parameters name MSW handlers and it carries no tag: tag it 'network' (or 'overlay')
+2027-01-01T04:34:35.9599980Z design-system: AgentForm SampleTyped: its parameters name MSW handlers and it carries no tag: tag it 'network' (or 'overlay')
+2027-01-01T04:34:35.9600818Z design-system: AgentForm ViewRefused: its parameters name MSW handlers and it carries no tag: tag it 'network' (or 'overlay')
+2027-01-01T04:34:35.9601747Z design-system: AgentForm ViewRefusedChecking: its parameters name MSW handlers and it carries no tag: tag it 'network' (or 'overlay')
+2027-01-01T04:34:35.9602606Z design-system: AgentForm ViewsBarred: its parameters name MSW handlers and it carries no tag: tag it 'network' (or 'overlay')
+2027-01-01T04:34:35.9603606Z design-system: ProposalViews Waiting: its parameters name MSW handlers and it carries no tag: tag it 'network' (or 'overlay')
+2027-01-01T04:34:35.9604846Z design-system: ProposalViews Settled: its parameters name MSW handlers and it carries no tag: tag it 'network' (or 'overlay')
+2027-01-01T04:34:35.9605927Z design-system: ProposalViews NotDrawn: its parameters name MSW handlers and it carries no tag: tag it 'network' (or 'overlay')
+2027-01-01T04:34:35.9607557Z design-system: ProposalViews InChat: its parameters name MSW handlers and it carries no tag: tag it 'network' (or 'overlay')
+2027-01-01T04:34:35.9608661Z design-system: ProposalViews InPage: its parameters name MSW handlers and it carries no tag: tag it 'network' (or 'overlay')
+2027-01-01T04:34:35.9609665Z design-system: StepForm Set: its parameters name MSW handlers and it carries no tag: tag it 'network' (or 'overlay')
+2027-01-01T04:34:35.9610866Z design-system: StepForm Unset: its parameters name MSW handlers and it carries no tag: tag it 'network' (or 'overlay')
+2027-01-01T04:34:35.9612043Z design-system: StepForm Gated: its parameters name MSW handlers and it carries no tag: tag it 'network' (or 'overlay')
+2027-01-01T04:34:35.9613336Z design-system: StepForm GatedNarrow: its parameters name MSW handlers and it carries no tag: tag it 'network' (or 'overlay')
+2027-01-01T04:34:35.9615026Z design-system: StepForm Skills: its parameters name MSW handlers and it carries no tag: tag it 'network' (or 'overlay')
+2027-01-01T04:34:35.9617356Z design-system: StepForm ViewRefused: its parameters name MSW handlers and it carries no tag: tag it 'network' (or 'overlay')
+2027-01-01T04:34:35.9618744Z design-system: StepForm ViewDrawn: its parameters name MSW handlers and it carries no tag: tag it 'network' (or 'overlay')
+2027-01-01T04:34:35.9620049Z design-system: StepForm Env: its parameters name MSW handlers and it carries no tag: tag it 'network' (or 'overlay')
+2027-01-01T04:34:35.9621339Z design-system: StepForm EnvNarrow: its parameters name MSW handlers and it carries no tag: tag it 'network' (or 'overlay')
+2027-01-01T04:34:35.9622320Z design-system: 24 faults: the build is not one to publish
+2027-01-01T04:34:35.9623615Z design-system: against the last build in tools/design-system/.design-system: 886 added, 0 changed, 0 removed
+2027-01-01T04:34:35.9624565Z   added README.md
+2027-01-01T04:34:35.9625348Z   added components/AccessCard/README.md
+2027-01-01T04:34:35.9625898Z   added components/AccessCard/preview.html
+2027-01-01T04:34:36.0131153Z   added fonts/noto-sans-math-latin-400-normal.woff2
+2027-01-01T04:34:36.0131641Z   added fonts/noto-sans-symbols-2-symbols-400-normal.woff2
+2027-01-01T04:34:36.0132103Z   added tokens.json
+2027-01-01T04:34:36.0142280Z npm error Lifecycle script `produce` failed with error:
+2027-01-01T04:34:36.0143219Z npm error code 1
+2027-01-01T04:34:36.0143904Z npm error path <repo>/tools/design-system
+2027-01-01T04:34:36.0144768Z npm error workspace design-system@1.0.0
+2027-01-01T04:34:36.0145666Z npm error location <repo>/tools/design-system
+2027-01-01T04:34:36.0146992Z npm error command failed
+2027-01-01T04:34:36.0147661Z npm error command sh -c node src/produce.ts --out .design-system
+2027-01-01T04:34:36.0280548Z ##[error]Process completed with exit code 1.
+2027-01-01T04:34:36.0357224Z ##[group]Run actions/upload-artifact@v7
+2027-01-01T04:34:36.0357613Z with:
+2027-01-01T04:34:36.0357967Z   name: design-system-shots
+2027-01-01T04:34:36.0358288Z   path: .design-system/shots
+2027-01-01T04:34:36.0358707Z   include-hidden-files: true
+2027-01-01T04:34:36.0359036Z   if-no-files-found: ignore
+2027-01-01T04:34:36.0359376Z   compression-level: 6
+2027-01-01T04:34:36.0359715Z   overwrite: false
+2027-01-01T04:34:36.0360038Z   archive: true
+2027-01-01T04:34:36.0360343Z ##[endgroup]
+2027-01-01T04:34:36.1767680Z No files were found with the provided path: .design-system/shots. No artifacts will be uploaded.
+2027-01-01T04:34:36.1953728Z Post job cleanup.

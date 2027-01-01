@@ -18,9 +18,15 @@ export const configFolderIn = (path: string) => path.split(/[\\/]/).find((part) 
 
 /**
  * What a harness reads of a folder added beside a session's own: the path of its skills folder inside it, by its segments (`skills`), the
- * variable that loads its memory files (`memoryEnv`, set to `1`), and the setting whose globs skip some of them (`memoryExcludes`).
+ * memory file at its root (`memory`), the variable that loads its memory files (`memoryEnv`, set to `1`), and the setting whose globs skip
+ * some of them (`memoryExcludes`).
  */
-export type AddedFolderReads = { readonly skills: readonly string[]; readonly memoryEnv: string; readonly memoryExcludes: string };
+export type AddedFolderReads = {
+  readonly skills: readonly string[];
+  readonly memory: string;
+  readonly memoryEnv: string;
+  readonly memoryExcludes: string;
+};
 
 /** Each harness that adds a folder beside a session's own, and what it reads of one, by the harness's name. */
 export const ADDED_FOLDER_READS: Readonly<Record<string, AddedFolderReads>> = { claude: CLAUDE_ADDED_FOLDER_READS };

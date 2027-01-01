@@ -65,7 +65,7 @@ import { sameVersionOf, setsMove, switchOf } from './same-version.verb.ts';
 import { offeredSettings } from '../settings/declared.verb.ts';
 import { catalogFollowing, catalogTrust, templateTaken, trustedMoves } from '../applied/from-catalog.verb.ts';
 import { phasesNamed, ownerSaid, upgradeMerge, type UpgradeMerge } from '../applied/applied.verb.ts';
-import { renderedAt, renderedOrNot, setsOf, type RenderedAt } from '../applied/rendered.verb.ts';
+import { homeJudged, renderedAt, renderedOrNot, setsOf, type RenderedAt } from '../applied/rendered.verb.ts';
 import {
   appliedDir,
   digestOf,
@@ -151,6 +151,12 @@ function rendered(home: string, factory: Factory, status: Status | undefined, ve
   return { factory: factory as Templated, from: status?.version ?? undefined, base, status };
 }
 
+/** Every path `factory` holds already, in its tree and its base: a home file among them is shown, and never why an upgrade is refused. */
+const homeHeld = (factory: Templated) =>
+  Effect.flatMap(StoreRoot, (home) =>
+    tried(() => [...entriesIn(treeDir(home, factory.name)), ...entriesIn(appliedDir(home, factory.name))].map((entry) => entry.path)),
+  );
+
 /**
  * The template `at` rendered with `factory`'s settings: those the template or a workflow the factory offers declares (`offeredSettings`)
  * overlaid by the `--set` words of `args`, the others dropped (`overlaid`). Refused where it is at another version than `to`, or does
@@ -169,7 +175,8 @@ const renderTo = Effect.fn('renderTo')(function* (
   const sets = setsGiven(args);
   const params = factory.settings ?? {};
   const offered = yield* offeredSettings(factory, yield* StoreRoot);
-  const read = yield* renderedOrNot(renderedAt(at, { sets, held: params, was: factory.template.addOns, addOns, offered }));
+  const rendered = yield* renderedOrNot(renderedAt(at, { sets, held: params, was: factory.template.addOns, addOns, offered }));
+  const read = homeJudged(rendered, yield* homeHeld(factory));
   const call = upgradeCall(factory.name, args);
   return yield* judgedTo({ verb, factory, at, to, notDone, args, call, picks }, read);
 });

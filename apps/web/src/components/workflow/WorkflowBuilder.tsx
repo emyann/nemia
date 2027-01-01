@@ -142,7 +142,7 @@ export function WorkflowBuilder({ workflow, onClose }: { workflow: WorkflowListi
     460,
   );
   const step = steps.find((s) => s.name === selected) ?? null;
-  const check = useViewsCheck(base, { steps, description, body }, dirty ? step : null);
+  const check = useViewsCheck(base, { steps, description, body }, step);
 
   return (
     <section aria-label={`Builder of ${base.name}`} data-builder={base.name} className="space-y-3">
@@ -462,7 +462,7 @@ function PageField({
 /** The whole draft: the workflow's steps, and its page's two parts as typed. */
 type PageDraft = { steps: readonly DraftStep[]; description: string; body: string };
 
-/** The api's dry run of the draft over `base`, asked while `picked`, the step whose form is open on an unsaved draft, names a view. */
+/** The api's dry run of the draft over `base`, asked while `picked`, the step whose form is open, names a view. */
 function useViewsCheck(base: WorkflowListing, draft: PageDraft, picked: DraftStep | null) {
   const sent = sentOf(base, draft);
   return useDraftCheck({

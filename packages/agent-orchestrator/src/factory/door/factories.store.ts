@@ -51,6 +51,7 @@ import {
   writeInstructionText,
   type FactoryInstruction,
 } from '../instruction.store.ts';
+import { homeFileRemoved } from '../home/home.store.ts';
 
 export type { FactoryDoorShape, FactoryLayer } from './layer.store.ts';
 
@@ -146,6 +147,7 @@ export function factoryDoorOver(layer: FactoryLayer) {
       write: (name, words) => notDefaultBy(name, 'instruct', layer.instruction.write(name, words)),
       clear: (name) => notDefaultBy(name, 'instruct', layer.instruction.clear(name)),
     },
+    home: { remove: (name, file) => notDefault(name, defaultWriteRefusal(), layer.home.remove(name, file)) },
     servers: {
       ...layer.servers,
       write: (name, servers) => Effect.andThen(nameChecked(name), layer.servers.write(name, servers)),
@@ -196,10 +198,13 @@ export function instructionRead(
   } satisfies FactoryInstruction;
 }
 
+/** The half of a layer that is files. */
+type FilesHalf = 'rules' | 'instruction' | 'home' | 'folder';
+
 /**
- * The files of the store `home` the door keeps beside a factory's records, as a layer's `rules`, `instruction` and `folder`: today's
- * files, read and written by the store's own functions. A factory's rules are its tree's where it is made from a template, so the rules
- * ask the factory first (`read`, the records' own), refused as a read refuses it. A folder's removal answers whether there was one.
+ * The files of the store `home` the door keeps beside a factory's records, as a layer's `rules`, `instruction`, `home` and `folder`:
+ * today's files, read and written by the store's own functions. A factory's rules are its tree's where it is made from a template, so the
+ * rules ask the factory first (`read`, the records' own), refused as a read refuses it. A folder's removal answers whether there was one.
  * @param home The store's root.
  * @param read Reads the factory `name` as a start reads it, refused with `notDone` said where there is none.
  */
@@ -237,12 +242,18 @@ function factoryFiles(home: string, read: FactoryRead) {
       clear: (name) =>
         Effect.flatMap(storeKept(name, 'Nothing was removed.'), ({ file }) => fromThrow(() => clearInstructionText(home, name, file))),
     },
+    home: {
+      remove: (name, file) =>
+        Effect.flatMap(read(name, 'Nothing was removed.'), ({ tree }) =>
+          fromThrow(() => tree !== undefined && homeFileRemoved(tree, file)),
+        ),
+    },
     folder: {
       read: (name) => fromThrow(() => folderReadAt(home, name)),
       place: (name, files) => fromThrow(() => folderPlacedAt(home, name, files)),
       remove: (name) => fromThrow(() => folderRemovedAt(home, name)),
     },
-  } satisfies Pick<FactoryLayer, 'rules' | 'instruction' | 'folder'>;
+  } satisfies Pick<FactoryLayer, FilesHalf>;
 }
 
 /**
@@ -251,7 +262,7 @@ function factoryFiles(home: string, read: FactoryRead) {
  * @param records The records half, from `factoryRecords`.
  * @param files The files half, from `factoryFiles` or the stand-in's.
  */
-export const factoryLayerOf = (records: ReturnType<typeof factoryRecords>, files: Pick<FactoryLayer, 'rules' | 'instruction' | 'folder'>) =>
+export const factoryLayerOf = (records: ReturnType<typeof factoryRecords>, files: Pick<FactoryLayer, FilesHalf>) =>
   ({
     factories: records.factories,
     deletions: records.deletions,
@@ -261,6 +272,7 @@ export const factoryLayerOf = (records: ReturnType<typeof factoryRecords>, files
     status: records.status,
     rules: files.rules,
     instruction: files.instruction,
+    home: files.home,
     folder: {
       read: (name) =>
         Effect.gen(function* () {
@@ -312,6 +324,7 @@ const ledgered = (home: string, layer: FactoryLayer) =>
       write: (name, words) => nemiaWrites(home, name, layer.instruction.write(name, words)),
       clear: (name) => nemiaWrites(home, name, layer.instruction.clear(name)),
     },
+    home: { remove: (name, file) => nemiaWrites(home, name, layer.home.remove(name, file)) },
     folder: {
       ...layer.folder,
       place: (name, files) => nemiaWrites(home, name, layer.folder.place(name, files)),

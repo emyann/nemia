@@ -1250,6 +1250,28 @@ function failures(log2) {
   const before = cleanup === -1 ? all : all.slice(0, cleanup);
   return { lines: before.filter((line) => line.trim() && !postJob(line)).slice(-TAIL_LINES), tests: false };
 }
+var ERRED = "##[error]";
+var EXITED = /^##\[error\]Process completed with exit code \d+\.?$/;
+var [OPENS, OPENED] = ["##[group]Run ", "##[endgroup]"];
+var COUNTED = /^\s*([\w@./-]+: )?(?:found )?([1-9]\d*) (?:fault|error|problem|failure|violation)s?(?: found| generated)?(?=$|[:.]| \(| in |,? (?:and )?\d)/i;
+var lastOf = (lines, is) => lines.map(is).lastIndexOf(true);
+var FAULTS = 4;
+var LINE_CHARS = 240;
+function refusal(log2) {
+  const all = log2.split("\n").map((line) => unstamped(line).trimEnd());
+  const exit = lastOf(all, (line) => line.startsWith(ERRED));
+  if (!EXITED.test(all[exit] ?? "")) return [];
+  const step = all.slice(0, exit);
+  const ran = step.slice(lastOf(step, (line) => line.startsWith(OPENS)) + 1);
+  const said = ran.slice(ran.indexOf(OPENED) + 1).filter((line) => line.trim());
+  const at = lastOf(said, (line) => COUNTED.test(bare(line)));
+  const [count, name = "", faults] = COUNTED.exec(bare(said[at] ?? "")) ?? [];
+  if (count === void 0) return [];
+  const counted = said.slice(0, at).filter((line) => bare(line).trimStart().startsWith(name));
+  return [...counted.slice(-Number(faults)).slice(0, FAULTS), said[at] ?? ""].map(
+    (line) => line.length > LINE_CHARS ? `${line.slice(0, LINE_CHARS)}…` : line
+  );
+}
 var PASSED = "SUCCESS";
 var PENDING = /* @__PURE__ */ new Set(["QUEUED", "IN_PROGRESS", "WAITING", "PENDING", "REQUESTED", "EXPECTED"]);
 var nameOf = (entry) => entry.name ?? entry.context ?? "";
@@ -1299,7 +1321,7 @@ function reddened(l, sha, entries, none, rerun = [], twice = false) {
 }
 var toldOf = (job) => {
   if (job.verdict !== "FAILURE") return "machine";
-  if (job.reading === "failing") return "change";
+  if (job.reading === "failing" || job.reading === "refused") return "change";
   return job.reading === "unread" ? "untold" : "machine";
 };
 var rerunDue = (told2) => told2.includes("change") ? "report" : "rerun";
@@ -1370,10 +1392,14 @@ var WHOSE = {
   machine: "the machine's",
   untold: "no log could be read, untold"
 };
-function toldSaid(jobs, told2, due) {
+function toldSaid(jobs, told2, due, quoted4) {
   const each = jobs.map((job, i) => `${nameOf(job)} ${verdict(job).toLowerCase()} (${WHOSE[told2[i] ?? "untold"]})`);
   const named3 = each.length ? each.join("; ") : "no red job of an Actions run could be read";
-  return due === "report" ? "  not re-run, since a red job's log names a line that failed it, which a second run of the same commit would fail again: " + named3 : `  a second run is due, since no red job's log names a line that failed it: ${named3}`;
+  const line = due === "report" ? "  not re-run, since a red job's log names a line that failed it, which a second run of the same commit would fail again: " + named3 : `  a second run is due, since no red job's log names a line that failed it: ${named3}`;
+  const faults = jobs.flatMap(
+    (job, i) => quoted4[i]?.length ? [`  what ${nameOf(job)} refused:`, ...quoted4[i].map((one) => `    ${one}`)] : []
+  );
+  return [line, ...faults].join("\n");
 }
 
 // ci-read.ts
@@ -1415,21 +1441,26 @@ async function jobsFailing(cwd, entry) {
   return failed.length ? failed : [entry];
 }
 async function readingOf(cwd, job) {
+  const unread = { reading: "unread", quoted: [] };
   const id = jobIdOf(job);
-  if (verdict(job) !== "FAILURE" || !id) return "unread";
+  if (verdict(job) !== "FAILURE" || !id) return unread;
   const at = `repos/{owner}/{repo}/actions/jobs/${id}/logs`;
   const flagged = await read(cwd, "api", at, "--allow-escape-sequences");
   const log2 = flagged.status === 0 && flagged.out.trim() ? flagged : await read(cwd, "api", at);
-  if (log2.status !== 0 || !log2.out.trim()) return "unread";
-  return failures(log2.out).tests ? "failing" : "bare";
+  if (log2.status !== 0 || !log2.out.trim()) return unread;
+  if (failures(log2.out).tests) return { ...unread, reading: "failing" };
+  const quoted4 = refusal(log2.out);
+  return { reading: quoted4.length ? "refused" : "bare", quoted: quoted4 };
 }
 async function secondOf(cwd, ours, entries, check) {
   const red = (await Promise.all(redJobsOf(ours, entries).map(async (entry) => await jobsFailing(cwd, entry)))).flat();
   const jobs = [...red.filter((job) => nameOf(job) !== check), ...red.filter((job) => nameOf(job) === check)].slice(0, JOBS);
-  const told2 = await Promise.all(jobs.map(async (job) => toldOf({ verdict: verdict(job), reading: await readingOf(cwd, job) })));
+  const readings = await Promise.all(jobs.map(async (job) => await readingOf(cwd, job)));
+  const told2 = jobs.map((job, i) => toldOf({ verdict: verdict(job), reading: readings[i]?.reading ?? "unread" }));
   const all = red.length > jobs.length || !jobs.length ? [...told2, "untold"] : told2;
   const due = rerunDue(all);
-  return { due, line: toldSaid(jobs, all, due) };
+  const quoted4 = readings.map((read2) => read2.quoted);
+  return { due, line: toldSaid(jobs, all, due, quoted4) };
 }
 async function firstAttempt(cwd, ours) {
   const runs2 = [...new Set(ours.filter(judgedRed).flatMap((entry) => runIdOf(entry) ?? []))];
@@ -1563,11 +1594,11 @@ var FailedOnConflict = class extends Refusal {
 };
 function refuseUnmerged(unmerged, a, when) {
   if (unmerged.length === 0) return;
-  const refusal3 = new Unmerged(
+  const refusal4 = new Unmerged(
     `merging \`${a.onto}\` into \`${a.branch}\` leaves ${unmerged.join(", ")} unmerged ${when} the factory's refresh, which resolves only the paths it derives (${a.derives || "none"}). Nothing is pushed.`
   );
-  refusal3.files = unmerged;
-  throw refusal3;
+  refusal4.files = unmerged;
+  throw refusal4;
 }
 var COMMAND_SECONDS = 300;
 var gitAt = async (at, what, ...args) => await git(what, "-C", at, ...args);
@@ -1857,9 +1888,9 @@ async function sentBack(id, step, met, refused) {
 The landing sent this run back ${sent.length} times already, the most: ${triedSaid(sent)}.`,
       sendBack({ id, step }, met.said !== void 0)
     );
-  const refusal3 = await mergeAsked(id, met.said);
-  if (refusal3 !== void 0) return person(`${refused.message}
-Sending the work back was refused: ${refusal3}`, [recheck({ id, step })]);
+  const refusal4 = await mergeAsked(id, met.said);
+  if (refusal4 !== void 0) return person(`${refused.message}
+Sending the work back was refused: ${refusal4}`, [recheck({ id, step })]);
   return {
     status: "Unknown",
     reason: SENT_BACK,
@@ -2980,12 +3011,12 @@ var UNREAD = {
   matches: false,
   shown: false
 };
-var refusal = (j, why, mend) => ({ why, remedies: mended(j, mend) });
+var refusal2 = (j, why, mend) => ({ why, remedies: mended(j, mend) });
 async function unreachable(j) {
   const signedOut = await unauthed("opening the pull request", j.cwd);
-  if (signedOut !== void 0) return refusal(j, signedOut.why, signedOut.mend);
+  if (signedOut !== void 0) return refusal2(j, signedOut.why, signedOut.mend);
   if ((await run("git", ["remote", "get-url", "origin"], j.cwd)).status === 0) return void 0;
-  return refusal(j, "this repository has no `origin` remote, and the pull request is opened on it", MENDS.noOrigin(j.cwd));
+  return refusal2(j, "this repository has no `origin` remote, and the pull request is opened on it", MENDS.noOrigin(j.cwd));
 }
 function unmatched(rules, j) {
   const has = (key) => Object.hasOwn(j.labels, key) ? `${key}=${j.labels[key]}` : `no ${key}`;
@@ -3003,7 +3034,7 @@ async function planned(j, given2) {
   const rules = read2.flatMap((one) => one.rule ? [one.rule] : []);
   const none = { want: /* @__PURE__ */ new Set(), givable: /* @__PURE__ */ new Set() };
   const wrong = read2.find((one) => one.why !== void 0)?.why;
-  if (wrong !== void 0) return { plan: none, refused: refusal(j, wrong, MENDS.labelRule()) };
+  if (wrong !== void 0) return { plan: none, refused: refusal2(j, wrong, MENDS.labelRule()) };
   if (!rules.length) return { plan: none };
   const matching2 = rules.filter((rule) => Object.hasOwn(j.labels, rule.key) && j.labels[rule.key] === rule.value);
   if (!matching2.length) return { plan: none, refused: unmatched(rules, j) };
@@ -3014,7 +3045,7 @@ async function planned(j, given2) {
   if (!lacking2.length) return { plan };
   return {
     plan,
-    refused: refusal(
+    refused: refusal2(
       j,
       `the repository has no label ${lacking2.map((label) => `\`${label}\``).join(", ")}, which the factory's \`pullRequestLabels\` give`,
       MENDS.missingLabels(lacking2, (await hinted(j.cwd, "api", "repos/{owner}/{repo}"))?.html_url)
@@ -3041,7 +3072,7 @@ function openedOf(j, open, onto) {
   if (open.length > 1)
     return {
       opened: "several",
-      refused: refusal(
+      refused: refusal2(
         j,
         `${open.length} open pull requests have \`${j.branch}\` as their head (${open.map((one) => `#${one.number}`).join(", ")}), and a run has one`,
         MENDS.several(pr, j.branch)
@@ -3051,13 +3082,13 @@ function openedOf(j, open, onto) {
   if (pr.isDraft)
     return {
       opened: "draft",
-      refused: refusal(j, `#${pr.number} is a draft, which the CI context branch protection requires does not judge`, MENDS.draft(pr)),
+      refused: refusal2(j, `#${pr.number} is a draft, which the CI context branch protection requires does not judge`, MENDS.draft(pr)),
       pr
     };
   if (pr.baseRefName !== onto)
     return {
       opened: "otherBase",
-      refused: refusal(
+      refused: refusal2(
         j,
         `#${pr.number} is based on \`${pr.baseRefName}\`, not on the remote's default branch \`${onto}\`, so landing it would not land on the base`,
         MENDS.otherBase(pr, onto)
@@ -3852,7 +3883,7 @@ var REQUESTS = {
 };
 var BOUND_MS = 3e4;
 var codeOf = (reason) => typeof reason === "string" && /^[A-Z]/.test(reason) ? reason : "Refused";
-var refusal2 = (what, code, said) => {
+var refusal3 = (what, code, said) => {
   const status = typeof said === "object" && said !== null ? said : {};
   const message = typeof status.message === "string" ? status.message : `the api answered ${code}`;
   return new NemiaError(code, codeOf(status.reason), `${what}: ${message}`);
@@ -3890,7 +3921,7 @@ var callsOf = ({ server, token, factory, signal }) => {
       throw unreached(what, err);
     });
     if (answered2.ok) return answered2;
-    throw refusal2(what, answered2.status, jsonOf(await answered2.text()));
+    throw refusal3(what, answered2.status, jsonOf(await answered2.text()));
   };
   const unreached = (what, err) => new NemiaError(0, "Unreachable", `${what}: the api at ${base2} did not answer (${err instanceof Error ? err.message : String(err)})`, {
     cause: err
@@ -3934,7 +3965,7 @@ var apiOf = (caller) => {
   async function* watch(name, query) {
     for await (const { data } of stream(name, {}, { ...query, watch: "true" })) {
       const frame = jsonOf(data);
-      if (frame?.type === "ERROR") throw refusal2(`the watch of the ${name} ended`, frame.object.code ?? 0, frame.object);
+      if (frame?.type === "ERROR") throw refusal3(`the watch of the ${name} ended`, frame.object.code ?? 0, frame.object);
       if (frame !== void 0) yield frame;
     }
   }

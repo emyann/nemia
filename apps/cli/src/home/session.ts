@@ -19,7 +19,7 @@ const SESSION_PROGRAM = 'claude';
  * @param again The command that opens the session again, named where Claude Code is missing.
  */
 export function ownSessionRun(start: Extract<OwnSession, { kind: 'start' }>, env: NodeJS.ProcessEnv, again: string) {
-  const argv = start.flags.flatMap((f) => [f.name, f.value]);
+  const argv = start.flags.flatMap((f) => (f.value === null ? [f.name] : [f.name, f.value]));
   const child = spawn(SESSION_PROGRAM, argv, { cwd: start.cwd, env: { ...env, ...start.env }, stdio: 'inherit' });
   const forward = (signal: NodeJS.Signals) => () => void child.kill(signal);
   const handlers = (['SIGINT', 'SIGTERM', 'SIGHUP'] as const).map((signal) => [signal, forward(signal)] as const);

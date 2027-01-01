@@ -723,6 +723,12 @@ export const GateChanges = Schema.Array(
       description:
         'Of a definition item, the lines saying what it widens in access, empty where it widens none; null for a card, or where the gate no longer awaits.',
     }),
+    warnings: Schema.optionalKey(
+      Schema.Array(Schema.String).annotate({
+        description:
+          'Of a definition item, what the approver should know before a yes, one line each; absent where there is nothing to say.',
+      }),
+    ),
     message: NullString.annotate({ description: 'Why a definition item cannot apply as it stands; null where it can, and for a card.' }),
     objects: Schema.Array(
       Schema.Struct({

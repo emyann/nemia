@@ -27,8 +27,9 @@ import {
 import { Form, FormField, FormFields, FormSection } from '@/components/look';
 import { useDraftCheck } from '@/lib/useDraftCheck';
 import type { DraftChecked, ViewKey } from '@/lib/viewCheck';
-import { ViewBox } from '../closeout/ViewBox';
+import { useFormPreviews } from '@/lib/useViewPreview';
 import { ViewCatalogList } from '../closeout/ViewCatalogList';
+import { ViewWithPreview } from '../closeout/ViewWithPreview';
 
 /**
  * The option of a choice that leaves the key unset: the agent then says nothing of it, and a step that names it runs on its own or the
@@ -279,8 +280,9 @@ function ResultSchema({ form, setForm, listing }: { form: Draft; setForm: Dispat
 }
 
 /**
- * How the closeouts of the agent's nodes read and what their gates show: the views its `view:` and `gateView:` name, each as JSON, side by
- * side where there is room, with what Nemia's check says of it once the agent has a name; then the parts a view may use.
+ * How the closeouts of the agent's nodes read and what their gates show: the views its `view:` and `gateView:` name, each as JSON with
+ * what Nemia's check says of it once the agent has a name, and the view drawn beside it; then the sample they are drawn from, and the parts
+ * a view may use.
  */
 function Views({
   form,
@@ -298,11 +300,13 @@ function Views({
   const checked = useDraftCheck({
     scope: ['agent', listing?.name ?? null, listing?.version ?? null],
     draft,
-    asks: draft.name !== '' && written && edited(form, listing),
+    asks: draft.name !== '' && written,
     check: (signal) => check(draft, signal),
   });
+  const previews = useFormPreviews({ name: draft.name, check: checked, texts: form.texts });
   const box = (key: ViewKey) => (
-    <ViewBox
+    <ViewWithPreview
+      previews={previews}
       label={KEY_LABELS[key]}
       hint={`Saved as ${draft.keys[key] ?? agentFileFor(form.name, key)}`}
       viewKey={key}
@@ -314,7 +318,7 @@ function Views({
   );
   return (
     <FormSection legend="Views">
-      <FormFields columns={2}>
+      <FormFields>
         {box('view')}
         {box('gateView')}
       </FormFields>

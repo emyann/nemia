@@ -229,9 +229,8 @@ No one can read a value back. A token in the server's environment reaches no run
 
 ## Open its home yourself
 
-A factory created from a template can have a home: the folder its steps' sessions start in, with its `CLAUDE.md`, its skills under
-`.claude/`, and its settings. A `.mcp.json` in it is for a session you open there yourself: steps don't read it, and take their MCP servers
-from the factory. To see what its agents see, open your own Claude Code session there:
+A factory created from a template can have a home: the folder its steps' sessions start in. It holds a `CLAUDE.md`, which comes from the
+template and changes with its version, and skills, which you add, change, and remove with a proposal. To see what its agents see, open your own Claude Code session there:
 
 ```bash
 nemia factory home shop                       # this folder added beside the home
@@ -240,9 +239,9 @@ nemia factory home shop ~/code/shop --claude-md on
 
 - **The home is a read-only copy.** `nemia` asks the current context's daemon for the home and writes it to your cache,
   `${XDG_CACHE_HOME:-~/.cache}/nemia/homes/<context>/<factory>/<digest>/`, named the same way a run names its copy. None of its files
-  are writable, and the session is denied edits to it: a home only changes through a proposal. A skill in the
+  are writable, and the session is denied edits to it. A skill in the
   home is a Skill of the factory like any other: read it with `nemia get skills <name> -n <factory> -o yaml` and change it with
-  `nemia propose -f <file> -n <factory> --title "<one line>"`. The home's other files cannot be proposed yet. Opening it again after the home
+  `nemia propose -f <file> -n <factory> --title "<one line>"`. Opening it again after the home
   changed writes a new copy and removes older ones. Copies of a factory you removed stay until you delete that folder.
 - **Your repository is added next to it**: the folder you ran the command in, unless you name another, writable as usual. Its own
   `CLAUDE.md` is loaded only with `--claude-md on`, matching a volume's switch for a step. A repository inside the copy, or one
@@ -251,10 +250,17 @@ nemia factory home shop ~/code/shop --claude-md on
   when the factory has a home.
 - **Only the home's settings are read** (`--setting-sources project`), the same as for a step's session. Your own settings, hooks, and
   user `CLAUDE.md` don't apply. To use yours, open a regular session instead.
-- **Claude Code asks you things a step is never asked**: to trust the copy's folder, and to approve the home's `.mcp.json` servers,
-  once for each new copy. Nemia trusts a run's own copy for its sessions when the run starts, so the allow rules in the home's
+- **You get the factory's MCP servers, and no others**, as a step does. A server that needs a [Secret](/docs/secrets/) is left out, and
+  the command says so: nobody can read a Secret's value back.
+- **Claude Code asks you to trust the copy's folder**, once for each new copy, which a step is never asked. Nemia trusts a run's own copy for its sessions when the run starts, so the allow rules in the home's
   settings apply to its steps. That trust is revoked when you remove the run (`nemia delete runs`). If Claude Code's own settings file can't
   record the trust (it isn't valid JSON, or the store's user can't write to it), `nemia start` is rejected, naming the file.
+
+### Files that belong to nobody
+
+An older home can hold other files, such as `.claude/settings.json`. Runs keep reading them as before. The Template tab and `nemia doctor`
+name them (the condition `HomeOwned`), with the command that proposes their removal. Removing one is final: the proposal keeps its
+text as long as the factory exists, for whoever may approve it.
 
 You need `claude` on your PATH, and a factory with a home. A factory created by hand has none, and is rejected with instructions for
 adopting a template.

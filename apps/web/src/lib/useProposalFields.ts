@@ -17,6 +17,7 @@ import {
   type ProposedObject,
 } from 'objects';
 import { definitionNowQuery } from '@/lib/api/proposals';
+import { isObject } from '@/lib/api/viewJson';
 
 /** Whether a change's definition is read, still being read, or could not be read. */
 type FieldsRead = 'ready' | 'reading' | 'trouble';
@@ -27,6 +28,11 @@ export type ProposalFields = {
   readonly object: ProposedObject | undefined;
   readonly read: FieldsRead;
   readonly error: unknown;
+  /** Whether what it is set against is the definition as it stands now, rather than as the proposal kept it. */
+  readonly live: boolean;
+  /** Its object's spec as it stood, and as it will read: each undefined where there is none, or while it is read. */
+  readonly before: unknown;
+  readonly after: unknown;
   readonly fields: readonly FieldChange[];
   readonly lines: ObjectLines;
 };
@@ -34,6 +40,9 @@ export type ProposalFields = {
 /** The proposal's object that `change` names, if it carries one. */
 const objectOf = (proposal: Proposal, change: ProposalChange) =>
   proposal.spec.objects.find((o) => RESOURCE_PLURALS[o.kind] === change.resource && o.metadata.name === change.name);
+
+/** Whether `object` removes files of its factory's home, whose text its diff then reads. */
+const removesHomeFiles = (object: ProposedObject | undefined) => isObject(object?.spec) && isObject(object.spec.homeFiles);
 
 /**
  * Each change of `proposal`, in the factory `factory`, with its fields and their counts.
@@ -45,7 +54,7 @@ export function useProposalFields(factory: string, proposal: Proposal) {
   const items = proposal.status.changes.map((change) => ({ change, object: objectOf(proposal, change) }));
   const reads = useQueries({
     queries: items.map(({ change, object }) => {
-      const options = definitionNowQuery(factory, object?.kind ?? 'Workflow', change.name);
+      const options = definitionNowQuery(factory, object?.kind ?? 'Workflow', change.name, removesHomeFiles(object));
       const needed = object !== undefined && kept === undefined && change.verb !== 'create';
       return needed ? options : { ...options, enabled: false };
     }),
@@ -58,6 +67,9 @@ export function useProposalFields(factory: string, proposal: Proposal) {
         object,
         read: 'ready',
         error: undefined,
+        live: false,
+        before: undefined,
+        after: undefined,
         fields: [],
         lines: { added: 0, removed: 0 },
       } satisfies ProposalFields;
@@ -82,6 +94,9 @@ export function useProposalFields(factory: string, proposal: Proposal) {
       object,
       read: state,
       error: read?.error ?? undefined,
+      live: kept === undefined && change.verb !== 'create',
+      before,
+      after,
       fields,
       lines,
     } satisfies ProposalFields;

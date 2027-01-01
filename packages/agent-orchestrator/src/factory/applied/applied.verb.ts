@@ -6,10 +6,10 @@
  * it is absent, its tree seeded once from the base where it is absent, an upgrade to the version its file wants merged three ways once
  * the person has chosen for each conflict, and an owner's resolution — a Workflow's, an Agent's, a Skill's, a Hire's or the Factory's —
  * proposed by `nemia factory resolve`, has applied (`upgradePass`), and its status written — the version and digest of its base and its
- * conditions, `Applied` and `ConflictsPending` (`reconcileFactory`). A pass reads every file off the disk and gives the thread up between
- * two factories; what it made of a template's files is kept by their content (`TemplateReadings`), so an unchanged template is not
- * assembled, rendered and load-checked again, and nothing else is carried between passes. A tree once seeded is the person's, written here
- * again only by an upgrade's merge, and never over a write of theirs made since the merge read it.
+ * conditions, `Applied`, `ConflictsPending`, `AccessApplied` and `HomeOwned` (`reconcileFactory`). A pass reads every file off the disk and
+ * gives the thread up between two factories; what it made of a template's files is kept by their content (`TemplateReadings`), so an
+ * unchanged template is not assembled, rendered and load-checked again, and nothing else is carried between passes. A tree once seeded is
+ * the person's, written here again only by an upgrade's merge, and never over a write of theirs made since the merge read it.
  */
 import fs from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
@@ -30,7 +30,7 @@ import { FactoryName } from '../factory.model.ts';
 import { nemiaWrites } from '../../audit/ledger.store.ts';
 import type { Factory, FactoryConditionReason, FactoryConditionType, FactoryTemplate, TemplateAt, Volume } from '../factory.ts';
 import { addOnsWanted } from './add-ons.verb.ts';
-import { recordedDigest, renderedAt, renderedOrNot, setsOf, unheardOf, type RenderedAt } from './rendered.verb.ts';
+import { homeJudged, recordedDigest, renderedAt, renderedOrNot, setsOf, unheardOf, type RenderedAt } from './rendered.verb.ts';
 import { loadRefusals } from './loads.ts';
 import { movesListed, movesOffered, problemsSaid, settleWords, type Unrendered } from './pins.ts';
 import { addOnMoves, sameAccepts, sameAddOns } from './packages.ts';
@@ -67,6 +67,8 @@ import { type Settings } from './index.ts';
 import { renamesSince } from './packages.ts';
 import { programStateFollowing } from '../../program/state.store.ts';
 import { transitionedAt } from './condition-time.ts';
+import { homeOwnedOf } from '../home/home.ts';
+import { unownedHomeFiles } from '../home/home.store.ts';
 import { generationOf } from '../door/index.ts';
 import {
   approveLine,
@@ -532,15 +534,22 @@ function stamped(status: Status, last: Status | undefined, at: string, factory: 
 }
 
 /**
- * `status` with the `AccessApplied` condition `access` says, stamped as the others are against the one `last` held: the access the tree
- * carries, kept after the tree is settled.
+ * `status` with the condition `added` says, stamped as the others are against the one `last` held: what is read of the tree once it is
+ * settled, the access it carries (`AccessApplied`) and who owns the files of its home (`HomeOwned`). As it is where there is none.
  */
-function withAccess(status: Status, access: Condition, last: Status | undefined, at: string) {
-  const before = last?.conditions.find((was) => was.type === access.type);
+function withCondition(status: Status, added: Condition | undefined, last: Status | undefined, at: string) {
+  if (added === undefined) return status;
+  const before = last?.conditions.find((was) => was.type === added.type);
   const held = before === undefined ? null : { status: before.status, lastTransitionTime: before.lastTransitionTime ?? null };
-  const stamp = { ...access, lastTransitionTime: transitionedAt(held, access.status, at) };
-  return { ...status, conditions: [...status.conditions.filter((c) => c.type !== access.type), stamp] } satisfies Status;
+  const stamp = { ...added, lastTransitionTime: transitionedAt(held, added.status, at) };
+  return { ...status, conditions: [...status.conditions.filter((c) => c.type !== added.type), stamp] } satisfies Status;
 }
+
+/** The `HomeOwned` condition of the home in `factory`'s tree (`homeOwnedOf`); none where its tree holds no home. */
+const homeCondition = (factory: Factory) => {
+  const unowned = unownedHomeFiles(factory.tree);
+  return unowned === undefined ? undefined : homeOwnedOf(factory.name, unowned);
+};
 
 /** The settings and the add-ons `last` recorded, as a status that keeps its base says them again. */
 const heldOf = ({ params, addOns, accepts }: Status) => ({
@@ -600,7 +609,7 @@ export const reconcileFactory = Effect.fn('reconcileFactory')(function* (factory
   const at = new Date(yield* Clock.currentTimeMillis).toISOString();
   const settled = yield* reconciledWith(home, factory, now, named, at, recorded, phases, last);
   const access = factory.tree === undefined ? undefined : yield* accessKept(factory.name, factory.tree);
-  const status = access === undefined ? settled : withAccess(settled, access, last, at);
+  const status = withCondition(withCondition(settled, access, last, at), homeCondition(factory), last, at);
   if (status !== last) yield* door.status.write(name, status);
   if (factory.tree !== undefined) addTemplateBuiltins(home, factory.name, factory.tree);
   return status;
@@ -920,7 +929,7 @@ const applied = Effect.fn('applied')(function* (args: Args, given: string) {
   const { source } = at;
   const { addOns, sets: startingSets } = yield* startedFor(at, name, volumes);
   const sets = [...startingSets, ...(yield* originSetsAt(at, volumes)), ...manyOf(args, 'sets')];
-  const read = yield* renderedAt(at, { sets, addOns, offered: builtinSettings() });
+  const read = homeJudged(yield* renderedAt(at, { sets, addOns, offered: builtinSettings() }), []);
   if ('problems' in read) return yield* Effect.fail(refusedMaking(source, name, manyOf(args, 'sets'), read));
   const template = {
     source,

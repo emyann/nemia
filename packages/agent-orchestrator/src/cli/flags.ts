@@ -109,10 +109,8 @@ with what, who may drive it, for how long, in how much memory and for how much. 
                      one-step workflow that says slot: none is not counted and never waits for one
 
 nemia watch follows what the workflow decides: a step at its gate, one blocked, a run waiting on another,
-done. To follow what the engine does under it — each attempt started, ended, settled — use the engine:
-a run's task ids carry the run and the step, so its output already names the work. Point it at this board:
-
-    AE_ROOT="\${WF_ROOT:-$HOME/.agent-workflows}/engine" ae watch`;
+done. What goes on under it is read a run or a step at a time: nemia get runs <runId> says where each step
+of a run stands, nemia logs <runId> <step> what a step printed, and nemia daemon log what the daemon did.`;
 
 /**
  * A refusal of the command line, thrown as `Invalid` (exit 2): never returns.

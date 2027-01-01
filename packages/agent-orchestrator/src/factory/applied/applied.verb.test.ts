@@ -335,6 +335,27 @@ describe("the workflows a release of Nemia adds to every factory's list are no c
   });
 });
 
+test('HomeOwned says whether each file of the home has an owner, and is not said of a factory with no home', async () => {
+  vi.spyOn(console, 'log');
+  const { repo, dir } = template();
+  await apply('owned', dir, repo, '--set', 'budget=7');
+  const now = async () => {
+    const { conditions } = (await reconciled(templated('owned'))) as {
+      conditions: readonly { type: string; status: string; reason: string }[];
+    };
+    const said = conditions.find((c) => c.type === 'HomeOwned');
+    return said === undefined ? undefined : [said.status, said.reason];
+  };
+  assert.equal(await now(), undefined);
+  const home = path.join(treeDir(ROOT, 'owned'), 'home');
+  fs.mkdirSync(path.join(home, '.claude', 'skills', 'board'), { recursive: true });
+  fs.writeFileSync(path.join(home, 'CLAUDE.md'), '# Here\n');
+  fs.writeFileSync(path.join(home, '.claude', 'skills', 'board', 'SKILL.md'), '---\nname: board\ndescription: Draw.\n---\nDraw.\n');
+  assert.deepEqual(await now(), ['True', 'AllOwned']);
+  fs.writeFileSync(path.join(home, '.mcp.json'), '{}\n');
+  assert.deepEqual(await now(), ['False', 'UnownedFiles']);
+});
+
 describe("the controller stamps each condition with when its status last moved, and the factory's generation it read", () => {
   let repo!: string;
   let dir!: string;

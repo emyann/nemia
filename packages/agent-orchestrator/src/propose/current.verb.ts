@@ -35,6 +35,7 @@ import { factoryObject } from '../factory/object/factory.verb.ts';
 import { hireObject } from '../factory/object/hire.verb.ts';
 import { mcpServerObject } from '../factory/object/mcp-server.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
+import { unownedHomeTexts } from '../factory/home/home.store.ts';
 import { kindRevisions } from '../list-watch/kind-revisions.verb.ts';
 import { definitionsSwept } from '../definition-index/definition-index.store.ts';
 
@@ -89,7 +90,7 @@ export const thereRefusal = (
       causes: [{ reason: 'FieldValueInvalid', field: 'metadata.resourceVersion' }],
       remedies: readAgainFixes(RESOURCE_PLURALS[kind], name, factory),
     },
-    message: `${kind} ${name} was read at ${resourceVersion ?? 'none'} and is now at ${now.version}: propose the change on what it holds now.`,
+    message: `${kind} ${name} was read at ${resourceVersion ?? 'none'} and is now at ${now.version}: read it again, and file the proposal again on what it holds now.`,
   });
 };
 
@@ -237,16 +238,27 @@ const renderedOrNone = <A>(render: () => A) => {
   }
 };
 
+/** The values of `held` at the names `asked` gives, null for one it holds no value of. */
+const atNames = (held: Readonly<Record<string, unknown>>, asked: Readonly<Record<string, unknown>>) =>
+  Object.fromEntries(Object.keys(asked).map((key) => [key, Object.hasOwn(held, key) ? held[key] : null]));
+
+/** The parts of a Factory a proposal changes name by name, each left out of what it is read as where the proposal names none. */
+type ByName = { readonly settings?: Readonly<Record<string, unknown>>; readonly homeFiles?: Readonly<Record<string, unknown>> };
+
 /**
- * A Factory's parts `now` as a proposal that sends `sent` reads them: its settings cut to the names `sent` gives, null for one the factory
- * holds no value of, and left out where `sent` gives none, so an undo puts back those alone.
+ * A Factory's parts `now` as a proposal that sends `sent` reads them: its settings and its home's files cut to the names `sent` gives,
+ * null for one the factory holds no value of, and left out where `sent` gives none, so an undo puts back those settings alone and a
+ * proposal keeps the text of the files it removes alone.
  */
 const settingsAsSent = (now: unknown, sent: unknown) => {
-  const { settings: held = {}, ...parts } = (now ?? {}) as { settings?: Readonly<Record<string, unknown>> };
-  const asked = (sent as { settings?: Readonly<Record<string, unknown>> } | undefined)?.settings;
-  if (now === undefined || asked === undefined) return now === undefined ? now : parts;
-  const settings = Object.fromEntries(Object.keys(asked).map((key) => [key, Object.hasOwn(held, key) ? held[key] : null]));
-  return { ...parts, settings };
+  if (now === undefined) return now;
+  const { settings = {}, homeFiles = {}, ...parts } = (now ?? {}) as ByName;
+  const asked = (sent ?? {}) as ByName;
+  return {
+    ...parts,
+    ...(asked.settings !== undefined && { settings: atNames(settings, asked.settings) }),
+    ...(asked.homeFiles !== undefined && { homeFiles: atNames(homeFiles, asked.homeFiles) }),
+  };
 };
 
 /**
@@ -310,7 +322,7 @@ const agentNow = (place: ProposalPlace, factory: string, name: string) =>
     return { version: there.version, spec: agentSpecOf(a) };
   });
 
-/** The Skill `name` of the factory's tree or its home, now: its SKILL.md and its folder's other text files. */
+/** The Skill `name` of the factory's tree or its home, now: its SKILL.md, its folder's other text files and, in the home, that it is. */
 const skillNow = (place: ProposalPlace, factory: string, name: string) =>
   Effect.gen(function* () {
     const at = yield* skillsHolder(place.home, factory, name);
@@ -319,7 +331,9 @@ const skillNow = (place: ProposalPlace, factory: string, name: string) =>
     if (there.kind !== 'held') return NONE;
     const page = yield* door.read(SkillName.read(name), at);
     const others = yield* door.others(SkillName.read(name), at);
-    return { version: there.version, spec: skillSpecOf(name, page.text, others, page.preload) };
+    const inHome = at === homeSkillsBeside(yield* treeDir(place.home, factory, 'skills'));
+    const spec = skillSpecOf(name, page.text, others, page.preload);
+    return { version: there.version, spec: inHome ? { ...spec, storedIn: 'home' } : spec };
   });
 
 /** `object`'s version and spec as a `Current`, from a served object. */
@@ -329,7 +343,8 @@ const servedNow = (object: { metadata: { resourceVersion: string }; spec: unknow
 });
 
 /**
- * The Factory's proposable parts now: its attached workflows, its rules, its instruction and the settings it holds; its version the
+ * The Factory's proposable parts now: its attached workflows, its rules, its instruction, the settings it holds and the text of each file
+ * of its home nobody owns; its version the
  * served object's, which digests its rules and its instruction beside its spec and status, so an edit of any of them makes a proposal
  * read before it stale.
  */
@@ -344,6 +359,7 @@ const factoryNow = (place: ProposalPlace, factory: string) =>
             const rules = yield* door.rules.read(named);
             const record = yield* door.factories.read(named);
             const instruction = (yield* door.instruction.read(named)).words;
+            const homeFiles = yield* tried(() => unownedHomeTexts(isDefaultFactory(record) ? undefined : record.tree));
             return {
               version: served.version,
               spec: {
@@ -351,6 +367,7 @@ const factoryNow = (place: ProposalPlace, factory: string) =>
                 ...(rules.words !== null && { rules: rules.words }),
                 ...(instruction !== null && { instruction }),
                 ...(!isDefaultFactory(record) && record.settings !== undefined && { settings: { ...record.settings } }),
+                ...(Object.keys(homeFiles).length > 0 && { homeFiles }),
               },
             };
           }),

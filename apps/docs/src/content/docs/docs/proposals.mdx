@@ -46,7 +46,9 @@ or deleted, in Kubernetes' terms. An object with a `resourceVersion` is an updat
 A Workflow's spec carries its description, needs, what a run takes and hands back, the settings it declares and its body (the parts of its WORKFLOW.md), its steps, and the folder's other text files (`spec.files`), so a proposal can change a script
 next to the steps. When given, `spec.files` is the complete set, so any text file it leaves out is removed. A file that isn't text is
 never touched. The Workflow's `resourceVersion` covers every file in the folder, so if a script is edited after the proposal read it,
-the proposal becomes stale. A Skill's spec carries its folder's other text files the same way (`spec.files`, at any depth). An
+the proposal becomes stale: read it again and file the proposal again. A Skill's spec carries its folder's other text files the same way
+(`spec.files`, at any depth). A new Skill goes into the factory's files, or into its home with `storedIn: home`, where every step is offered
+it. You can't remove a Skill that an agent or a step still names, unless the same proposal takes the name off. An
 Agent's spec carries the result schema its `output:` names (`spec.output`, its file and text), and its two [views](/docs/closeout-views/) the same way (`spec.view` and `spec.gateView`), written next to it. Resolving a
 conflict in a factory upgrade produces this kind of proposal, for the object that owns the conflicted file (see
 [Factories](/docs/factories/)).
@@ -64,6 +66,9 @@ spec:
   settings:
     ciCheck: build
 ```
+
+It can also carry `homeFiles`, to remove files of the [home](/docs/factories/#files-that-belong-to-nobody) that belong to nobody: each path
+with `null`. It never writes one, and this removal can't be undone.
 
 For each object, Nemia works out whether the change widens access: whether the object it changes would allow a rule it didn't
 before, stop refusing one it refused, or run in a permission mode that reaches further. Removing an object never widens access: what it

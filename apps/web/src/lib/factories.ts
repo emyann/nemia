@@ -35,13 +35,14 @@ export function untrustedFor(factories: readonly Pick<Factory, 'name' | 'untrust
 
 /**
  * The status each condition of a factory's template has when all is well: its base holds the template (`Applied` True), no upgrade waits
- * on a choice (`ConflictsPending` False), and the access its tree carries is held (`AccessApplied` True). A type added to
- * `FACTORY_CONDITION_TYPES` without its row here does not compile.
+ * on a choice (`ConflictsPending` False), the access its tree carries is held (`AccessApplied` True), and each file of its home has an
+ * owner (`HomeOwned` True). A type added to `FACTORY_CONDITION_TYPES` without its row here does not compile.
  */
 const HEALTHY_STATUS: { readonly [type in FactoryConditionType]: ConditionStatus } = {
   Applied: 'True',
   ConflictsPending: 'False',
   AccessApplied: 'True',
+  HomeOwned: 'True',
 };
 
 /**

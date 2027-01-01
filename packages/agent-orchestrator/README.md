@@ -54,18 +54,13 @@ inline, `case` and block forms as a setting. A step says `place: ${{ case(factor
 there is one and in a folder of its own where there is none, so a factory with no repository starts such a workflow (a start of one whose steps work on a
 repository is still refused there, naming the volume to add).
 
-## Following it: `nemia watch` and `ae watch`
+## Following it: `nemia watch`
 
-Two feeds, one a layer. The engine's says what happened to its tasks — filed, started, ended,
-settled — and a run's task ids carry the run and the step, so its output already names the work:
-
-```bash
-AE_ROOT="$HOME/.agent-workflows/engine" ae watch
-```
-
-What this package decides on top of that — a step at its gate, one signed off blocked, a loop out
-of rounds, a run waiting on another or for a run slot, a run done — the engine cannot say. That is
-`nemia watch`, which reads once and ends with `--once`:
+What this package decides — a step at its gate, one signed off blocked, a loop out of rounds, a run
+waiting on another or for a run slot, a run done — is followed with `nemia watch`, which reads once and
+ends with `--once`. What goes on under it is read a run or a step at a time: `nemia get runs <run>` says
+where each step stands, `nemia logs <run> <step>` what a step printed, and `nemia daemon log` what the
+daemon did.
 
 ```bash
 nemia watch --once        # every line so far, then  cursor: <n>
@@ -1768,7 +1763,7 @@ filed, it fills in the rest:
   `check` harness under `<run>-install.<folder>.<n>`, writes its folder and a cache of the run's own
   (`runs/<run>/cache`; a clone's is `caches/<clone>`), reaches the registry, and has no sign-in and an empty
   home. The pass that files it goes on: what waits on the folder is left out, the run's page says the packages
-  are being installed and names `ae logs <task>`, and a later pass reads the end, tells it once and files the
+  are being installed and names the task, and a later pass reads the end, tells it once and files the
   step (`installMove`, proved by `contracts/install-move.contract.ts`). `Run.installs` holds the last one of
   each folder. It asks `2560Mi` of the machine's memory
   (`installMemoryRequest`), above the 2296Mi an `npm ci` of a repository of several workspaces was measured at; or what a session asks by
@@ -1993,7 +1988,7 @@ nothing that waits on the step ever runs. A step with no `check:` has nothing ru
   to read (`checks/<task>.closeout.json`), and `WF_LABELS`: the run's labels as a JSON object of strings, `{}` where it has
   none, as Kubernetes' Downward API gives a container its Pod's labels; every session of the run's steps is told `WF_LABELS`
   too, beside `WF_STEP_FILES`, read when the session is filed (`RUN_LABELS`, `src/filed/filed.ts`). Its stdout and its stderr are the runtime's, each kept whole beside its
-  attempt and read through the engine's `output` (`ae output <task> stdout`), since the engine's log of a task keeps
+  attempt and read through the engine's `output` (`nemia check-output <run> <step>`), since the engine's log of a task keeps
   only its last 8,000 characters.
 - **The command reads its workflow's own files as the run took them**, in `WF_WORKFLOW_FILES`: the absolute path of the
   run's copy of its workflow folder (`frozen/<hex>/` in the store, every file at its path from the folder, none
@@ -4642,8 +4637,17 @@ nothing uncommitted is served and no checkout moves (`src/repository/repository.
 ### A factory's home: where a session starts, and the folder it works on
 
 A factory made from a template may have a home: the `home/` folder of its tree, which the template's own `home/` renders into byte
-for byte. It is the Claude Code project the factory's sessions start in: its `CLAUDE.md`, its `.claude/rules`, `.claude/skills` and
-`.claude/settings.json`, and a `.mcp.json` for a session a person opens there, which no step reads. `nemia start` keeps it whole once in the frozen store, `frozen/<hex>/`, as it keeps the
+for byte. It is the Claude Code project the factory's sessions start in. Each file of it has an owner (`homeFileOwner`,
+`src/factory/home/home.ts`, proved by `contracts/home-files.contract.ts`): its `CLAUDE.md` is the template's, and changes with its
+version; each file of a skill's folder under `.claude/skills` is that Skill's, which a proposal makes (`storedIn: home`), changes or
+removes. Any other file has none. A write that would add one is refused — a template linted or packed, an add, an adoption, an upgrade
+that brings a new one — and one a home holds already stops nothing: runs go on reading it as they did, the condition `HomeOwned` and
+`nemia doctor` name it with the command that proposes its removal, and the gate shows its whole text. That proposal is the Factory's,
+`homeFiles: { <path>: null }`, for good: it keeps the text as long as the factory is kept, served to who may approve it alone, and has
+no undo. A skill an agent or a step still names, and would find nowhere else, is not removed (`src/propose/skill-removal.ts`, proved
+by `contracts/skill-removal.contract.ts`) unless the same proposal takes the name off.
+
+`nemia start` keeps the home whole once in the frozen store, `frozen/<hex>/`, as it keeps the
 workflow's folder, and records the digest as `frozenHome`; a link in it refuses the start before the run has an id. Nothing of it is
 written under `runs/<id>/`. Every run that froze the same home shares the one folder, which is read-only throughout: no directory and no
 file of it has a write bit, and the wall mounts it read-only to each session that starts in it (`placedOf`, `src/filed/filed.ts`), so none can
@@ -4684,8 +4688,9 @@ says so (the row `home` of the `conversions` table) and a later process reads th
 A person sees the home as a step does with `nemia factory home <factory> [<repo>]`, a verb of the client's own: the api serves the home
 whole, its files and the digest a run keeps it in the store under (`GET /api/factories/:name/home`, `factoryHomeOf`,
 `src/factory/object/factory.verb.ts`, read through the Factory door with `homeFilesOf`), and the client renders it read-only into its own
-cache under that digest and starts the person's session there, their repository added beside it (`apps/cli`, *Own session* in its
-glossary). Nothing of the store is written, and the live tree is never handed out to edit: a home changes by a proposal.
+cache under that digest and starts the person's session there, their repository added beside it and the MCP servers the factory records
+given alone, as a step's are, one that needs a Secret left out and said (`apps/cli`, *Own session* in its
+glossary). Nothing of the store is written, and the live tree is never handed out to edit.
 
 Each volume has two switches, the person's (`nemia apply -f volume.yaml -n <factory>` (spec.claudeMd, spec.skills),
 kept by an add that names none; or one set without giving the volume again, by its stored name, by the board's switches, which PUT the Volume
@@ -6195,7 +6200,7 @@ for the same reason, and so does the `wf` command.
 | `feed` table (`db/state.db`) | what the tick judged of each run and each step, a line each time it changed, and a line each time a daemon takes the store, one for each pause of the store put and lifted, the daemon's to append (`src/feed/feed.ts`, `src/feed/feed.store.ts`): what `nemia watch` reads and follows, and nothing decides on |
 | `worktrees/<id>/run/` (`worktrees/<id>/<step>/` for a fork) | the run's line of work, or a fork's |
 | `checks/` | each check's stderr |
-| `engine/` | the engine's bodies and the harnesses' records; its tasks and their feed are rows of `db/state.db` (`src/task-events/`), which `ae watch` does not read |
+| `engine/` | the engine's bodies and the harnesses' records; its tasks and their feed are rows of `db/state.db` (`src/task-events/`), which `ae` does not read |
 | `workflows/` | your workflows, beside the repository's, as the board lists them |
 
 `assess()` is pure and has no idea the runtime exists — the same split as the runtime's `decide`, one layer up. Every

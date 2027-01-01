@@ -52,6 +52,7 @@ export function dryRunDoor(door: FactoryDoorShape) {
     access: { ...door.access, write: dies('access.write') },
     rules: { ...door.rules, write: dies('rules.write'), clear: dies('rules.clear') },
     instruction: { ...door.instruction, write: dies('instruction.write'), clear: dies('instruction.clear') },
+    home: { remove: dies('home.remove') },
     servers: {
       read: (name) => {
         const held = servers.get(name);

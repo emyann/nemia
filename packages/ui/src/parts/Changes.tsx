@@ -87,7 +87,10 @@ function ChangeObject({ o }: { o: ViewChanges[number]['objects'][number] }) {
   );
 }
 
-/** What a definition change does: its objects, each with its diff, the lines it widens access by and why it cannot apply. */
+/**
+ * What a definition change does: its objects, each with its diff, the lines it widens access by, what to know of it and why it cannot
+ * apply.
+ */
 function ChangeDetail({ c }: { c: ViewChanges[number] }) {
   return (
     <div className="min-w-0 space-y-0.5 text-on-surface-variant" data-change-detail>
@@ -97,6 +100,11 @@ function ChangeDetail({ c }: { c: ViewChanges[number] }) {
       {(c.widenedBy ?? []).map((line) => (
         <span key={line} className="block max-w-full break-words">
           widens: {line}
+        </span>
+      ))}
+      {(c.warnings ?? []).map((line) => (
+        <span key={line} className="block max-w-full break-words" data-change-warning>
+          {line}
         </span>
       ))}
       {c.message !== null && <span className="block max-w-full break-words">cannot apply as it stands: {c.message}</span>}

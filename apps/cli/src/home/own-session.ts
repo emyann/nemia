@@ -1,8 +1,8 @@
 /**
  * How a person's own session starts in a factory's home (`ownSessionOf`), and which earlier copies of that home the client removes once
  * it has rendered one (`staleCopiesOf`): pure decisions, proved by `contracts/own-session.contract.ts`. The session starts in the copy,
- * the person's repository added beside it, the copy denied to its edits, and the home's settings read alone, as a step's session starts in
- * its run's copy.
+ * the person's repository added beside it, the copy denied to its edits, the home's settings read alone and the
+ * factory's recorded servers given alone, as a step's session starts in its run's copy.
  */
 import type { OwnSessionOf, SessionEnv, StaleCopiesOf } from '../../contracts/own-session.contract.ts';
 
@@ -16,8 +16,9 @@ const memoryEnv = (on: boolean) => (on ? { CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CL
 
 /**
  * The person's session in the copy `copy` of a factory's home, `repo` added beside it: refused where one folder holds the other, else
- * started in the copy with the repository added, the copy's edits denied as a read-only mount's are, and the project's settings alone.
- * @param place The copy, the repository and whether the repository's memory files load.
+ * started in the copy with the repository added, the copy's edits denied as a read-only mount's are, the project's settings alone, and
+ * the factory's servers alone.
+ * @param place The copy, the repository, whether the repository's memory files load, and the servers' text.
  */
 export const ownSessionOf: OwnSessionOf = (place) => {
   if (within(place.copy, place.repo)) return { kind: 'refused', reason: 'repo-holds-home' };
@@ -29,6 +30,8 @@ export const ownSessionOf: OwnSessionOf = (place) => {
       { name: '--add-dir', value: place.repo },
       { name: '--disallowedTools', value: 'Edit(/' + place.copy + '/**)' },
       { name: '--setting-sources', value: 'project' },
+      { name: '--mcp-config', value: place.servers },
+      { name: '--strict-mcp-config', value: null },
     ],
     env: memoryEnv(place.claudeMd),
   };

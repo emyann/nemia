@@ -180,7 +180,7 @@ export const SETUP_WAIT = 'waiting on setup';
 const pendingWords = (run: Run, duty: DutyName, found: SetupFound) => {
   if (run.cancelledAt) return 'it was cancelled, so nothing more of it runs. Start a new run for more work on it: nemia start';
   const [install] = duty === 'dependencies' && !run.pruned ? installsWaited(run) : [];
-  if (install) return `its packages are being installed, and its next step waits for them: ae logs ${install.task}`;
+  if (install) return `its packages are being installed by the task ${install.task}, and its next step waits for them`;
   const it = duty === 'worktree' ? 'its worktree' : 'its dependencies';
   if (found === 'yet') return `${it} ${duty === 'worktree' ? 'is' : 'are'} made when its first step starts`;
   if (run.pruned?.artifacts)

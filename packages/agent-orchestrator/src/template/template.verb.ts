@@ -40,6 +40,7 @@ import {
   packageSkillNames,
   problemCause,
   problemLine,
+  writtenProblems,
   type ExportFound,
   type FactoryParts,
 } from './template.store.ts';
@@ -135,12 +136,13 @@ export const lintedTemplate = Effect.fn('templateLint')(function* (folder: strin
       ? []
       : [...(yield* startingProblems(read, lists)), ...(yield* upgradeProblems(read, lists))];
   const said = [...starting, ...judged];
-  const problems = [...whole.problems.map(problemLine), ...said];
+  const written = writtenProblems(whole);
+  const problems = [...written.map(problemLine), ...said];
   if (problems.length)
     return yield* Effect.fail(
       new Invalid({
         message: `${folder} does not pass, with ${problems.length} problem${problems.length === 1 ? '' : 's'}:\n${problems.join('\n')}`,
-        details: { kind: 'Template', name: read.name, causes: [...whole.problems.map(problemCause), ...said.map(saidCause)] },
+        details: { kind: 'Template', name: read.name, causes: [...written.map(problemCause), ...said.map(saidCause)] },
       }),
     );
   return { folder, digest };

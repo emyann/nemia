@@ -40,7 +40,7 @@ function Condition({ condition }: { condition: NonNullable<Factory['template']>[
         {condition.type} {condition.status}
       </Tag>
       <span className="font-medium">{condition.reason}</span>
-      <span className="text-on-surface-variant">{condition.message}</span>
+      <span className="min-w-0 wrap-anywhere text-on-surface-variant">{condition.message}</span>
     </Body>
   );
 }

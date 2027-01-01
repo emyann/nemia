@@ -25,6 +25,7 @@ export const Read: Story = {
     await expect(canvas.queryByRole('checkbox')).toBeNull();
     await expect(canvasElement.querySelectorAll('[data-change]')).toHaveLength(EVERY_CHANGE.length);
     await expect(canvas.getByText(/its run is at work/)).toBeVisible();
+    await expect(canvas.getByText(/still names charts/)).toBeVisible();
     const fold = within(canvasElement.querySelector<HTMLElement>('[data-change-object]')!).getAllByRole('button')[0];
     await expect(fold).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(fold);

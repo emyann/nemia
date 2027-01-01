@@ -11,7 +11,6 @@
  * process's needs' readings (`NeedsMemory`), or the checks run now where it keeps none.
  */
 import { fileReads } from '../file-reads/file-reads.store.ts';
-import { sizeOf } from '../artifacts/artifacts.ts';
 import { DEFAULT_NAMESPACE, workedOn } from '../factory/factory.ts';
 import { placedVolumes } from '../factory/volume/index.ts';
 import os from 'node:os';
@@ -85,6 +84,9 @@ import { RunId } from '../record/record.model.ts';
 import { lastInstallsOf, type LastInstall } from './fix.verb.ts';
 import { environmentPiece } from './environment-piece.ts';
 import { leftFilesPieces } from './left-files-piece.ts';
+import { unsavedPiece } from './unsaved-piece.ts';
+import { homeFilesPieces } from './home-files-piece.ts';
+import { unownedHomeFiles } from '../factory/home/home.store.ts';
 import { fixCommandOf, type FixAt } from './needs.ts';
 import { harnessOfNeed, harnessVersionWord, signInNeedOf, versionIn } from './harness.ts';
 import { trustCommandOf } from '../trust/trust.ts';
@@ -180,9 +182,6 @@ const SESSIONS_SLICE: Of = { name: 'sessions-slice', area: 'machine', cost: 'ser
 /** The wall each session runs inside: where the machine makes none and nobody allowed bare, every run waits. */
 const WALL: Of = { name: WALL_NEED, area: 'machine', cost: 'run' };
 
-/** The worktrees kept because their work is unsaved take disk and keep nothing up: no run waits on them. */
-const UNSAVED: Of = { name: 'unsaved-worktrees', area: 'machine', cost: 'server' };
-
 /** The headers an upgrade let go of the value of keep nothing up: no factory added their server, so no run waits on one. */
 const HEADERS_DROPPED: Of = { name: 'headers-dropped', area: 'machine', cost: 'server' };
 
@@ -206,16 +205,6 @@ const droppedPieces = (home: string, factories: readonly string[]) => {
     ),
   ];
 };
-
-/** How many ended runs keep their worktrees for work no commit or no branch holds, and the disk they took when last looked at. */
-const unsavedPiece = ({ runs, bytes }: { readonly runs: number; readonly bytes: number }) =>
-  piece(
-    UNSAVED,
-    'met',
-    runs === 0
-      ? 'no ended run keeps its worktree for unsaved work'
-      : `${runs} ended ${runs === 1 ? 'run keeps its worktree' : 'runs keep their worktrees'} for unsaved work, ${sizeOf(bytes)}: read which work in each run's status.teardown (nemia get runs -o json), commit it on its branch or discard it, and the worktree is removed`,
-  );
 
 /** The folders of ended runs that are to go once their notice is over take disk and keep nothing up: no run waits on them. */
 const FOLDERS: Of = { name: 'folders-to-go', area: 'machine', cost: 'server' };
@@ -1020,6 +1009,7 @@ export const readinessOf = Effect.fn('readinessOf')(function* (facts: ReadinessF
       unsavedPiece(unsaved),
       foldersPiece(toGoOf(home)),
       ...leftFilesPieces(imported, importedJournalsSaid(home), inboxLoose(home)),
+      ...homeFilesPieces(factories.map((f) => ({ factory: f.name, unowned: unownedHomeFiles('tree' in f ? f.tree : undefined) ?? [] }))),
       ...droppedPieces(home, [DEFAULT_NAMESPACE, ...factories.map((f) => f.name)]),
       ...needPieces(memo, workflows, untrusted),
     ],

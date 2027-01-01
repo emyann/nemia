@@ -2194,13 +2194,15 @@ async function stepFormMarkup(layers: StepLayers | null, agent: string | null = 
     steps: [step],
     form,
     schemas: [],
+    base: { steps: [] },
+    check: null,
     refused: null,
     layers,
     update: () => {},
     onRemoved: () => {},
   } as never);
   // oxlint-disable-next-line react/no-children-prop -- createElement's type wants `children` among the props, and a .ts file has no JSX.
-  return renderToStaticMarkup(createElement(RouterContextProvider, { router, children: element }));
+  return withClient(createElement(RouterContextProvider, { router, children: element }));
 }
 
 test("a step with an agent is read by layer on the builder: its agent, the agent's instructions folded, your custom instructions, then the step's policy holding its words and its fence keys, then its wiring", async () => {
@@ -2376,7 +2378,7 @@ test('a gate that names a role is shown on in the step form, with its role, and 
     remote: { prefix: 'a2a:', refuses: [] },
   };
   const none = () => undefined;
-  const drawn = renderToStaticMarkup(
+  const drawn = withClient(
     createElement(StepForm, {
       step,
       steps: [step],

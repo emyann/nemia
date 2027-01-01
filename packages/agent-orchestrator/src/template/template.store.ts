@@ -34,6 +34,7 @@ import {
   causesIn,
   checkAddOn,
   checkTemplate,
+  homeStrays,
   declaredSettings,
   documentFile,
   draftOf,
@@ -589,6 +590,16 @@ export function archiveAsked(archive: string) {
   return path.resolve(archive);
 }
 
+/**
+ * Every problem of a template as it is written, linted or packed: its check's, and each file of its `home/` nobody owns (`homeStrays`).
+ * @param read The folder, read and checked.
+ */
+export const writtenProblems = (read: CheckedTemplate) =>
+  [
+    ...read.problems,
+    ...(isAddOn(read.folder) ? [] : homeStrays(read.folder).map(({ file, message }) => ({ file, message }))),
+  ] satisfies Problem[];
+
 /** What `nemia template pack` asks: the template's folder, the archive to write (by default `<name>-<version>.tgz`), and where from. */
 export type PackAsk = { dir: string; out?: string; cwd: string };
 
@@ -600,10 +611,11 @@ export type PackAsk = { dir: string; out?: string; cwd: string };
  * @param read The folder, read and checked.
  */
 export function packOut(ask: PackAsk, read: CheckedTemplate) {
-  if (read.problems.length)
+  const problems = writtenProblems(read);
+  if (problems.length)
     throw new Invalid({
-      message: `${ask.dir} was not packed, since it does not pass:\n${read.problems.map((p) => `  ${problemLine(p)}`).join('\n')}`,
-      details: { kind: 'Template', name: read.name, causes: read.problems.map(problemCause) },
+      message: `${ask.dir} was not packed, since it does not pass:\n${problems.map((p) => `  ${problemLine(p)}`).join('\n')}`,
+      details: { kind: 'Template', name: read.name, causes: problems.map(problemCause) },
     });
   return path.resolve(ask.cwd, ask.out ?? defaultOut(ask.dir, read.name, read.version));
 }

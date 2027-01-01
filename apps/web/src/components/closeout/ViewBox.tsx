@@ -1,8 +1,8 @@
 import { useId } from 'react';
 import { Body } from 'ui/ds';
-import { Markdown } from 'ui/parts';
 import { FormField } from '@/components/look';
 import { draftAnswerOf, standWord, viewStandOf, type DraftCheck, type ViewKey } from '@/lib/viewCheck';
+import { RefusalLines } from './RefusalLines';
 
 /** What a box that holds nothing shows once it has the focus: a view at its smallest. */
 const EMPTY = '{ "root": "root", "elements": { "root": { "type": "Stack", "props": {}, "children": ["field:…"] } } }';
@@ -65,15 +65,7 @@ export function ViewBox({
           {stand === null ? '' : standWord(stand)}
         </Body>
         {stand !== null && stand.says.length > 0 && (
-          <ul data-view-says className="m-0 flex list-none flex-col gap-1 p-0">
-            {stand.says.map(({ key, message }) => (
-              <li key={`${key}:${message}`} className="min-w-0 border-l-2 border-failure pl-2">
-                <Body component="div" size="small" colorRole="on-surface">
-                  <Markdown className="wrap-anywhere">{key === null || key === viewKey ? message : `\`${key}\`: ${message}`}</Markdown>
-                </Body>
-              </li>
-            ))}
-          </ul>
+          <RefusalLines lines={stand.says.map(({ key, message }) => ({ about: key === viewKey ? null : key, message }))} />
         )}
       </div>
     </div>

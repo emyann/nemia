@@ -475,6 +475,27 @@ export const FACTORY_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: { first: true, second: false, default: { refused: 'Conflict' } },
     },
   ],
+  'home.remove': [
+    {
+      name: 'a file of the home taken out, the rest of the folder kept, then none to take; the default factory is a Conflict',
+      walk: ({ door }) => {
+        const bytes = new TextEncoder().encode('{}\n');
+        const at = (file: string) => ({ path: file, mode: 0o644, bytes });
+        const wiring = { path: 'tree/factory.json', mode: 0o644, bytes: new TextEncoder().encode('{"workflows":[],"hires":{}}\n') };
+        done(door.folder.place(nameOf('acme'), [wiring, ...['tree/home/notes/a.json', 'tree/home/b.json'].map(at)]));
+        filed(door, 'acme', { template: { source: '/t/team', version: '1.0.0' } });
+        return {
+          first: done(door.home.remove(nameOf('acme'), 'notes/a.json')),
+          second: done(door.home.remove(nameOf('acme'), 'notes/a.json')),
+          left: done(door.folder.read(nameOf('acme')))
+            .files.map((file) => file.path)
+            .filter((file) => file.startsWith('tree/home/')),
+          default: act(door.home.remove(nameOf('default'), 'b.json')),
+        };
+      },
+      says: { first: true, second: false, left: ['tree/home/b.json'], default: { refused: 'Conflict' } },
+    },
+  ],
   'servers.read': [{ name: 'none where none was written', walk: ({ door }) => done(door.servers.read(nameOf('acme'))), says: {} }],
   'servers.write': [
     {

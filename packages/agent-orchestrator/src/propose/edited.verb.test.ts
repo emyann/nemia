@@ -85,7 +85,7 @@ const proposing = (factoryName: string, object: ProposedChange) =>
 /** The one object the proposal of these edits holds in the store. */
 async function stored(factoryName: string, kind: Kind, name: string, edits: readonly DefinitionEdit[]) {
   const made = await run(proposing(factoryName, await edited(factoryName, kind, name, edits)));
-  const [object] = (await run(proposalGet(factoryName, made.metadata.name))).spec.objects;
+  const [object] = (await run(proposalGet(OWNER, factoryName, made.metadata.name, PLACE))).spec.objects;
   assert.ok(object !== undefined);
   assert.equal('edits' in object, false, 'what is stored is the whole object alone');
   return { made, object };

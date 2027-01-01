@@ -220,7 +220,7 @@ test('a store path, a new name and a marked line pass; a word that only contains
   const [engine, workflows] = FORMER as [string, string];
   for (const line of [
     `path.join(os.homedir(), '.${workflows}')`,
-    `AE_ROOT="$HOME/.${workflows}/engine" ae watch, beside ~/.${engine}`,
+    `"$HOME/.${workflows}/engine/runs", beside ~/.${engine}`,
     `import { tick } from 'agent-orchestrator/run'; // and agent-runtime`,
     `'packages/${engine}': 'packages/agent-runtime', // ${MARK}`,
     `my${engine}s and ${workflows}2`,

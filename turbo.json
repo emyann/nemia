@@ -81,6 +81,8 @@
         "$TURBO_ROOT$/packages/templates/sdlc/carried/**",
         "$TURBO_ROOT$/packages/templates/programs/**",
         "$TURBO_ROOT$/packages/agent-orchestrator/workflows/**",
+        "$TURBO_ROOT$/packages/agent-orchestrator/README.md",
+        "$TURBO_ROOT$/packages/agent-orchestrator/docs/cli.md",
         "$TURBO_ROOT$/.oxlintrc.json",
         "$TURBO_ROOT$/vite.config.ts",
         "$TURBO_ROOT$/.husky/**",

@@ -8,7 +8,7 @@
  */
 import type { Closeout } from '../closeout/index.ts';
 import type { MeasuredCosts, Run } from '../record/record.ts';
-import { budgetOf, hasGate, runSpend, spentWord, stepSpend, type SpendOf } from '../status/status.ts';
+import { budgetOf, hasGate, runSpend, spentWord, stepSpend, type Spend, type SpendOf } from '../status/status.ts';
 import { approvalOf } from '../wait-point/wait-point.ts';
 import { dollars } from '../money/money.ts';
 import type { StepSpec } from '../step/step.ts';
@@ -168,6 +168,34 @@ const boundWords = ({ most, uncapped }: RunBound) =>
   uncapped.length
     ? `at most ${dollars(most)} under these caps, but for ${uncapped.join(', ')}, which ${uncapped.length > 1 ? 'have' : 'has'} no cap`
     : `at most ${dollars(most)} under these caps`;
+
+/** What a run that has not started has spent. */
+const UNSPENT: Spend = { usd: 0, measured: 0, unmeasured: 0 };
+
+/**
+ * The budgets a step proposes as its gate would show them with no run behind it (a preview): each figure as proposed, nothing spent,
+ * nothing measured, and no budget of a workflow beside it. Undefined where it proposes none.
+ * @param proposed The budgets, as the step's output gives them (`proposedBudgets`).
+ */
+export const budgetsUnspent = (proposed: ReturnType<typeof proposedBudgets>) =>
+  proposed.length === 0
+    ? undefined
+    : ({
+        from: 'proposed',
+        steps: proposed.map(({ step, usd, why }) => ({
+          step,
+          usd,
+          said: dollars(usd),
+          why,
+          workflow: null,
+          above: false,
+          measured: null,
+          spent: UNSPENT.usd,
+        })),
+        said: boundWords({ most: proposed.reduce((sum, { usd }) => sum + usd, 0), uncapped: [] }),
+        spent: { usd: UNSPENT.usd, said: spentWord(UNSPENT) },
+        rest: { usd: 0, uncapped: [] },
+      } satisfies GateBudgets);
 
 /** The sentence of a line passed: the most, the line, the factory that set it and the workflow it is set for. */
 const lineWords = (run: Run, most: number, line: number) =>

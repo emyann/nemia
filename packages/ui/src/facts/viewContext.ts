@@ -107,10 +107,13 @@ export type ViewContext = {
   readonly lends: ViewLends;
 };
 
-/** A view's state as plain data, which passes through JSON: how it stands and what it reads, what it leaves out read as none. */
+/**
+ * A view's state as plain data, which passes through JSON: how it stands and what it reads, what it leaves out read as none, the run and
+ * the step among it: a preview (`ViewPreview`) has neither.
+ */
 export type ViewPlain = {
   readonly state: ViewState;
-  readonly data: Pick<ViewData, 'run' | 'step' | 'output'> & { readonly [K in keyof ViewData]?: ViewData[K] | undefined };
+  readonly data: Pick<ViewData, 'output'> & { readonly [K in keyof ViewData]?: ViewData[K] | undefined };
 };
 
 /**
@@ -122,6 +125,8 @@ export const readContextOf = (plain: ViewPlain) =>
     state: plain.state,
     may: { answer: false, tick: false },
     data: {
+      run: '',
+      step: 'this step',
       try: 1,
       questions: {},
       titles: {},

@@ -1482,6 +1482,14 @@ agent's view reads its agent's own fields: one that places a field only a step a
 agent's view is judged alone; a step's refusal says to correct the name or declare the field in the step's `output:`. An agent on disk is
 read unchecked, as before.
 
+**A view is previewed before any run** by `nemia views preview` (`POST /api/view-previews`, `viewPreviewed`, view-preview/): a schema, a view or
+none, and a sample output or none, for a closeout or a gate. It is filled by the function that fills a try's (`viewsOf`, view-fill/), so the two
+cannot differ, and it reads and writes no store. What a run alone has is absent (files, spending, where a wait stands), and a gate is taken to be
+followed by what it needs: a step that applies its changes, and each step a budget names. With no sample, one is made from the schema
+(`sampleSourceOf`, proved). A schema comes from its caller and can hold whoever checks with it for minutes, so the sample is checked in a worker
+thread that loads ajv alone, stopped at 3 seconds or 128 MB (`SAMPLE_LIMITS`), two at once; each part is refused by its size and its nesting first
+(`PREVIEW_SIZES`, `PREVIEW_LEVELS`), and each refusal says its `reason`. A save checks no sample, so it has none of these limits, and a refusal by one says so.
+
 A list of objects is drawn by `Items`: the list, and the item picked read whole. Its `name` and `tag` are the keys that name and tag an item, which
 Nemia picks from the items' schema alone (`itemKeysOf`, objects): the first text it declares, with a number declared right after it, and the first
 key with an `enum`. So write first the key an object is known by. A view that writes out an `Items` gives both, and is refused a key the items do
@@ -6050,6 +6058,9 @@ holding a concurrency slot forever.
 | `src/check/check.ts` | the check — pure: the command the run files on the command harness, the verdict, the contract |
 | `src/workspace/workspace.ts` | what a worktree is given — pure: the `node_modules` plan, `.worktreeinclude`, and the line a step is told; where a step works and what a folder step is given (`workspacePlan`, `givenPlan`), where a step finds the run's inputs copied into its workspace, a folder or a worktree (`inputsGiven`), and which finished steps hand their work off on a pass (`handOffDue`) |
 | `src/record/record.store.ts` | the run store under `WF_ROOT`: a run's id (`runId`), its record read and written (`runRecord`, `listRuns`), the files a person owns beside it — a cancellation, a pruning, each ask, approval and acceptance — and where a check's stderr and a run's inputs are kept |
+| `src/view-fill/view-fill.ts` | a closeout's view and its gate's, filled over one output — pure: `viewsOf`, which a served try and a preview both call |
+| `src/view-preview/preview.ts`, `src/view-preview/sample.ts` | a view's preview — pure: what is refused, by its part and its place, and the sizes (`previewRead`, `PREVIEW_SIZES`), the view filled with no run (`previewAnswered`), and the sample made from a schema (`sampleOf`) |
+| `src/view-preview/sample-check.verb.ts`, `src/view-preview/sample-worker.verb.ts` | the sample checked against the schema in a worker thread, with its limits and its turns (`sampleChecked`), and the program that worker runs |
 | `src/agents/beside/beside.ts` | the files written beside an agent's, its result schema and its two views — pure: each by its key (`BESIDE`), read off an agent (`besideOf`), and the views checked against the schema the agent has (`viewsJudged`) |
 | `src/agents/agents.store.ts` | a run's agent files: where a step's rendered agent is kept in the frozen store (`agentFilesAt`), the render at `wf start` (`agentFilesOf`), and what the board's Agents page writes: an agent and its files (`writeAgent`, `removeAgent`, refused as `NotFound`, `Conflict` — with the steps that still name the agent as `details.users` — or `Invalid`), and the agents it lists (`agentPlaces`, `listAgents`, `findAgent`) |
 | `src/agents/read.store.ts` | the agents read: every agent a workflow's steps may name, in its own folder and its places (`agentsFor`), the agents of one folder (`loadAgents`) and an agent's version (`agentVersion`), with a person's custom instructions for each (`customInstructionsFile`, `readCustomInstructions`); one level above the bottom of the store's tree, on the skills read alone |

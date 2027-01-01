@@ -1417,6 +1417,7 @@ test('her fence lets every read verb through unasked, nemia get and explain amon
     'nemia factory server sign-in f s',
     'nemia workflows keys',
     'nemia views catalog',
+    'nemia views preview --schema out.json',
   ];
   assert.deepEqual(
     reads.filter((command) => verdictOf(rules, command) !== 'allow'),

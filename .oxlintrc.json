@@ -708,7 +708,8 @@
         "packages/agent-runtime/src/cli/main.ts",
         "packages/agent-runtime/src/harness/detached/run-file.ts",
         "packages/agent-runtime/src/harness/mcp.ts",
-        "apps/api/src/workflows/builder.ts"
+        "apps/api/src/workflows/builder.ts",
+        "apps/cli/src/commands/definitions/views.ts"
       ],
       "rules": {
         "no-restricted-properties": "off"

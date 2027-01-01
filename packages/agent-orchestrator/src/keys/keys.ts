@@ -645,6 +645,52 @@ function refuseOutput(message: string, reason: 'FieldValueInvalid' | 'FieldValue
 }
 
 /**
+ * The schema of a step's output, read and judged as the run can use it (`outputOf`, which reads it from its file): its schema with each
+ * marked field expanded, and the shapes they named; or the first thing wrong with it, said after the schema's name, with the place in the
+ * schema it is at, null for the whole.
+ * @param schema The schema, of any shape.
+ * @param orElse What the reader of a refusal may do instead of giving it fields, said at its end: nothing where there is no more to say.
+ */
+export function outputJudged(schema: unknown, orElse = '') {
+  const refused = (node: string | null, message: string) => ({ node, message });
+  if (!isObject(schema) || schema.type !== 'object' || !isObject(schema.properties) || !Object.keys(schema.properties).length)
+    return refused(null, `is not a schema of fields. Give it \`"type": "object"\` and at least one field under \`properties\`${orElse}.`);
+  const extra = Object.keys(schema).filter(
+    (k) => !['type', 'properties', 'required', 'additionalProperties', 'title', 'description', '$schema'].includes(k),
+  );
+  if (extra.length)
+    return refused(
+      null,
+      `sets ${extra.map((k) => `\`${k}\``).join(', ')} beside its fields, and only its \`properties\` are merged into the closeout — the rest would be dropped on the way to the harness. Inline what the fields refer to, and delete the key.`,
+    );
+  const taken = Object.keys(schema.properties).filter((k) => (CLOSEOUT_FIELDS as readonly string[]).includes(k));
+  if (taken.length)
+    return refused(
+      taken[0] ?? null,
+      `declares ${taken.map((k) => `\`${k}\``).join(', ')}, which every closeout already has. ${CLOSEOUT_FIELDS.map((k) => `\`${k}\``).join(', ')} are the run's envelope, and \`summary\` and \`body\` are the step's own account, for the person who decides. Rename the field.`,
+    );
+  const shaped = expandShapes(schema.properties);
+  if ('error' in shaped)
+    return refused(
+      shaped.field ?? null,
+      `${shaped.error}. A field of a shape is written \`"<field>": { "${SHAPE_KEY}": "questions", "description": "<what it is>" }\`, with \`budgets\`, \`link\` or \`commit\` in place of \`questions\` for another shape, and the run expands it to that shape's schema.`,
+    );
+  const expanded = { ...schema, properties: shaped.properties };
+  const loose = looseAt(expanded, '');
+  if (loose && 'ref' in loose)
+    return refused(
+      loose.at || null,
+      `uses \`${loose.ref}\` at ${loose.at || 'the top'}. The run checks a schema is strict by reading it, and does not follow references — an object it did not read would reach the harness unchecked. Inline what it points at, and delete \`${loose.ref}\`.`,
+    );
+  if (loose)
+    return refused(
+      loose.at || null,
+      `is not strict at ${loose.at || 'the top'}: ${loose.why}. Codex refuses a structured output whose objects do not list every property in \`required\` and set \`"additionalProperties": false\`. A field that may be absent is required and nullable instead — \`"type": ["string", "null"]\`.`,
+    );
+  return { schema: expanded as unknown as OutputSchema, ...shapesKept(shaped.shapes) };
+}
+
+/**
  * The schema an `output:` names, read and refused unless the run can use it.
  *
  * Strict, because the schema is merged into the closeout the step is filed with and Codex refuses a
@@ -688,44 +734,9 @@ export function outputOf(step: string, file: string | undefined, read: ((file: s
       `${named} is not JSON (${(e as Error).message}). It is a JSON Schema: an object with \`"type": "object"\` and the fields the step declares under \`properties\`.`,
     );
   }
-  if (!isObject(schema) || schema.type !== 'object' || !isObject(schema.properties) || !Object.keys(schema.properties).length) {
-    refuseOutput(
-      `${named} is not a schema of fields. Give it \`"type": "object"\` and at least one field under \`properties\` — or delete the line, and the step declares no output.`,
-    );
-  }
-  const extra = Object.keys(schema).filter(
-    (k) => !['type', 'properties', 'required', 'additionalProperties', 'title', 'description', '$schema'].includes(k),
-  );
-  if (extra.length) {
-    refuseOutput(
-      `${named} sets ${extra.map((k) => `\`${k}\``).join(', ')} beside its fields, and only its \`properties\` are merged into the closeout — the rest would be dropped on the way to the harness. Inline what the fields refer to, and delete the key.`,
-    );
-  }
-  const taken = Object.keys(schema.properties).filter((k) => (CLOSEOUT_FIELDS as readonly string[]).includes(k));
-  if (taken.length) {
-    refuseOutput(
-      `${named} declares ${taken.map((k) => `\`${k}\``).join(', ')}, which every closeout already has. ${CLOSEOUT_FIELDS.map((k) => `\`${k}\``).join(', ')} are the run's envelope, and \`summary\` and \`body\` are the step's own account, for the person who decides. Rename the field.`,
-    );
-  }
-  const shaped = expandShapes(schema.properties);
-  if ('error' in shaped) {
-    refuseOutput(
-      `${named} ${shaped.error}. A field of a shape is written \`"<field>": { "${SHAPE_KEY}": "questions", "description": "<what it is>" }\`, with \`budgets\`, \`link\` or \`commit\` in place of \`questions\` for another shape, and the run expands it to that shape's schema.`,
-    );
-  }
-  schema.properties = shaped.properties;
-  const loose = looseAt(schema, '');
-  if (loose && 'ref' in loose) {
-    refuseOutput(
-      `${named} uses \`${loose.ref}\` at ${loose.at || 'the top'}. The run checks a schema is strict by reading it, and does not follow references — an object it did not read would reach the harness unchecked. Inline what it points at, and delete \`${loose.ref}\`.`,
-    );
-  }
-  if (loose) {
-    refuseOutput(
-      `${named} is not strict at ${loose.at || 'the top'}: ${loose.why}. Codex refuses a structured output whose objects do not list every property in \`required\` and set \`"additionalProperties": false\`. A field that may be absent is required and nullable instead — \`"type": ["string", "null"]\`.`,
-    );
-  }
-  return { file, schema: schema as OutputSchema, ...shapesKept(shaped.shapes) };
+  const judged = outputJudged(schema, ' — or delete the line, and the step declares no output');
+  if ('message' in judged) refuseOutput(`${named} ${judged.message}`);
+  return { file, ...judged };
 }
 
 /** The keys that name a view beside a step or its agent: how its closeout reads, and what its gate shows of it. */
@@ -740,6 +751,16 @@ type ViewKey = 'view' | 'gateView';
 function refuseView(field: ViewKey, message: string, reason: 'FieldValueInvalid' | 'FieldValueNotFound' = 'FieldValueInvalid'): never {
   refuse({ reason, field, message });
 }
+
+/**
+ * A view as it is written, judged a json-render spec: its `root` and its `elements`, or what is wrong with it, said after the view's name.
+ * What its nodes may hold is `viewFaults`'s.
+ * @param spec The view, of any shape.
+ */
+export const viewJudged = (spec: unknown) =>
+  isObject(spec) && typeof spec.root === 'string' && isObject(spec.elements)
+    ? { root: spec.root, elements: spec.elements }
+    : { message: 'is not a view. Give it a `root`, the key of its first node, and `elements`, its nodes by key.' };
 
 /**
  * The view a `view:` or a `gateView:` line names, read and refused unless it is a json-render spec (an object with a `root` and its
@@ -780,10 +801,9 @@ function viewFileOf(step: string, key: ViewKey, file: string | undefined, read: 
       `${named} is not JSON (${(e as Error).message}). It is a json-render spec: an object with a \`root\` and its \`elements\`.`,
     );
   }
-  if (!isObject(spec) || typeof spec.root !== 'string' || !isObject(spec.elements)) {
-    refuseView(key, `${named} is not a view. Give it a \`root\`, the key of its first node, and \`elements\`, its nodes by key.`);
-  }
-  return { file, spec: { root: spec.root, elements: spec.elements } } satisfies StepView;
+  const judged = viewJudged(spec);
+  if ('message' in judged) refuseView(key, `${named} ${judged.message}`);
+  return { file, spec: judged } satisfies StepView;
 }
 
 /**

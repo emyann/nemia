@@ -32,10 +32,10 @@ const at = (verb: ResourceVerb, resource: string, subresource: string | null, co
 
 /**
  * The endpoints the `Api` serves by POST that only read, what they are asked being too much for a query: a draft of a file's spec, a
- * review of the calls a caller may do. Each is `create` in `REQUEST_ATTRIBUTES`, which is what the verb is to access, and writes nothing,
- * so the record of writes leaves it out.
+ * review of the calls a caller may do, a view to preview. Each is `create` in `REQUEST_ATTRIBUTES`, which is what the verb is to
+ * access, and writes nothing, so the record of writes leaves it out.
  */
-export const READS_BY_POST: readonly ApiEndpointName[] = ['agents.read', 'skills.read', 'workflows.read', 'auth.canI'];
+export const READS_BY_POST: readonly ApiEndpointName[] = ['agents.read', 'skills.read', 'workflows.read', 'auth.canI', 'views.preview'];
 
 /** The attributes of each endpoint of the `Api`, by its `<group>.<endpoint>` name. */
 export const REQUEST_ATTRIBUTES: { readonly [K in ApiEndpointName]: RequestAttributes } = {
@@ -313,6 +313,7 @@ export const REQUEST_ATTRIBUTES: { readonly [K in ApiEndpointName]: RequestAttri
   'tokens.mint': at('create', 'tokens', null, 'token add'),
   'tokens.retire': at('delete', 'tokens', null, 'token rm'),
   'views.catalog': at('get', 'view-catalog', null, 'views catalog'),
+  'views.preview': at('create', 'view-previews', null, 'views preview'),
   'auth.whoami': at('get', 'selfsubjectreview', null, 'auth whoami'),
   'auth.canI': at('create', 'selfsubjectaccessreviews', null, 'auth can-i'),
   'audit.list': at('list', 'auditevents', null, 'audit'),

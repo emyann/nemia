@@ -3,12 +3,12 @@
  * agents' verbs in `commands-definitions-agents.ts`, which this file lists. Each check here is what can be judged of the words alone: a
  * name that is no agent's is the api's to refuse, which knows what an agent's name is. Pure.
  */
-import { CLI, type Args, type CommandWords, type Spec } from './command.ts';
+import { CLI, type Args, type CommandWords, type Flag, type Spec } from './command.ts';
 import { AGENTS_CARD_WORDS, AGENTS_CUSTOM_WORDS, AGENTS_RUN_WORDS, AGENTS_SOURCES_WORDS } from './commands-definitions-agents.ts';
 import { CATALOGS_ADD_WORDS, CATALOGS_TRUST_WORDS, CATALOGS_UPDATE_WORDS } from './commands-definitions-catalogs.ts';
 import { PLUGINS_ADD_WORDS, PLUGINS_UPDATE_WORDS } from './commands-definitions-plugins.ts';
 import { SKILLS_ADD_WORDS, SKILLS_DROP_WORDS, SKILLS_UPDATE_WORDS, SKILLS_USE_WORDS } from './commands-definitions-skills.ts';
-import { answerSpec } from './commands-flags.ts';
+import { ANSWER_JSON, answerSpec } from './commands-flags.ts';
 
 /** The text `args` holds under `key`, or the empty text. */
 const textIn = (args: Args, key: string) => {
@@ -191,6 +191,50 @@ export const VIEWS_CATALOG_WORDS = {
   class: 'read',
 } as const satisfies CommandWords;
 
+/** The form of `nemia views preview`, as its refusals end. */
+const PREVIEW_FORM = `${CLI} views preview --schema <file> [--view <file>] [--gate] [--output <file>] [--json]`;
+
+/** One of `nemia views preview`'s files, read where it is typed and sent as its content. */
+const previewFile = (name: 'schema' | 'view' | 'output', holds: string) =>
+  ({
+    flag: `--${name}`,
+    kind: 'text',
+    key: name,
+    takes: `--${name} takes the JSON file of ${holds}, or - to read it from stdin: ${PREVIEW_FORM}.`,
+  }) satisfies Flag;
+
+/** `nemia views preview --schema <file>`: a view filled before any run, or what is refused of it. */
+export const VIEWS_PREVIEW_WORDS = {
+  name: 'views preview',
+  served: [{ endpoint: 'views.preview' }],
+  usage: '--schema <file> [--view <file>] [--gate] [--output <file>] [--json]',
+  help: [
+    "a view filled before any run, as a closeout would serve it, or a step's",
+    "gate (--gate): the view of --view, or Nemia's default, over the output",
+    'of --output, or one made from the schema. Each refusal says its place',
+    'and its fix, exit 1. One file may be -, stdin. Nothing is written',
+  ],
+  spec: {
+    positionals: [],
+    flags: [
+      previewFile('schema', 'the output schema'),
+      previewFile('view', 'the view'),
+      { flag: '--gate', kind: 'switch', key: 'gate', port: { keys: ['use'] } },
+      previewFile('output', 'a sample output'),
+      ANSWER_JSON,
+    ],
+    unknown: (arg) => `${CLI} views preview does not take ${arg}: ${PREVIEW_FORM}.`,
+  },
+  check: (args) => {
+    if (typeof args.schema !== 'string') return `${CLI} views preview takes the output schema the view is of: ${PREVIEW_FORM}.`;
+    return [args.schema, args.view, args.output].filter((file) => file === '-').length > 1
+      ? `${CLI} views preview reads stdin once: give - for one file, and a path for each other: ${PREVIEW_FORM}.`
+      : null;
+  },
+  writes: false,
+  class: 'read',
+} as const satisfies CommandWords;
+
 /** The group's words, in the order the help lists them. */
 export const DEFINITION_WORDS = [
   AGENTS_CARD_WORDS,
@@ -213,4 +257,5 @@ export const DEFINITION_WORDS = [
   POLICY_REACH_WORDS,
   WORKFLOWS_KEYS_WORDS,
   VIEWS_CATALOG_WORDS,
+  VIEWS_PREVIEW_WORDS,
 ] as const satisfies readonly CommandWords[];

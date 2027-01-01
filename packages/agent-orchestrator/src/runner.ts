@@ -137,6 +137,7 @@ export {
 } from './run.ts';
 export { envelopeRefusals, outputLines } from './closeout/index.ts';
 export { viewCatalog } from './view-catalog/view-catalog.ts';
+export { viewPreviewed } from './view-preview/preview.verb.ts';
 export { answersOr, askedQuestions, closeoutRefusals, questionLines } from './question/index.ts';
 export { type StepBudget } from './budget/budget.ts';
 export type { GateBudgets } from './gate-budgets/gate-budgets.ts';

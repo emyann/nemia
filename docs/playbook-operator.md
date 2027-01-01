@@ -573,7 +573,7 @@ WF_TEARDOWN_FAILED_DAYS=99999
 WF_TEARDOWN_TRANSCRIPTS_DAYS=never
 ```
 
-Or, once upgraded, for one factory: `nemia retention <factory> --succeeded-days never --failed-days never --transcripts-days never`. With
+Or, once upgraded, for one factory: Change under Disk in its settings on the board, or `nemia retention <factory> --succeeded-days never --failed-days never --transcripts-days never`. With
 `--dry-run` it writes nothing and says how many runs and bytes are past the days given; `server` follows the server's again. `nemia doctor`
 says how many runs have folders announced to go, their bytes and the first date.
 

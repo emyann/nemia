@@ -4,6 +4,7 @@ export { LibraryAdd, LibraryAddList, LibraryAddSpec, LibraryAddStatus, LibraryAd
 export { SkillUse, SkillUseList, SkillUseNamedBy, SkillUseSpec, SkillUseStatus } from './skill-use.ts';
 export { CardSkill, Origin, SkillCost, WriteMeta } from './definition.ts';
 export { OutputDeclarer, StepOutputServed, WorkflowSetting } from './workflow-output.ts';
+export { outputSchemaMerged } from './output-schema.ts';
 export {
   SchemaFile,
   NODE_KEYS,

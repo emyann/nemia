@@ -2,6 +2,7 @@
  * The one output of a step that hires an agent: the fields the agent's `output:` declares, then those the step's own adds, each with
  * one owner. Pure: it reads the two declarations `outputOf` already read, and refuses a field both declare.
  */
+import { outputSchemaMerged } from 'objects';
 import type { DeclarerOf, DeclaringStep } from '../../contracts/output-declarer.contract.ts';
 import { AGENTS_FOLDER, type OutputOwner, refuse, shapesKept, type StepOutput, type StepView } from '../step/step.ts';
 import { viewChecked } from '../view/index.ts';
@@ -63,7 +64,8 @@ export function mergedOutput(
   views: { agent: Views; step: Views } = { agent: {}, step: {} },
 ) {
   const declaring = own ?? fromAgent;
-  if (!declaring) return undefined;
+  const schema = outputSchemaMerged(fromAgent?.schema, own?.schema);
+  if (!declaring || !schema) return undefined;
   const sides = [
     ...(fromAgent ? [{ output: fromAgent, owner: ownerOf('agent', agent, fromAgent) }] : []),
     ...(own ? [{ output: own, owner: ownerOf('step', step, own) }] : []),
@@ -81,14 +83,6 @@ export function mergedOutput(
       owners[field] = owner;
     }
   }
-  const schema = {
-    ...fromAgent?.schema,
-    ...own?.schema,
-    type: 'object' as const,
-    properties: { ...fromAgent?.schema.properties, ...own?.schema.properties },
-    required: [...(fromAgent?.schema.required ?? []), ...(own?.schema.required ?? [])],
-    additionalProperties: false as const,
-  };
   const merged = { file: declaring.file, schema, owners, ...shapesKept({ ...fromAgent?.shapes, ...own?.shapes }) };
   return withViews(step, merged, viewsMerged(views), 'step');
 }

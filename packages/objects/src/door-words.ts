@@ -169,6 +169,7 @@ export { CHECKING_ON, type CheckingOn, PART_ON, type PartOn } from './words.ts';
 export { ROLE_ORIGINS, ROLE_REF_KINDS } from './words.ts';
 export {
   PROPOSAL_PHASES,
+  PROPOSAL_NOT_YET_APPLIED,
   PROPOSAL_OFFERS,
   type ProposalOffers,
   type ProposalPhase,

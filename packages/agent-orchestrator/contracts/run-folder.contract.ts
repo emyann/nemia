@@ -11,7 +11,7 @@ import { type Implementation, spec } from '@emyann/tsverify';
 
 /**
  * What a folder a run leaves is: a folder step's `work` folder; a `worktree`, and the `dependencies` installed in it; the run's `cache`;
- * its own copy of its factory's `home`; a session's `transcript`; its checks' logs (`check-logs`) and closeouts (`check-closeouts`), one
+ * a session's `transcript`; its checks' logs (`check-logs`) and closeouts (`check-closeouts`), one
  * row a run each; and its `inputs`, which a person handed it.
  */
 export type RunFolderKind =
@@ -19,7 +19,6 @@ export type RunFolderKind =
   | 'worktree'
   | 'dependencies'
   | 'cache'
-  | 'home'
   | 'transcript'
   | 'check-logs'
   | 'check-closeouts'
@@ -47,7 +46,7 @@ const isWork = (f: FolderFound) => f.top === 'runs' && f.folder === 'work' && f.
 
 /** Whether `f` is one of the folders a run has one of, directly under its own. */
 const isAlone = (f: FolderFound) =>
-  f.top === 'runs' && f.leaf === null && (f.folder === 'cache' || f.folder === 'home' || f.folder === 'inputs');
+  f.top === 'runs' && f.leaf === null && (f.folder === 'cache' || f.folder === 'inputs');
 
 const runFolderOfSpec = spec<(found: FolderFound) => RunFolder | null>({
   ensures: {
@@ -72,7 +71,7 @@ const runFolderOfSpec = spec<(found: FolderFound) => RunFolder | null>({
         !(f.directory && isWork(f)) || (output !== null && output.kind === 'work' && output.name === f.leaf),
     },
     oneOfEachOther: {
-      description: 'A run has one row for its cache, one for its home and one for its inputs, each of the kind its folder is named',
+      description: 'A run has one row for its cache and one for its inputs, each of the kind its folder is named',
       condition: ({ input: [f], output }) =>
         !(f.directory && isAlone(f)) || (output !== null && output.kind === f.folder && output.name === ''),
     },

@@ -3,6 +3,7 @@
  * may be gone, so it stands alone, with no tree of files beside it. Over it, the run and the step it came from, Download and Remove; then
  * the file in the board's one frame or reader (`ViewedFile`), or why there is nothing to show.
  */
+import { useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ReadTrouble } from '@/components/look';
 import { fileKey } from 'ui/facts/fileKey';
@@ -16,13 +17,25 @@ import { RemoveFile } from '../files/RemoveFile';
 import { FileReading } from './FileReading';
 import { Framed, InReader } from './ViewedFile';
 
+/** Puts the focus on the page's list where the sheet, closed, gave it back to nothing: the row that opened it has gone. */
+const focusOnList = () => {
+  if (document.activeElement === document.body) document.querySelector<HTMLElement>('[data-files-list]')?.focus();
+};
+
 /**
  * The file the list names `name`, once it is read; where the list no longer has it, that it is gone.
  * @param props.name The file's name in the list.
- * @param props.onRemoved Closes the sheet, once the file is removed from it.
+ * @param props.onRemoved Closes the sheet, once the file is removed from it; the focus then goes to the list, by `focusOnList`.
  */
 export function ListedFile({ name, onRemoved }: { name: string; onRemoved: () => void }) {
   const { data: product, error } = useQuery(productQuery(name));
+  const removed = useRef(false);
+  useEffect(
+    () => () => {
+      if (removed.current) requestAnimationFrame(() => requestAnimationFrame(focusOnList));
+    },
+    [],
+  );
   if (!product && error instanceof ReadRefusal && error.status === 404)
     return (
       <Body size="medium" data-viewer="missing" className="text-failure">
@@ -48,7 +61,14 @@ export function ListedFile({ name, onRemoved }: { name: string; onRemoved: () =>
               Download
             </Button>
           )}
-          <RemoveFile file={product} drawn="word" onRemoved={onRemoved} />
+          <RemoveFile
+            file={product}
+            drawn="word"
+            onRemoved={() => {
+              removed.current = true;
+              onRemoved();
+            }}
+          />
         </div>
       </div>
       {opens === 'frame' ? <Framed files={[file]} shown={fileKey(file)} onShow={() => undefined} /> : <InReader file={file} />}

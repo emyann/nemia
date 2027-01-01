@@ -39,6 +39,7 @@ export const productsQuery = (asked: ProductsAsked) =>
     },
     getNextPageParam: (last) => last.metadata.continue,
     placeholderData: keepPreviousData,
+    refetchOnWindowFocus: false,
     retry: false,
   });
 

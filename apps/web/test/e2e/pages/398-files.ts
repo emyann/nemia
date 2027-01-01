@@ -30,7 +30,8 @@ export default {
    * The files of every run, over the api's own rows: SHAPED's `build` left a note, listed once the step's files are read, since nothing
    * sweeps here. The page shows it by its run and opens it in the viewer's sheet, its text read at its own address. The run is then deleted
    * with its files kept, as `nemia delete runs/<id> --products keep` leaves them: Origin's Deleted runs still finds the note, which opens
-   * as before, and Remove, asked twice, takes it off the list and out of the store. SHAPED is written for the visit, and it and every
+   * as before, and Remove, asked twice, takes it off the list and out of the store; a picture
+   * removed from the sheet leaves the focus on the list. SHAPED is written for the visit, and it and every
    * file it left are taken back.
    */
   name: 'files',
@@ -81,6 +82,17 @@ export default {
       await expectCount(row, 0, 'removed, the note leaves the list');
       if (fs.existsSync(note)) throw new Refused(`and the store — ${note} is still there`);
       await expectVisible(rowOf(page, named.picture), 'the others stay');
+
+      const shot = rowOf(page, named.picture);
+      await shot.getByRole('link', { name: named.picture, exact: true }).click();
+      await sheet.getByRole('button', { name: `Remove ${named.picture}` }).click();
+      await page
+        .getByRole('dialog', { name: `Remove ${named.picture}?` })
+        .getByRole('button', { name: 'Remove', exact: true })
+        .click();
+      await expectCount(sheet, 0, 'removed from the sheet, it closes');
+      await expectCount(shot, 0, 'and its row goes');
+      await expectVisible(page.locator('[data-files-list]:focus, [data-files-list] :focus'), 'the focus on the list');
     } finally {
       await open(page, '/runs');
       if (!storedRuns().includes(id)) {

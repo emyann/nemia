@@ -65,7 +65,8 @@ Where the step hands on rich data, or its gate asks for a decision, build the st
 
 1. Draft the agent as an object in your memory, `memory/drafts/<factory>/<name>.yaml`, the schema its `output` names in `spec.output`, and show
    it. `nemia apply -f <file> --dry-run` checks it and writes nothing.
-2. `nemia apply -f <file>`: it prompts.
+2. `nemia apply -f <file>`: it prompts. Once it is saved, link its page, whose form draws its views: an agent's is `/agents/user/<name>`,
+   a workflow's `/workflows/user/<name>`.
 3. `nemia agents run user <name> --brief "<words>"`, on a brief small enough to read in a minute, and bring what it did.
 4. Hire it: `nemia apply -f hire.yaml -n <factory>`.
 

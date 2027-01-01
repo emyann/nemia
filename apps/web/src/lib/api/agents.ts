@@ -15,6 +15,7 @@ import {
 } from 'objects';
 import { agents as served, call, read, write, type Refuse } from './objects.ts';
 import { draftChecked } from './draftChecked.ts';
+import { jsonRead } from './viewJson.ts';
 import { namespaceOf } from './namespace.ts';
 import { cardEntryOf, originWord, type AgentSkill, type Beside, type BesideFile, type BesideKey, type GivenSkill } from './library.ts';
 import type { PagePlace } from './workflows.ts';
@@ -305,6 +306,10 @@ export const checkAgent = (read: { name: string; version: string } | null, draft
       undefined,
       { signal },
     ),
+    ({ metadata, spec }) => {
+      const schema = jsonRead(spec.output?.text ?? '');
+      return 'value' in schema ? { [metadata.name]: schema.value } : {};
+    },
   );
 
 /**

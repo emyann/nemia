@@ -67,6 +67,8 @@ import {
   type ClusterRoleBindingSpec,
   type RoleSpec,
   ViewCatalog,
+  ViewPreview,
+  type ViewPreviewAsked,
   Volume,
   type VolumeSpec,
   Hire,
@@ -1174,8 +1176,14 @@ export const workflows = {
   keys: () => call((c) => c.workflows.keys(), read(KeyForm)),
 };
 
-/** The catalog of views (`GET /api/view-catalog`): the parts a view is written with and the shapes a schema may name. */
-export const views = { catalog: () => call((c) => c.views.catalog(), read(ViewCatalog)) };
+/**
+ * The views: their catalog (`GET /api/view-catalog`), the parts a view is written with and the shapes a schema may name; and a view filled
+ * before any run (`POST /api/view-previews`), which writes nothing and answers a refusal as any answer. `signal` aborts it.
+ */
+export const views = {
+  catalog: () => call((c) => c.views.catalog(), read(ViewCatalog)),
+  preview: (asked: ViewPreviewAsked, signal?: AbortSignal) => call((c) => c.views.preview({ payload: asked }), read(ViewPreview), signal),
+};
 
 /** What an agent's write may have done, and what to look at before writing it again. */
 const AGENT_WRITTEN = 'The agent may be written: read it again on its page before writing it again.';

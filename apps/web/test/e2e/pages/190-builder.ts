@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Locator, Page, Response } from 'playwright';
+import type { Locator, Page, Request, Response } from 'playwright';
 import { filesIn, heldIn, photograph, pickIn, themeOf } from '../board.ts';
 import { drawEdge } from '../canvas.ts';
 import { expectCount, expectTexts, expectVisible, idle, Refused, settled, WAIT_MS, watch } from '../checks.ts';
@@ -55,6 +55,43 @@ async function writeView(builder: Locator, step: string, text: string, word: Reg
   await field.getByRole('textbox', { name: 'view', exact: true }).fill(text);
   await expectVisible(field.getByRole('status').filter({ hasText: word }), `${step}'s view is checked as it is typed: ${word.source}`);
   return field;
+}
+
+/** `VIEW` with its root under another name: another view to draw, as good. */
+const OTHER_VIEW = VIEW.replaceAll('"root"', '"top"').replace('"top"', '"root"');
+
+/**
+ * With both views of `step` written and drawn, a burst of ten keys in its `view` box asks the api for one dry run of the workflow and one
+ * preview, the gate's not among them. `name` is the workflow's.
+ */
+async function expectBurstAsksOnce(page: Page, builder: Locator, step: string, name: string) {
+  const form = builder.locator(`[data-step-form="${step}"]`);
+  const gate = form.locator('[data-field="gateView"]');
+  await gate.getByRole('textbox', { name: 'gateView', exact: true }).fill(VIEW);
+  await expectVisible(gate.locator('[data-view-preview="gate"][data-stand="now"]'), "the step's gate view is drawn");
+  const closeout = form.locator('[data-field="view"]');
+  await expectVisible(closeout.locator('[data-view-preview="closeout"][data-stand="now"]'), 'beside its closeout');
+  const asked: string[] = [];
+  const hear = (request: Request) => {
+    const { pathname, searchParams } = new URL(request.url());
+    if (pathname === '/api/view-previews') asked.push('preview');
+    if (pathname === `/api/workflows/${name}` && searchParams.has('dryRun')) asked.push('dry run');
+  };
+  page.on('request', hear);
+  try {
+    const box = closeout.getByRole('textbox', { name: 'view', exact: true });
+    await box.fill(OTHER_VIEW.slice(0, -10));
+    await box.press('End');
+    const answered = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/view-previews', { timeout: WAIT_MS });
+    await box.pressSequentially(OTHER_VIEW.slice(-10));
+    await answered;
+    await expectVisible(closeout.locator('[data-view-preview="closeout"][data-stand="now"]'), 'the burst over, the view is drawn again');
+    await idle(page);
+  } finally {
+    page.off('request', hear);
+  }
+  if (asked.join() !== 'dry run,preview')
+    throw new Refused(`ten keys typed in a view ask one dry run, then one preview — they asked ${asked.join(', ') || 'nothing'}`);
 }
 
 /** A step added on a builder: its name and what it is told. */
@@ -134,11 +171,11 @@ async function writesBody(page: Page, builder: Locator, name: string, put: (r: R
 export default {
   /**
    * The builder, on the store's workflows: a workflow of yours made with a first step, a step added, an edge drawn from one block to the
-   * other, two keys set in the step's form, a schema pasted, a view written, saved, and the folder read back through the api and on disk,
-   * then taken back, so every page after this one, in either theme, reads the store as seeded. Each in a page of its own: a cycle drawn
-   * and saved, with a schema pasted beside it and a view put right after its refusal, refused, and nothing written; a save of the folder
-   * changed by hand since, refused; and a step with an agent, whose form shows what each agent picked gives it. The workflow made opens on
-   * its page, in its builder, where its body is written.
+   * other, two keys set in the step's form, a schema pasted, a view written and drawn, saved, and the folder read back through the api and
+   * on disk, then taken back, so every page after this one, in either theme, reads the store as seeded. Each in a page of its own: a cycle
+   * drawn and saved, with a schema pasted beside it and a view put right after its refusal, refused, and nothing written; a save of the
+   * folder changed by hand since, refused; and a step with an agent, whose form shows what each agent picked gives it. The workflow made
+   * opens on its page, in its builder, where its body is written.
    */
   name: 'builder',
   route: '/workflows',
@@ -173,6 +210,7 @@ export default {
         throw new Refused('a view refused never holds Save: the api judges the save itself');
       await writeView(builder, 'build', VIEW, /^Valid$/);
       await expectCount(view.locator('[data-view-says]'), 0, 'and once written right, nothing is left to fix');
+      await expectBurstAsksOnce(refused, builder, 'build', yours.name);
       await drawEdge(refused, builder, 'plan', 'build');
       await drawEdge(refused, builder, 'build', 'plan');
       await expectCount(builder.locator('.react-flow__edge'), 2, 'two edges drawn, each way: build waits on plan, and plan on build');
@@ -508,7 +546,15 @@ export default {
         'the block shows the check set in its form',
       );
       await pasteSchema(builder, 'implement', PASTED);
-      await writeView(builder, 'implement', VIEW, /^Valid$/);
+      const viewed = await writeView(builder, 'implement', VIEW, /^Valid$/);
+      const drawing = viewed.locator('[data-view-preview="closeout"][data-stand="now"]');
+      await expectVisible(
+        drawing.getByText('Risks', { exact: true }),
+        'the view is drawn with its box before it is saved, its field filled',
+      );
+      await drawing.scrollIntoViewIfNeeded();
+      await settled(page);
+      await photograph(page, path.join(OUT, `builder-view-drawn-${await themeOf(page)}.png`));
 
       const [saved] = await Promise.all([
         page.waitForResponse(puts(name), { timeout: WAIT_MS }),

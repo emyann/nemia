@@ -130,6 +130,16 @@ nemia propose -f agent.yaml -n <factory> \
 
 A check says whether a view is right, not how it reads. To see how it reads, preview it: Nemia fills the view as a real closeout or gate would, before any run, and keeps nothing.
 
+On the board, you see the drawing in three places:
+
+- **On a step's or an agent's form**: each view is drawn beside its box as you type, before you save. Press **Edit** to fill it with your own output, and **Reset** to go back to Nemia's.
+- **On a proposal**: the views it changes are drawn before you approve, on its page and in Nemia's chat.
+- **On the page of what was saved**: a view Nemia saves to your library is drawn when you edit its agent or its workflow.
+
+An answer you give in a drawn gate goes nowhere.
+
+From a shell:
+
 ```sh
 nemia views preview --schema themis.schema.json --view themis.view.json              # a closeout
 nemia views preview --schema themis.schema.json --view themis.gate-view.json --gate  # a gate

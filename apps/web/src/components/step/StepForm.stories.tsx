@@ -6,10 +6,11 @@ import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { skillsQuery } from '@/lib/api/skills';
 import { skillPlaces } from '../../../.storybook/fixtures/agents';
 import { seeded } from '../../../.storybook/fixtures/proposals';
-import { refusedView, WRONG_VIEW } from '../../../.storybook/fixtures/views';
+import { cleanDraft, GOOD_VIEW, previewAnswers, refusedView, WRONG_VIEW } from '../../../.storybook/fixtures/views';
 import type { KeyForm } from '@/lib/api/builder';
 import { draftOf, UNSET, type DraftStep } from '@/lib/builder';
 import { atRest, takenForGood } from 'ui/stories/play';
+import type { DraftCheck } from '@/lib/viewCheck';
 import { StepForm } from './StepForm';
 
 /** The builder's form, cut to a step's amounts: its budget in dollars and its retries, a count. */
@@ -46,6 +47,13 @@ type Args = { budget: number | null; retries: number | null };
 const meta: Meta<Args> = {
   title: 'Factory/StepForm',
   args: { budget: 5, retries: 1 },
+  decorators: [
+    (Story) => (
+      <QueryClientProvider client={seeded([[skillsQuery.queryKey, skillPlaces]])}>
+        <Story />
+      </QueryClientProvider>
+    ),
+  ],
   render: (args) => <Drafted {...args} />,
 };
 export default meta;
@@ -232,7 +240,7 @@ const viewedStep = {
   own: { keys: ['view'], body: '' },
 } satisfies DraftStep as DraftStep;
 
-/** The folder as listed: the step, one more that names its view, and the view's text. */
+/** The folder as listed: the step, and one more that names its view. */
 const VIEWED = {
   steps: [viewedStep, { ...viewedStep, name: 'review', own: null, spec: { ...UNSET, view: 'implement.view.json' } }].map((step) => ({
     ...step,
@@ -240,12 +248,12 @@ const VIEWED = {
     layers: null,
     mcp: [],
   })),
-  fileTexts: [{ path: 'implement.view.json', text: WRONG_VIEW }],
 };
 
-/** The form over a draft of the step with views, as wide as the builder's aside leaves it. */
-function ViewsDrafted() {
-  const [steps, setSteps] = useState<DraftStep[]>(() => draftOf(VIEWED));
+/** The form over a draft of the step with views, as its check finds them (`text` its view), as wide as the builder's aside leaves it. */
+function ViewsDrafted({ text, check }: { text: string; check: DraftCheck }) {
+  const base = { ...VIEWED, fileTexts: [{ path: 'implement.view.json', text }] };
+  const [steps, setSteps] = useState<DraftStep[]>(() => draftOf(base));
   const [step] = steps as [DraftStep];
   return (
     <div data-width style={{ maxWidth: 264 }}>
@@ -254,8 +262,8 @@ function ViewsDrafted() {
         steps={steps}
         form={VIEWS_FORM}
         schemas={[]}
-        base={VIEWED}
-        check={{ answer: refusedView('view', 'implement'), fresh: true }}
+        base={base}
+        check={check}
         refused={null}
         layers={null}
         update={(change) => setSteps(change)}
@@ -267,7 +275,9 @@ function ViewsDrafted() {
 
 /** A view refused, at the aside's width: its file's text, what else names it, each refusal under it, and its agent's gate view said. */
 export const ViewRefused: Story = {
-  render: () => <ViewsDrafted />,
+  tags: ['network'],
+  parameters: { msw: { handlers: previewAnswers() } },
+  render: () => <ViewsDrafted text={WRONG_VIEW} check={{ answer: refusedView('view', 'implement'), fresh: true }} />,
   play: async ({ canvasElement }) => {
     const box = canvasElement.querySelector<HTMLElement>('[data-width]')!;
     const view = within(box.querySelector<HTMLElement>('[data-field="view"]')!);
@@ -277,6 +287,24 @@ export const ViewRefused: Story = {
     const gate = box.querySelector<HTMLElement>('[data-field="gateView"]')!;
     await expect(within(gate).getByRole('textbox', { name: 'gateView' })).toHaveValue('');
     await expect(gate).toHaveTextContent("scribe.gate-view.json — scribe's");
+    await expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth);
+  },
+};
+
+/**
+ * A view drawn under its box, at the aside's width, filled from the fields the check answered for the step, and the sample under it, since
+ * no gate view is written.
+ */
+export const ViewDrawn: Story = {
+  tags: ['network'],
+  parameters: { msw: { handlers: previewAnswers() } },
+  render: () => <ViewsDrafted text={GOOD_VIEW} check={{ answer: cleanDraft('implement'), fresh: true }} />,
+  play: async ({ canvasElement }) => {
+    const box = canvasElement.querySelector<HTMLElement>('[data-width]')!;
+    await waitFor(() => expect(within(box).getByText('Sample notes')).toBeVisible());
+    const drawn = within(box.querySelector<HTMLElement>('[data-field="view"]')!);
+    await expect(drawn.getByRole('button', { name: 'Edit sample' })).toBeVisible();
+    await expect(box.querySelectorAll('[data-view-preview]')).toHaveLength(1);
     await expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth);
   },
 };

@@ -5,11 +5,18 @@
 import type { StatusCause } from 'objects';
 import type { DraftAnswer, DraftCause, ViewKey, ViewStand, ViewStandOf } from '../../contracts/view-check.contract.ts';
 import { problemOf } from './stepEdit.ts';
+import type { JsonObject } from './api/viewJson.ts';
 
 export type { ViewKey };
 
-/** What the api's dry run of a whole draft answered: it would be written, it is refused, or it was not judged. */
-export type DraftChecked = { kind: 'clean' } | { kind: 'refused'; message: string; causes: readonly StatusCause[] } | { kind: 'unread' };
+/**
+ * What the api's dry run of a whole draft answered: it would be written, with the schema each step (by its name), or the agent (by its
+ * own), signs off with, which a view's preview is filled from; it is refused; or it was not judged.
+ */
+export type DraftChecked =
+  | { kind: 'clean'; outputs: Readonly<Record<string, JsonObject>> }
+  | { kind: 'refused'; message: string; causes: readonly StatusCause[] }
+  | { kind: 'unread' };
 
 /** A draft's dry run as a form holds it: the last answer, null before the first, and whether it is of the draft as it is now. */
 export type DraftCheck = { answer: DraftChecked | null; fresh: boolean };

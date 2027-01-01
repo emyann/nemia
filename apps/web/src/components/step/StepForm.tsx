@@ -23,7 +23,8 @@ import { Button, Checkbox, Select, SelectItem } from 'ui/ds';
 import { Markdown } from 'ui/parts';
 import { AmountField } from 'ui/parts';
 import { Form, FormField, FormFields } from '@/components/look';
-import { ViewBox } from '../closeout/ViewBox';
+import { ViewWithPreview } from '../closeout/ViewWithPreview';
+import { useFormPreviews, type FormPreviews } from '@/lib/useViewPreview';
 import { ViewCatalogList } from '../closeout/ViewCatalogList';
 import type { DraftCheck, ViewKey } from '@/lib/viewCheck';
 import { AgentLayers, PolicyLayer } from './StepLayers';
@@ -38,8 +39,11 @@ const PASTE = '(paste)';
 /** The key of a select's option that sets nothing: no name a key takes, which has no parentheses. */
 const UNSET = '(unset)';
 
-/** What the fields of a step's files read beside the draft: the folder as listed, its schemas, and the last check of the whole draft. */
-type StepFiles = { base: ViewsBase; schemas: readonly string[]; check: DraftCheck | null };
+/**
+ * What the fields of a step's files read beside the draft: the folder as listed, its schemas, the last check of the whole draft, and the
+ * drawings of its views.
+ */
+type StepFiles = { base: ViewsBase; schemas: readonly string[]; check: DraftCheck | null; previews: FormPreviews };
 
 /**
  * A step's form on the builder: what it is told, then a field per key the api's form has (`KeyForm`), in the package's order, each with
@@ -53,7 +57,7 @@ type StepFiles = { base: ViewsBase; schemas: readonly string[]; check: DraftChec
  * step's own; unset, the agent's again. Its agent's file and your custom instructions are not edited here.
  *
  * `base` is the folder as listed, whose files the views' boxes show, and `check` the api's dry run of the draft, whose refusals of a view
- * are drawn under its box; null while none is asked.
+ * are drawn under its box, and whose clean answer holds the fields each view is drawn from beside it; null while none is asked.
  */
 export function StepForm({
   step,
@@ -80,6 +84,8 @@ export function StepForm({
 }) {
   const others = steps.filter((s) => s.name !== step.name).map((s) => s.name);
   const agent = step.own ? (step.spec.agent ?? '') : null;
+  const textOf = (key: ViewKey) => viewBoxOf(steps, step.name, key, base).text;
+  const previews = useFormPreviews({ name: step.name, check, texts: { view: textOf('view'), gateView: textOf('gateView') } });
   const input = (field: KeyField) => (
     <KeyInput
       key={`${step.name}:${field.key}`}
@@ -87,7 +93,7 @@ export function StepForm({
       step={step}
       others={others}
       form={form}
-      files={{ base, schemas, check }}
+      files={{ base, schemas, check, previews }}
       steps={steps}
       update={update}
     />
@@ -678,14 +684,15 @@ function SchemaInput({
 
 /**
  * `view:` or `gateView:`: the step's own view as JSON, the text of the file it names beside it, written with the draft; empty where it
- * names none, what its agent gives (`given`) then said in its place. The parts a view may use are listed under the closeout's.
+ * names none, what its agent gives (`given`) then said in its place. Its drawing is beside it. The parts a view may use are listed
+ * under the closeout's.
  */
 function ViewInput({
   viewKey,
   step,
   steps,
   form,
-  files: { base, check },
+  files: { base, check, previews },
   update,
   given,
 }: {
@@ -700,7 +707,8 @@ function ViewInput({
   const { text, file, replaces, shared } = viewBoxOf(steps, step.name, viewKey, base);
   return (
     <>
-      <ViewBox
+      <ViewWithPreview
+        previews={previews}
         label={viewKey}
         hint={given ?? (replaces ? `Replaces ${file}` : `Saved as ${file}`)}
         viewKey={viewKey}

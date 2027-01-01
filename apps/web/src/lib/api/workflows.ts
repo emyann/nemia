@@ -21,6 +21,7 @@ import type { StepLayers } from './layers.ts';
 import { files, library, proposals, runs, workflows as served, type Refuse, type StartFiles } from './objects.ts';
 import { namespaceOf } from './namespace.ts';
 import { draftChecked } from './draftChecked.ts';
+import { schemaAsked } from './viewJson.ts';
 import { WriteRefusal } from './read.ts';
 import type { EditPress } from '../stepEdit.ts';
 import { sourceOf, type BesideFile, NodeKeySchema, WorkflowStepSpecSchema, type NodeKey, type WorkflowStepSpec } from './library.ts';
@@ -475,7 +476,9 @@ export const saveWorkflow = async (name: string, save: WorkflowSave) =>
  * @param signal Aborts the check, for a newer draft.
  */
 export const checkWorkflow = (name: string, save: WorkflowSave, signal?: AbortSignal) =>
-  draftChecked(served.replace(name, workflowWriteOf(save), undefined, { signal }));
+  draftChecked(served.replace(name, workflowWriteOf(save), undefined, { signal }), ({ status }) =>
+    Object.fromEntries(status.steps.flatMap((step) => (step.output === null ? [] : [[step.name, schemaAsked(step.output)]]))),
+  );
 
 /** A step file's write: every step as its file's text, at the version read. */
 const stepFileWrite = (workflow: WorkflowListing, step: string, text: string) => ({

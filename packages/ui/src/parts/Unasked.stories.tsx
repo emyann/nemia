@@ -70,7 +70,7 @@ export const Declined: Story = {
     await userEvent.click(canvas.getByRole('button', decline));
     await userEvent.type(await canvas.findByRole('textbox', { name: 'What is wrong' }), 'The title is cut.');
     await userEvent.click(canvas.getByRole('button', { name: 'Decline' }));
-    await expect(await canvas.findByText('The title is cut.')).toBeVisible();
+    await waitFor(() => expect(canvas.getByText('The title is cut.')).toBeVisible());
     await fits(canvasElement);
   },
 };

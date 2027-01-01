@@ -404,8 +404,15 @@ test('the files a step waiting on you handed on are said before its questions, e
 
 test('the files a gate only shows are said apart from those it asks about, each with its content, and how many more there are', () => {
   const d = DECISIONS['r-1'] as Parameters<typeof decisionLines>[1];
-  const shown = (path: string, content: string | null) => ({ path, change: 'added' as const, content, before: null, after: null });
-  const asked = { ...shown('prices.json', 'a'.repeat(40)), change: 'modified' as const, accepted: null };
+  const shown = (path: string, content: string | null) => ({
+    path,
+    change: 'added' as const,
+    content,
+    kind: 'other' as const,
+    before: null,
+    after: null,
+  });
+  const asked = { ...shown('prices.json', 'a'.repeat(40)), change: 'modified' as const, accepted: false };
   const files = {
     base: 'b0',
     head: 'h0',

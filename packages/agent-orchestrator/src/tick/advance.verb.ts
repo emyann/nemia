@@ -50,9 +50,8 @@ import { openJoins } from '../joined/index.ts';
 import { readJoins } from '../joined/joined.verb.ts';
 import { doneWith, waitsForWord } from '../views/views-words.ts';
 import { gateBranches } from '../gate-files/gate-files.ts';
-import { readGateFiles } from '../gate-files/gate-files.verb.ts';
-import { workLanded } from '../gate-files/answers.verb.ts';
-import { lateNoes } from '../gate-files/gate-no.ts';
+import { lateNoes, readGateFiles } from '../gate-files/gate-files.verb.ts';
+import { workMerged } from '../gate-files/answers.verb.ts';
 import { withinEffect } from '../meter/tally.store.ts';
 import { PlaceService, type Place } from '../place/place.store.ts';
 import { onceFacts, roundsGranted, settledOnce, timelineFacts, type StepFact } from '../meter/index.ts';
@@ -321,7 +320,7 @@ export const advancePass = Effect.fn('advancePass')(
 const readInTime = Effect.fnUntraced(function* (e: Engine, run: Run, unrecorded: boolean) {
   const { read, askNotes, adopted } = yield* readAndAdopt(e, run, { earlierTries: 'budgeted', unrecorded });
   const noes = read.asks.some((ask) => ask.files) || read.roundAsks.some((ask) => ask.merge?.files);
-  const { notes, late } = lateNoes(run, read, noes && (yield* workLanded(run, read.steps)));
+  const { notes, late } = lateNoes(run, read, noes && (yield* workMerged(run, read.steps)));
   const inTime = <A extends (typeof late)[number]>(asks: readonly A[]) => asks.filter((ask) => !late.includes(ask));
   const reads = late.length ? { ...read, asks: inTime(read.asks), roundAsks: inTime(read.roundAsks) } : read;
   return { reads, askNotes: [...askNotes, ...notes], adopted, late };

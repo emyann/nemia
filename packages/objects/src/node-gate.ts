@@ -38,7 +38,7 @@ export const NodeGate = Schema.Union([
         ),
       }).annotate({
         description:
-          "The files that need a yes each: the gate holds only while the run's branch changes one that nobody said yes to at its present content. Every other file it changes under the paths is shown as not accepted, holding nothing.",
+          "The files that need a yes each: the gate holds only while the run's branch changes one that nobody said yes to at its present content. Every other file it changes under the paths is only shown, and holds nothing.",
       }),
     ),
   }),

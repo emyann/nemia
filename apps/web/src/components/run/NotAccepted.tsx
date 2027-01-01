@@ -1,5 +1,5 @@
 /**
- * The files the run's gates show and nobody accepted, on the run's page, in flight and once they landed. The page gives no answer here:
+ * The files the run's gates show and nobody accepted, on the run's page, in flight and once they are merged. The page gives no answer here:
  * while a no is still taken it says how one is given, and a no that came too late is said with its words. A gate that waits for an answer
  * shows its own, and is left out.
  */
@@ -19,10 +19,9 @@ function OfStep({ run, step }: { run: RunDetail; step: StepView }) {
   return (
     <div data-not-accepted={step.name} className="min-w-0 space-y-3">
       <Unasked files={files?.unasked ?? []} more={files?.unaskedMore ?? 0} answers={NONE} onAnswers={null} opens={opens}>
-        {takesNoOf(run, step) && (
+        {files?.declineWith !== undefined && takesNoOf(run, step) && (
           <>
-            To decline one:{' '}
-            <code className="font-mono break-all">{`nemia approve ${run.id} ${step.name} --decline-file "<path>=<why>"`}</code>
+            To decline one: <code className="font-mono break-all">{files.declineWith}</code>
           </>
         )}
       </Unasked>

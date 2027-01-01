@@ -9,6 +9,7 @@ import type { FileAt, GateNo } from '../../contracts/gate-files.contract.ts';
 import { type Actor, declineTyped, type RunApprove } from 'objects';
 import { actorOf, type ProposalCaller } from '../caller/index.ts';
 import { answerJudged } from '../gate/answer.verb.ts';
+import { approvedFixes, lateNoFixes, notWaitingFixes } from '../fixes/index.ts';
 import { mergeMoves } from '../merge/merge.ts';
 import { resultBranches } from '../branches/branches.store.ts';
 import { mergeRun } from '../merge/merge.verb.ts';
@@ -35,7 +36,7 @@ import {
   loopBefore,
   type FileDeclined,
 } from './gate-files.ts';
-import { gateStands, landedWords } from './gate-no.ts';
+import { gateStands, mergedWords } from './gate-files.verb.ts';
 
 /** One file's answer as a caller gives it: accepted or declined, at the content it saw where it says it, with words where it has them. */
 export type FileSaid = NonNullable<(typeof RunApprove.Type)['files']>[number];
@@ -221,7 +222,7 @@ export const sentBackWith = Effect.fnUntraced(function* (
  * @param run The run's record.
  * @param steps The run's steps.
  */
-export const workLanded = Effect.fn('workLanded')(function* (run: Run, steps: readonly StepSpec[]) {
+export const workMerged = Effect.fn('workMerged')(function* (run: Run, steps: readonly StepSpec[]) {
   if (!isRepositoryRun(run)) return false;
   const git = yield* standingLive([run]);
   return resultBranches(run, steps).some((branch) => git.merged(run, branch) === true);
@@ -232,25 +233,25 @@ const gateNow = Effect.fnUntraced(function* (run: Run, steps: readonly StepSpec[
   const { views, phaseOf } = yield* taskPhasesRead(run);
   const ownOf = (one: StepSpec) =>
     ownStatus(one, run, phaseOf, closeoutReader(views, run, steps), closeoutAsked(views), steps, spendReader(views));
-  return gateNo(gateStands(run, steps, step, ownOf, yield* workLanded(run, steps)));
+  return gateNo(gateStands(run, steps, step, ownOf, yield* workMerged(run, steps)));
 });
 
 /** The refusal of a no the gate of `step` does not take, by what `gateNo` said; an approval that stands is the first thing said of it. */
 const noRefused = (run: Run, steps: readonly StepSpec[], step: StepSpec, why: Exclude<GateNo, 'takes'>) => {
-  const { id } = run;
+  const { id, factory } = run;
   const { name } = step;
-  if (why === 'approved')
-    return notNow(
-      run,
-      name,
-      `${name} is approved, which accepts the files it lists. Take that back, then decline: nemia approve ${id} ${name} --off.`,
-    );
-  if (why === 'gone-on' && approvalOf(run, name) === undefined)
-    return new Conflict({
-      message: `${landedWords(step)}: none can be declined now. File what is wrong with one as new work: nemia inbox add.`,
-      details: { kind: 'Run', name: id, causes: [{ reason: 'HandedOn', field: `steps[${name}]` }] },
-    });
-  return notNow(run, name, `${name} does not wait at its gate, so nothing is sent back. See where the run stands: nemia get runs ${id}.`);
+  const approved = approvalOf(run, name) !== undefined;
+  const late = why === 'gone-on' && !approved;
+  const said = late ? `${mergedWords(step)}: none can be declined now` : `${name} does not wait at its gate, so nothing is sent back`;
+  return new Conflict({
+    message: why === 'approved' ? `${name} is approved, which accepts the files it lists: take that back, then decline` : said,
+    details: {
+      kind: 'Run',
+      name: id,
+      causes: [{ reason: late ? 'HandedOn' : 'NotWaiting', field: `steps[${name}]` }],
+      remedies: why === 'approved' ? approvedFixes(id, name, factory) : late ? lateNoFixes(factory) : notWaitingFixes(id, factory),
+    },
+  });
 };
 
 /**

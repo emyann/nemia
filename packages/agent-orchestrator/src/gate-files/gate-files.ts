@@ -453,10 +453,17 @@ const saidAt = (says: FileSays, path: string) => {
   return said === undefined ? {} : { says: said };
 };
 
-/** The files a gate shows as not accepted, each as `serve` serves it, and how many more there are; nothing where there is none. */
-const unaskedServed = <F>(record: StepRecord | undefined, serve: (file: FileOwed) => F) => {
-  const { unasked = [], unaskedMore } = filesReadOf(record) ?? {};
-  return { ...(unasked.length ? { unasked: unasked.map(serve) } : {}), ...(unaskedMore === undefined ? {} : { unaskedMore }) };
+/**
+ * The files a gate shows as not accepted, each as `serve` serves it, how one is declined and how many more there are; nothing where there
+ * is none.
+ */
+const unaskedServed = <F>(run: Run, step: StepSpec, serve: (file: FileOwed) => F) => {
+  const { unasked = [], unaskedMore } = filesReadOf(run.steps[step.name]) ?? {};
+  const declineWith = `nemia approve ${run.id} ${step.name} --decline-file "<path>=<what is wrong>"`;
+  return {
+    ...(unasked.length ? { unasked: unasked.map(serve), declineWith } : {}),
+    ...(unaskedMore === undefined ? {} : { unaskedMore }),
+  };
 };
 
 /**
@@ -483,7 +490,7 @@ export function gateFilesServed(run: Run, step: StepSpec, approval: Approval | u
       accepted: yes.some((a) => a.path === f.path && a.content === f.content),
       ...saidAt(says, f.path),
     })),
-    ...unaskedServed(record, (f) => ({ ...f, ...served(f), ...saidAt(says, f.path) })),
+    ...unaskedServed(run, step, (f) => ({ ...f, ...served(f), ...saidAt(says, f.path) })),
     ...(record?.filesAccepted?.length ? { kept: record.filesAccepted } : {}),
     message: read === undefined ? unreadWhy(record) : null,
   };

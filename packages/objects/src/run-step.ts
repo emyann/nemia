@@ -788,6 +788,12 @@ export const GateFiles = Schema.Struct({
         'The files the branch changed under the paths of the gate that it does not ask about and nobody accepted, which land as they are: each may be declined, never accepted, and is asked about once it was. At most a hundred; absent where there is none.',
     }),
   ),
+  declineWith: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        "The command that declines one of them, the file's path and what is wrong with it to write where it says so; absent where there is none.",
+    }),
+  ),
   unaskedMore: Schema.optionalKey(
     Schema.Finite.annotate({ description: 'How many more such files there are past the hundred listed; absent where all are listed.' }),
   ),

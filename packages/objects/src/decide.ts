@@ -310,7 +310,7 @@ export type StepChangesAtGate = typeof StepChangesAtGate.Type;
 export const StepGateFiles = Schema.Struct({
   step: Schema.String.annotate({ description: 'The step waiting at its gate.' }),
   files: GateFiles.annotate({
-    description: 'The files its gate asks about, those it shows as not accepted (unasked), and why where they are not read yet.',
+    description: 'The files its gate asks about, those it only shows (unasked), and why where they are not read yet.',
   }),
 }).annotate({ identifier: 'StepGateFiles' });
 export type StepGateFiles = typeof StepGateFiles.Type;
@@ -408,7 +408,7 @@ export const Decidable = Schema.Struct({
   gateFiles: Schema.optionalKey(
     List(StepGateFiles).annotate({
       description:
-        'The files the gate of each step waiting on a person asks about, each answered yes or no, and apart from them those it shows as not accepted, each of which may be declined; absent where no gate asks about files.',
+        'The files the gate of each step waiting on a person asks about, each answered yes or no, and apart from them those it only shows, each of which may be declined; absent where no gate asks about files.',
     }),
   ),
 }).annotate({ identifier: 'Decidable' });

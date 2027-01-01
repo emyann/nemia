@@ -551,6 +551,7 @@ test('the files a gate shows and does not ask about are read over the port apart
     list.map(({ path: at, change, content }) => ({ path: at, change, content }));
   assert.deepEqual(named(files?.items), [{ path: 'docs/a.md', change: 'modified', content: 'beef' }]);
   assert.deepEqual([named(files?.unasked), files?.unaskedMore], [unasked, 3]);
+  assert.match(files?.declineWith ?? '', /--decline-file/);
   assert.ok(textOf(decided).includes('docs/new.md'), 'the words of the answer name it too');
   const given = (answer: 'accept' | 'decline') => ({
     name: 'approve',

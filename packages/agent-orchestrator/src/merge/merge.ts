@@ -432,7 +432,7 @@ function followerRefusal(steps: readonly StepSpec[], run: Run, looping: StepSpec
   const going = followersOf(steps, run, looping, reads.workingOf).find((f) => f.act === 'holds')?.step;
   if (!going) return undefined;
   if (files !== undefined)
-    return `${going.name}, after the gate of ${files.gate}, is ${reads.standingOf(going).status}, so the work cannot go back under it. File what is wrong as new work — nemia inbox add — or, to land nothing, cancel the run: nemia cancel ${run.id}.`;
+    return `${going.name}, after the gate of ${files.gate}, is ${reads.standingOf(going).status}, so the work cannot go back under it. File what is wrong as new work, or cancel the run so that nothing is merged.`;
   return `${going.name} waits on ${looping.name} and is ${reads.standingOf(going).status}, so a merge would move it behind while it runs. Wait for it to end, then: nemia refresh ${run.id} ${looping.name} --base.`;
 }
 

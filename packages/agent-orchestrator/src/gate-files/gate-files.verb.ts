@@ -8,20 +8,24 @@ import type { FileAt } from '../../contracts/gate-files.contract.ts';
 import { matches } from '../branches/index.ts';
 import { PlaceService } from '../place/place.store.ts';
 import { unansweredWords } from '../place/place.ts';
-import { isRepositoryRun, type Run, type StepRecord } from '../record/record.ts';
-import { ownStatus } from '../status/status.ts';
+import { isRepositoryRun, tryOf, type Run, type StepRecord, type StepStatus } from '../record/record.ts';
+import { ownStatus, type FilesSentBack } from '../status/status.ts';
 import { satisfiesAfter } from '../step-meaning/step-meaning.ts';
 import type { StepSpec } from '../step/step.ts';
 import type { RunRead } from '../tick/told.verb.ts';
-import { approvalsOf, dropApprovals } from '../wait-point/wait-point.ts';
+import { waitFiled } from '../wait-node/index.ts';
+import { approvalOf, approvalsOf, dropApprovals } from '../wait-point/wait-point.ts';
 import {
   approvalOutrun,
   approvalsKept,
   declinedOf,
+  filesKept,
   filesOwed,
   filesReadOf,
   filesUnasked,
   gateBranchOf,
+  gateNo,
+  noFileOwed,
   unaskedKept,
 } from './gate-files.ts';
 
@@ -110,3 +114,58 @@ export const readGateFiles = Effect.fnUntraced(function* (run: Run, r: RunRead, 
   }
   return { notes, wrote: outrunDropped(run) || wrote };
 });
+
+/** The steps that wait on `step` alone or among others. */
+const followersOf = (steps: readonly StepSpec[], step: StepSpec) => steps.filter((s) => s.after.includes(step.name));
+
+/**
+ * Where a gate stands, as `gateNo` judges a no to one of its files.
+ * @param run The run's record, with its approvals.
+ * @param steps The run's steps.
+ * @param step The gated step.
+ * @param ownOf What a step's own work has come to.
+ * @param merged Whether the run's work is on its base already (`workMerged`), which may be before the step that lands it is done.
+ */
+export function gateStands(run: Run, steps: readonly StepSpec[], step: StepSpec, ownOf: (step: StepSpec) => StepStatus, merged: boolean) {
+  const followers = followersOf(steps, step);
+  const approved = approvalOf(run, step.name) !== undefined;
+  return {
+    done: satisfiesAfter(ownOf(step)),
+    approved,
+    holds: !approved && !noFileOwed(step, run),
+    handedOn: followers.length === 0 || followers.some((s) => waitFiled(s, run.steps[s.name])),
+    nextDone: merged || followers.length === 0 || followers.some((s) => satisfiesAfter(ownOf(s))),
+  };
+}
+
+/**
+ * Why a no comes too late for a gate that opened by itself.
+ * @param step The gated step.
+ */
+export const mergedWords = (step: StepSpec) => `${step.name} held nothing, and its files are merged as they are`;
+
+/**
+ * The noes of gates of files that wait for a pass and come too late: the gate opened by itself, and its files are merged or the step
+ * after it is done. Each is kept on its gated step with why it was refused, and its ask is void. Changes `run` in place.
+ * @param run The run's record, as the pass holds it.
+ * @param read The pass's read of the run: its steps, what their work has come to, and the asks that wait.
+ * @param merged Whether the run's work is on its base already (`workMerged`).
+ */
+export function lateNoes(run: Run, read: RunRead, merged: boolean) {
+  const { steps } = read;
+  const notes: string[] = [];
+  const ownOf = (step: StepSpec) => ownStatus(step, run, read.phaseOf, read.signedOff, read.asked, steps, read.spendOf);
+  const isLate = (files: FilesSentBack | undefined) => {
+    const step = steps.find((s) => s.name === files?.gate);
+    const record = step === undefined ? undefined : run.steps[step.name];
+    if (files?.answer === undefined || step === undefined || record === undefined) return false;
+    if (files.answer.try !== tryOf(run, step.name) || approvalOf(run, step.name) !== undefined) return false;
+    if (gateNo(gateStands(run, steps, step, ownOf, merged)) !== 'gone-on') return false;
+    const refused = `${mergedWords(step)}: what you declined was not sent back`;
+    run.steps[step.name] = filesKept(record, [], { ...files.answer, refused });
+    notes.push(`${step.name}: ${refused}.`);
+    return true;
+  };
+  const late = [...read.asks.filter((ask) => isLate(ask.files)), ...read.roundAsks.filter((ask) => isLate(ask.merge?.files))];
+  return { notes, late };
+}

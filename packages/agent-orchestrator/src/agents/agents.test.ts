@@ -1301,7 +1301,7 @@ describe('the folder of agents: beside the workflows, read whole, a broken one r
         writeWorkflow(ROOT, folder, draft({ sandbox: 'read-only' }), undefined, { anywhere: true });
         assert.equal(
           fs.readFileSync(path.join(folder, 'review.md'), 'utf8'),
-          '---\nkind: step\nplace: git\nagent: reviewer\ncodex:\n  fence:\n    sandbox: read-only\n---\n\n',
+          '---\nkind: step\nplace: git\nagent: reviewer\ncodex:\n  fence:\n    sandbox: read-only\n---\n',
           'sent under its own name, it is written',
         );
       },

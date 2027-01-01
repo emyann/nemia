@@ -3,6 +3,7 @@
  * what its session will be allowed, each re-exported by name.
  */
 export { gateDrafted, parseWorkflow, renderStep, skillAt, stepFrom } from './step-file.ts';
+export { stepTextKept } from './step-kept.ts';
 export {
   agentDeniesOf,
   directoryFence,

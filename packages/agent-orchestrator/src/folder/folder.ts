@@ -19,6 +19,7 @@ import {
   WorkflowError,
 } from '../step/step.ts';
 import {
+  blockKept,
   FRONTMATTER_AT,
   frontmatterOfValues,
   frontmatterValues,
@@ -753,9 +754,39 @@ export function pageSettingsListed(settings: unknown) {
 }
 
 /**
+ * The keys a page's parts are written as, its other keys apart: each part that says something, and `settings` as the page has it where
+ * the write leaves it so, a declaration that does not read among them, else the settings `written` lists.
+ */
+function pageKeys(written: NonNullable<ReturnType<WorkflowPageWrittenOf>>, settings: unknown) {
+  const keys: Record<string, unknown> = {};
+  if (written.description !== null) keys.description = written.description;
+  if (written.needs.length > 0) keys.needs = written.needs;
+  if (written.takes.length > 0) {
+    keys.takes = Object.fromEntries(
+      written.takes.map((t) => [
+        t.name,
+        { ...(t.description === '' ? {} : { description: t.description }), ...(t.optional ? { optional: true } : {}) },
+      ]),
+    );
+  }
+  if (written.handsBack.length > 0) keys.handsBack = written.handsBack;
+  if (settings !== undefined) keys.settings = settings;
+  else if (written.settings.length > 0) {
+    keys.settings = Object.fromEntries(
+      written.settings.map(({ name, type, description, default: given, group }) => [
+        name,
+        { type, description, ...(given !== undefined && { default: given }), ...(group !== undefined && { group }) },
+      ]),
+    );
+  }
+  return keys;
+}
+
+/**
  * The text of the page a write writes over `onDisk`, the page the folder has (`workflowPageWritten`): the description, the needs and the
- * frontmatter's other keys above the body. Undefined where the write changes nothing, so a Workflow read and proposed back leaves its page
- * byte for byte. Pure: one rule for a write (`workflowPageOf`) and for the spec a proposal will hold once written (`mergedSpec`).
+ * frontmatter's other keys above the body. A key whose value the write does not change keeps its text, its quotes, comments and place with
+ * it (`pageBlockKept`). Undefined where the write changes nothing, so a Workflow read and proposed back leaves its page byte for byte.
+ * Pure: one rule for a write (`workflowPageOf`) and for the spec a proposal will hold once written (`mergedSpec`).
  * @param onDisk The page the folder has now, frontmatter and all; empty where it has none.
  * @param given The parts to write, each left out to keep the page's own.
  */
@@ -774,6 +805,12 @@ export function workflowPageComposed(
   const diskSettings = pageSettingsListed(parts.settings);
   const diskNeeds = Array.isArray(parts.needs) ? parts.needs : [];
   const disk = pageHanding(onDisk);
+  const same = {
+    needs: given.needs !== undefined && isDeepStrictEqual(given.needs, diskNeeds),
+    takes: given.takes !== undefined && isDeepStrictEqual(given.takes, disk.takes),
+    handsBack: given.handsBack !== undefined && isDeepStrictEqual(given.handsBack, disk.handsBack),
+    settings: given.settings !== undefined && isDeepStrictEqual(given.settings, diskSettings),
+  };
   const written = workflowPageWritten(
     {
       description: parts.description,
@@ -784,39 +821,39 @@ export function workflowPageComposed(
       body: parts.body,
     },
     { ...given, needs: given.needs as never },
-    {
-      needs: given.needs !== undefined && isDeepStrictEqual(given.needs, diskNeeds),
-      takes: given.takes !== undefined && isDeepStrictEqual(given.takes, disk.takes),
-      handsBack: given.handsBack !== undefined && isDeepStrictEqual(given.handsBack, disk.handsBack),
-      settings: given.settings !== undefined && isDeepStrictEqual(given.settings, diskSettings),
-    },
+    same,
   );
   if (written === undefined) return undefined;
-  const keys: Record<string, unknown> = {};
-  if (written.description !== null) keys.description = written.description;
-  if (written.needs.length > 0) keys.needs = written.needs;
-  if (written.takes.length > 0) {
-    keys.takes = Object.fromEntries(
-      written.takes.map((t) => [
-        t.name,
-        { ...(t.description === '' ? {} : { description: t.description }), ...(t.optional ? { optional: true } : {}) },
-      ]),
-    );
-  }
-  if (written.handsBack.length > 0) keys.handsBack = written.handsBack;
-  if (given.settings === undefined || isDeepStrictEqual(given.settings, diskSettings)) {
-    if (parts.settings !== undefined) keys.settings = parts.settings;
-  } else if (written.settings.length > 0) {
-    keys.settings = Object.fromEntries(
-      written.settings.map(({ name, type, description, default: given, group }) => [
-        name,
-        { type, description, ...(given !== undefined && { default: given }), ...(group !== undefined && { group }) },
-      ]),
-    );
-  }
-  Object.assign(keys, parts.others);
-  const head = Object.keys(keys).length > 0 ? `---\n${frontmatterOfValues(keys)}---\n` : '';
+  const changed = new Set<string>(
+    (['needs', 'takes', 'handsBack', 'settings'] as const).filter((key) => given[key] !== undefined && !same[key]),
+  );
+  if (given.description !== undefined && given.description !== parts.description) changed.add('description');
+  const keys = { ...pageKeys(written, changed.has('settings') ? undefined : parts.settings), ...parts.others };
+  const block = pageBlockKept(onDisk, keys, (key) => !changed.has(key));
+  const head = block === '' ? '' : `---\n${block}---\n`;
   return head + (written.body ?? '');
+}
+
+/**
+ * The frontmatter a write of a page leaves: the page's own with the keys not `kept` written from `keys` (`blockKept`), or `keys` written
+ * whole where the page has none that reads, or where the text kept would not read back as what the write asks for, as an anchor taken out
+ * with its key and named in another.
+ */
+function pageBlockKept(onDisk: string, keys: Readonly<Record<string, unknown>>, kept: (key: string) => boolean) {
+  const whole = Object.keys(keys).length > 0 ? frontmatterOfValues(keys) : '';
+  const block = FRONTMATTER.exec(onDisk.replace(/^\u{FEFF}/u, '').replace(/\r\n/g, '\n'))?.[1];
+  const text = block === undefined ? undefined : blockKept(block, whole, kept);
+  if (block === undefined || text === undefined) return whole;
+  const valuesOf = (read: string) => Object.entries((frontmatterValues(read) ?? {}) as Record<string, unknown>);
+  try {
+    const asked = Object.fromEntries([
+      ...valuesOf(block).filter(([key]) => kept(key)),
+      ...Object.entries(keys).filter(([key]) => !kept(key)),
+    ]);
+    return isDeepStrictEqual(Object.fromEntries(valuesOf(text)), asked) ? text : whole;
+  } catch {
+    return whole;
+  }
 }
 
 /**

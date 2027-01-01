@@ -304,10 +304,13 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  *
  * It is three more in each for a large view judged in time in proportion to it: `view/circling.ts`, the nodes that hold one another,
  * `view/few.ts`, the few names a refusal says, and `view/size.ts`, how large a view may be: all pure, importing nothing but types.
+ *
+ * It is one more in each for `workflow/step-kept.ts`, a step's file written over the one on disk, which the face of `workflow/` gives:
+ * pure, importing files each already loads.
  */
 const PINNED_MODULES: Record<string, { all: number; effect: number }> = {
-  'agent-orchestrator/run': { all: 405, effect: 15 },
-  'agent-orchestrator/workflow': { all: 314, effect: 15 },
+  'agent-orchestrator/run': { all: 406, effect: 15 },
+  'agent-orchestrator/workflow': { all: 315, effect: 15 },
 };
 
 const isEffectModule = (url: string) => url.includes('/node_modules/effect/');

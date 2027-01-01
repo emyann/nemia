@@ -199,6 +199,68 @@ test('the parts of a page, read and written: a part given is written, a part lef
   assert.equal(workflowPageRefusal({ found: true, description: 'a\nb' })?.reason, 'description-lines');
 });
 
+test('a page written keeps the text of each key the write does not change, and reads back as the write asked', () => {
+  const onDisk = [
+    '---',
+    '# the template 1.2',
+    'description: "Plan: then build."',
+    '',
+    '# who keeps it',
+    'owner:   "ops"  # since May',
+    'settings:',
+    '  room:',
+    '    description: "The memory."',
+    "    type: 'string'",
+    '    default: "1.10"',
+    '# what it needs',
+    'needs: [ { name: tool, message: \'the tool\', check: "true" } ]',
+    '---',
+    '# dev',
+    '',
+  ].join('\n');
+  const rows: [what: string, given: Parameters<typeof workflowPageComposed>[1], wanted: string][] = [
+    ['the body', { body: '# again\n' }, onDisk.replace('# dev', '# again')],
+    ['one key', { description: 'Plan.' }, onDisk.replace('"Plan: then build."', 'Plan.')],
+    ['a key taken out', { needs: [] }, onDisk.replace(/needs: .*\n/, '')],
+    [
+      'a key added',
+      { handsBack: ['change'] },
+      onDisk.replace('# what it needs\nneeds', 'NEEDS').replace(/NEEDS(.*\n)/, '# what it needs\nneeds$1handsBack:\n  - change\n'),
+    ],
+    [
+      'a setting',
+      { settings: [{ name: 'room', type: 'string', description: 'The memory.', default: '2' }] },
+      onDisk.replace(/ {4}description[^#]*/, '    type: string\n    description: The memory.\n    default: "2"\n'),
+    ],
+  ];
+  for (const [what, given, wanted] of rows) {
+    const written = workflowPageComposed(onDisk, given) ?? '';
+    assert.equal(written, wanted, what);
+    const { needs, settings, others } = workflowPageParts(written);
+    if (given.needs === undefined) assert.deepEqual(needs, workflowPageParts(onDisk).needs, what);
+    if (given.settings === undefined) assert.deepEqual(settings, workflowPageParts(onDisk).settings, what);
+    assert.deepEqual(others, { owner: 'ops' }, what);
+  }
+  assert.equal(
+    workflowPageComposed('---\ndescription: |-\n  Plan\n  # not a comment\n  # about the owner\nowner: "x"\n---\n', {
+      description: 'Build.',
+    }),
+    '---\ndescription: Build.\nowner: "x"\n---\n',
+    "a literal block's line that opens on a # goes with its key",
+  );
+  assert.equal(
+    workflowPageComposed('---\ndescription: Plan.\nhandsBack:\n  - a\n  # about the owner\nowner: "x"\n---\n', { handsBack: ['b'] }),
+    '---\ndescription: Plan.\nhandsBack:\n  - b\n  # about the owner\nowner: "x"\n---\n',
+    'an indented comment above a key kept is kept',
+  );
+  const anchored = '---\ndescription: &d Plan.\nowner: *d\n---\n';
+  assert.equal(
+    workflowPageComposed(anchored, { description: 'Build.' }),
+    '---\ndescription: Build.\nowner: Plan.\n---\n',
+    'a key that names the anchor of the one changed is written by its value',
+  );
+});
+
 test('what a run takes and hands back, read from the page and written back item for item, a page read and given back unchanged', () => {
   const onDisk =
     '---\ndescription: Plan.\ntakes:\n  intent:\n    description: What to build.\n    optional: true\n  card: {}\nhandsBack: [change]\n---\n# dev\n';

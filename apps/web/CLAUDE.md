@@ -660,6 +660,9 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   left, which file comes next, what the press waits on and sends, and whether the viewer may answer are `packages/ui/src/facts/gateOwed.ts`, proved by
   `packages/ui/contracts/gate-owed.contract.ts`. The answers are drafts in the page (`lib/useFileAnswers.ts`), each held to the content it was given
   for, and only the gate's press sends them, whole: a decline whose words are still being written leaves its file unanswered; a viewer who may not answer is drawn the files with no answer, press or words. Open wide takes the file shown to the viewer's sheet, which moves the page's search alone, so the drafts stay; no answer is given there.
+- The files a gate only shows (`gate.files.unasked`) are drawn by the package's `Unasked`, under the asked ones at the gate, where a press
+  declines one, and on the run's page by `NotAccepted` (`components/run/NotAccepted.tsx`, its steps by `lib/unaccepted.ts`), with no press but the
+  command that declines one; `BranchPictures` leaves those pictures out.
 - The files an answered gate asked for are drawn by `GateAnswered` (`components/gate/GateAnswered.tsx`), on the step's page alone, in the same frame,
   each with its last answer, who gave it and when, and nothing to press: they are the try's `filesAnswered`, folded by `lib/gateAnswered.ts`
   (`lastOfEach`, proved by `contracts/gate-answered.contract.ts`). A gate that asks draws its view; an earlier try, its own answers.

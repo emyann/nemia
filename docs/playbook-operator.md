@@ -687,6 +687,9 @@ The owner's own tokens (the board's, the laptop's, `local`) are not touched: eac
 - **All good:** `nemia approve <run> <step>` accepts every one.
 - **Some not:** `nemia approve <run> <step> --decline-file "<path>=<what is wrong>"`, once for each. The rest are accepted, and the work goes back
   with the words. After the rework the gate lists only what changed since.
+- **Files it only shows:** under "does not ask about these", `nemia decide` lists each other file the run changed under the gate's paths. They land
+  not accepted, and a bare approve says how many. Show them too; decline one by the same `--decline-file`, also on a run the gate never
+  stopped, until its work lands.
 - **None:** `nemia retry <run> <step> --message "<what is wrong>"`.
 
 Until the landing checks the commit the gate judged, a merge already under way is not stopped by such a gate: do not push to the branch

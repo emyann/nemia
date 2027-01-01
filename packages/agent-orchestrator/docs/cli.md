@@ -153,6 +153,8 @@ nemia approve <runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amou
   once for each, the words of --message where it has none. Any no
   approves nothing: the work goes back to the step that made it, and the
   files you accepted are not asked again until their content changes.
+  It may name a file the gate shows as not accepted, too, and does so
+  even where the gate held nothing, until the step after it is done.
   A step may ask you to wait on other work: approving it while a wait is
   open holds the run until that work succeeds, as nemia hold --until
   does; the changes you accepted are filed at once. nemia hold <runId>

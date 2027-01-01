@@ -203,7 +203,11 @@ implement with your words. The landing then merges only the commit whose files y
 
 - **acceptPaths** holds globs from the root of the repository, separated by spaces. Write a path that holds a space with `?` in its
   place. Empty, the default, holds no run.
-- **acceptAdded** set to `true` asks about added files too. By default a run that only adds a file goes on.
+- **acceptAddedPaths** holds globs for the files a person accepts when a run adds them, written the same way. Empty, the default, asks
+  about no added file.
+
+Any other file a run adds under `acceptPaths` is shown as not accepted, at the gate and on the run's page. It lands unless you decline it
+([files a gate only shows](/docs/gates/#files-a-gate-only-shows)).
 
 Until you name someone, only you, the owner, can answer. The `admin` role isn't enough. To let someone else answer, hand them the role
 the add-on brings, and add `--off` to take it back:
@@ -220,8 +224,8 @@ at the landing, so you're asked about it again each time that changes it: keep t
 
 Three ways past the gate remain:
 
-- **A renamed file** counts as one removed and one added. With acceptAdded off, you're asked about the old path only, and the new path
-  lands without your yes.
+- **A renamed file** counts as one removed and one added. You're asked about the old path. The new path is asked about only where
+  acceptAddedPaths names it. Otherwise it's shown as not accepted, and lands unless you decline it.
 - **Two queued runs that change the same text file.** With a GitHub merge queue, each version was accepted, but GitHub merges
   them into a text nobody accepted as a whole.
 - **A merge by hand.** If you merge the pull request or the branch yourself, nothing asks. The same goes for a pull request

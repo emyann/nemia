@@ -26,7 +26,7 @@
     },
     {
       "term": "Accepted file",
-      "meaning": "with the accept-files add-on, a file under the paths the factory names (`acceptPaths`) that a run's branch modified or removed, or added where `acceptAdded` is true, and that a person said yes to at its present content, at the gate the add-on inserts before the landing of build and quick. A yes is to the path and its content, so the same file changed again is asked again (`packages/templates/add-ons/accept-files/nemia.yaml`)."
+      "meaning": "with the accept-files add-on, a file under the paths the factory names (`acceptPaths`) that a run's branch modified or removed, or added under `acceptAddedPaths`, and that a person said yes to at its present content, at the gate the add-on inserts before the landing of build and quick. A yes is to the path and its content, so the same file changed again is asked again (`packages/templates/add-ons/accept-files/nemia.yaml`)."
     },
     {
       "term": "sdlc labels",

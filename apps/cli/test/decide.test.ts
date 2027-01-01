@@ -402,6 +402,33 @@ test('the files a step waiting on you handed on are said before its questions, e
   ]);
 });
 
+test('the files a gate only shows are said apart from those it asks about, each with its content, and how many more there are', () => {
+  const d = DECISIONS['r-1'] as Parameters<typeof decisionLines>[1];
+  const shown = (path: string, content: string | null) => ({ path, change: 'added' as const, content, before: null, after: null });
+  const asked = { ...shown('prices.json', 'a'.repeat(40)), change: 'modified' as const, accepted: null };
+  const files = {
+    base: 'b0',
+    head: 'h0',
+    message: null,
+    items: [asked],
+    kept: [],
+    unasked: [shown('new.png', 'c'.repeat(40))],
+    unaskedMore: 7,
+  };
+  const lines = decisionLines('r-1', { ...d, gateFiles: [{ step: 'plan', files }] });
+  const at = (said: RegExp) => lines.findIndex((l) => said.test(l));
+  const order = [
+    at(/modified {2}prices\.json {2}a{12}$/),
+    at(/--decline-file .*not accepted|not accepted .*--decline-file/),
+    at(/added {2}new\.png {2}c{12}$/),
+    at(/\b7 more$/),
+  ];
+  assert.ok(
+    order.every((n, i) => n >= 0 && (i === 0 || n > (order[i - 1] ?? -1))),
+    JSON.stringify(order),
+  );
+});
+
 test('the questions a step waiting on you asks are said after the collisions and before the commands, numbered and lettered as --answer names them', () => {
   const d = DECISIONS['r-1'] as Parameters<typeof decisionLines>[1] & { commands: unknown[] };
   const option = (letter: string, label: string, meaning: string, recommended = false) => ({ letter, label, meaning, recommended });

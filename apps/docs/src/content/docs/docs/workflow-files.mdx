@@ -202,13 +202,18 @@ gate:
   files:
     paths: [docs/**, '*.md']
     changes: [modified, removed]
+    added: [docs/reference/**]
 ```
+
+`added` is optional. It names the added files that need a yes, whatever `changes` says. Any other changed file under `paths` is
+[shown as not accepted](/docs/gates/#files-a-gate-only-shows).
 
 The gate goes on a step outside a loop. Two limits to know:
 
 - The gate stops the run, not a merge made another way. sdlc's landing merges only the commit whose files you accepted. If you merge the
   branch by hand, or with a landing of your own that doesn't check that commit, a file changed after your yes can still land.
-- A renamed file counts as one removed and one added. If you leave out `added`, the new path lands without being asked about.
+- A renamed file counts as one removed and one added. Unless the gate asks about added files there, the new path is only shown, and
+  lands unless you decline it.
 
 ## Check failure policy
 

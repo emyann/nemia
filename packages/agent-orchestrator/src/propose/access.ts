@@ -73,7 +73,9 @@ export const widenedLines = (before: Access, after: Access | null) =>
       .replace(/^([^:]*: )passes (\S+) [\s\S]*$/, '$1changes its $2')
       .replace(/^(role file [^:]*): [\s\S]*$/, '$1 changes')
       .replace(/^(home [^:]*: )ask /, '$1no longer asks before ')
-      .replace(/^(home [^:]*: )hook (\S+) [\s\S]*$/, '$1no longer runs its $2 hook');
+      .replace(/^(home [^:]*: )hook (\S+) [\s\S]*$/, '$1no longer runs its $2 hook')
+      .replace(/^(home [^:]*: )skill off /, '$1no longer turns off the skill ')
+      .replace(/^(home [^:]*: )mode /, '$1no longer sets the permission mode ');
   });
 
 /** An object's access where it is not there: nothing let through, nothing refused, the lowest mode. */
@@ -191,7 +193,9 @@ const jsonOf = (text: unknown) => {
 
 /**
  * What a file of a home nobody owns lets through and refuses in the sessions that start there: a settings file's rules, each ask held
- * beside its denies since a call it asked before goes through without it, and its hooks, which may refuse one; nothing for any other file.
+ * beside its denies since a call it asked before goes through without it, its hooks, which may refuse one, the permission mode it sets,
+ * but the widest, which holds nothing back, and each skill it turns off, which a step is offered once nothing does; nothing for any other
+ * file.
  */
 const homeFileAccess = (file: string, text: unknown) => {
   const settings = HOME_SETTINGS.includes(file) ? jsonOf(text) : undefined;
@@ -202,7 +206,12 @@ const homeFileAccess = (file: string, text: unknown) => {
   const hooks = Object.entries(recordOf(recordOf(settings).hooks)).map(
     ([event, held]) => `home ${file}: hook ${event} ${JSON.stringify(held)}`,
   );
-  return { allows: said(['allow']), denies: [...said(['deny', 'ask']), ...hooks], mode: 0 } satisfies Access;
+  const off = Object.entries(recordOf(recordOf(settings).skillOverrides)).flatMap(([skill, word]) =>
+    word === 'off' ? [`home ${file}: skill off ${skill}`] : [],
+  );
+  const set = recordOf(recordOf(settings).permissions).defaultMode;
+  const mode = typeof set === 'string' && modeRank(set) !== UNKNOWN_MODE - 1 ? [`home ${file}: mode ${set}`] : [];
+  return { allows: said(['allow']), denies: [...said(['deny', 'ask']), ...hooks, ...mode, ...off], mode: 0 } satisfies Access;
 };
 
 /**

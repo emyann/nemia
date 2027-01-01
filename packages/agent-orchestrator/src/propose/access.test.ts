@@ -124,11 +124,17 @@ test('a skill of the home widens, since every step is offered it, and one of the
   assert.deepEqual([made('home'), made()], [1, 0]);
 });
 
-test('a settings file of the home taken out widens by each deny, ask and hook it held; a file that holds no rule by none', () => {
+test('a settings file of the home taken out widens by each thing it held back; a file that holds nothing back by none', () => {
   const settings = JSON.stringify({ permissions: { allow: ['Read'], deny: ['Bash(rm *)'], ask: ['Bash(git *)'] } });
   const gone = (homeFiles: Record<string, string>) =>
     widenedLines(accessOf('Factory', 'acme', { homeFiles }), accessOf('Factory', 'acme', {}));
   assert.equal(gone({ '.claude/settings.json': settings }).length, 2);
+  const held = (value: object) => gone({ '.claude/settings.json': JSON.stringify(value) });
+  const turnedOff = held({ skillOverrides: { charts: 'off', tidy: 'on' } });
+  assert.equal(turnedOff.length, 1);
+  assert.match(turnedOff[0] ?? '', /charts/);
+  assert.match(held({ permissions: { defaultMode: 'plan' } }).join(), /plan/);
+  assert.deepEqual(held({ permissions: { defaultMode: 'bypassPermissions' } }), [], 'the widest mode held nothing back');
   assert.deepEqual(gone({ '.mcp.json': settings }), []);
   assert.deepEqual(gone({ '.claude/settings.json': '{' }), []);
 });

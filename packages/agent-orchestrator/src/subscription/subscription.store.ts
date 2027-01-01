@@ -18,15 +18,11 @@
  *
  * A record that does not read is no stop: the listing answers it in `left`, with its words, and the deliverer says each once; the store
  * writes nothing to stderr. A record a former nemia wrote still reads: its `wake` list is converted on every read (`selectorsOfWake`).
- * A store's files of before the keyspace (`<root>/subscriptions/<name>.json` and `<name>.state.json`) are imported once by the kind's
- * import (`SUBSCRIPTION_FILES`, `src/keyspace/import.store.ts`), as they were, and moved aside under `<root>/imported/`.
  *
  * The door's default is rooted (`rootedDoor`). The synchronous spellings (`listSubscriptions`, `putSubscription`, …) are the door at the
  * root `home` they are handed, run at once, for a test that is no program; no file of `src` calls them
  * (`src/subscription/subscription.store.test.ts`).
  */
-import fs from 'node:fs';
-import path from 'node:path';
 import { Context, Effect, Layer, Option, Result, Schema } from 'effect';
 import { firstRefusal } from '../record/record.store.ts';
 import { countRead } from '../meter/tally.store.ts';
@@ -34,8 +30,7 @@ import { FeedLineSchema } from '../feed/feed.store.ts';
 import { lineAsRead } from '../feed/index.ts';
 import { checked, fromThrow, rootedDoor } from '../door/door.store.ts';
 import { AlreadyExists, Conflict, Invalid, NotFound, type Refusal } from '../refusal/refusal.ts';
-import { asideOf, kindKeyspace, kindKeyspaceHeld, type ImportKind } from '../keyspace/import.store.ts';
-import { tableKeyOf, type KeyRefused, type Keyspace } from '../keyspace/keyspace.store.ts';
+import { storeKeyspace, storeKeyspaceHeld, tableKeyOf, type KeyRefused, type Keyspace } from '../keyspace/keyspace.store.ts';
 import { docRow, docRows, dropDocRow, putDocRow } from '../keyspace/rows.store.ts';
 import { Delivery, Subscription as SubscriptionModel, SubscriptionName } from '../feed/feed.model.ts';
 import { feedCursorRead } from '../feed/index.ts';
@@ -176,9 +171,6 @@ export function subscriptionDoorOver(door: SubscriptionDoorShape) {
     },
   } satisfies SubscriptionDoorShape;
 }
-
-/** What the deliverer's file ended on, beside the person's, before the keyspace. */
-const STATE = '.state.json';
 
 /**
  * The prefix of the keys the daemon's loops wake on when a subscription or a delivery is written: where the rows of `subscriptions` and
@@ -417,54 +409,6 @@ export function subscriptionRecords(
   } satisfies SubscriptionDoorShape;
 }
 
-/** When `file` was made, as an ISO timestamp, or undefined where it cannot be read. */
-const bornOf = (file: string) => {
-  const stat = fs.statSync(file, { throwIfNoEntry: false });
-  if (stat === undefined) return undefined;
-  return new Date(stat.birthtimeMs > 0 ? stat.birthtimeMs : stat.mtimeMs).toISOString();
-};
-
-/**
- * The subscription files of a store from before the keyspace, `subscriptions/<name>.json` and the deliverer's `<name>.state.json`: what
- * the kind's import takes up as they are, a subscription stamped with its file's birth. A file that is no JSON stays where it is.
- */
-export const SUBSCRIPTION_FILES: ImportKind = {
-  name: 'subscriptions',
-  folders: (home) => [path.join(home, 'subscriptions')],
-  files: (home) => {
-    const dir = path.join(home, 'subscriptions');
-    let names: string[];
-    try {
-      names = fs.readdirSync(dir).sort();
-    } catch {
-      return [];
-    }
-    return names
-      .filter((f) => f.endsWith('.json') && !f.startsWith('.'))
-      .flatMap((f) => {
-        const delivery = f.endsWith(STATE);
-        const name = f.slice(0, -(delivery ? STATE.length : '.json'.length));
-        if (Option.isNone(Schema.decodeUnknownOption(SubscriptionName.OnCreate)(name))) return [];
-        const file = path.join(dir, f);
-        return [
-          {
-            file,
-            row: { table: delivery ? ('deliveries' as const) : ('subscriptions' as const), namespace: '', name },
-            aside: asideOf(home, file),
-            read: (text: string) => {
-              const json = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)))(text);
-              if (Option.isNone(json)) return { unreadable: 'it is no JSON object' };
-              if (delivery) return { columns: { doc: JSON.stringify(json.value) } };
-              const born = bornOf(file);
-              const raw = json.value;
-              return { columns: { doc: JSON.stringify(born === undefined || 'createdAt' in raw ? raw : { ...raw, createdAt: born }) } };
-            },
-          },
-        ];
-      });
-  },
-};
-
 /**
  * The Subscription door, as the service a program yields: a reference whose default is rooted (`rootedDoor`) — the door over the
  * keyspace at the store's root the program is given, refused `Invalid` where it was given none — and a test gives
@@ -472,11 +416,7 @@ export const SUBSCRIPTION_FILES: ImportKind = {
  */
 export const SubscriptionDoor = Context.Reference<SubscriptionDoorShape>('agent-orchestrator/SubscriptionDoor', {
   defaultValue: () =>
-    rootedDoor(
-      (root) =>
-        subscriptionDoorOver(subscriptionRecords(kindKeyspace(root, SUBSCRIPTION_FILES), kindKeyspaceHeld(root, SUBSCRIPTION_FILES))),
-      'Subscription door',
-    ),
+    rootedDoor((root) => subscriptionDoorOver(subscriptionRecords(storeKeyspace(root), storeKeyspaceHeld(root))), 'Subscription door'),
 });
 
 /**
@@ -484,15 +424,11 @@ export const SubscriptionDoor = Context.Reference<SubscriptionDoorShape>('agent-
  * @param root The store's root folder.
  */
 export const subscriptionDoorAt = (root: string) =>
-  Layer.succeed(SubscriptionDoor)(
-    subscriptionDoorOver(subscriptionRecords(kindKeyspace(root, SUBSCRIPTION_FILES), kindKeyspaceHeld(root, SUBSCRIPTION_FILES))),
-  );
+  Layer.succeed(SubscriptionDoor)(subscriptionDoorOver(subscriptionRecords(storeKeyspace(root), storeKeyspaceHeld(root))));
 
 /** An act of the door at the root `home`, run at once: a refusal is thrown as it is. A test's, never a program's. */
 const atRoot = <A>(home: string, act: (door: SubscriptionDoorShape) => Effect.Effect<A, unknown>) =>
-  Effect.runSync(
-    act(subscriptionDoorOver(subscriptionRecords(kindKeyspace(home, SUBSCRIPTION_FILES), kindKeyspaceHeld(home, SUBSCRIPTION_FILES)))),
-  );
+  Effect.runSync(act(subscriptionDoorOver(subscriptionRecords(storeKeyspace(home), storeKeyspaceHeld(home)))));
 
 const named = SubscriptionName.read;
 

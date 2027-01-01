@@ -24,8 +24,8 @@
  * Beside the store, a checkout, read by the pages through FACTORIES' `hiring`, the factory filed on it: CHECKOUT. The api's
  * `HKB_REPO` names it too, the folder its tick works in, which places no request.
  * And the workflows the Workflows page lists, in the checkout's `workflows/` and in the store's: WORKFLOWS. And the cards the Inbox page
- * lists, in the store's `inbox/`: CARDS, and the queued ones the Factory draws as ghosts, with the cap the daemon last ran with: QUEUE.
- * And the factories Home lists, in the store's `factories/`: FACTORIES, FOLDER's run started in one of them.
+ * lists: CARDS, and the queued ones the Factory draws as ghosts, with the cap the daemon last ran with: QUEUE.
+ * And the factories Home lists: FACTORIES, FOLDER's run started in one of them.
  *
  * Written by hand rather than through agent-orchestrator: the web app imports no package, and a record
  * format that moves under the pages should fail here, where a person would see it.
@@ -42,7 +42,10 @@ import {
   storeAsk,
   storeLeftListed,
   storeRunAt,
+  storeCardAt,
+  storeCardTryAt,
   storeFactory,
+  storeFactoryAt,
   storeRecord,
   storedFactory,
   taskJournalDropped,
@@ -1100,16 +1103,11 @@ export const worked = (paths: readonly string[]) =>
  * place is untrusted but the one that takes a trust away.
  */
 export function seedFactories(root: string, repo: string) {
-  const dir = path.join(root, 'factories');
   const { hiring, bare, others, broken } = FACTORIES;
   const hires = { [hiring.hire]: WORKFLOWS.good.agent.name };
-  write(
-    path.join(dir, `${hiring.name}.json`),
-    JSON.stringify({ volumes: worked([repo]), workflows: [WORKFLOWS.good.name], hires }, null, 2),
-  );
-  for (const name of [bare, ...others])
-    write(path.join(dir, `${name}.json`), JSON.stringify({ volumes: worked([path.join(root, name)]) }, null, 2));
-  write(path.join(dir, `${broken}.json`), JSON.stringify({ volumes: 'none', workflows: [WORKFLOWS.good.name] }, null, 2));
+  storeFactoryAt(root, hiring.name, JSON.stringify({ volumes: worked([repo]), workflows: [WORKFLOWS.good.name], hires }, null, 2));
+  for (const name of [bare, ...others]) storeFactoryAt(root, name, JSON.stringify({ volumes: worked([path.join(root, name)]) }, null, 2));
+  storeFactoryAt(root, broken, JSON.stringify({ volumes: 'none', workflows: [WORKFLOWS.good.name] }, null, 2));
   const places = [repo, ...[bare, ...others].map((name) => path.join(root, name))];
   const projects = Object.fromEntries(places.map((place) => [place, { hasTrustDialogAccepted: true }]));
   write(path.join(root, 'claude', '.claude.json'), `${JSON.stringify({ projects }, null, 2)}\n`);
@@ -1705,7 +1703,7 @@ export const CARDS = {
   },
 } as const;
 
-/** Write CARDS into the store at `root`, `planned` about the checkout at `repo`, each file dated when it was filed. */
+/** Write CARDS into the store at `root`, `planned` about the checkout at `repo`, each dated when it was filed. */
 export function seedInbox(root: string, repo: string, now = Date.now()) {
   const { planned, bare, rich } = CARDS;
   const cards = [
@@ -1713,19 +1711,14 @@ export function seedInbox(root: string, repo: string, now = Date.now()) {
     { card: bare, text: `${bare.body}\n` },
     { card: rich, text: `---\nworkflow: ${rich.workflow}\nmodel: ${rich.model}\n---\n${rich.body}\n` },
   ];
-  for (const { card, text } of cards) {
-    const file = path.join(root, 'inbox', `${card.name}.md`);
-    write(file, text);
-    const filed = new Date(now - card.filedMinutesAgo * 60_000);
-    fs.utimesSync(file, filed, filed);
-  }
+  for (const { card, text } of cards) storeCardAt(root, card.name, text, new Date(now - card.filedMinutesAgo * 60_000).toISOString());
 }
 
 /**
- * The queue the Factory draws and the Inbox page places: three cards in the store's `inbox/` queued to start on their own, as
+ * The queue the Factory draws and the Inbox page places: three cards queued to start on their own, as
  * `wf inbox queue` writes one, each filed before CARDS so the Inbox page lists them after those. `first` and `refused` are cards of
  * FACTORIES.hiring, about the checkout: `first` names `dev` and was queued first; `refused` names a workflow nobody has,
- * and the tick's try of its start is written down as refused (`queue/<name>.json`, of the card as it stands), so it keeps its place and
+ * and the tick's try of its start is written down as refused (a row, of the card as it stands), so it keeps its place and
  * says why. `third` names `dev`, no repository and no factory: a card queued before a queue asked for a factory, which the tick refused
  * for that, its try written down too; it is the default floor's one ghost. And the ceilings the daemon's last pass ran with
  * (`tick.json`): a cap of `cap` runs in flight.
@@ -1830,19 +1823,14 @@ export function seedQueue(root: string, repo: string, now = Date.now()) {
     { card: refused, text: queuedCardText(refused, ago(refused.queuedMinutesAgo), repo, refused.factory) },
     { card: third, text: queuedCardText(third, ago(third.queuedMinutesAgo)) },
   ];
-  for (const { card, text } of cards) {
-    const file = path.join(root, 'inbox', `${card.name}.md`);
-    write(file, text);
-    const filed = new Date(now - card.filedMinutesAgo * 60_000);
-    fs.utimesSync(file, filed, filed);
-  }
+  for (const { card, text } of cards) storeCardAt(root, card.name, text, new Date(now - card.filedMinutesAgo * 60_000).toISOString());
   const tries = [
     { card: refused, text: cards[1].text, why: refusedWhy(root, repo) },
     { card: third, text: cards[2].text, why: unfactoredWhy() },
   ];
   for (const { card, text, why } of tries) {
     const tried = { at: ago(card.triedMinutesAgo), text, repo, why, refused: true };
-    write(path.join(root, 'queue', `${card.name}.json`), JSON.stringify(tried, null, 2));
+    storeCardTryAt(root, card.name, tried);
   }
   write(path.join(root, 'tick.json'), JSON.stringify({ sessions: QUEUE.sessions, runs: QUEUE.cap }, null, 2));
   write(path.join(root, 'tick-stats.json'), JSON.stringify(PASS.cost(ago(1)), null, 2));

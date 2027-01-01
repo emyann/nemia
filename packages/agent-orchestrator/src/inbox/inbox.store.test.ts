@@ -13,6 +13,7 @@ import {
   cardText,
   dropCard,
   dropRun,
+  plantCard,
   plantRun,
   rowNames,
   runFolderNames,
@@ -282,7 +283,7 @@ describe('a person parks ideas in the inbox, lists them, starts them and drops t
       writeRecord('show-the-flag-on-the-settin-zz99', { inbox: third.slice(0, -3) });
       writeRecord('an-unrelated-run-yy88');
       fs.mkdirSync(INBOX, { recursive: true });
-      fs.writeFileSync(path.join(INBOX, 'broken-a1b2.md'), '---\nharness: codex\n---\nx\n');
+      plantCard(ROOT, 'broken-a1b2', '---\nharness: codex\n---\nx\n');
       fs.writeFileSync(path.join(INBOX, 'notes.txt'), 'x');
       fs.writeFileSync(path.join(INBOX, '.idea.md.swp'), 'x');
       fs.writeFileSync(path.join(INBOX, 'README.md'), '# ideas\n');
@@ -630,10 +631,7 @@ describe('REFUSED by name at shipped defaults: `nemia start` of an inbox card, b
     writeRecord('source-a1');
     sourced = addToInbox({ text: '---\nfrom: source-a1\n---\nRead the sources', workflow: 'dev' });
     fs.mkdirSync(INBOX, { recursive: true });
-    fs.writeFileSync(
-      path.join(INBOX, 'hand-written-a1b2.md'),
-      `---\nworkflow: dev\nafter: ${kept.card.name}, ${kept.card.name}\n---\nShow the flag\n`,
-    );
+    plantCard(ROOT, 'hand-written-a1b2', `---\nworkflow: dev\nafter: ${kept.card.name}, ${kept.card.name}\n---\nShow the flag\n`);
     fs.writeFileSync(path.join(INBOX, 'notes.txt'), 'Refactor everything.\n');
     fs.mkdirSync(path.join(INBOX, 'drafts'));
     fs.writeFileSync(path.join(INBOX, 'drafts', 'idea.md'), 'Refactor everything.\n');
@@ -728,8 +726,7 @@ test("a queued card started has its `queued:` line taken off, every other line k
   const repo = aRepoWith('dev');
   const queuedCard = (name: string) => {
     const file = path.join(INBOX, `${name}.md`);
-    fs.mkdirSync(INBOX, { recursive: true });
-    fs.writeFileSync(file, `---\nworkflow: dev\nqueued: 2026-09-16T10:00:00.000Z\n---\nCache the views\n`);
+    plantCard(ROOT, name, `---\nworkflow: dev\nqueued: 2026-09-16T10:00:00.000Z\n---\nCache the views\n`);
     return file;
   };
   const taken = queuedCard('taken-a1b2');
@@ -766,9 +763,7 @@ test("a queued card started has its `queued:` line taken off, every other line k
 test('a card gone between its start and the taking off of its `queued:` line is not written back, and the run stands', async () => {
   emptyInbox();
   const repo = aRepoWith('dev');
-  const file = path.join(INBOX, 'gone-a1b2.md');
-  fs.mkdirSync(INBOX, { recursive: true });
-  fs.writeFileSync(file, `---\nworkflow: dev\nrepo: ${repo}\nqueued: 2026-09-16T10:00:00.000Z\n---\nCache the views\n`);
+  plantCard(ROOT, 'gone-a1b2', `---\nworkflow: dev\nrepo: ${repo}\nqueued: 2026-09-16T10:00:00.000Z\n---\nCache the views\n`);
   const started = await runPlaced(
     Effect.gen(function* () {
       const door = yield* RunDoor;
@@ -899,8 +894,7 @@ describe('REFUSED: `nemia get cards -l` with a malformed selector, and `nemia in
     assert.equal(inInbox().length, 0, 'nothing filed');
   });
   test('a queue of a card already queued is Conflict, naming the card and no run', async () => {
-    fs.mkdirSync(INBOX, { recursive: true });
-    fs.writeFileSync(path.join(INBOX, 'queued-a1b2.md'), `---\nworkflow: dev\nqueued: 2026-09-16T10:00:00.000Z\n---\nCache the views\n`);
+    plantCard(ROOT, 'queued-a1b2', `---\nworkflow: dev\nqueued: 2026-09-16T10:00:00.000Z\n---\nCache the views\n`);
     await assert.rejects(verb('inbox', 'queue', 'queued-a1b2'), detailed({ kind: 'Card', name: 'queued-a1b2' }));
   });
   test('a queue of a card that is not there is NotFound, naming the card', async () => {
@@ -913,7 +907,7 @@ test('REFUSED: a card filed with a label its factory does not take, nothing file
   const repo = aRepoWith('dev');
   addFactoryAt(ROOT, { name: 'lv', volumes: [`${repo}:rw`] });
   plantFactory(ROOT, 'lv', JSON.stringify({ ...JSON.parse(factoryText(ROOT, 'lv') ?? ''), labelValues: { work: ['feature', 'fix'] } }));
-  const cards = () => (fs.existsSync(INBOX) ? fs.readdirSync(INBOX).length : 0);
+  const cards = () => inInbox().length;
 
   assert.throws(
     () => addToInbox({ text: 'Store it', factory: 'lv', labels: ['work=store'] }),

@@ -4,6 +4,7 @@
  * exit 2 naming `nemia explain`. The client's own verb: its help is its own, and `--local` is refused by the route, naming the command
  * without it.
  */
+import { plantCard } from 'agent-orchestrator/testing';
 import { afterAll, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -15,10 +16,10 @@ import { scratch } from 'test-kit/scratch';
 import { servedStore, write } from './served.ts';
 
 const store = await servedStore('nemia-cli-get-', (root) => {
-  write(path.join(root, 'inbox', 'cache-the-views.md'), '---\nworkflow: dev\nlabels:\n  team: core\n---\nCache the views.\n');
-  write(path.join(root, 'inbox', 'tidy-the-docs.md'), '---\nlabels:\n  team: docs\n---\nTidy the docs.\n');
-  write(path.join(root, 'inbox', 'paint-the-harbour.md'), '---\nfactory: harbour\n---\nPaint the harbour.\n');
-  write(path.join(root, 'inbox', 'sweep-the-quay.md'), '---\nfactory: harbour\n---\nSweep the quay.\n');
+  plantCard(root, 'cache-the-views', '---\nworkflow: dev\nlabels:\n  team: core\n---\nCache the views.\n');
+  plantCard(root, 'tidy-the-docs', '---\nlabels:\n  team: docs\n---\nTidy the docs.\n');
+  plantCard(root, 'paint-the-harbour', '---\nfactory: harbour\n---\nPaint the harbour.\n');
+  plantCard(root, 'sweep-the-quay', '---\nfactory: harbour\n---\nSweep the quay.\n');
   write(path.join(root, 'workflows', 'agents', 'archivist.md'), '---\ndescription: Files it away.\n---\nFile it away.\n');
   write(path.join(root, 'workflows', 'errand', 'WORKFLOW.md'), '---\ndescription: Runs an errand.\n---\n');
   write(path.join(root, 'workflows', 'errand', 'go.md'), '---\nkind: step\nplace: git\n---\nGo.\n');

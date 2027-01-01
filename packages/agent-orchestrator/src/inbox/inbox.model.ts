@@ -62,7 +62,7 @@ export const MissedStart = Schema.Struct({
   refused: Schema.Boolean,
 });
 
-/** The inbox as the store holds it: its cards (`inbox/<name>.md`), and the tick's tries of the queued ones (`queue/<name>.json`). */
+/** The inbox as the store holds it: its cards, and the tick's tries of the queued ones, each a row. */
 export const Inbox = Schema.Struct({
   cards: Schema.Array(Card),
   tries: Schema.Record(CardName.OnRead, MissedStart),

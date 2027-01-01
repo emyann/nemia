@@ -15,7 +15,7 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { staged } from './story.ts';
-import { advanceRun, approveRun, inboxDir, runWith, startRun } from '../src/runner.ts';
+import { advanceRun, approveRun, runWith, startRun } from '../src/runner.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { main } from '../src/cli/main.ts';
 import { CardDoor } from '../src/cards/cards.store.ts';
@@ -62,8 +62,7 @@ const factory = (name: string, work?: readonly string[]) => {
 
 /** Files the card `name` of the factory `of`, labelled `work: <work>`. */
 const filed = (name: string, of: string, work: string) => {
-  fs.mkdirSync(inboxDir(ROOT), { recursive: true });
-  fs.writeFileSync(path.join(inboxDir(ROOT), `${name}.md`), `---\nfactory: ${of}\nlabels:\n  work: ${work}\n---\nOld body.\n`);
+  plantCard(ROOT, name, `---\nfactory: ${of}\nlabels:\n  work: ${work}\n---\nOld body.\n`);
   return name;
 };
 

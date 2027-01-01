@@ -18,7 +18,16 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { Effect } from 'effect';
 import { parseAllDocuments } from 'yaml';
 import { testEngine } from 'agent-runtime/testing';
-import { addFactory, approvalAsk, askText, definitionsIndexed, plantRun, runText, testPlace } from 'agent-orchestrator/testing';
+import {
+  addFactory,
+  approvalAsk,
+  askText,
+  definitionsIndexed,
+  plantRun,
+  runText,
+  testPlace,
+  plantFactory,
+} from 'agent-orchestrator/testing';
 import type { Factory, Proposal, Skill, StepRead } from 'objects';
 import { story } from 'test-kit/checkpoints';
 import { scratch } from 'test-kit/scratch';
@@ -141,10 +150,7 @@ function templated(name: string) {
   const dev = path.join(factories, name, 'tree', 'workflows', 'dev');
   fs.mkdirSync(dev, { recursive: true });
   const volumes = [{ path: scratch('nemia-api-build-a-step-tree-'), readOnly: false }];
-  fs.writeFileSync(
-    path.join(factories, `${name}.json`),
-    JSON.stringify({ volumes, template: { source: '/t/team', version: '0.1.0', params: {} } }),
-  );
+  plantFactory(root, name, JSON.stringify({ volumes, template: { source: '/t/team', version: '0.1.0', params: {} } }));
   fs.writeFileSync(path.join(factories, name, 'tree', 'factory.json'), JSON.stringify({ workflows: ['dev'], hires: {} }));
   fs.writeFileSync(path.join(dev, 'WORKFLOW.md'), '---\ndescription: Plan.\n---\n# dev\n');
   fs.writeFileSync(path.join(dev, 'plan.md'), '---\nkind: step\nplace: folder\n---\nPlan it.\n');

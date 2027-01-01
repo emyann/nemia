@@ -27,7 +27,8 @@ import { applyProgram } from '../src/apply/apply.verb.ts';
 import { objectWritten } from '../src/apply/write.verb.ts';
 import { proposalsPass } from '../src/apply/pass.verb.ts';
 import { thisProcess } from '../src/daemon/daemon.store.ts';
-import { ProposalDoor, proposalKeyspace } from '../src/proposal/proposal.store.ts';
+import { storeKeyspace } from '../src/keyspace/keyspace.store.ts';
+import { ProposalDoor } from '../src/proposal/proposal.store.ts';
 import { currentOf } from '../src/propose/current.verb.ts';
 import { OWNER } from '../src/caller/caller.ts';
 import {
@@ -283,7 +284,7 @@ test('approving one proposal reads that one: with the objects of the other ninet
     names.push(p.metadata.name);
   }
   const last = names[19] ?? '';
-  const keyspace = await Effect.runPromise(proposalKeyspace(ROOT));
+  const keyspace = await Effect.runPromise(storeKeyspace(ROOT));
   const others = await Effect.runPromise(
     keyspace.rows.all<{ readonly objects_file: string }>("SELECT objects_file FROM proposals WHERE namespace = 'many' AND name != ?", [
       last,
@@ -1005,7 +1006,7 @@ test('a claim that names no holder is failed by the next pass', async () => {
   const read = await run(proposalGet('unheld', name));
   const { phase: _phase, ...status } = read.status;
   await run(Effect.flatMap(ProposalDoor, (d) => d.proposals.move(read, 'claim', status, thisProcess())));
-  const keyspace = await Effect.runPromise(proposalKeyspace(ROOT));
+  const keyspace = await Effect.runPromise(storeKeyspace(ROOT));
   await Effect.runPromise(
     keyspace.within((tx) =>
       tx.rows.run("UPDATE proposals SET doc = json_remove(doc, '$.status.applyingBy') WHERE namespace = 'unheld' AND name = ?", [name]),

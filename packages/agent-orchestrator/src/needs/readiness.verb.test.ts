@@ -19,6 +19,7 @@ import { beforeAll, describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
+import { storeKeyspace } from '../keyspace/keyspace.store.ts';
 import { CLAUDE_PIN, DEFAULT_HARNESS, HARNESS_DECLARATIONS } from 'agent-runtime/vocabulary';
 import { type Need, WALL_NEED } from 'objects';
 import { testPlace } from '../../place/memory/index.ts';
@@ -146,6 +147,30 @@ test('the bind of an exposed store says the names a sign-in with no token is tak
   assert.deepEqual([none?.state, none?.servedNames], ['met', undefined]);
   const wrong = await bindOf({ NEMIA_BIND: '100.64.0.7', WF_EXPOSED: '1', WF_SERVED_NAMES: 'http://nemia.taile26745.ts.net' });
   assert.deepEqual([wrong?.state, wrong?.servedNames], ['missing', undefined]);
+});
+
+test('files nothing reads are said and hold no run: the old files and how to keep them, and how many Markdown files are in the inbox', async () => {
+  const left = async () =>
+    (await read(facts({ PATH: '/usr/bin:/bin' }), identity('exit 0'))).pieces.filter((p) => /^(imported|inbox)-files$/.test(p.name));
+  await Effect.runPromise(storeKeyspace(ROOT));
+  assert.deepEqual(await left(), [], 'neither is said where there is none');
+  const [old, loose] = ['imported/inbox/old.md', 'inbox/idea.md'].map((at) => path.join(ROOT, at));
+  for (const at of [old, loose]) {
+    fs.mkdirSync(path.dirname(at), { recursive: true });
+    fs.writeFileSync(at, 'An idea.\n');
+  }
+  const said = await left();
+  assert.deepEqual(
+    said.map(({ name, state }) => [name, state]),
+    [
+      ['imported-files', 'met'],
+      ['inbox-files', 'met'],
+    ],
+  );
+  assert.match(said[0]?.message ?? '', /\bkeep\b/);
+  assert.match(said[1]?.message ?? '', /^1 .*nemia inbox add/);
+  assert.ok(fs.existsSync(loose), 'the file is not removed');
+  for (const at of ['imported', 'inbox']) fs.rmSync(path.join(ROOT, at), { recursive: true });
 });
 
 test('a harness in place says whether its version is the pin and offers its removal; one signed out offers each typed fix, none startable', async () => {

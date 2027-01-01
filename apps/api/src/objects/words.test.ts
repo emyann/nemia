@@ -6,20 +6,16 @@
  * verbs replaced answer 404, so a client still reading them fails.
  */
 import { root } from '../../test/harness.ts';
-import { cardNames, cardText, dropCard } from 'agent-orchestrator/testing';
+import { cardNames, cardText, dropCard, plantCard } from 'agent-orchestrator/testing';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
 import { app } from '../app.ts';
 import { OBJECT_BODY_LIMIT } from './serve.ts';
 
 const JSON_TYPE = { 'content-type': 'application/json' };
-const inbox = path.join(root, 'inbox');
-fs.mkdirSync(inbox, { recursive: true });
-fs.writeFileSync(path.join(inbox, 'kept-card.md'), 'Keep this card.\n');
+plantCard(root, 'kept-card', 'Keep this card.\n');
 
-/** The inbox folder as it is: each file's name and text, to show a refusal wrote nothing. */
+/** The inbox as it is: each card's name and text, to show a refusal wrote nothing. */
 const inboxAsIs = () =>
   cardNames(root)
     .map((n) => `${n}.md`)

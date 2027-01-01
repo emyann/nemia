@@ -99,7 +99,7 @@ export const runAtWork: RunAtWork = (run, tasks) => tasks.some((t: TaskSeen) => 
 export const conversionOf: ConversionOf = (run) => {
   if (!run.converted) return 'convert';
   if (!run.copiesLeft) return 'none';
-  return run.atWork ? 'wait' : 'aside';
+  return run.atWork ? 'wait' : 'remove';
 };
 
 /**
@@ -111,7 +111,7 @@ export const homeConversionOf: HomeConversionOf = (run) => {
   if (!run.ownCopy && !run.copyLeft) return 'none';
   if (!run.over || run.atWork) return 'wait';
   if (run.ownCopy) return run.storeConverted ? 'convert' : 'wait';
-  return 'aside';
+  return 'remove';
 };
 
 /**

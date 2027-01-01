@@ -7,7 +7,7 @@
  *
  * The store is the file's own, at `ROOT`, given as `ENV`.
  */
-import { cardNames, rewriteRun, runRecord, runsNow } from '../testing.ts';
+import { cardNames, rewriteRun, runRecord, runsNow, plantCard } from '../testing.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -27,7 +27,6 @@ import {
   cancelRun,
   forgetRun,
   hold,
-  inboxDir,
   release,
   runWith,
   startFromInbox,
@@ -94,8 +93,7 @@ const aRepo = (gate: boolean) => {
 
 /** Files the card `name` for the workflow `work`. */
 const filed = (name: string) => {
-  fs.mkdirSync(inboxDir(ROOT), { recursive: true });
-  fs.writeFileSync(path.join(inboxDir(ROOT), `${name}.md`), '---\nworkflow: work\n---\nDo the other work.\n');
+  plantCard(ROOT, name, '---\nworkflow: work\n---\nDo the other work.\n');
   return name;
 };
 

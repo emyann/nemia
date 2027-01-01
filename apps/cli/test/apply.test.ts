@@ -4,7 +4,7 @@
  * missing Card (`nemia inbox add`), a changed Run, which the api writes no way (`nemia explain`), an `apiVersion` other than `nemia/v1`,
  * and a list's objects, whole or one cut out of it, which lack their files (`nemia get <resource> <name> -o yaml`).
  */
-import { cardText, keepSteps, plantFactory, plantRun } from 'agent-orchestrator/testing';
+import { cardText, keepSteps, plantFactory, plantRun, plantCard } from 'agent-orchestrator/testing';
 import { afterAll, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -25,7 +25,7 @@ const store = await servedStore('nemia-cli-apply-', (root) => {
   write(path.join(tree, 'factory.json'), JSON.stringify({ workflows: ['dev'], hires: {} }));
   write(path.join(tree, 'workflows', 'dev', 'WORKFLOW.md'), '---\ndescription: Plan.\n---\n# dev\n');
   write(path.join(tree, 'workflows', 'dev', 'plan.md'), '---\nkind: step\nplace: folder\n---\nPlan the change.\n');
-  write(path.join(root, 'inbox', 'cache-the-views.md'), '---\nlabels:\n  team: core\n---\nCache the views.\n');
+  plantCard(root, 'cache-the-views', '---\nlabels:\n  team: core\n---\nCache the views.\n');
   plantRun(
     root,
     'r-done',

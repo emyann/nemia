@@ -15,6 +15,9 @@ import { runTasks } from '../record/record.ts';
 import { EngineService, HARNESSES, tried, type KeptReport } from '../runtime-client.ts';
 import { walk, type Tell } from '../forget/prune/freed.store.ts';
 import type { Answered } from '../forget/prune/prune.ts';
+import { committedLines } from '../feed/feed.verb.ts';
+import { importedJudged, importedRemoved, importedSeen } from '../store-files/imported-folder.store.ts';
+import { importedRoot } from '../store-files/paths.store.ts';
 import { straysSettled, type StoreMet, type StraysMemory } from '../store-files/strays.verb.ts';
 import { storeFree, storeRoots } from './disk.store.ts';
 import {
@@ -376,6 +379,25 @@ const rootsRead = Effect.fnUntraced(function* (
   };
 });
 
+/** What the store's folder of old files comes to as `importedJudged` decides, its feed line told to what follows the feed. */
+const importedTold = Effect.fnUntraced(function* (bytes: number) {
+  const home = yield* StoreRoot;
+  const { fate, said } = yield* importedJudged(home, importedSeen(home), bytes);
+  if (said !== undefined) yield* committedLines(said);
+  return fate;
+});
+
+/**
+ * The folder of old files earlier releases moved aside as this sweep finds it: said, left, or removed once its notice is over, off the
+ * event loop, and then said removed. `bytes` is what the sweep's walk read it takes.
+ */
+const importedSettled = Effect.fn('importedSettled')(function* (bytes: number) {
+  const home = yield* StoreRoot;
+  if ((yield* importedTold(bytes)) !== 'remove') return;
+  yield* Effect.promise(() => importedRemoved(home));
+  yield* importedTold(bytes);
+});
+
 /**
  * One sweep over the store, given the runs the latest pass answered (`answers`) and what this daemon's sweeps remember (`memory`):
  *
@@ -455,6 +477,13 @@ export const diskOnce = Effect.fn('diskOnce')(function* (answers: readonly Answe
       Effect.as(
         Effect.logWarning(`the store's files could not be compared with their rows, and are by the next sweep: ${whyOf(cause)}`),
         undefined,
+      ),
+    ),
+  );
+  yield* importedSettled(roots.reduce((sum, root, k) => (root.path === importedRoot(home) ? sum + (read.bytes[k] ?? 0) : sum), 0)).pipe(
+    Effect.catchCause((cause) =>
+      Effect.logWarning(
+        `imported/, which earlier releases left, could not be looked at or removed, and is by the next sweep: ${whyOf(cause)}`,
       ),
     ),
   );

@@ -69,7 +69,7 @@ const guarded = (t: TestContext) => {
   const at = checked(t);
   const credential = path.join(at.root, 'credential');
   const config = path.join(process.env.XDG_CONFIG_HOME ?? '', 'nemia', 'config.yaml');
-  const defined = DEFINITIONS.map((folder) => path.join(at.root, folder, 'x.md'));
+  const defined = DEFINITIONS.map((folder) => path.join(at.root, folder, 'dev', 'x.md'));
   for (const file of [credential, config, ...defined]) fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(credential, 'owner-secret\n');
   fs.writeFileSync(config, 'client-secret\n');

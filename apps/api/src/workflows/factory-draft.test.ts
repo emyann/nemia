@@ -7,7 +7,7 @@
  * Each refusal asserts its status and the step it names, never its sentence.
  */
 import { root } from '../../test/harness.ts';
-import { definitionsIndexed } from 'agent-orchestrator/testing';
+import { definitionsIndexed, plantFactory } from 'agent-orchestrator/testing';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -29,9 +29,9 @@ function planted(name: string, repos: readonly string[]) {
   fs.mkdirSync(skill, { recursive: true });
   fs.writeFileSync(path.join(skill, 'SKILL.md'), '---\nname: tidy\ndescription: Tidy a folder.\n---\nTidy it.\n');
   const factories = path.join(root, 'factories');
-  fs.mkdirSync(factories, { recursive: true });
-  fs.writeFileSync(
-    path.join(factories, `${name}.json`),
+  plantFactory(
+    root,
+    name,
     JSON.stringify({
       volumes: repos.map((at) => ({ path: at, readOnly: false })),
       template: { source: '/t/team', version: '0.1.0', params: {} },
@@ -139,10 +139,7 @@ describe('a factory that lists the workflow Nemia ships serves it, at origin bui
   test('GET /api/namespaces/<factory>/workflows?origin=builtin lists stats-review, and the default namespace lists none', async () => {
     const repo = path.join(root, 'lister-repo');
     fs.mkdirSync(repo, { recursive: true });
-    fs.writeFileSync(
-      path.join(root, 'factories', 'lister.json'),
-      JSON.stringify({ volumes: [{ path: repo, readOnly: false }], workflows: ['stats-review'] }),
-    );
+    plantFactory(root, 'lister', JSON.stringify({ volumes: [{ path: repo, readOnly: false }], workflows: ['stats-review'] }));
     const names = async (namespace: string) => {
       const res = await app.request(`/api/namespaces/${namespace}/workflows?origin=builtin`);
       assert.equal(res.status, 200);

@@ -14,7 +14,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Run } from 'objects';
-import { credentialKeptNow } from 'agent-orchestrator/testing';
+import { credentialKeptNow, plantFactory } from 'agent-orchestrator/testing';
 import { scratch } from 'test-kit/scratch';
 import { asked } from './github.ts';
 import { ruleOf, settable } from '../programs/github/label-rules.ts';
@@ -63,12 +63,14 @@ gitIn(REPO, 'commit', '-qm', 'base');
 const BARE = bareOrigin(REPO);
 gitIn(REPO, 'push', '-q', 'origin', 'main');
 
+/** The factory's record. */
+const ACME = JSON.stringify({
+  volumes: [{ path: REPO, readOnly: false }],
+  template: { source: '/t/team', version: '0.1.0', params: {} },
+});
+
 /** The files of a factory of one workflow, one step whose check waits on `pushed`. */
 const FILES = {
-  'factories/acme.json': JSON.stringify({
-    volumes: [{ path: REPO, readOnly: false }],
-    template: { source: '/t/team', version: '0.1.0', params: {} },
-  }),
   'factories/acme/tree/factory.json': JSON.stringify({ workflows: ['builds'], hires: {} }),
   'factories/acme/tree/workflows/builds/WORKFLOW.md': '---\ndescription: A test workflow.\n---\n',
   'factories/acme/tree/workflows/builds/implement.md':
@@ -110,6 +112,7 @@ async function served() {
     fs.mkdirSync(path.dirname(path.join(store, name)), { recursive: true });
     fs.writeFileSync(path.join(store, name), text);
   }
+  plantFactory(store, 'acme', ACME);
   credentialKeptNow(store);
   const api = spawn(process.execPath, ['src/main.ts', '--no-tick'], { cwd: path.join(APPS, 'api'), env: { ...env, PORT: '0' } });
   const ended = new Promise<void>((resolve) => api.on('close', () => resolve()));

@@ -31,6 +31,7 @@
  * `0033_strays` adds the table of the files no row names, with none in it yet
  * (`strays-table.store.ts`).
  * `0034_deletions` marks a folder of kept files whose run was deleted, and adds the table of the deletes of factories.
+ * `0035_files_imported` changes no table: it says the store was asked once for records of before the database, and held none.
  */
 import { Data, Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
@@ -935,6 +936,15 @@ const runFolders = Effect.gen(function* () {
   yield* sql`UPDATE runs SET products_seen = 0`;
 });
 
+/**
+ * Nothing in the tables: that it ran says the store held no record as a file when a release that imports none first opened it, which the
+ * loader asks before it runs (`formerRefused`, `keyspace.store.ts`) and never again.
+ */
+const filesImported = Effect.void;
+
+/** The migration that says the store's old files were asked about: a database below it is asked. */
+export const FILES_IMPORTED = 35;
+
 /** The keyspace's migrations, by `<id>_<name>`, each run once in id order by Effect's Migrator: a table change is one appended here. */
 export const KEYSPACE_MIGRATIONS = {
   '0013_tables': tables,
@@ -959,6 +969,7 @@ export const KEYSPACE_MIGRATIONS = {
   '0032_folder_retention': folderRetention,
   '0033_strays': strays,
   '0034_deletions': deletions,
+  '0035_files_imported': filesImported,
 } satisfies Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
 
 /** The highest migration the code knows: the id of the last of `KEYSPACE_MIGRATIONS`. */

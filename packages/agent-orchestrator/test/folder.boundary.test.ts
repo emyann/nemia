@@ -26,7 +26,7 @@
  * - `<folder>/given` is the run's to empty and write each time the step is filed: a link there is never followed, or the filing would
  *   remove and write wherever it points.
  */
-import { cardNames, cardText, plantRun, runFolderNames, runIds, runRecord, runText, dropCard } from '../testing.ts';
+import { cardNames, cardText, plantRun, runFolderNames, runIds, runRecord, runText, dropCard, plantCard } from '../testing.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -461,9 +461,7 @@ test('an old inbox card of a folder team: --repo at its start is refused, as on 
   const cwd = process.cwd();
   process.chdir(NOT_A_REPO);
   try {
-    const file = path.join(ROOT, 'inbox', 'a-note-on-tides-old.md');
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, `---\nworkflow: note\nrepo: ${NOT_A_REPO}\n---\na note on tides\n`);
+    plantCard(ROOT, 'a-note-on-tides-old', `---\nworkflow: note\nrepo: ${NOT_A_REPO}\n---\na note on tides\n`);
     await assert.rejects(
       started({ card: 'a-note-on-tides-old', at: NOT_A_REPO, repo: NOT_A_REPO, repoNamed: true }),
       refusedFor('Invalid', 'FieldValueNotSupported', { kind: 'Card', name: 'a-note-on-tides-old', field: 'query.repo' }),
@@ -489,9 +487,7 @@ test("a queued old card of a folder team, started by a tick: its retired repo: i
   process.chdir(NOT_A_REPO);
   try {
     const card = (name: string, lines: string) => {
-      const file = path.join(ROOT, 'inbox', `${name}.md`);
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(file, `---\nworkflow: note\n${lines}---\na note on tides\n`);
+      plantCard(ROOT, name, `---\nworkflow: note\n${lines}---\na note on tides\n`);
       queueInInbox(name);
       return name;
     };
@@ -529,8 +525,7 @@ const pathsNamed = (brief: string, mounted: readonly string[] = []) =>
     .filter((t) => !mounted.some((m) => t === m || t.startsWith(`${m}/`)));
 
 test("a folder team handed a card and no file copies the card into each root's given/inputs/cards, and its brief names it there", async () => {
-  fs.mkdirSync(path.join(ROOT, 'inbox'), { recursive: true });
-  fs.writeFileSync(path.join(ROOT, 'inbox', 'tides-k2q9.md'), 'What the tides do.\n');
+  plantCard(ROOT, 'tides-k2q9', 'What the tides do.\n');
   const run = await runPlaced(startRun({ brief: 'a note handed a card', repo: NOT_A_REPO, workflowDir: FAN, cards: ['tides-k2q9'] }));
   const { e, tasks } = board();
   assert.deepEqual((await runWith(e, advanceRun(runRecord(ROOT, run.id)))).filed, ['a', 'b']);
@@ -660,9 +655,7 @@ test('an old card with a repository queued onto a folder team is queued: its ret
   const cwd = process.cwd();
   process.chdir(NOT_A_REPO);
   try {
-    const file = path.join(ROOT, 'inbox', 'a-card-with-a-repo.md');
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, `---\nworkflow: change\nrepo: ${NOT_A_REPO}\n---\na change to make\n`);
+    plantCard(ROOT, 'a-card-with-a-repo', `---\nworkflow: change\nrepo: ${NOT_A_REPO}\n---\na change to make\n`);
     assert.equal(queueInInbox('a-card-with-a-repo', { workflow: 'note' }).was, 'queued');
     const queued = cardText(ROOT, 'a-card-with-a-repo') ?? '';
     assert.ok(queued.includes('workflow: note') && queued.includes(`repo: ${NOT_A_REPO}`), queued);

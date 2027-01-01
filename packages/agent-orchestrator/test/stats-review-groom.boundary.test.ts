@@ -14,6 +14,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
+import { plantCard } from '../testing.ts';
 import { BARE, inbox, reviewRun as groomWorld, SCRIPTS, typed } from './stats-review-world.ts';
 
 type Card = { metadata: { resourceVersion: string } };
@@ -26,16 +27,10 @@ const PERIOD = { period: { from: '2026-09-15', to: '2026-09-28' }, against: { fr
 const LONG_AGO = new Date('2026-01-05T10:00:00Z');
 
 /**
- * Plants the card `name` in the inbox of `root` as a card file a person drops there, filed `at`, in the factory acme unless `factory` is
- * null.
+ * Plants the card `name` in the inbox of `root`, filed `at`, in the factory acme unless `factory` is null.
  */
 function plant(root: string, name: string, body: string, at = LONG_AGO, factory: string | null = 'acme') {
-  const dir = path.join(root, 'inbox');
-  fs.mkdirSync(dir, { recursive: true });
-  const file = path.join(dir, `${name}.md`);
-  fs.writeFileSync(file, `---\n${factory ? `factory: ${factory}\n` : ''}workflow: build\n---\n${body}`);
-  fs.utimesSync(file, at, at);
-  return file;
+  plantCard(root, name, `---\n${factory ? `factory: ${factory}\n` : ''}workflow: build\n---\n${body}`, at.toISOString());
 }
 
 /** A scratch repository whose `main` holds one commit and a side branch another: the two commits. */

@@ -39,7 +39,6 @@ const STEP = '---\nkind: step\nplace: folder\n---\nPlan the change.\n';
 /** A factory `name` made from a template, its tree rendered: one workflow `dev` with a step `plan`; its tree's folder. */
 function factory(name: string) {
   const repo = scratch(`wf-save-repo-${name}-`);
-  fs.mkdirSync(path.join(ROOT, 'factories'), { recursive: true });
   plantFactory(
     ROOT,
     name,

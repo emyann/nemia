@@ -23,11 +23,17 @@ import { stepFileOf, uploadOf, type StrayKind } from './strays.ts';
 export const runsDir = (home: string) => path.join(home, 'runs');
 
 /**
- * The inbox: cards before they are started, one `<name>.md` per card (`parseInboxCard` in inbox.ts), in the store beside `runs/` — not in a
- * repository, since a card's `repo:` says which one the idea is about.
+ * The inbox's folder, which a card's workflow files are named from. Cards are rows: a file in it is no card, and `nemia doctor` says it is
+ * there.
  * @param home The store's root folder.
  */
 export const inboxDir = (home: string) => path.join(home, 'inbox');
+
+/**
+ * The folder earlier releases moved a record's old file to once it was imported: `imported/` under the store's root.
+ * @param home The store's root folder.
+ */
+export const importedRoot = (home: string) => path.join(home, 'imported');
 
 /**
  * The folder the uploads are kept in, or that of one namespace's: `files/<namespace>/<id>` for the bytes of one.

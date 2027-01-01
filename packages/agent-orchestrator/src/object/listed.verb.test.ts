@@ -3,10 +3,9 @@
  * beside it
  * in a scratch store: a page walked and selected as a CardList is.
  */
-import { factoriesNow } from '../../testing.ts';
+import { factoriesNow, plantFactory } from '../../testing.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Exit, Schema } from 'effect';
 import { FactoryList } from 'objects';
@@ -31,8 +30,7 @@ const acme: FactoryListing = {
   generation: 3,
 };
 const { name: _name, file: _file, ...filed } = acme;
-fs.mkdirSync(path.join(home, 'factories'), { recursive: true });
-fs.writeFileSync(acme.file, JSON.stringify(filed));
+plantFactory(home, 'acme', JSON.stringify(filed));
 const stray: FactoryListing = { name: 'broken', file: path.join(home, 'factories', 'broken.json'), error: 'does not read as JSON' };
 const listed: FactoryListed = { factories: [acme, stray], untrusted: [], deleting: new Map() };
 const objects = factoriesNow(

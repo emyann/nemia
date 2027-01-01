@@ -1,0 +1,42 @@
+# What an open of the store and a pass read of the folders old records were kept in, before and after the import went
+
+Taken 2027-01-01 with the store measure's fence (`installFence`, `fence.ts`), armed over every read and existence check, on throwaway
+copies and never on the live store. Before is 2dc6b77b5, the last commit with the import; after is the change that removed it.
+
+## An open, in a process of its own
+
+The Run, Card, Factory and Subscription doors are each asked for their list. The store is a seed of 200 finished runs and 5 open
+(`seed.ts --finished 200 --open 5`), with `imported/`, `inbox/`, `queue/`, `tokens/`, `person-tokens/` and `subscriptions/` made in it.
+
+| reads and looks by folder | before, every open | after, the first open | after, every later open |
+|---|---:|---:|---:|
+| `inbox/` | 4 | 1 | 0 |
+| `queue/` | 3 | 1 | 0 |
+| `subscriptions/` | 3 | 1 | 0 |
+| `factories/` | 7 | 2 | 0 |
+| `tokens/`, `person-tokens/`, `files/` | 0 | 1 each | 0 |
+| `imported/` | 0 | 0 | 0 |
+| `db/` | 7 | 8 | 8 |
+
+Before, `tokens/`, `person-tokens/` and `files/` were read the first time a process asked for a token or an upload, which this open does not.
+The first open after the change asks each folder once, before it migrates anything (`formerRecordsLeft`).
+
+## A copy of the live store of 2026-12-30, its database, factories and inbox (1,303 runs, 978 cards, 5 factories)
+
+It holds no old record, so it is not refused. The first open took 3.5 s, with every migration from 26 on, the process's own start
+included; the next 1.8 s. The first open looked once into `imported/`, for the headers an older migration clears there. The next read
+none of these folders but `factories/`, 4 times, for the factories' own trees.
+
+## A pass, warm
+
+`warm.ts --warmup 1 --passes 3 --idle 0 --probes 0 --lists 0` on the same seed.
+
+| a pass | before | after |
+|---|---:|---:|
+| files and folders read | 146 | 142 |
+| of them `inbox/` | 1 | 0 |
+| of them `queue/` | 1 | 0 |
+| of them `factories/` itself | 2 | 0 |
+| existence checks | 91 | 91 |
+
+A pass still looks for `feed.jsonl` (6 reads), the feed's file of before its table, which has an import of its own (`feedImported`).

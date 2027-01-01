@@ -60,7 +60,7 @@ export const NOW = Date.parse('2026-11-16T00:00:00.000Z');
 const BYTES = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0xff, 0x00]);
 
 /** sha256 of `bytes`, as a digest. */
-export const digestOf = (bytes: Buffer) => `sha256:${crypto.createHash('sha256').update(bytes).digest('hex')}`;
+const digestOf = (bytes: Buffer) => `sha256:${crypto.createHash('sha256').update(bytes).digest('hex')}`;
 
 /**
  * A File of `namespace` uploaded through `door` at `at`, its bytes written in two pieces, and kept.
@@ -89,12 +89,6 @@ async function uploaded(door: UploadsShape, namespace: string, at = NOW, bytes =
 
 /** Two days before the walks run: a File uploaded then is past its day. */
 const OLD = NOW - 2 * FILE_KEPT_FOR;
-
-/** A card filed in the inbox of `root` whose text is `text`. */
-function carded(root: string, name: string, text: string) {
-  fs.mkdirSync(path.join(root, 'inbox'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'inbox', name), text);
-}
 
 /** What a walk reads of a File held: its name, its digest against its bytes', and whether its bytes are there. */
 const seen = (held: { readonly file: FileObject; readonly path: string } | undefined) =>
@@ -230,24 +224,6 @@ export const FILE_WALKS: Readonly<Record<string, readonly Walk[]>> = {
         ];
       },
       says: [true, undefined, true],
-    },
-    {
-      name: 'a File past its day an inbox card names is kept, by a card that does not read too, and let go of once no card names it',
-      walk: async ({ door, root }) => {
-        const named = await uploaded(door, 'acme', OLD);
-        const strayNamed = await uploaded(door, 'acme', OLD);
-        carded(root, 'one.md', `---\nfiles:\n  - file: ${named.id}\n---\nA card.\n`);
-        carded(root, 'broken.md', `---\n: : not yaml [\n---\n${strayNamed.id}\n`);
-        const first = await settled(door.uploads.pruned(NOW));
-        fs.rmSync(path.join(root, 'inbox', 'one.md'));
-        const second = await settled(door.uploads.pruned(NOW));
-        return [
-          first,
-          second.length === 1 && second[0] === `acme/${named.id}`,
-          seen(await settled(door.uploads.read('acme', strayNamed.id)))?.bytes,
-        ];
-      },
-      says: [[], true, true],
     },
     {
       name: 'a File past its day a live card names is kept, and let go of once that record is gone',

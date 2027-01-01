@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
-import { advanceRun, inboxDir, runWith, startFromInbox, startRun } from '../src/runner.ts';
+import { advanceRun, runWith, startFromInbox, startRun } from '../src/runner.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { main } from '../src/cli/main.ts';
 import { parseInboxCard } from '../src/inbox/index.ts';
@@ -56,9 +56,9 @@ const BODY = 'Make the list sort by name.\n';
 
 /** Files the card `name` for the workflow `back`, labelled as a sprint card. */
 const filed = (name: string) => {
-  fs.mkdirSync(inboxDir(ROOT), { recursive: true });
-  fs.writeFileSync(
-    path.join(inboxDir(ROOT), `${name}.md`),
+  plantCard(
+    ROOT,
+    name,
     `---\nworkflow: back\nlabels:\n  team.example/stage: sprint\n  team.example/sprint: w48\n  area: board\n---\n${BODY}`,
   );
   return name;

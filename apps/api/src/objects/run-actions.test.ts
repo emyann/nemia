@@ -24,7 +24,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { askText, cardText, keepSteps, markerText, plantAsk, plantRun, testPlace } from 'agent-orchestrator/testing';
+import { askText, cardText, keepSteps, markerText, plantAsk, plantRun, testPlace, plantCard } from 'agent-orchestrator/testing';
 import { type Decidable, TABLE_ACCEPT } from 'objects';
 import { TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import { appOver, eachTest, engineFor } from '../../test/placed.ts';
@@ -411,7 +411,7 @@ describe('each write keeps who acted, by the token its request presented, and th
   test('a card sent on calls off the run that waited on it, as who sent it, answered and served on the run', async () => {
     task('t-by-resent', 'succeeded', BLOCKED);
     record('ra-by-resent', { implement: 't-by-resent' }, { card: 'resend-me' });
-    write(path.join(root, 'inbox', 'resend-me.md'), 'Do it elsewhere.\n');
+    plantCard(root, 'resend-me', 'Do it elsewhere.\n');
     const sent = await answered(await send('POST', '/api/namespaces/default/cards/resend-me/resend', { workflow: 'deliver' }));
     assert.equal(sent.status, 201, JSON.stringify(sent.body));
     assert.equal(sent.body.cancelled, 'ra-by-resent', 'the run that waited is called off');

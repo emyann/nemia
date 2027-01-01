@@ -14,13 +14,11 @@
 import { NO_TOKEN, root, userToken } from '../../test/harness.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
 import { Effect, Layer } from 'effect';
 import { Hono } from 'hono';
 import { testEngine } from 'agent-runtime/testing';
 import { testPlace } from 'agent-orchestrator/testing';
-import { storeConfigLayer, tokenDigest, TokenDoor, tokenDoorAt, type ProposalCaller } from 'agent-orchestrator';
+import { storeConfigLayer, TokenDoor, tokenDoorAt, type ProposalCaller } from 'agent-orchestrator';
 import { Api, TOKEN_COOKIE } from 'objects';
 import { answerError, appOf, liveOf } from '../app.ts';
 import { Engine } from '../store.ts';
@@ -49,18 +47,6 @@ const personToken = minted('caller-laptop');
 
 /** A token of the user `operator`, bound to edit store-wide, named `caller-ops`. */
 const agentToken = userToken('caller-ops', 'operator', 'edit');
-
-/**
- * A standing token kept as one minted before users: its record a name and a time, and no user, as the store kept every standing token
- * then, which no one signs in until the daemon's start moves it.
- */
-const formerToken = 'caller-former-0123456789abcdefghijklmnopqrstuvw';
-fs.mkdirSync(path.join(root, 'person-tokens'), { recursive: true, mode: 0o700 });
-fs.writeFileSync(
-  path.join(root, 'person-tokens', `${tokenDigest(formerToken)}.json`),
-  `${JSON.stringify({ name: 'caller-former', createdAt: '2026-01-01T00:00:00.000Z' })}\n`,
-  { mode: 0o600 },
-);
 
 const TASK = 't-caller-session';
 
@@ -161,12 +147,6 @@ test("REFUSED 401 TokenExpired: a standing token past its expiry, the person's o
     assert.deepEqual(await refusalOf(res), { reason: 'TokenExpired', exposed: false });
   }
   assert.equal((await get(app, '/api/runs', later)).status, 200);
-});
-
-test('a standing token filed before users, its record naming none, signs no one in until it is moved: it is an unknown token', async () => {
-  const res = await get(app, '/api/runs', formerToken);
-  assert.equal(res.status, 401);
-  assert.deepEqual(await refusalOf(res), { reason: 'UnknownToken', exposed: false });
 });
 
 test("a token of another user is that user under the token's name: it holds what its bindings give and nothing the owner holds", async () => {

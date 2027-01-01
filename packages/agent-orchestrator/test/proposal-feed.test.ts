@@ -46,7 +46,6 @@ const run = <A, E>(program: Effect.Effect<A, E, any>) => runWith(engineOf(engine
 /** A factory `name` with a rendered tree of one workflow, `dev`, of one step, `plan`; that step's file. */
 function factory(name: string) {
   const repo = scratch(`wf-proposal-feed-repo-${name}-`);
-  fs.mkdirSync(path.join(ROOT, 'factories'), { recursive: true });
   plantFactory(
     ROOT,
     name,

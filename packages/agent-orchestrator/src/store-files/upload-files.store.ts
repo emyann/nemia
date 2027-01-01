@@ -7,44 +7,17 @@
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import path from 'node:path';
 import { FILE_ID_PREFIX } from 'objects';
 import { fileReads } from '../file-reads/file-reads.store.ts';
 import { writeWhole } from '../whole-file/whole-file.store.ts';
-import { inboxDir, uploadFile, uploadsDir } from './paths.store.ts';
-import { UPLOAD_IDS, type UploadBegun, type UploadHeld } from './uploads.ts';
+import { uploadFile, uploadsDir } from './paths.store.ts';
+import type { UploadBegun, UploadHeld } from './uploads.ts';
 
 /** The part an upload's bytes are written to first. */
 const partFile = (home: string, namespace: string, id: string) => `${uploadFile(home, namespace, id)}.part`;
 
 /** An id no upload has. */
 const freshId = () => `${FILE_ID_PREFIX}${crypto.randomBytes(16).toString('hex')}`;
-
-/** The names of the entries of `dir`, none where it is not there. */
-const entriesOf = (dir: string) => {
-  try {
-    return fs.readdirSync(dir);
-  } catch {
-    return [];
-  }
-};
-
-/**
- * Every upload's id written in any entry of the store's inbox not yet taken up as a card's record, a card that does not read included, so
- * a card nobody can parse loses none of its uploads; read afresh on each prune, nothing carried between them. The cards' records are read
- * beside it, and each points to the uploads its text names, which the keyspace keeps while it stands.
- * @param home The store's root folder.
- */
-export function namedInInbox(home: string) {
-  const inbox = inboxDir(home);
-  const named = new Set<string>();
-  for (const entry of entriesOf(inbox)) {
-    const at = path.join(inbox, entry);
-    if (!fs.statSync(at, { throwIfNoEntry: false })?.isFile()) continue;
-    for (const id of fs.readFileSync(at, 'utf8').match(UPLOAD_IDS) ?? []) named.add(id);
-  }
-  return named;
-}
 
 /**
  * A new upload's part, open for its bytes, which are hashed as they are written.

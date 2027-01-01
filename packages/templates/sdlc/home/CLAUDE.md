@@ -1,7 +1,7 @@
 # Where you stand
 
-Your session starts in this factory's home: this folder, its `CLAUDE.md` and its skills. It is read-only to you, and it changes only
-by a proposal a person approves.
+Your session starts in this factory's home: this folder, its `CLAUDE.md` and its skills. It is read-only to you. Its skills
+change by a proposal a person approves; this `CLAUDE.md` is the template's, and changes with its version.
 
 The repository you work on is your workspace, added beside the home: your brief names its path, and `$WF_WORKSPACE` holds it. Before
 your first command, move there by its path as your brief writes it, never through the variable, which no rule can name: a bare `cd

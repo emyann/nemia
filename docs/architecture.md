@@ -405,7 +405,7 @@ the pass fails a claim whose process ended. The phase is moved by one function, 
 Proposal door asks before each write. A write
 goes through the doors of the kinds it changes (the Workflow, Agent, Skill and Factory doors), the Factory's wiring judged by
 `wiringRefusal` as a person's is; what is the person's of a factory — its repositories, volumes, harness settings, revisions,
-template, and an agent's custom instructions — no proposal carries, while the settings its workflows and template declare one does. An agent's fence no longer reaches the commands that write a
+template, and an agent's custom instructions — no proposal carries, while the settings its workflows and template declare one does, and the removal of a file of its home nobody owns (`homeFiles`). An agent's fence no longer reaches the commands that write a
 factory's definitions (`PROPOSED_INSTEAD` and `agentClassOf`, `src/admission/class.ts`): it proposes instead. The api's handlers serve
 the two groups over those programs, reading the caller off the request, the undo among them (`proposals.undo` over `undoProgram`); the client's verbs are `nemia propose` (`-f <file>`, `--objects
 '<json>'`, `--undo <proposal>`, which calls the undo, `--title <line>`, `--body <text>`, `--at run-end`) and `nemia proposals approve|decline` (a decline with `--message <words>`, why, kept in `status.declinedBy`; `apps/cli/src/commands/rest/proposals.ts`), whose words are also the MCP port's

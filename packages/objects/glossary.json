@@ -419,6 +419,10 @@
       "meaning": "the condition of a templated factory that says whether the access its tree ships (its roles, rolebindings and clusterrolebindings folders) is held as records: `True` with reason `AccessKept`; `False` with `AccessTaken` where a person's record holds a shipped name, `AccessHandsAGate` where an object of the tree would let someone answer a gate that names a role, which no tree may, or `AccessUnread` where a file of the tree does not read or the Role door refuses it (`FACTORY_CONDITION_TYPES`, `packages/objects/src/words.ts`)."
     },
     {
+      "term": "HomeOwned",
+      "meaning": "the condition of a templated factory with a home that says whether each file of the home has an owner: `True` with reason `AllOwned`; `False` with `UnownedFiles`, its message naming each file that has none and the command that proposes their removal (`FACTORY_CONDITION_TYPES`, `packages/objects/src/words.ts`)."
+    },
+    {
       "term": "Library",
       "meaning": "the store's one library of skills, agents, MCP servers and workflows, served in no namespace (`/api/skills`, `/api/agents`, `/api/mcpservers`, `/api/workflows`): the person's items (origin `user`) beside what Nemia ships (`builtin`). A factory resolves a library item only once it has added it."
     },

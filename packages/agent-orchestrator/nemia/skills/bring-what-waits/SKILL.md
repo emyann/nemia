@@ -148,8 +148,9 @@ A conflict in a file an object of the tree holds is not settled by its choice al
 the factory's file (the Hire `<workflow>.<step>`), and the rules and instruction (`RULES.md`, `NEMIA.md`: the Factory). Once every
 conflict of that object has a choice, the resolve proposes the object as the choices compose it and prints the line that approves it
 (`nemia proposals approve <proposal> -n <factory>`). Bring that proposal to the person as any other: they approve it, or decline it
-(`nemia proposals decline <proposal> -n <factory>`) and choose again. A choice that would remove a skill, the rules or the instruction
-is refused, since no proposal removes them: recommend `--ours` or a file there. Every other conflict — a carried file, which every
+(`nemia proposals decline <proposal> -n <factory>`) and choose again. A choice that would remove the rules or the instruction
+is refused, since no proposal removes them, and so is one that would remove a skill an agent or a step still names: recommend `--ours` or a
+file there. Every other conflict — a carried file, which every
 workflow shares and a check runs, the factory file's other keys, a file nested deeper in a workflow's folder, a file that is not
 text — is settled by its choice.
 

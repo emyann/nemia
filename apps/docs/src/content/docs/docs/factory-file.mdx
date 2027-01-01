@@ -198,7 +198,8 @@ nemia factory upgrade pipao --to 2.5.0 --set ciCheck=build --plan sha256:…
 The preview does a three-way merge, like an upgrade. The base is the template at that version, rendered with the factory's original
 settings. Ours is the factory's tree. Theirs is the template rendered with the new settings. The upgrade writes the settings
 into the factory's file, bound to the plan you previewed, and the daemon merges on its next pass. Where your tree changed the same
-line, it waits for `nemia factory resolve`. A setting changed by hand in the file is merged the same way. If the template's files
+line, it waits for `nemia factory resolve`. A frontmatter key you changed only in its quotes counts as unchanged, so it takes the
+template's text and asks you nothing. A setting changed by hand in the file is merged the same way. If the template's files
 changed without a new version number, the change is still rejected: publish a new version, and upgrade to that.
 
 A conflict in a file that belongs to an object of the tree is resolved by a proposal of that object, its owner:

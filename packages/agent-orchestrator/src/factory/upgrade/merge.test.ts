@@ -5,6 +5,8 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { compareVersions, compose, conflictCut, mergeTrees, planLines, switchTrees } from './index.ts';
 import { diff3Lines, linesOf } from '../../line-diff/line-diff.ts';
 
@@ -239,6 +241,64 @@ describe("a templated factory's tree merged three ways, row by row: by file, by 
     );
     const long = { at: 'a.md', base: 'x\n'.repeat(5), ours: null, theirs: 'y\n' };
     assert.deepEqual(conflictCut(long, 2), { at: 'a.md', base: 'x\nx\n… 3 more lines: read applied/a.md\n', ours: null, theirs: 'y\n' });
+  });
+});
+
+/** A frontmatter key's text on one side of a real upgrade, sdlc 22.0.0 to 22.2.2, by the conflict it was. */
+const sideOf = (conflict: string, side: string) =>
+  fs.readFileSync(path.join(import.meta.dirname, '../../../test/fixtures/upgrade-quotes', `${conflict}.${side}.txt`), 'utf8');
+
+/** The merge of one step file whose sides differ in `head`, and in their body where one is given. */
+const headsMerged = (base: string, ours: string, theirs: string, bodies = ['', '', '']) =>
+  mergeTrees(
+    tree({ 's.md': step(base, bodies[0] ?? '') }),
+    tree({ 's.md': step(ours, bodies[1] ?? '') }),
+    tree({ 's.md': step(theirs, bodies[2] ?? '') }),
+  );
+
+describe('a frontmatter key in other quotes is no change: the other side is taken as written, and anything more still asks', () => {
+  test.for(['settings-build', 'settings-quick', 'gate'])(
+    "%s, a real conflict whose tree's side had only lost its quotes, takes the template's text with no question",
+    (conflict) => {
+      const [base, ours, theirs] = ['base', 'ours', 'theirs'].map((side) => sideOf(conflict, side)) as [string, string, string];
+      assert.notEqual(ours, base);
+      const merge = headsMerged(base, ours, theirs);
+      assert.deepEqual(merge.conflicts, []);
+      assert.deepEqual(composed(merge, {}), { 's.md': step(theirs, '') });
+    },
+  );
+  test.for([
+    ['the template only took the quotes off: the tree keeps its own text', 'd: "x"\n', 'd: y # mine\n', 'd: x\n', 'd: y # mine\n'],
+    ['the template only took the quotes off a key the tree removed: it stays removed', 'd: "x"\n', '', 'd: x\n', ''],
+    ['both made the same change in other quotes: the tree keeps its own text', 'd: x\n', 'd: "y"\n', 'd: y\n', 'd: "y"\n'],
+    ['a comment all three sides hold is no change', 'd: "x" # why\n', 'd: x   # why\n', 'd: z # why\n', 'd: z # why\n'],
+    ['a map whose keys the tree holds in another order is no change', 'd:\n  a: x\n  b: y\n', 'd:\n  b: y\n  a: x\n', 'd: z\n', 'd: z\n'],
+    ['a # inside a block of text is no comment', 'd: "# a\\nb"\n', 'd: |-\n  # a\n  b\n', 'd: z\n', 'd: z\n'],
+  ] as const)('%s', ([, base, ours, theirs, merged]) => {
+    const merge = headsMerged(base, ours, theirs);
+    assert.deepEqual(merge.conflicts, []);
+    assert.deepEqual(composed(merge, {}), { 's.md': step(merged, '') });
+  });
+  test.for([
+    ['a comment the tree added', 'd:\n  a: "x"\n', 'd:\n  # mine\n  a: x\n', 'd:\n  a: "z"\n'],
+    ['a comment the tree moved', 'd:\n  a: x # why\n  b: y\n', 'd:\n  a: x\n  b: y # why\n', 'd:\n  a: z # why\n  b: y\n'],
+    ['true against "true"', 'd: true\n', 'd: "true"\n', 'd: false\n'],
+    ['1.10 against 1.1', 'd: 1.10\n', 'd: 1.1\n', 'd: 2\n'],
+    ['0o17 against 15', 'd: 0o17\n', 'd: 15\n', 'd: 0o20\n'],
+    ['a key the tree removed', 'd: "x"\n', null, 'd: z\n'],
+    ['a key the template removed', 'd: "x"\n', 'd: z\n', null],
+    ['a side that does not parse, in other spaces', 'd: [x\n', 'd:  [x\n', 'd: z\n'],
+  ] as const)('%s still asks where both sides changed the key, each side quoted as its file writes it', ([, base, ours, theirs]) => {
+    assert.deepEqual(headsMerged(base, ours ?? '', theirs ?? '').conflicts, [{ at: 's.md#d', base, ours, theirs }]);
+  });
+  test.for([
+    ['the tree added after a line the template extended', 'a\n', 'a\nmine\n', 'a more\nand more\n'],
+    ['the tree replaced lines the template added before', 'a\nb\n', 'mine\n', 'more\na\nb\n'],
+    ['the tree added after a line the template reworded', 'a\n', 'a\nmine\n', 'A\n'],
+    ['the tree added around a line the template reworded', 'a\n', 'mine\na\nmine too\n', 'A\n'],
+  ] as const)("%s: the body's conflict is asked as before, beside a key that no longer is", ([, base, ours, theirs]) => {
+    const merge = headsMerged('d: "x"\n', 'd: x\n', 'd: z\n', [base, ours, theirs]);
+    assert.deepEqual(merge.conflicts, [{ at: `s.md:6-${5 + linesOf(base).length}`, base, ours, theirs }]);
   });
 });
 

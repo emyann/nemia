@@ -291,7 +291,10 @@ export const ViewRefused: Story = {
   },
 };
 
-/** A view drawn under its box, at the aside's width, filled from the fields the check answered for the step, and the sample under both. */
+/**
+ * A view drawn under its box, at the aside's width, filled from the fields the check answered for the step, and the sample under it, since
+ * no gate view is written.
+ */
 export const ViewDrawn: Story = {
   tags: ['network'],
   parameters: { msw: { handlers: previewAnswers() } },
@@ -299,7 +302,8 @@ export const ViewDrawn: Story = {
   play: async ({ canvasElement }) => {
     const box = canvasElement.querySelector<HTMLElement>('[data-width]')!;
     await waitFor(() => expect(within(box).getByText('Sample notes')).toBeVisible());
-    await expect(within(box).getByRole('button', { name: 'Edit sample' })).toBeVisible();
+    const drawn = within(box.querySelector<HTMLElement>('[data-field="view"]')!);
+    await expect(drawn.getByRole('button', { name: 'Edit sample' })).toBeVisible();
     await expect(box.querySelectorAll('[data-view-preview]')).toHaveLength(1);
     await expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth);
   },

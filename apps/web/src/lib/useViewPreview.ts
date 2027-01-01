@@ -86,6 +86,8 @@ export type PreviewSample = {
   readonly refusals: readonly PreviewRefusal[];
   /** The output drawn, which a sample starts from; null while nothing is drawn. */
   readonly output: JsonObject | null;
+  /** The view it stands under: the gate's where one is written, else the closeout's. */
+  readonly under: ViewKey;
 };
 
 /** What a form's views are drawn from: each view's drawing, and their sample. */
@@ -147,6 +149,7 @@ export function useFormPreviews({
       trouble: settled && sample !== null && 'trouble' in sample ? sample.trouble : null,
       refusals: ofOutput([...view.refusals, ...gateView.refusals]),
       output: (view.drawn ?? gateView.drawn)?.plain.data.output ?? null,
+      under: texts.gateView.trim() === '' ? 'view' : 'gateView',
     },
   } satisfies FormPreviews as FormPreviews;
 }

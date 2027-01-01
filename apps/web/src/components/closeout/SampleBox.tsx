@@ -1,15 +1,18 @@
 import { Button } from 'ui/ds';
 import { FormField } from '@/components/look';
 import type { PreviewSample } from '@/lib/useViewPreview';
+import type { ViewKey } from '@/lib/viewCheck';
 import { refusalLinesOf } from '@/lib/viewPreview';
 import { RefusalLines } from './RefusalLines';
 
 /**
  * The output a form's views are filled with, under their drawings: Edit opens it as JSON, started from the values drawn, and Reset goes
- * back to values Nemia makes. It says where the text stops reading, and what the preview refuses of it. It is the page's, and never stored.
+ * back to values Nemia makes. It says where the text stops reading, and what the preview refuses of it. It is the page's, and never
+ * stored. It draws nothing but under the last view written, `at` the one it is placed under.
  */
-export function SampleBox({ sample: { text, onText, trouble, refusals, output } }: { sample: PreviewSample }) {
-  if (text === null && output === null && refusals.length === 0) return null;
+export function SampleBox({ sample, at }: { sample: PreviewSample; at: ViewKey }) {
+  const { text, onText, trouble, refusals, output, under } = sample;
+  if (at !== under || (text === null && output === null && refusals.length === 0)) return null;
   const closed = text === null;
   return (
     <div data-view-sample={closed ? 'made' : 'given'} className="flex min-w-0 flex-col gap-3">

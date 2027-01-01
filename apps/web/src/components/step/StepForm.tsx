@@ -23,7 +23,6 @@ import { Button, Checkbox, Select, SelectItem } from 'ui/ds';
 import { Markdown } from 'ui/parts';
 import { AmountField } from 'ui/parts';
 import { Form, FormField, FormFields } from '@/components/look';
-import { SampleBox } from '../closeout/SampleBox';
 import { ViewWithPreview } from '../closeout/ViewWithPreview';
 import { useFormPreviews, type FormPreviews } from '@/lib/useViewPreview';
 import { ViewCatalogList } from '../closeout/ViewCatalogList';
@@ -686,7 +685,7 @@ function SchemaInput({
 /**
  * `view:` or `gateView:`: the step's own view as JSON, the text of the file it names beside it, written with the draft; empty where it
  * names none, what its agent gives (`given`) then said in its place. Its drawing is beside it. The parts a view may use are listed
- * under the closeout's, and the sample both are drawn from stands under the gate's.
+ * under the closeout's.
  */
 function ViewInput({
   viewKey,
@@ -709,7 +708,7 @@ function ViewInput({
   return (
     <>
       <ViewWithPreview
-        shown={previews[viewKey]}
+        previews={previews}
         label={viewKey}
         hint={given ?? (replaces ? `Replaces ${file}` : `Saved as ${file}`)}
         viewKey={viewKey}
@@ -719,7 +718,6 @@ function ViewInput({
         step={step.name}
         shared={shared}
       />
-      {viewKey === 'gateView' && <SampleBox sample={previews.sample} />}
       {viewKey === 'view' && <ViewCatalogList list="parts" />}
     </>
   );

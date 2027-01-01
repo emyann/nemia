@@ -28,7 +28,6 @@ import { Form, FormField, FormFields, FormSection } from '@/components/look';
 import { useDraftCheck } from '@/lib/useDraftCheck';
 import type { DraftChecked, ViewKey } from '@/lib/viewCheck';
 import { useFormPreviews } from '@/lib/useViewPreview';
-import { SampleBox } from '../closeout/SampleBox';
 import { ViewCatalogList } from '../closeout/ViewCatalogList';
 import { ViewWithPreview } from '../closeout/ViewWithPreview';
 
@@ -307,7 +306,7 @@ function Views({
   const previews = useFormPreviews({ name: draft.name, check: checked, texts: form.texts });
   const box = (key: ViewKey) => (
     <ViewWithPreview
-      shown={previews[key]}
+      previews={previews}
       label={KEY_LABELS[key]}
       hint={`Saved as ${draft.keys[key] ?? agentFileFor(form.name, key)}`}
       viewKey={key}
@@ -323,7 +322,6 @@ function Views({
         {box('view')}
         {box('gateView')}
       </FormFields>
-      <SampleBox sample={previews.sample} />
       <ViewCatalogList list="parts" />
     </FormSection>
   );

@@ -21,6 +21,8 @@ export type ProposedView = {
   readonly text: string;
   /** The output schema of what names it, as proposed; null where it names none. */
   readonly schema: string | null;
+  /** Whether that schema is the definition's as it stands now, since the proposal leaves its text out. */
+  readonly schemaNow: boolean;
   readonly filler: ProposedFiller;
 };
 
@@ -89,12 +91,26 @@ const holdersOf = (kind: string, name: string, spec: unknown) => {
 };
 
 /**
+ * Whether the output schema of `step`, or of an agent where null, is the definition's as it stands now: the proposal leaves its text out,
+ * and what it is set against is read live.
+ * @param entry The proposal's change of the definition.
+ * @param step The step; null for an agent's own.
+ */
+export const schemaIsNow = (entry: Pick<ProposalFields, 'object' | 'live' | 'after'>, step: string | null) => {
+  const { object, live, after } = entry;
+  if (object === undefined || !live) return false;
+  const outputOf = (spec: unknown) => holdersOf(object.kind, object.metadata.name, spec).get(step)?.files.output ?? null;
+  return outputOf(after) !== null && outputOf(object.spec) === null;
+};
+
+/**
  * Each view the proposal writes: one an agent or a step did not name before, or whose text it changes. One it takes away or leaves as it
  * is gives none, as does an object whose definition is still being read.
  * @param entries The proposal's changes, as `useProposalFields` read them.
  */
-export const proposedViewsOf = (entries: readonly Pick<ProposalFields, 'object' | 'read' | 'before' | 'after'>[]) =>
-  entries.flatMap(({ object, read, before, after }) => {
+export const proposedViewsOf = (entries: readonly Pick<ProposalFields, 'object' | 'read' | 'live' | 'before' | 'after'>[]) =>
+  entries.flatMap((entry) => {
+    const { object, read, before, after } = entry;
     if (object === undefined || read !== 'ready') return [];
     const { name } = object.metadata;
     const was = holdersOf(object.kind, name, before);
@@ -102,7 +118,9 @@ export const proposedViewsOf = (entries: readonly Pick<ProposalFields, 'object' 
       VIEWS.flatMap((view) => {
         const text = files[view];
         if (text === null || text === was.get(step)?.files[view]) return [];
-        return [{ object: name, step, view, text, schema: files.output, filler } satisfies ProposedView];
+        return [
+          { object: name, step, view, text, schema: files.output, schemaNow: schemaIsNow(entry, step), filler } satisfies ProposedView,
+        ];
       }),
     );
   });

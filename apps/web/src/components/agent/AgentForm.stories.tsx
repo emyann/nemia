@@ -139,8 +139,9 @@ export const ViewedNarrow: Story = {
 };
 
 /**
- * What the drawings ask of the api: nothing while the tab is hidden; once it is in view, one dry run, then a preview at a time; and for a
- * burst of typing in one view, one dry run and one preview, the last good drawing standing meanwhile and Save pressable throughout.
+ * What the drawings ask of the api: nothing while the tab is hidden, not even a preview whose turn comes then; once it is in view, one
+ * dry run, then a preview at a time; and for a burst of typing in one view, one dry run and one preview, the last good drawing standing
+ * meanwhile and Save pressable throughout.
  */
 export const ViewsAsked: Story = {
   tags: ['network'],
@@ -169,7 +170,11 @@ export const ViewsAsked: Story = {
     focusManager.setFocused(true);
     await waitFor(() => expect(uses()).toEqual(['closeout']));
     await expect(gate.drawing.getByText('Waiting')).toBeVisible();
+    focusManager.setFocused(false);
     lets.closeout();
+    await waitFor(() => expect(rowOf(canvasElement, 'View').drawing.getByText('Sample notes')).toBeVisible());
+    await expect(uses()).toEqual(['closeout']);
+    focusManager.setFocused(true);
     await waitFor(() => expect(uses()).toEqual(['closeout', 'gate']));
     lets.gate();
     await waitFor(() => expect(gate.drawing.getByText('Which option should it take?')).toBeVisible());

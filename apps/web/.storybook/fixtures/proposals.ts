@@ -741,6 +741,21 @@ export const viewsChanged = (name: string, phase: ProposalPhase, filler = 'imple
   } satisfies Proposal as Proposal;
 };
 
+/**
+ * `changed` with its agent's output schema left out, as an apply may leave it: the one the definition holds stays.
+ * @param changed The proposal, as `viewsChanged` makes it.
+ */
+export const outputLeftOut = (changed: Proposal) =>
+  ({
+    ...changed,
+    spec: {
+      ...changed.spec,
+      objects: changed.spec.objects.map((object) =>
+        object.kind === 'Agent' ? { ...object, spec: { ...viewedAgent(LONGER_VIEW), output: undefined } } : object,
+      ),
+    },
+  }) satisfies Proposal as Proposal;
+
 /** The definitions `viewsChanged` changes, as they stand now, with `reviewer`, an agent there is, and `nobody`, one there is not. */
 export const viewsNow = [
   [definitionNowKey(FACTORY, 'Agent', 'implementer'), viewedAgent(GOOD_VIEW)],

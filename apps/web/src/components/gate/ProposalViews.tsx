@@ -7,7 +7,7 @@ import { PROPOSAL_NOT_YET_APPLIED, PROPOSAL_OFFERS, type Proposal, type Proposab
 import { Body, Disclosure, DisclosurePanel, DisclosureTrigger, Label } from 'ui/ds';
 import { definitionNowQuery } from '@/lib/api/proposals';
 import { troubleLine } from '@/lib/api/read';
-import { proposedSchemaOf, proposedViewsOf, type ProposedFiller, type ProposedView } from '@/lib/proposalViews';
+import { proposedSchemaOf, proposedViewsOf, schemaIsNow, type ProposedFiller, type ProposedView } from '@/lib/proposalViews';
 import type { ProposalFields } from '@/lib/useProposalFields';
 import { useViewPreview } from '@/lib/useViewPreview';
 import { isObject, jsonRead } from '@/lib/api/viewJson';
@@ -17,15 +17,16 @@ import { ViewPreview } from '../closeout/ViewPreview';
 const CALLED = { view: 'View', gateView: 'Gate view' } as const;
 
 /**
- * The spec of the definition `kind` `name` as the proposal leaves it: its own where it carries one (`own`), else as the factory holds it
- * now; null for none, undefined while it is read.
+ * The spec of the definition `kind` `name` as the proposal leaves it: its own where it carries one, else as the factory holds it
+ * now; null for none, undefined while it is read. `now` says whether what is read of it may be newer than the proposal.
  */
 function useDefinition(factory: string, entries: readonly ProposalFields[], kind: ProposableKind, name: string | null) {
   const entry = entries.find(({ object }) => object?.kind === kind && object.metadata.name === name);
   const { data, error } = useQuery({ ...definitionNowQuery(factory, kind, name ?? ''), enabled: name !== null && entry === undefined });
-  if (name === null) return { spec: null, own: true, error: null };
-  if (entry !== undefined) return { spec: entry.after ?? null, own: true, error: null };
-  return { spec: data, own: false, error };
+  if (name === null) return { spec: null, now: false, error: null };
+  if (entry === undefined) return { spec: data, now: true, error };
+  if (entry.read === 'trouble') return { spec: undefined, now: true, error: entry.error };
+  return { spec: entry.read === 'reading' ? undefined : (entry.after ?? null), now: schemaIsNow(entry, null), error: null };
 }
 
 /**
@@ -38,7 +39,7 @@ function useFillerSchema(factory: string, entries: readonly ProposalFields[], fi
   const name = filler?.kind === 'agent' ? filler.name : hired;
   const agent = useDefinition(factory, entries, 'Agent', name);
   const error = hire.error ?? agent.error;
-  const asItStands = !hire.own || !agent.own;
+  const asItStands = hire.now || agent.now;
   if (error) return { schema: null, asItStands, trouble: troubleLine('its agent', error) };
   if (hire.spec === undefined || agent.spec === undefined) return { schema: undefined, asItStands, trouble: null };
   if (name !== null && agent.spec === null) return { schema: null, asItStands, trouble: `There is no agent ${name} here.` };
@@ -47,8 +48,8 @@ function useFillerSchema(factory: string, entries: readonly ProposalFields[], fi
 }
 
 /**
- * One view as proposed, drawn. Where its step's agent is read as it stands now and the proposal is past, its fields may be newer than the
- * view, which it says.
+ * One view as proposed, drawn. Where the proposal is past and a schema of its fields, its own or its agent's, is read as it stands now,
+ * they may be newer than the view, which it says.
  */
 function ProposedDrawing({
   factory,
@@ -78,7 +79,7 @@ function ProposedDrawing({
     );
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      {past && filler.asItStands && (
+      {past && (filler.asItStands || view.schemaNow) && (
         <Body component="p" size="small" data-view-moved className="m-0 text-on-surface-variant">
           Its fields may have changed since.
         </Body>

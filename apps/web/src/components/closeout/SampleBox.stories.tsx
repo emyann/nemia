@@ -14,7 +14,10 @@ function Sampled({ text: first, trouble, refusals }: Args) {
   const [text, onText] = useState(first);
   return (
     <div style={{ maxWidth: 420 }}>
-      <SampleBox sample={{ text, onText, trouble, refusals, output: CLOSEOUT_PREVIEW.drawn?.plain.data.output ?? null }} />
+      <SampleBox
+        at="view"
+        sample={{ under: 'view', text, onText, trouble, refusals, output: CLOSEOUT_PREVIEW.drawn?.plain.data.output ?? null }}
+      />
     </div>
   );
 }

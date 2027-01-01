@@ -27,6 +27,8 @@ export type ProposalFields = {
   readonly object: ProposedObject | undefined;
   readonly read: FieldsRead;
   readonly error: unknown;
+  /** Whether what it is set against is the definition as it stands now, rather than as the proposal kept it. */
+  readonly live: boolean;
   /** Its object's spec as it stood, and as it will read: each undefined where there is none, or while it is read. */
   readonly before: unknown;
   readonly after: unknown;
@@ -61,6 +63,7 @@ export function useProposalFields(factory: string, proposal: Proposal) {
         object,
         read: 'ready',
         error: undefined,
+        live: false,
         before: undefined,
         after: undefined,
         fields: [],
@@ -87,6 +90,7 @@ export function useProposalFields(factory: string, proposal: Proposal) {
       object,
       read: state,
       error: read?.error ?? undefined,
+      live: kept === undefined && change.verb !== 'create',
       before,
       after,
       fields,

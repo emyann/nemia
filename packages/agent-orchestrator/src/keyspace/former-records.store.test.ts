@@ -11,9 +11,13 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Effect, Exit, Scope } from 'effect';
 import { scratch } from 'test-kit/scratch';
+import { CardDoor } from '../cards/cards.store.ts';
+import { StoreRoot } from '../config/root.store.ts';
 import type { Invalid } from '../refusal/refusal.ts';
+import { RoleDoor } from '../role/role.store.ts';
+import { RunDoor } from '../runs/runs.store.ts';
 import { formerRecordsLeft, importedBy } from './former-records.store.ts';
-import { keyspaceFile, keyspaceIn, storeKeyspaceHeld, type Keyspace } from './keyspace.store.ts';
+import { keyspaceFile, keyspaceIn, type Keyspace } from './keyspace.store.ts';
 import { FILES_IMPORTED } from './schema.store.ts';
 
 const ROOT = scratch('wf-former-records-');
@@ -114,8 +118,26 @@ describe('a store that still holds a record as a file', () => {
       );
       assert.equal(importedBy(formerRecordsLeft(home, true), 0), release);
       assert.deepEqual(fs.readdirSync(home), [path.dirname(Object.keys(files)[0] ?? '')]);
-      assert.ok(Exit.isFailure(await Effect.runPromiseExit(storeKeyspaceHeld(home))), 'a read does not answer it empty either');
+      const reads = {
+        runs: Effect.flatMap(RunDoor, (door) => door.runs.ids()),
+        cards: Effect.flatMap(CardDoor, (door) => door.cards.entries()),
+        roles: Effect.flatMap(RoleDoor, (door) => door.roles.every()),
+      } satisfies Record<string, Effect.Effect<unknown, unknown>>;
+      for (const [door, read] of Object.entries<Effect.Effect<unknown, unknown>>(reads))
+        assert.deepEqual(
+          refusalOf(await Effect.runPromiseExit(Effect.provideService(read, StoreRoot, home))).causes,
+          refused.causes,
+          `${door}: a read does not answer it empty`,
+        );
     });
+
+  test('REFUSED: a record in a factory’s folder that is a link is found, as the import found it', () => {
+    const home = storeWith({ 'factories/keep.txt': 'x' });
+    const elsewhere = storeWith({ 'servers.json': '{}' });
+    fs.symlinkSync(elsewhere, path.join(home, 'factories/acme'));
+    fs.symlinkSync(path.join(home, 'gone'), path.join(home, 'factories/lost'));
+    assert.deepEqual(formerRecordsLeft(home, false), [{ kind: 'factory', at: 'factories/acme/servers.json' }]);
+  });
 
   test('a database v1.124.0 cannot open names no release: only the one that migrated it imports the record', () => {
     const left = formerRecordsLeft(storeWith(CARD), false);

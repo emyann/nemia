@@ -31,6 +31,10 @@ const entriesOf = (dir: string) => {
   }
 };
 
+/** Whether the entry `entry`, at `at`, is a folder or a link to one: a person may keep a factory's folder elsewhere and link it. */
+const isFolder = (at: string, entry: fs.Dirent) =>
+  entry.isDirectory() || (entry.isSymbolicLink() && fs.statSync(at, { throwIfNoEntry: false })?.isDirectory() === true);
+
 /** `name` with `end` taken off, as it is where it does not end so. */
 const without = (name: string, end: string) => (name.endsWith(end) ? name.slice(0, -end.length) : name);
 
@@ -74,7 +78,7 @@ export const formerRecordsLeft = (home: string, fresh: boolean) => [
   ...[...DIRECT, ...(fresh ? (['runs'] as const) : [])].flatMap((folder) => recordsIn(home, folder, null, fresh)),
   ...WITHIN.flatMap((folder) =>
     entriesOf(path.join(home, folder))
-      .filter((entry) => entry.isDirectory())
+      .filter((entry) => isFolder(path.join(home, folder, entry.name), entry))
       .flatMap((entry) => recordsIn(home, folder, entry.name, fresh)),
   ),
 ];

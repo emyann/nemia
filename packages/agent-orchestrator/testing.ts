@@ -60,9 +60,8 @@ import { EngineService, type Engine } from './src/runtime-client.ts';
 import { tokenDigest, tokenDoorAt, type StandingTokenFiled, type TokenFiled } from './src/token/token.store.ts';
 import { programsOnce } from './src/program/program.verb.ts';
 import { indexSweep } from './src/definition-index/definition-index.store.ts';
-import { keyspaceAt, keyspaceFile, type Keyspace, type KeyTxn } from './src/keyspace/keyspace.store.ts';
+import { keyspaceAt, keyspaceFile, storeKeyspace, storeKeyspaceHeld, type Keyspace, type KeyTxn } from './src/keyspace/keyspace.store.ts';
 import { isDocTable, tableOfKey, type AccessTable, type TableName } from './src/keyspace/keyspace.ts';
-import { markedKeyspace, markedKeyspaceHeld } from './src/runs/records.store.ts';
 import { uploadFile } from './src/store-files/paths.store.ts';
 import {
   askNamesHeld,
@@ -640,7 +639,7 @@ export const runsNow = (root: string) => {
 };
 
 /** The keyspace of the store `root`, opened at once: what a test's raw writes write through. */
-const keyspaceNow = (root: string) => Effect.runSync(markedKeyspace(root));
+const keyspaceNow = (root: string) => Effect.runSync(storeKeyspace(root));
 
 /** The keyspace of the store `root` a read reads: undefined where it has no keyspace file. */
 const keyspaceRead = (root: string) => {
@@ -1281,7 +1280,7 @@ export { journalsOfPack, packBytesOf } from './src/task-events/packs.store.ts';
 export { runKey } from './src/runs/run-keys.ts';
 
 /**
- * The text of the card `name` the store `root` holds, as the Card door reads it (a card file dropped into its inbox taken up first), or
+ * The text of the card `name` the store `root` holds, as the Card door reads it, or
  * null where it holds none: what a test reads a card filed or written back by.
  * @param root The store's root folder.
  * @param name The card's name.
@@ -1290,7 +1289,7 @@ export const cardText = (root: string, name: string) =>
   Effect.runSync(Effect.flatMap(CardDoor, (door) => door.cards.read(CardName.read(name))).pipe(Effect.provide(cardDoorAt(root))));
 
 /**
- * The names of the cards the store `root` holds, sorted, as the Card door lists them (a card file dropped into its inbox taken up first).
+ * The names of the cards the store `root` holds, sorted, as the Card door lists them.
  * @param root The store's root folder.
  */
 export const cardNames = (root: string) =>
@@ -1390,7 +1389,7 @@ export const emptyCards = (root: string) => {
  * first read runs first, so the store it prints is the one its reads leave.
  * @param root The store's root folder.
  */
-export const runsMarked = (root: string) => void Effect.runSync(markedKeyspaceHeld(root));
+export const runsMarked = (root: string) => void Effect.runSync(storeKeyspaceHeld(root));
 
 /**
  * Entries written as the next rows of the task `taskId` in the store `root`, its row made where it has none: a string is a line's

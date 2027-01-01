@@ -8,17 +8,16 @@
  * onto each run read; `nemia delete runs`'s marker is a row of `run_forgetting`, since it outlives the run's row. What a write moves of the
  * row's stamp is `runWriteMoves`' (`run-status/run-row.ts`).
  *
- * The door opens the store's keyspace (`markedKeyspace`) and nothing else: a store kept before the tables is opened once by the release
- * that moved its records into them, which the keyspace's open asks for (`schema.store.ts`).
+ * The door opens the store's keyspace (`storeKeyspace`) and nothing else: a store that still holds runs as files is refused there, naming
+ * the release that imports them (`former-records.store.ts`).
  */
 import path from 'node:path';
 import { Actor, type ProductsFate } from 'objects';
 import { Effect, Option, Schema } from 'effect';
-import { fileReads } from '../file-reads/file-reads.store.ts';
 import { StoreConfig } from '../config/config.store.ts';
 import { keepRun, keptRun } from './kept-runs.store.ts';
 import { fromThrow } from '../door/door.store.ts';
-import { keyspaceAt, keyspaceFile, type Keyspace } from '../keyspace/keyspace.store.ts';
+import type { Keyspace } from '../keyspace/keyspace.store.ts';
 import { mergeSpent } from '../merge/merge.ts';
 import { factoryGoingFixes, nameKeptFixes } from '../fixes/index.ts';
 import { readPause } from '../pause/pause.store.ts';
@@ -842,8 +841,7 @@ function askMethods(open: Opened, held: Held) {
 
 /**
  * The run store over the keyspace `open` opens at the store's root `home`: the Run door's layer, each method an Effect. `held` is the
- * keyspace
- * a read reads, undefined where the store has none and nothing to import, so a read makes no file.
+ * keyspace a read reads, undefined where the store has none, so a read makes no file (`storeKeyspaceHeld`).
  * @param home The store's root folder, where the pause and a run's files directory are.
  * @param open The keyspace a write writes, opened.
  * @param held The keyspace a read reads, or undefined where there is none.
@@ -869,16 +867,3 @@ export function runRecords(home: string, open: Opened, held: Held) {
     products,
   } satisfies Shape;
 }
-
-/**
- * The keyspace of the store `home` the Run door's writes write: its file, opened and migrated.
- * @param home The store's root folder.
- */
-export const markedKeyspace = (home: string) => keyspaceAt(keyspaceFile(home));
-
-/**
- * The keyspace of the store `home` a read reads: undefined where the store has no keyspace file, so a read makes no file.
- * @param home The store's root folder.
- */
-export const markedKeyspaceHeld = (home: string) =>
-  Effect.suspend(() => (fileReads.existsSync(keyspaceFile(home)) ? markedKeyspace(home) : Effect.succeed(undefined)));

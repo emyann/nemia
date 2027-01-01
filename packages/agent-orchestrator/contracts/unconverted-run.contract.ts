@@ -33,7 +33,8 @@ const runUnconvertedSpec = spec<(run: RunSeen, marked: boolean) => boolean>({
       condition: ({ input: [run, marked], output }) => (!marked && run.folders.some((name) => isOwnCopy(name)) ? output === true : true),
     },
     anOwnHomeNamed: {
-      description: 'In a store not marked converted, a run whose record names its own copy of its home is unconverted, the copy there or not',
+      description:
+        'In a store not marked converted, a run whose record names its own copy of its home is unconverted, the copy there or not',
       condition: ({ input: [run, marked], output }) => (!marked && run.namesOwnHome ? output === true : true),
     },
     aMarkedStoreIsTakenAtItsWord: {

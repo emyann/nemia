@@ -258,11 +258,7 @@ export const FrozenDoor = Context.Reference<FrozenDoorShape>('agent-orchestrator
  * @param run The run: its frozen home and its volumes.
  * @param workspace The step's workspace.
  */
-export const startFoundAt = (
-  home: string,
-  run: Pick<Run, 'id' | 'frozenHome' | 'homeFiles' | 'volumes' | 'dependencyFiles'>,
-  workspace: string,
-) => {
+export const startFoundAt = (home: string, run: Pick<Run, 'id' | 'frozenHome' | 'volumes' | 'dependencyFiles'>, workspace: string) => {
   const at = runHomeAt(home, run);
   const plugin = run.dependencyFiles === undefined ? undefined : frozenDir(home, run.dependencyFiles);
   const listed = (folder: string) => (run.dependencyFiles === undefined ? [] : contentNames(home, run.dependencyFiles, folder));
@@ -289,7 +285,7 @@ export const startFoundAt = (
  * @param home The store's root.
  * @param run The run: its id and its frozen home.
  */
-export const homeSkillApplies = (home: string, run: Pick<Run, 'id' | 'frozenHome' | 'homeFiles'>) =>
+export const homeSkillApplies = (home: string, run: Pick<Run, 'id' | 'frozenHome'>) =>
   homeSkillTexts(home, run)
     .map(({ skill, text }) => ({ skill, globs: appliesOf(text) }))
     .filter(({ globs }) => globs.length > 0) satisfies SkillApplies[];

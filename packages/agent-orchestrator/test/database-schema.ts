@@ -54,7 +54,7 @@ export const TABLE_ABOUT: Record<string, string> = {
   access: 'The factories’ access modes, one row for each, which only a person writes.',
   applied: 'What the factory controller last observed of each factory, one row for each.',
   conversions:
-    'Marks that say a one-time conversion of the store is done, one row for each, and when the feed said the folder of old files that is to be removed.',
+    'What is kept of a one-time change of the store, one row for each: when the feed said the folder of old files is to be removed.',
   definitions: 'The index of the workflow and agent definitions found in the files, rebuilt by the store’s sweep.',
   factory_deletions: 'The deletes of factories, one row for each name: whether it goes on, and what was asked, kept, left and waited on.',
   retention: 'How long the finished runs of a factory keep their folders, one row for each factory that set days of its own.',

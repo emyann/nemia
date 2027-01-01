@@ -135,8 +135,11 @@ export const importedBy = (left: readonly FormerRecord[], file: number) => {
   return file > IMPORTS_SCHEMA ? null : IMPORTS;
 };
 
-/** The command that installs `release`. */
-const importer = (release: string | null) =>
+/**
+ * The command that installs the release that does what a refusal asks.
+ * @param release The release's tag, or null for the one the store was last opened with.
+ */
+export const installing = (release: string | null) =>
   release === null
     ? 'install again the release this store was last opened with, which does (`nemia upgrade <its tag>`)'
     : `install ${release}, which does (\`nemia upgrade ${release}\`)`;
@@ -150,5 +153,5 @@ export const formerRefusal = (left: readonly FormerRecord[], file: number) => {
   const more = left.length > NAMED ? ` and ${left.length - NAMED} more` : '';
   const named = left.slice(0, NAMED).map((one) => one.at);
   const uploads = left.some((one) => one.kind === 'upload') ? ', send one file to a card, which imports the uploads' : '';
-  return `the store still holds ${left.length} ${left.length === 1 ? 'record' : 'records'} an earlier release kept as files (${kindsFound(left).join(', ')}), which this release does not import: ${named.join(', ')}${more}. To import them, ${importer(importedBy(left, file))}, start the daemon${uploads}, then upgrade again. One that is still there after that does not read as a record: move it out of the store. Nothing was changed.`;
+  return `the store still holds ${left.length} ${left.length === 1 ? 'record' : 'records'} an earlier release kept as files (${kindsFound(left).join(', ')}), which this release does not import: ${named.join(', ')}${more}. To import them, ${installing(importedBy(left, file))}, start the daemon${uploads}, then upgrade again. One that is still there after that does not read as a record: move it out of the store. Nothing was changed.`;
 };

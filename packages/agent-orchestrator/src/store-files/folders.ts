@@ -25,7 +25,7 @@ export const runFolderOf: RunFolderOf = ({ top, folder, leaf, directory }) => {
   }
   if (top !== 'runs') return null;
   if (leaf !== null) return folder === 'work' ? { kind: 'work', name: leaf } : null;
-  return folder === 'cache' || folder === 'home' || folder === 'inputs' ? { kind: folder, name: '' } : null;
+  return folder === 'cache' || folder === 'inputs' ? { kind: folder, name: '' } : null;
 };
 
 /** Whether a row's measure is the one just read. */

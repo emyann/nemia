@@ -12,7 +12,7 @@ import { Effect, Exit, Logger, Scope } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { importedJournalsSaid } from '../store-files/imported-folder.store.ts';
 import { keyspaceFile, keyspaceIn } from './keyspace.store.ts';
-import { JOURNALS_IMPORTED } from './schema.store.ts';
+import { JOURNALS_IMPORTED, KEYSPACE_SCHEMA } from './schema.store.ts';
 
 const ROOT = scratch('wf-journals-imported-');
 
@@ -45,7 +45,7 @@ const said = (home: string) =>
   }));
 
 const BEFORE = { at: JOURNALS_IMPORTED - 1, table: 1, notices: 1 };
-const AFTER = { at: JOURNALS_IMPORTED, table: 0, notices: 0 };
+const AFTER = { at: KEYSPACE_SCHEMA, table: 0, notices: 0 };
 
 /** A store the release before left, with a running notice of `imported/` and a journal at each of `files`. */
 const left = async (files: readonly string[]) => {

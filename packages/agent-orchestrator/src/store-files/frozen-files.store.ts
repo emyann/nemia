@@ -1,19 +1,15 @@
 /**
  * The content runs froze (`frozen/<hex>`), written, read, moved aside and removed by its digest: `frozen.store.ts` keeps its records and
  * decides what goes, and no other caller writes here. A run's factory's home (`runHomeAt`) is read here too: its skills and where it
- * really is. And the layout of a run's frozen folders before the frozen store, which the conversions (`converted.verb.ts`,
- * `home-converted.verb.ts`) read and remove and nothing else does: a run held its own copy of its factory's home under
- * `runs/<id>/home/<hex>`, and its own copies under `runs/<id>/workflow/<hex>`, `carried/<hex>`, `dependencies` and
- * `agents/<step>`. A folder of a run holding one of them is due; its content is read as files to keep,
- * and once its record names the content in the store its folders are removed.
+ * really is.
  */
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { workflowFilesOf, type WorkflowFile } from '../frozen/files.store.ts';
+import type { WorkflowFile } from '../frozen/files.store.ts';
 import type { Run } from '../record/record.ts';
 import { projectSkillFilesIn, projectSkillsIn } from '../skills/listed.store.ts';
-import { formerHomeOf, frozenDir, runHomeAt, runsDir } from './paths.store.ts';
+import { frozenDir, runHomeAt } from './paths.store.ts';
 
 /** The directories under `dir` and `dir` itself, deepest first. */
 const directoriesUnder = (dir: string) =>
@@ -158,12 +154,12 @@ export const contentNames = (home: string, hex: string, folder: string) => {
 };
 
 /** What of a run says where its home is. */
-type HomeOf = Pick<Run, 'id' | 'frozenHome' | 'homeFiles'>;
+type HomeOf = Pick<Run, 'frozenHome'>;
 
 /**
  * The names of the skills a harness lists of a run's home, sorted (`projectSkillsIn`); none where the run froze no home.
  * @param home The store's root.
- * @param run The run: its id and the digest of its home.
+ * @param run The run, by the digest of its home.
  */
 export const homeSkills = (home: string, run: HomeOf) => {
   const at = runHomeAt(home, run);
@@ -173,7 +169,7 @@ export const homeSkills = (home: string, run: HomeOf) => {
 /**
  * Each skill a harness lists of a run's home and the text of its SKILL.md, sorted by name; none where the run froze no home.
  * @param home The store's root.
- * @param run The run: its id and the digest of its home.
+ * @param run The run, by the digest of its home.
  */
 export const homeSkillTexts = (home: string, run: HomeOf) => {
   const at = runHomeAt(home, run);
@@ -186,7 +182,7 @@ export const homeSkillTexts = (home: string, run: HomeOf) => {
 /**
  * Where a run's home has the SKILL.md of `skill`, undefined where it does not, or the run froze no home.
  * @param home The store's root.
- * @param run The run: its id and the digest of its home.
+ * @param run The run, by the digest of its home.
  * @param folder The folder a harness reads skills from, by the names on the way to it from the home.
  * @param skill The skill's bare name.
  */
@@ -199,7 +195,7 @@ export const homeSkillAt = (home: string, run: HomeOf, folder: readonly string[]
 /**
  * The text of that SKILL.md (`homeSkillAt`), undefined where the home has none.
  * @param home The store's root.
- * @param run The run: its id and the digest of its home.
+ * @param run The run, by the digest of its home.
  * @param folder The folder a harness reads skills from, by the names on the way to it from the home.
  * @param skill The skill's bare name.
  */
@@ -220,19 +216,12 @@ const realOr = (dir: string) => {
 /**
  * Where a run's home really is, every link followed, or its path as written where it does not resolve; undefined where it froze none.
  * @param home The store's root.
- * @param run The run: its id and the digest of its home.
+ * @param run The run, by the digest of its home.
  */
 export const runHomeReal = (home: string, run: HomeOf) => {
   const at = runHomeAt(home, run);
   return at === undefined ? undefined : realOr(at);
 };
-
-/**
- * Where a run's own `home/` folder of before the store kept homes really is, or its path as written where it does not resolve.
- * @param home The store's root.
- * @param id The run's id.
- */
-export const formerHomeReal = (home: string, id: string) => realOr(formerHomeOf(home, id));
 
 /**
  * Where the folder of all frozen content really is, or its path as written where it does not resolve.
@@ -242,14 +231,6 @@ export const frozenReal = (home: string) => realOr(frozenDir(home));
 
 /** The names of a folder of skills kept in the store: the digest of the content that holds it, and the folder's path in it. */
 export type SkillsKept = { readonly hex: string; readonly folder: string };
-
-/**
- * The files of the content kept under `hex`, undefined where the store holds none.
- * @param home The store's root.
- * @param hex The content's digest.
- */
-export const frozenFilesOf = (home: string, hex: string) =>
-  fs.statSync(frozenDir(home, hex), { throwIfNoEntry: false })?.isDirectory() ? workflowFilesOf(frozenDir(home, hex)) : undefined;
 
 /**
  * The text of one file of the content kept under `hex`; throws, naming the path, where it is not there.
@@ -278,135 +259,3 @@ export const frozenSkillText = (home: string, kept: readonly SkillsKept[], skill
   const file = frozenSkillAt(home, kept, skill);
   return file === undefined ? undefined : fs.readFileSync(file, 'utf8');
 };
-
-/**
- * A folder of the run `id` under `runs/`, the only way this file names one: what the conversion reads and moves.
- * @param home The store's root.
- * @param id The run's id.
- * @param parts The names under the run's folder.
- */
-const runFolder = (home: string, id: string, ...parts: string[]) => path.join(runsDir(home), id, ...parts);
-
-/**
- * The names under `runs/` of the runs holding a `home/` folder of their own, read one directory entry at a time and never listed whole.
- * @param home The store's root.
- */
-export function* formerHomeRunsOf(home: string) {
-  let dir: fs.Dir;
-  try {
-    dir = fs.opendirSync(runFolder(home, '.'));
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return;
-    throw err;
-  }
-  try {
-    for (let entry = dir.readSync(); entry !== null; entry = dir.readSync())
-      if (entry.isDirectory() && formerHomeThere(home, entry.name)) yield entry.name;
-  } finally {
-    dir.closeSync();
-  }
-}
-
-/** Removes the folder `dir`, its read-only folders made writable first. */
-const folderRemoved = (dir: string) => {
-  writable(dir);
-  fs.rmSync(dir, { recursive: true, force: true });
-};
-
-/**
- * Removes the run's own `home/` folder, its read-only folders made writable first. Answers whether there was one.
- * @param home The store's root.
- * @param id The run's id.
- */
-export function formerHomeRemoved(home: string, id: string) {
-  if (!formerHomeThere(home, id)) return false;
-  folderRemoved(formerHomeOf(home, id));
-  return true;
-}
-
-/**
- * Whether the run still holds a `home/` folder of its own.
- * @param home The store's root.
- * @param id The run's id.
- */
-export const formerHomeThere = (home: string, id: string) =>
-  fs.statSync(formerHomeOf(home, id), { throwIfNoEntry: false })?.isDirectory() === true;
-
-/**
- * The files of the run's own copy of its home under the digest `hex`, undefined where the run holds none.
- * @param home The store's root.
- * @param id The run's id.
- * @param hex The digest its record names.
- */
-export const formerHomeFilesOf = (home: string, id: string, hex: string) =>
-  fs.statSync(formerHomeOf(home, id, hex), { throwIfNoEntry: false })?.isDirectory()
-    ? workflowFilesOf(formerHomeOf(home, id, hex))
-    : undefined;
-
-/** The folders of a run's own under `runs/<id>/` the frozen store replaced. */
-const FORMER_FOLDERS = ['workflow', 'carried', 'dependencies', 'agents'] as const;
-
-/**
- * The names under `runs/` of the runs holding a folder of the former layout, read one directory entry at a time and never listed whole.
- * @param home The store's root.
- */
-export function* formerRunsOf(home: string) {
-  let dir: fs.Dir;
-  try {
-    dir = fs.opendirSync(runFolder(home, '.'));
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return;
-    throw err;
-  }
-  try {
-    for (let entry = dir.readSync(); entry !== null; entry = dir.readSync())
-      if (entry.isDirectory() && formerFoldersOf(home, entry.name).length > 0) yield entry.name;
-  } finally {
-    dir.closeSync();
-  }
-}
-
-/**
- * The folders of the former layout the run `id` still holds.
- * @param home The store's root.
- * @param id The run's id.
- */
-export const formerFoldersOf = (home: string, id: string) =>
-  FORMER_FOLDERS.filter((name) => fs.statSync(runFolder(home, id, name), { throwIfNoEntry: false })?.isDirectory() === true);
-
-/**
- * The files of the run's former copy of its workflow (`kind` `workflow`) or carried folder (`carried`) under the digest `hex`, or its
- * dependencies' plugin (`dependencies`); undefined where the run holds none.
- * @param home The store's root.
- * @param id The run's id.
- * @param kind Which folder.
- * @param hex The digest the record names, for `workflow` and `carried`.
- */
-export function formerFilesOf(home: string, id: string, kind: 'workflow' | 'carried' | 'dependencies', hex?: string) {
-  const at = runFolder(home, id, kind, ...(kind === 'dependencies' || hex === undefined ? [] : [hex]));
-  return fs.statSync(at, { throwIfNoEntry: false })?.isDirectory() ? workflowFilesOf(at) : undefined;
-}
-
-/**
- * The files of each step's former rendered agent folder, by step name, sorted.
- * @param home The store's root.
- * @param id The run's id.
- */
-export function formerAgentsOf(home: string, id: string) {
-  const dir = runFolder(home, id, 'agents');
-  const names = fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory() ? fs.readdirSync(dir).sort() : [];
-  return names
-    .filter((name) => fs.statSync(path.join(dir, name)).isDirectory())
-    .map((name) => [name, workflowFilesOf(path.join(dir, name))] as const);
-}
-
-/**
- * Removes the run's folders of the former layout, each one's read-only folders made writable first. Answers the folders removed.
- * @param home The store's root.
- * @param id The run's id.
- */
-export function formerRemoved(home: string, id: string) {
-  const there = formerFoldersOf(home, id);
-  for (const name of there) folderRemoved(runFolder(home, id, name));
-  return there;
-}

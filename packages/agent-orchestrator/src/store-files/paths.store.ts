@@ -230,29 +230,25 @@ export const keptBeside = (home: string, id: string) => {
   const entries = namesIn(kept).reduce((sum, move) => sum + namesIn(path.join(kept, move)).length, 0);
   return entries === 0 ? undefined : ({ entries, at: kept } satisfies Beside);
 };
+
 /**
- * The run's own copy of its factory's home under `runs/<id>/home`, and with `hex` the one copy under that digest (`Run.homeFiles`): the
- * folder each local session of a run started before the home was kept in the store starts in.
- * @param home The store's root.
+ * The names of the folders directly in a run's own folder, a link to one among them; none where it is not there.
+ * @param home The store's root folder.
  * @param id The run's id.
- * @param hex The digest of one copy, or undefined for the folder of every copy.
  */
-export const formerHomeOf = (home: string, id: string, hex?: string) =>
-  path.join(runsDir(home), id, 'home', ...(hex === undefined ? [] : [hex]));
+export const runFolderNames = (home: string, id: string) =>
+  namesIn(path.join(runsDir(home), id)).filter(
+    (name) => fs.statSync(path.join(runsDir(home), id, name), { throwIfNoEntry: false })?.isDirectory() === true,
+  );
 
 /**
  * The folder a run's local sessions start in (`sessionStart`), its factory's home: the one kept in the store (`frozen/<hex>`,
- * `Run.frozenHome`), shared and read-only; else the run's own copy of a run started before the store kept it (`Run.homeFiles`), until the
- * home conversion (`homeConverted`) keeps that in the store; undefined where the run froze no home.
+ * `Run.frozenHome`), shared and read-only; undefined where the run froze no home.
  * @param home The store's root.
- * @param run The run: its id and the digest of its home.
+ * @param run The run, by the digest of its home.
  */
-export const runHomeAt = (home: string, run: Pick<Run, 'id' | 'frozenHome' | 'homeFiles'>) =>
-  run.frozenHome !== undefined
-    ? frozenDir(home, run.frozenHome)
-    : run.homeFiles === undefined
-      ? undefined
-      : formerHomeOf(home, run.id, run.homeFiles);
+export const runHomeAt = (home: string, run: Pick<Run, 'frozenHome'>) =>
+  run.frozenHome === undefined ? undefined : frozenDir(home, run.frozenHome);
 
 /**
  * The names of the files in the store's folder of checks; throws as the folder's read does.

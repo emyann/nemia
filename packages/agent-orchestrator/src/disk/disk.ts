@@ -135,7 +135,6 @@ const RUN_SPOTS: Readonly<Record<string, string>> = {
   artifacts: 'files',
   work: 'steps',
   cache: 'cache/',
-  home: 'home/',
   inputs: 'inputs/',
 };
 

@@ -940,12 +940,11 @@ the disk sweep lets them be for a day after they were last written, says them on
 once under the digest of what it holds: the bytes at `<root>/frozen/<hex>/` (written beside it and renamed into place, every file read-only) and a row
 of the `frozen` table, key `/registry/frozen/<hex>` (`FrozenDoor`, `src/frozen/frozen.store.ts`, which decides what goes; the bytes are the layer's, `src/store-files/frozen-files.store.ts`). A run's record names each by its digest and every write of it points to those
 keys (`frozenKeysOf`, rows of `run_frozen`), so two runs of one workflow share one folder per content and the keyspace refuses to delete what a run names. A start and a
-refresh write nothing under `runs/<id>/` but its artifacts, inputs, work and home. Deleting a run leaves its frozen content for the daemon's sweep (`frozenSweep`, `src/frozen/sweep.verb.ts`): it tries to delete the record of each content kept a
+refresh write nothing under `runs/<id>/` but its artifacts, inputs and work. Deleting a run leaves its frozen content for the daemon's sweep (`frozenSweep`, `src/frozen/sweep.verb.ts`): it tries to delete the record of each content kept a
 day or more ago, which the keyspace refuses while a run names it (`referenced`), and only a record it deleted has its folder moved aside in the same
 transaction and then removed, so a `keep` of the same content (which checks the folder in its own transaction and stamps `keptAt`) is never left with a record and
-no folder; folders no record names go once a day old. A run written before it is converted by the tick (`frozenConverted`, `src/frozen/converted.verb.ts`), level-triggered and run by run: its
-content is kept and its pointers written at once, and its own copies are removed once no task of it is at work (`contracts/` proves that none goes before the run is converted and at rest); the store's mark, the row `frozen` of the `conversions` table
-(`/registry/conversions/frozen`), says when none is left, so a later process lists no run folder.
+no folder; folders no record names go once a day old. A run written before it is converted by no release after v1.125.0: a store that holds one is refused as it is opened
+(`0037_runs_converted`, below).
 
 A watch from a revision is served from the keyspace (`Keyspace.sinceKind`): each kind the api lists is made of records (`WATCHED_KINDS`,
 `src/list-watch/kind-watch.ts`), an object's `resourceVersion` the highest revision among them and a list's the head it was read at, a
@@ -963,7 +962,10 @@ v1.124.0 imports the files earlier ones kept these in. The migration `0035_files
 anything, whether it still holds one (`formerRecordsLeft`, `src/keyspace/former-records.store.ts`, whose judgement of a path is proved by
 `contracts/former-record.contract.ts`), and refuses the open `NotImported`, naming the release to run first. The migration `0036_journals_imported` asks once
 more, for the runtime's journal files alone, which releases up to it still imported; it drops the table of those imports and moves the copy
-they kept, `engine/imported/`, to `imported/engine/` (`src/keyspace/journals-imported.store.ts`). An open after it reads no folder for a
+they kept, `engine/imported/`, to `imported/engine/` (`src/keyspace/journals-imported.store.ts`). The migration `0037_runs_converted`
+asks once whether a run is still as a release before the frozen store wrote it (`unconvertedRuns`, `src/keyspace/unconverted-runs.store.ts`, whose
+judgement of a run is proved by `contracts/unconverted-run.contract.ts`), and refuses the open the same way, naming the release that
+converts. An open after it reads no folder for a
 record. What the import had moved aside, `<root>/imported/`, is said on the feed once by the disk sweep, with its size and
 its date, and removed seven days later unless a person keeps it (`importedFate`, `src/store-files/imported.ts`, proved by
 `contracts/imported-folder.contract.ts`). The keyspace is its owner's alone: `db/` is 0700 and `state.db` 0600. A

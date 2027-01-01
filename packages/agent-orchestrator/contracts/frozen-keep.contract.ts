@@ -45,18 +45,15 @@ const frozenKeysSpec = spec<(named: FrozenNamed) => readonly string[]>({
   ensures: {
     theHomeIsPointedTo: {
       description: "A run's record points to its factory's home kept in the store, so the sweep keeps it while the run stands",
-      condition: ({ input: [named], output }) =>
-        named.home !== undefined ? output.includes(FROZEN_PREFIX + named.home) : true,
+      condition: ({ input: [named], output }) => (named.home !== undefined ? output.includes(FROZEN_PREFIX + named.home) : true),
     },
     theWorkflowIsPointedTo: {
       description: "A run's record points to its workflow's content",
-      condition: ({ input: [named], output }) =>
-        named.workflow !== undefined ? output.includes(FROZEN_PREFIX + named.workflow) : true,
+      condition: ({ input: [named], output }) => (named.workflow !== undefined ? output.includes(FROZEN_PREFIX + named.workflow) : true),
     },
     theCarriedIsPointedTo: {
       description: "A run's record points to its carried folder's content",
-      condition: ({ input: [named], output }) =>
-        named.carried !== undefined ? output.includes(FROZEN_PREFIX + named.carried) : true,
+      condition: ({ input: [named], output }) => (named.carried !== undefined ? output.includes(FROZEN_PREFIX + named.carried) : true),
     },
     theDependenciesArePointedTo: {
       description: "A run's record points to its dependencies' plugin",
@@ -64,15 +61,12 @@ const frozenKeysSpec = spec<(named: FrozenNamed) => readonly string[]>({
         named.dependencies !== undefined ? output.includes(FROZEN_PREFIX + named.dependencies) : true,
     },
     theStepsArePointedTo: {
-      description:
-        "A run's record points to its frozen steps' content, so the keyspace keeps the steps every reader reads by it",
+      description: "A run's record points to its frozen steps' content, so the keyspace keeps the steps every reader reads by it",
       condition: ({ input: [named], output }) => (named.steps !== undefined ? output.includes(FROZEN_PREFIX + named.steps) : true),
     },
     everyAgentIsPointedTo: {
-      description:
-        "A run's record points to each folder it names step by step: a rendered agent, and what a kept step holds of its own",
-      condition: ({ input: [named], output }) =>
-        named.agents.every((hex) => output.includes(FROZEN_PREFIX + hex)),
+      description: "A run's record points to each folder it names step by step: a rendered agent, and what a kept step holds of its own",
+      condition: ({ input: [named], output }) => named.agents.every((hex) => output.includes(FROZEN_PREFIX + hex)),
     },
     onlyFrozenRecords: {
       description: 'Every key a record points to is a frozen record: no other key',

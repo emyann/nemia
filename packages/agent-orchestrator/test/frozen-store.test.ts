@@ -11,7 +11,7 @@ import { steeredClock } from './steered.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
 import { StoreWrites } from '../src/pace/pace.store.ts';
 import { FrozenDoor, frozenRecords } from '../src/frozen/frozen.store.ts';
-import { FROZEN_CONVERTED_KEY, FROZEN_KEPT_FOR, frozenKey as frozenKeyOf, HOME_CONVERTED_KEY } from '../src/frozen/frozen-keys.ts';
+import { FROZEN_KEPT_FOR, frozenKey as frozenKeyOf } from '../src/frozen/frozen-keys.ts';
 import { tableKeyOf } from '../src/keyspace/index.ts';
 import { frozenSweep, frozenSweepOnce } from '../src/frozen/sweep.verb.ts';
 import { trustRunHome } from '../src/trust/home.verb.ts';
@@ -350,8 +350,6 @@ describe('the sweep removes frozen content no run names', () => {
   });
 });
 
-test('a frozen record and each conversion mark are the rows of their tables their keys name', () => {
+test('a frozen record is the row of its table its key names', () => {
   assert.equal(frozenKeyOf('ab12'), tableKeyOf('frozen', '', 'ab12'));
-  assert.equal(FROZEN_CONVERTED_KEY, tableKeyOf('conversions', '', 'frozen'));
-  assert.equal(HOME_CONVERTED_KEY, tableKeyOf('conversions', '', 'home'));
 });

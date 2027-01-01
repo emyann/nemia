@@ -417,7 +417,7 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
       raw(file, 'SELECT migration_id FROM effect_sql_migrations ORDER BY migration_id').map((r) => r.migration_id),
       Object.keys(KEYSPACE_MIGRATIONS).map((key) => Number.parseInt(key, 10)),
     );
-    assert.equal(KEYSPACE_SCHEMA, 36);
+    assert.equal(KEYSPACE_SCHEMA, 37);
     assert.ok(tablesOf(file).includes('run_frozen'));
     for (const gone of ['kine', 'kine_pointers', 'kind_moves', 'task_imports'])
       assert.ok(!tablesOf(file).includes(gone), `${gone} is not there`);
@@ -555,7 +555,7 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
 /** A finished run's row, closed, with the outcome given, and its `run_facts` row holding the fact given, null for none. */
 function planted(db: DatabaseSync, name: string, outcome: string, fact: unknown, unreadable = 0) {
   db.prepare(
-    "INSERT INTO runs (namespace, name, revision, created_revision, doc, run_namespace, stamp_revision, open, state, outcome) VALUES ('', ?, 1, 1, '{}', '', 1, 0, 'finished', ?)",
+    `INSERT INTO runs (namespace, name, revision, created_revision, doc, run_namespace, stamp_revision, open, state, outcome) VALUES ('', ?, 1, 1, '{"agentFiles":{}}', '', 1, 0, 'finished', ?)`,
   ).run(name, outcome);
   db.prepare(
     "INSERT INTO run_facts (run, workflow, created_at, day, unreadable, doc) VALUES (?, 'quick', '2026-12-01T00:00:00.000Z', '2026-12-01', ?, ?)",
@@ -791,9 +791,11 @@ describe('the runs that ended before a run had a teardown', () => {
     try {
       planted(db, 'landed', 'succeeded', null);
       planted(db, 'failed', 'failed', null);
-      db.exec(`UPDATE runs SET state = 'finished', finished_ms = ${at + 5}, created_at = NULL, doc = '{}' WHERE name = 'landed'`);
       db.exec(
-        `UPDATE runs SET state = 'waiting', finished_ms = NULL, created_at = NULL, doc = '{"steps":{"a":{"settledAt":"2026-12-20T10:00:00.000Z"}}}' WHERE name = 'failed'`,
+        `UPDATE runs SET state = 'finished', finished_ms = ${at + 5}, created_at = NULL, doc = '{"agentFiles":{}}' WHERE name = 'landed'`,
+      );
+      db.exec(
+        `UPDATE runs SET state = 'waiting', finished_ms = NULL, created_at = NULL, doc = '{"agentFiles":{},"steps":{"a":{"settledAt":"2026-12-20T10:00:00.000Z"}}}' WHERE name = 'failed'`,
       );
       beforeTeardown(db);
       db.exec('DELETE FROM effect_sql_migrations WHERE migration_id > 15');
@@ -876,7 +878,7 @@ describe("Kine's end", () => {
             namespace: '',
             name: 'r',
             expected: null,
-            columns: { doc: '{}', run_namespace: '', stamp_revision: 0, open: 0 },
+            columns: { doc: '{"agentFiles":{}}', run_namespace: '', stamp_revision: 0, open: 0 },
             files: [],
           }),
         ),
@@ -915,7 +917,7 @@ describe("Kine's end", () => {
           namespace: '',
           name: 'r',
           expected: null,
-          columns: { doc: '{}', run_namespace: '', stamp_revision: 0, open: 0 },
+          columns: { doc: '{"agentFiles":{}}', run_namespace: '', stamp_revision: 0, open: 0 },
           files: [],
         }),
       ),

@@ -1,11 +1,10 @@
 /**
  * A task held open that its step has left behind is closed by the pass, whatever moved the step on: a merge that moves a step past the
  * loop behind, a send-back from that step's gate, a round, and the send-back of a former release, which four finished runs of the live
- * store were left with. Nobody can answer such a task, so while it is open its run is never at rest and the conversions to the frozen
- * store wait on it. The record says on the try that it was set aside before the task is closed.
+ * store were left with. Nobody can answer such a task, so while it is open its run is never at rest. The record
+ * says on the try that it was set aside before the task is closed.
  *
- * Told through the daemon's own pass (`tickRun`) over the runtime itself (`heldEngine`), each on a store of its own, since a process
- * remembers the conversions of a store.
+ * Told through the daemon's own pass (`tickRun`) over the runtime itself (`heldEngine`), each on a store of its own.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -16,12 +15,8 @@ import { scratch } from 'test-kit/scratch';
 import { testPlace } from '../place/memory/index.ts';
 import { rewriteRun, runRecord } from '../testing.ts';
 import type { Env } from '../src/config/config.store.ts';
-import { FROZEN_CONVERTED_KEY, HOME_CONVERTED_KEY } from '../src/frozen/frozen-keys.ts';
-import { workflowFilesDigest, workflowFilesOf } from '../src/frozen/files.store.ts';
-import { keyspaceAt, keyspaceFile } from '../src/keyspace/keyspace.store.ts';
 import { stepReading, triesIn, triesReading } from '../src/object/read.verb.ts';
 import { mergeRun, runWith as runEngine, startRun } from '../src/runner.ts';
-import { formerHomeOf, frozenDir } from '../src/store-files/paths.store.ts';
 import { freshWorkingSet } from '../src/tick/working-set.verb.ts';
 import { tickRun } from '../src/tick/tick.verb.ts';
 import { heldEngine } from './held-engine.ts';
@@ -168,29 +163,12 @@ describe('a task held open that its step has left behind is closed by the pass',
   });
 });
 
-/** The old copies of the run `id` under its own folder, as a release before the frozen store wrote them, and its record naming its home. */
-const oldCopies = (root: string, id: string) => {
-  const own = path.join(root, 'runs', id);
-  const record = runRecord(root, id);
-  fs.cpSync(frozenDir(root, record.workflowFiles), path.join(own, 'workflow', record.workflowFiles!), { recursive: true });
-  const staging = scratch('wf-held-behind-home-');
-  fs.writeFileSync(path.join(staging, 'CLAUDE.md'), '# home\n');
-  const homeFiles = workflowFilesDigest(workflowFilesOf(staging));
-  const home = formerHomeOf(root, id, homeFiles);
-  fs.mkdirSync(path.dirname(home), { recursive: true });
-  fs.cpSync(staging, home, { recursive: true });
-  for (const entry of fs.readdirSync(own, { recursive: true, withFileTypes: true }))
-    if (entry.isDirectory()) fs.chmodSync(path.join(entry.parentPath, entry.name), 0o755);
-  assert.ok(rewriteRun(root, { ...runRecord(root, id), homeFiles }));
-  return () => ['workflow', 'home'].filter((name) => fs.existsSync(path.join(own, name)));
-};
-
 describe('a run left as the four of the live store were: a first try blocked and sent back by a former release, and a later one that succeeded', () => {
   for (const [how, budget] of [
     ['a step with a budget, whose earlier tries a pass reads', 'budget: 5\n'],
     ['a step with no budget, whose earlier tries no pass reads', ''],
   ] as const)
-    test(`${how}: the task is closed and settles, the run's old copies go, and both conversions are recorded as done`, async () => {
+    test(`${how}: the task is closed and settles`, async () => {
       const s = await stored({ 'land.md': `---\nkind: step\nplace: git\n${budget}---\nland it\n` });
       const first = `${s.id}-land`;
       const second = `${first}-try2`;
@@ -204,25 +182,6 @@ describe('a run left as the four of the live store were: a first try blocked and
       rewriteRun(s.root, { ...record, steps: { land: { ...land, taskId: second, tries: [{ taskId: first, cause: 'back' }] } } });
       await Effect.runPromise(s.e.tick());
       s.sign(second, 1, SIGNED);
-      const left = oldCopies(s.root, s.id);
-      const keyspace = await Effect.runPromise(keyspaceAt(keyspaceFile(s.root)));
-      const converted = async () =>
-        Promise.all(
-          [FROZEN_CONVERTED_KEY, HOME_CONVERTED_KEY].map(async (key) => (await Effect.runPromise(keyspace.docGet(key))) !== undefined),
-        );
-
-      await s.tick();
-      assert.deepEqual(
-        [left(), await converted()],
-        [
-          ['workflow', 'home'],
-          [false, false],
-        ],
-        'both conversions wait on the task',
-      );
       await closedBehind(s, 'land', first, 'back');
-      await s.tick();
-      assert.deepEqual([left(), await converted()], [[], [true, true]]);
-      assert.equal(runRecord(s.root, s.id).homeFiles, undefined, "its home is the frozen store's");
     });
 });

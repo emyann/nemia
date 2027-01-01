@@ -29,8 +29,8 @@ test("a skill's text is read in the folder of the run's home its harness reads, 
   const at = path.join(frozenDir(home, HEX), '.claude', 'skills', 'look');
   fs.mkdirSync(at, { recursive: true });
   fs.writeFileSync(path.join(at, 'SKILL.md'), 'Look.');
-  const run = { id: 'r-1', frozenHome: HEX };
+  const run = { frozenHome: HEX };
   assert.equal(homeSkillText(home, run, ['.claude', 'skills'], 'look'), 'Look.');
   assert.equal(homeSkillText(home, run, ['.agents', 'skills'], 'look'), undefined);
-  assert.equal(homeSkillText(home, { id: 'r-1' }, ['.claude', 'skills'], 'look'), undefined);
+  assert.equal(homeSkillText(home, {}, ['.claude', 'skills'], 'look'), undefined);
 });

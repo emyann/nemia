@@ -3,14 +3,12 @@
  * harness drops the allow rules of a folder's own settings until it trusts that folder, and trusting a parent does not count, so the
  * home is trusted by its own record before its first session (`trustRunHome`: at `nemia start`, and again at each filing that finds it
  * untrusted). The content is shared by the runs that froze it, so its trust follows the content: every record of it is taken back when the
- * sweep removes it (`untrustFrozenHomes`), so the harness's file does not grow with every home. A run started before the store kept
- * the home holds its own copy under `runs/<id>/home/`, whose records are taken back when the run is removed before it was converted
- * (`untrustRunHome`, `homeConverted`). Which steps start there is the filing's own decision (`startOf`); the trust is the
- * runtime's (`trustFolder`, `untrustFolder`).
+ * sweep removes it (`untrustFrozenHomes`), so the harness's file does not grow with every home. Which steps start there is the filing's
+ * own decision (`startOf`); the trust is the runtime's (`trustFolder`, `untrustFolder`).
  */
 import path from 'node:path';
-import { formerHomeOf, frozenDir, runHomeAt } from '../store-files/paths.store.ts';
-import { formerHomeReal, frozenReal, runHomeReal } from '../store-files/frozen-files.store.ts';
+import { frozenDir, runHomeAt } from '../store-files/paths.store.ts';
+import { frozenReal, runHomeReal } from '../store-files/frozen-files.store.ts';
 import { startOf } from '../filed/filed.ts';
 import { DEFAULT_HARNESS, HARNESSES } from '../harness/harness.ts';
 import type { Run } from '../record/record.ts';
@@ -31,7 +29,7 @@ const threwWords = (err: unknown) => (err instanceof Error ? err.message : Strin
  * @param run The run: its id, the digest of its home and its factory.
  * @param steps The steps whose sessions are about to be filed.
  */
-export function trustRunHome(home: string, run: Pick<Run, 'id' | 'frozenHome' | 'homeFiles' | 'factory'>, steps: readonly StepSpec[]) {
+export function trustRunHome(home: string, run: Pick<Run, 'id' | 'frozenHome' | 'factory'>, steps: readonly StepSpec[]) {
   const dir = runHomeAt(home, run);
   const folder = runHomeReal(home, run);
   if (dir === undefined || folder === undefined) return undefined;
@@ -81,17 +79,6 @@ function takenBack(home: string, folders: readonly string[]) {
       }
     }
   return left.length ? left.join('; ') : undefined;
-}
-
-/**
- * Takes back every record each harness keeps at or under the run's own `home/` of before the store kept homes, by the path as written
- * and as its links resolve. Answers why some stayed, or undefined where none is left.
- * @param home The store's root.
- * @param id The run's id.
- */
-export function untrustRunHome(home: string, id: string) {
-  const dir = formerHomeOf(home, id);
-  return takenBack(home, [...new Set([dir, formerHomeReal(home, id)])]);
 }
 
 /**

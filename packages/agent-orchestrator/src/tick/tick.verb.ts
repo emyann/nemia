@@ -30,8 +30,6 @@ import { costOf, ioOf, meteredEngine, recordPassMetrics, recordStepMetrics, tall
 import { RunDoor } from '../runs/runs.store.ts';
 import { evictedBy } from '../rest/index.ts';
 import { reconciled } from './reconcile.verb.ts';
-import { frozenConverted } from '../frozen/converted.verb.ts';
-import { homeConverted } from '../frozen/home-converted.verb.ts';
 import { storeStep, type StoreStepped } from './store-step.verb.ts';
 import { activityWritten } from '../stats/idle.verb.ts';
 import { sessionAttemptsWritten } from '../stats/session-attempts.verb.ts';
@@ -362,10 +360,6 @@ const steppedOnce = Effect.fn('pass')(function* (engine: Engine, ws: WorkingSet,
   if (informer) passStarted(informer);
   const judgedAt = yield* Clock.currentTimeMillis;
   const first = plan.engine ? yield* tickedOnce(engine, ws) : undefined;
-  if (first) {
-    yield* frozenConverted(ws.views);
-    yield* homeConverted(ws.views);
-  }
   const e = reportedEngine(engine, ws.views);
   const door = (yield* RunDoor).runs;
   const open = plan.ids === 'open' || plan.engine ? new Set([...(yield* door.opened()), ...ws.runs.keys()]) : new Set<string>();

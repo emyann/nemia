@@ -560,24 +560,17 @@ const runFields = {
    * The digest's hex of each step's rendered agent folder (its prompt and its plugin), by step name, kept once in the store
    * (`frozen/<hex>`).
    * `renderAgain` writes new content under a new digest and moves the step's hex here, but that of a step the run keeps as it froze it,
-   * which keeps its folder. Holding this field, `{}` where no step renders an
-   * agent, is what says the record is kept in the frozen store: the run's record then points to the key of each digest it names, and a
-   * record without it points to none (`frozenKeysOf`).
+   * which keeps its folder. `{}` where no step renders an agent. Every record of a store
+   * holds it: one that does not is refused as the store is opened (`unconverted-run.contract.ts`).
    */
   agentFiles: Schema.optional(Schema.Record(Schema.String, Schema.String)),
   /**
    * The digest's hex of the factory's home the run froze at `nemia start`, the tree's `home/`, kept once in the store (`frozen/<hex>`):
    * the read-only folder each local session of the run starts in, its workspace added beside it (`sessionStart`), shared by every run
-   * that froze the same home. Absent: the factory has no home, the run has not been converted from its own copy (`homeFiles`), or it
+   * that froze the same home. Absent: the factory has no home, or the run
    * started before homes were, and its sessions start in their workspace.
    */
   frozenHome: Schema.optional(Schema.String),
-  /**
-   * The digest's hex of the run's own copy of its factory's home, `runs/<id>/home/<hex>/`, of a run started before homes were kept in
-   * the store: its sessions start there while the run is not over, and the tick's home conversion (`homeConverted`) keeps it in the store
-   * once it is, setting `frozenHome` and removing this field. Never written by a start.
-   */
-  homeFiles: Schema.optional(Schema.String),
   /**
    * The switches of the volume the run works on, frozen at start from the factory's file (`switchesOf`): whether its memory files
    * load (`claudeMd`) and whether its skills are offered (`skills`) to a session that starts in the home. Absent: the defaults.

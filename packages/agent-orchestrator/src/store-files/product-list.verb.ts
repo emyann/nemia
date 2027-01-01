@@ -8,6 +8,7 @@ import { API_VERSION, LIST_PAGE, type Product, type ProductList } from 'objects'
 import { noProductFixes } from '../fixes/index.ts';
 import { badLimit, badToken, continueToken, continuedAfter, pageSizeOf } from '../object/page.ts';
 import { Invalid, NotFound } from '../refusal/refusal.ts';
+import { typeOf } from '../resource/index.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { BESIDE_STEP } from './paths.store.ts';
 import { productSelected } from './product-field.ts';
@@ -39,6 +40,7 @@ const objectOf = (row: ProductListed) =>
       run: row.run,
       ...(row.step === BESIDE_STEP ? {} : { step: row.step }),
       path: row.path,
+      kind: typeOf(row.path).kind,
       ...(row.formerFactory === null ? {} : { factory: row.formerFactory }),
     },
     status: { state: row.state, size: row.size, owner: row.runGone === 1 ? 'removed' : 'present' },

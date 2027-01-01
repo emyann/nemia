@@ -47,7 +47,7 @@ nemia decide <run>                 # what the whole run made, and what it leaves
 ```
 
 `nemia get products` lists the files the steps of every run left, with what they come to. `nemia download` writes one out, and
-`nemia delete products/<name>` removes one for good once its run is over.
+`nemia delete products/<name>` removes one for good once its run is over. The board's **Files** page does the same.
 
 Once a step signs off, the run saves its whole closeout as a file named closeout.json in the step's files directory, where later steps
 read it. Claude Code returns the answer through its `StructuredOutput` tool, and Codex through its output schema.

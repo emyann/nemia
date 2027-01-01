@@ -82,7 +82,7 @@ async function expectListed(page: Page, names: readonly string[], assertion: str
 /** The sidebar's parts, top to bottom, on any page: both store lines, the caption, every factory, the foot and the account. */
 async function expectWhole(page: Page, where: string) {
   await expectVisible(herFaceOf(page), `${where}: her face heads the sidebar`);
-  for (const line of ['Home', 'Waiting', 'Library', 'Stats'])
+  for (const line of ['Home', 'Waiting', 'Library', 'Files', 'Stats'])
     await expectVisible(storeLineOf(page, line), `${where}: the sidebar has ${line}`);
   await expectVisible(sidebarOf(page).getByText('Factories', { exact: true }), `${where}: and the caption Factories`);
   await expectVisible(accountOf(page).getByText('Account', { exact: true }), `${where}: and the account block`);

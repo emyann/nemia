@@ -2,10 +2,11 @@
 
 /**
  * The address of a file a step left (`…/files/<path>`), of one its gate asks about
- * (`…/gate/files/<path>?at=<commit>`), of one of the run's base (`…/base/files/<path>`), or of one a branch changed
- * (`…/changed/files/<path>?at=<commit>`).
+ * (`…/gate/files/<path>?at=<commit>`), of one of the run's base (`…/base/files/<path>`), of one a branch changed
+ * (`…/changed/files/<path>?at=<commit>`), or of one the list of every run's files names (`…/products/<name>/content`).
  */
-const SERVED = /^\/api\/runs\/[^/?]+\/(?:base|changed|steps\/[^/?]+(?:\/gate)?)\/files\/[^/?]+(\?.*)?$/;
+const SERVED =
+  /^\/api\/(?:runs\/[^/?]+\/(?:base|changed|steps\/[^/?]+(?:\/gate)?)\/files\/[^/?]+|namespaces\/[^/?]+\/products\/[^/?]+\/content)(\?.*)?$/;
 
 /** The address `url` asked with `query`, or as it is where the api makes no small picture at it. */
 function askedAs(url: string, query: string) {

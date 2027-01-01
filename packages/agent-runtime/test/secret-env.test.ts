@@ -20,8 +20,7 @@ import { scratch } from 'test-kit/scratch';
 import { Engine as EngineService } from '../src/index.ts';
 import type { HarnessIO, HarnessSpec } from '../src/harness/detached/detached.ts';
 import { commandHarness } from '../src/harness/command/command.ts';
-import { attachedSessions } from '../src/harness/claude/attached.ts';
-import { everyRun, filesOf, openAsks, type AttachedRun } from '../src/harness/claude/attached-file.ts';
+import { everyRun, openAsks } from '../src/harness/claude/attached-file.ts';
 import { until, WAITED } from '../src/waits/index.ts';
 import { holder, lines, NAME, plantRun, run, STAND_IN } from './attached-held.ts';
 import { builtEngine } from './engine.ts';
@@ -323,14 +322,14 @@ test(
   },
 );
 
-/** A session's run file at `state` as a runtime wrote it before the values were left out: `stale-value` in its request. */
-const leftBehind = (state: AttachedRun['state']) => {
+/** A parked session's run file as a runtime wrote it before the values were left out: `stale-value` in its request. */
+const leftBehind = () => {
   const root = scratch('ae-secret-left-');
   const dir = scratch('ae-secret-left-stand-in-');
   const env = { STANDIN_DIR: dir, STANDIN_PLAN: JSON.stringify({ turns: 'many' }) };
-  const planted: AttachedRun = {
+  plantRun(root, {
     name: NAME,
-    state,
+    state: 'parked',
     owner: process.pid,
     startedAt: new Date().toISOString(),
     sessionId: 'left',
@@ -342,13 +341,12 @@ const leftBehind = (state: AttachedRun['state']) => {
       config: { env, secretEnv: { S: 'one' } },
       secretEnv: { S: 'stale-value' },
     },
-  };
-  plantRun(root, planted);
-  return { root, dir, planted };
+  });
+  return { root, dir };
 };
 
 test('a parked run file left with a value is taken up with the one given now, and then holds neither', WAITED, async (t) => {
-  const { root, dir } = leftBehind('parked');
+  const { root, dir } = leftBehind();
   const h = await holder(root, undefined, undefined, { secrets: (name, task) => `now-${name}-${task}` });
   t.onTestFinished(h.close);
   await Effect.runPromise(h.attached.ops.observe);
@@ -358,7 +356,7 @@ test('a parked run file left with a value is taken up with the one given now, an
 });
 
 test('a take-up whose secret is not given starts nothing, and its sighting names the variable', WAITED, async (t) => {
-  const { root, dir } = leftBehind('parked');
+  const { root, dir } = leftBehind();
   const h = await holder(root, undefined, undefined, { secrets: () => undefined });
   t.onTestFinished(h.close);
   await Effect.runPromise(h.attached.ops.observe);
@@ -369,26 +367,3 @@ test('a take-up whose secret is not given starts nothing, and its sighting names
   assert.deepEqual(lines(dir, 'argv.jsonl'), [], 'no Claude Code was started');
   assert.deepEqual(holdingAny(root, ['stale-value']), []);
 });
-
-test(
-  'a holder clears, as it takes the hold, the value an ended run file was left with, and writes no other ended file',
-  WAITED,
-  async (t) => {
-    const { root, planted } = leftBehind('completed');
-    const attached = attachedSessions(root, STAND_IN);
-    const late = { ...planted, name: 'ae/t3/1' };
-    plantRun(root, late);
-    const { secretEnv: _, ...request } = planted.request;
-    const other = { ...planted, name: 'ae/t2/1', request };
-    plantRun(root, other);
-    const otherFile = filesOf(root, other.name).run;
-    const inode = fs.statSync(otherFile).ino;
-    const scope = Scope.makeUnsafe();
-    t.onTestFinished(() => Effect.runPromise(Scope.close(scope, Exit.void)));
-    await Effect.runPromise(Scope.provide(attached.hold, scope));
-    assert.deepEqual(run(root), { ...planted, request });
-    assert.deepEqual(everyRun(root).get(late.name), { ...late, request }, 'left there after the holder was built');
-    assert.deepEqual(holdingAny(root, ['stale-value']), []);
-    assert.equal(fs.statSync(otherFile).ino, inode, 'a file with no value is not written again');
-  },
-);

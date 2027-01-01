@@ -450,24 +450,6 @@ const interruptAsked = (root: string, at: Live | undefined, run: AttachedRun, re
 };
 
 /**
- * The secrets' values taken out of the run files of the sessions under `root` that have ended, which nothing else writes again: those
- * written by a runtime that knew `config.secretEnv` and whose `writeRun` did not leave the values out. Each is written again as it stands
- * (`noted`). An open session's is written as it is taken up. A write that fails is said, and the next holder clears it. Once every
- * store in use has been held once since, nothing is left to clear and this goes.
- */
-const endedCleared = (root: string) =>
-  Effect.suspend(() =>
-    Effect.forEach(
-      [...everyRun(root).values()].filter((run) => !isOpen(run.state) && 'secretEnv' in run.request),
-      (run) =>
-        Effect.try({ try: () => writeRun(root, run, 'noted'), catch: failed('hold') }).pipe(
-          Effect.catch((e) => Effect.logWarning(`${run.name}'s run file still holds a secret's value: ${e.message}`)),
-        ),
-      { discard: true },
-    ),
-  );
-
-/**
  * The bounds a test shortens, the harness's bin, the names let through and the engine's secrets, on top of the backend
  * (`attachedSessions`'s `options`).
  */
@@ -565,7 +547,7 @@ export const attachedSessions = (root: string, executable?: string, options: Hol
 
   return {
     hold: Effect.acquireRelease(
-      Effect.flatMap(Effect.andThen(endedCleared(root), Effect.context()), (held) =>
+      Effect.flatMap(Effect.context(), (held) =>
         Effect.sync(() => {
           context = held;
           holding = true;

@@ -158,7 +158,7 @@ describe('REFUSED: nemia apply -f subscription.yaml and unsubscribe refuse what 
     }
   });
 
-  test('REFUSED: a task never filed, one not long-lived and one settled, each naming how a long-lived task is filed', async () => {
+  test('REFUSED: a task never filed, one not long-lived and one settled, each naming the task', async () => {
     const subscription = (reason: string, field: string) => ({ kind: 'Subscription', name: 'a', causes: [{ reason, field }] });
     assert.deepEqual(await refusedBy(() => typed(SUBSCRIBE, ['a', 'nowhere'])), {
       _tag: 'NotFound',

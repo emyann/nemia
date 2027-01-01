@@ -52,8 +52,9 @@ export type SubscribeInput = typeof SubscribeInput.Type;
 export const UnsubscribeInput = Schema.Struct({ name: Schema.String });
 export type UnsubscribeInput = typeof UnsubscribeInput.Type;
 
-/** How a long-lived task is filed for a subscription, as the refusal of any other says it; Nemia's own is filed by her keeper. */
-const FILE_IT = 'file it long-lived: AE_ROOT=$WF_ROOT/engine ae file, with restartPolicy: Always';
+/** What a subscription takes, as the refusal of any other task says it: no command files one by hand, and Nemia's own is her keeper's. */
+const TAKES =
+  "a subscription takes a long-lived task already open on the store's engine, and Nemia's own, with its subscription, is filed by her keeper";
 
 /**
  * The refusal (`Conflict`) of a subscription named `name` given or taken away by hand where the name is Nemia's, which her keeper alone
@@ -95,17 +96,17 @@ function taskRefusal(name: string, task: string, state: TaskView['state']) {
   });
   if (!state.filedAt)
     return new NotFound({
-      message: `no task ${task} is filed on the store's engine: ${FILE_IT}, then ${SUBSCRIBE_FORM}.`,
+      message: `no task ${task} is filed on the store's engine: ${TAKES}. With the id of one, ${SUBSCRIBE_FORM}.`,
       details: on('FieldValueNotFound'),
     });
   if (state.restartPolicy !== 'Always')
     return new Invalid({
-      message: `the task ${task} is not long-lived, so its session ends with its turn and is told nothing: ${FILE_IT}.`,
+      message: `the task ${task} is not long-lived, so its session ends with its turn and is told nothing: ${TAKES}.`,
       details: on('FieldValueInvalid'),
     });
   if (state.settled)
     return new Conflict({
-      message: `the task ${task} has settled (${state.settled}) and is told nothing more: ${FILE_IT}.`,
+      message: `the task ${task} has settled (${state.settled}) and is told nothing more: ${TAKES}.`,
       details: on('SessionEnded'),
     });
   return undefined;

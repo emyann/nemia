@@ -961,8 +961,10 @@ taken in the transaction that writes it) and the inbox's cards and the tick's tr
 keyspace (`<kind>Records`), its memory stand-in the same code over a keyspace in memory (`STAND_INS`). No release after
 v1.124.0 imports the files earlier ones kept these in. The migration `0035_files_imported` asks the store once, before it changes
 anything, whether it still holds one (`formerRecordsLeft`, `src/keyspace/former-records.store.ts`, whose judgement of a path is proved by
-`contracts/former-record.contract.ts`), and refuses the open `NotImported`, naming the release to run first; an open after it reads no
-folder for a record. What the import had moved aside, `<root>/imported/`, is said on the feed once by the disk sweep, with its size and
+`contracts/former-record.contract.ts`), and refuses the open `NotImported`, naming the release to run first. The migration `0036_journals_imported` asks once
+more, for the runtime's journal files alone, which releases up to it still imported; it drops the table of those imports and moves the copy
+they kept, `engine/imported/`, to `imported/engine/` (`src/keyspace/journals-imported.store.ts`). An open after it reads no folder for a
+record. What the import had moved aside, `<root>/imported/`, is said on the feed once by the disk sweep, with its size and
 its date, and removed seven days later unless a person keeps it (`importedFate`, `src/store-files/imported.ts`, proved by
 `contracts/imported-folder.contract.ts`). The keyspace is its owner's alone: `db/` is 0700 and `state.db` 0600. A
 run's markers are rows of its own tables.

@@ -117,6 +117,7 @@ A file is kept where a person or a tool opens it by its path, where its bytes ar
 | 33 | `strays` |
 | 34 | `deletions` |
 | 35 | `files_imported` |
+| 36 | `journals_imported` |
 
 ## access
 
@@ -1176,19 +1177,6 @@ The runtime's tasks' events not packed yet, one row each in order, whose id is t
 | Name | Columns | Unique | Condition |
 | --- | --- | --- | --- |
 | `sqlite_autoindex_task_events_1` | `task`, `seq` | yes |  |
-
-## task_imports
-
-The imports of the runtime's journal files into the task rows, each with its counts: the latest starts the hold of the copy.
-
-### Columns
-
-| Column | Type | Null | Default | Key |
-| --- | --- | --- | --- | --- |
-| `at` | TEXT | no |  |  |
-| `tasks` | INTEGER | no |  |  |
-| `events` | INTEGER | no |  |  |
-| `skipped` | INTEGER | no |  |  |
 
 ## task_packs
 

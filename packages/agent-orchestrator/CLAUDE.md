@@ -251,7 +251,8 @@ of its kind, never from an older file that looks alike:
 - **Subscriptions and deliveries, tokens, and cards and their tries are records of the keyspace**, each kind's
   door one engine over it (`<kind>Records`) and its stand-in the same code over a keyspace in memory. No file is read for one: a test
   plants a record by its row (`plantCard`, `plantFactory`, `plantStandingToken`, the testing entry), and a store that holds an
-  earlier release's file of one is refused at its first open (`formerRefusal`, `src/keyspace/former-records.store.ts`). What stays
+  earlier release's file of one, or a journal file of the runtime, is refused at its first open (`formerRefusal`,
+  `src/keyspace/former-records.store.ts`). What stays
   in files is `STORE_FILES` (`src/store-files/store-files.ts`), which `docs/database.md` draws.
 - **A proposal is read and written through the Proposal door (`ProposalDoor`, `src/proposal/proposal.store.ts`), over the keyspace**
   (`src/keyspace/keyspace.store.ts`, `<root>/db/state.db`, one SQLite file), rooted as the Factory door is. A proposal is a row of the

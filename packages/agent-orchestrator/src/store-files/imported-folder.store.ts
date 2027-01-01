@@ -17,9 +17,10 @@ import { fileReads } from '../file-reads/file-reads.store.ts';
 import { keyspaceFile, storeKeyspace, type DocRecord } from '../keyspace/keyspace.store.ts';
 import {
   IMPORTED_FOUND_NOTE,
-  IMPORTED_KEPT_NOTE,
   importedFate,
   importedGoneNote,
+  importedJournalsNote,
+  importedKeptNote,
   importedNote,
   KEEP,
   type ImportedSeen,
@@ -113,13 +114,23 @@ export const importedJudged = Effect.fn('importedJudged')(function* (home: strin
 });
 
 /**
+ * What a person is told of the copy of the runtime's old journals where the upgrade could not move it out of `engine/`; undefined where
+ * none is left there.
+ * @param home The store's root folder.
+ */
+export const importedJournalsSaid = (home: string) => {
+  const at = path.join(home, 'engine', 'imported');
+  return fs.lstatSync(at, { throwIfNoEntry: false }) === undefined ? undefined : importedJournalsNote(at);
+};
+
+/**
  * What a person is told of the folder `imported/`: when it goes and how to keep it, or that it is kept; undefined where it is not there.
  */
 export const importedSaid = Effect.fn('importedSaid')(function* () {
   const home = yield* StoreRoot;
   const seen = importedSeen(home);
   if (!seen.there) return undefined;
-  if (seen.kept) return IMPORTED_KEPT_NOTE;
+  if (seen.kept) return importedKeptNote(fs.existsSync(path.join(importedRoot(home), 'engine')));
   const announced = yield* announcedAt(home);
   return announced === null ? IMPORTED_FOUND_NOTE : importedNote(announced.bytes, announced.at + STRAY_KEPT);
 });

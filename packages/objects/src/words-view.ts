@@ -37,6 +37,23 @@ export const VIEW_PARTS = [
 /** One of `VIEW_PARTS`. */
 export type ViewPart = (typeof VIEW_PARTS)[number];
 
+/**
+ * Why a part of a view's preview is refused (`ViewPreview`, view-api.ts): `Invalid`, what a save or a run refuses too; each other is the
+ * preview's alone: the part is past its size (`TooLong`) or its nesting (`TooDeep`), the check of the output is stopped at its time
+ * (`Timeout`) or its memory (`OutOfMemory`), the schema cannot be checked with (`Uncheckable`), the value made for a field is not one its
+ * schema takes (`Unsampled`), or the output holds more than one view draws (`Undrawable`).
+ */
+export const PREVIEW_REASONS = [
+  'Invalid',
+  'TooLong',
+  'TooDeep',
+  'Timeout',
+  'OutOfMemory',
+  'Uncheckable',
+  'Unsampled',
+  'Undrawable',
+] as const;
+
 /** Who wrote a closeout's view or its gate's: Nemia, its default one, or the step's author. */
 export const VIEW_SOURCES = ['default', 'authored'] as const;
 

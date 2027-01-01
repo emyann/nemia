@@ -145,7 +145,7 @@ A preview has no run behind it, so it leaves out what only a run has:
 - Nothing is spent, no change is judged, and a wait shows only the name of what it waits for.
 - At a gate, it assumes that a later step applies the changes, and that each step a budget names comes later. A run checks both.
 
-It also has limits of its own, which a save does not have. The schema and the view may hold 32,768 characters each, and the output 65,536.
+It also has limits of its own, which a save does not have. The schema and the view may hold 32,768 characters each, and the output 65,536, each nested 200 levels at most.
 Checking the output stops after 3 seconds or 128 MB, and a schema it cannot check with is refused. A refusal says when it is one of these.
 
 To see the real thing, let the agent work once:

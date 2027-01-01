@@ -9,7 +9,7 @@ import { run } from '../../test/assessed.ts';
 import { closeoutIn, gateAsksOf } from '../resource/tries.verb.ts';
 import type { Views } from '../summary/reads.verb.ts';
 import { parseWorkflow, type StepSpec } from '../workflow.ts';
-import { PREVIEW_SIZES, previewAnswered, previewRead } from './preview.ts';
+import { PREVIEW_LEVELS, PREVIEW_SIZES, previewAnswered, previewRead } from './preview.ts';
 
 /** A strict object schema of `properties`. */
 const objectOf = (properties: Record<string, unknown>) => ({
@@ -27,6 +27,9 @@ const previewed = (asked: ViewPreviewAsked) => {
 
 /** What a preview refuses, each by its part and its place. */
 const placesOf = (asked: ViewPreviewAsked) => previewed(asked).refusals.map(({ of, node }) => [of, node]);
+
+/** What a preview refuses, each by its part and its reason. */
+const reasonsOf = (asked: ViewPreviewAsked) => previewed(asked).refusals.map(({ of, reason }) => [of, reason]);
 
 const SCHEMA = objectOf({
   found: { type: 'string' },
@@ -161,6 +164,7 @@ describe('what is refused names its part and its place', () => {
   for (const [what, asked, places] of refused)
     test(what, () => {
       assert.deepEqual(placesOf(asked), places);
+      assert.ok(reasonsOf(asked).every(([, reason]) => reason === 'Invalid'));
       assert.equal(previewed(asked).drawn, null);
     });
 });
@@ -179,7 +183,7 @@ test('a node that names its items by a key its list lacks is told the first keys
   assert.ok(said.includes('k0') && !said.includes('k999') && said.length < 1000, said);
 });
 
-describe('a part past its size is refused before anything else is read', () => {
+describe('a part past its size or its nesting is refused before anything else is read', () => {
   const sized = (of: 'schema' | 'view' | 'output', length: number) => {
     const padded = (make: (text: string) => Record<string, unknown>) => make('x'.repeat(length - JSON.stringify(make('')).length));
     const schema = objectOf({ a: { type: 'string' } });
@@ -193,17 +197,18 @@ describe('a part past its size is refused before anything else is read', () => {
     test(`the ${of}, at its limit and one character past it`, () => {
       assert.deepEqual(placesOf(sized(of, PREVIEW_SIZES[of])), []);
       assert.deepEqual(placesOf(sized(of, PREVIEW_SIZES[of] + 1)), [[of, null]]);
+      assert.deepEqual(reasonsOf(sized(of, PREVIEW_SIZES[of] + 1)), [[of, 'TooLong']]);
       assert.match(previewed(sized(of, PREVIEW_SIZES[of] + 1)).refusals[0]?.message ?? '', new RegExp(`${PREVIEW_SIZES[of]}.*save`));
     });
 
   const many = <A>(n: number, of: (i: number) => A) => Array.from({ length: n }, (_, i) => of(i));
   const nested = (n: number, around: (inner: unknown) => unknown) => many(n, () => 0).reduce<unknown>((inner) => around(inner), {});
   const small = objectOf({ a: {} });
-  const slow: readonly (readonly [string, ViewPreviewAsked, string])[] = [
+  const slow: readonly (readonly [string, ViewPreviewAsked, readonly unknown[]])[] = [
     [
       '117,203 distinct items under uniqueItems',
       { schema: objectOf({ a: { type: 'array', uniqueItems: true } }), output: { a: many(117_203, (i) => i) }, use: 'closeout' },
-      'output',
+      [['output', 'TooLong']],
     ],
     [
       '17,260 nodes, each holding the next',
@@ -215,15 +220,30 @@ describe('a part past its size is refused before anything else is read', () => {
         },
         use: 'closeout',
       },
-      'view',
+      [['view', 'TooLong']],
     ],
     [
-      '4,547 nodes of Items over a list of 13,719 keys',
+      '4,547 nodes of Items, each naming a key that is none of the 13,719 its list declares',
       {
         schema: objectOf({ a: { type: 'array', items: objectOf(Object.fromEntries(many(13_719, (i) => [String(i), {}]))) } }),
+        view: {
+          root: 'root',
+          elements: {
+            root: { type: 'Stack', props: {}, children: many(4547, (i) => `i${i}`) },
+            ...Object.fromEntries(
+              many(4547, (i) => [
+                `i${i}`,
+                { type: 'Items', props: { items: { $state: '/output/a' }, name: ['lost'], tag: null }, children: [] },
+              ]),
+            ),
+          },
+        },
         use: 'closeout',
       },
-      'schema',
+      [
+        ['schema', 'TooLong'],
+        ['view', 'TooLong'],
+      ],
     ],
     [
       'a union nested 15 deep, two branches each',
@@ -231,19 +251,45 @@ describe('a part past its size is refused before anything else is read', () => {
         schema: objectOf({ a: JSON.parse(many(15, () => 0).reduce((inner) => `{"anyOf":[${inner},${inner}]}`, '{"type":"string"}')) }),
         use: 'closeout',
       },
-      'schema',
+      [['schema', 'TooLong']],
     ],
-    ['29,742 flat fields', { schema: objectOf(Object.fromEntries(many(29_742, (i) => [String(i), {}]))), use: 'closeout' }, 'schema'],
-    ['12,631 nested objects', { schema: objectOf({ a: nested(12_631, (inner) => objectOf({ a: inner })) }), use: 'closeout' }, 'schema'],
+    [
+      '29,742 flat fields',
+      { schema: objectOf(Object.fromEntries(many(29_742, (i) => [String(i), {}]))), use: 'closeout' },
+      [['schema', 'TooLong']],
+    ],
+    [
+      '12,631 nested objects',
+      { schema: objectOf({ a: nested(12_631, (inner) => objectOf({ a: inner })) }), use: 'closeout' },
+      [['schema', 'TooDeep']],
+    ],
   ];
-  for (const [what, asked, of] of slow) test(what, () => assert.deepEqual(placesOf(asked), [[of, null]]));
+  for (const [what, asked, refused] of slow) test(what, () => assert.deepEqual(reasonsOf(asked), refused));
+
+  const deep = (of: 'schema' | 'view' | 'output', levels: number) => {
+    const lists = (held: number) => JSON.parse('['.repeat(held) + ']'.repeat(held)) as unknown;
+    if (of === 'schema') return { schema: { ...small, examples: lists(levels - 1) }, use: 'closeout' } satisfies ViewPreviewAsked;
+    if (of === 'output') return { schema: small, output: { a: lists(levels - 1) }, use: 'closeout' } satisfies ViewPreviewAsked;
+    const text = { type: 'Prose', props: { text: lists(levels - 4) }, children: [] };
+    return { schema: small, view: { root: 'r', elements: { r: text } }, use: 'closeout' } satisfies ViewPreviewAsked;
+  };
+  for (const of of ['schema', 'view', 'output'] as const)
+    test(`the ${of}, nested to its limit, a level past it, and deeper than a stack holds: refused by its own name`, () => {
+      assert.ok(!reasonsOf(deep(of, PREVIEW_LEVELS)).some(([, reason]) => reason === 'TooDeep'));
+      for (const levels of [PREVIEW_LEVELS + 1, 12_000]) assert.deepEqual(reasonsOf(deep(of, levels)), [[of, 'TooDeep']]);
+    });
 });
 
-test('a schema and a view nested past what the thread reads are a refusal, not a failure', () => {
-  const deep = JSON.parse('{"items":'.repeat(3000) + '{}' + '}'.repeat(3000)) as unknown;
-  const [only, ...more] = previewed({ schema: objectOf({ a: deep }), use: 'closeout' }).refusals;
-  assert.deepEqual(more, []);
-  assert.ok(only === undefined || (only.of === 'schema' && only.node === null));
+test('a check stopped is a refusal of the schema that says by what, and the figure of its time and its memory', () => {
+  const read = previewRead({ schema: objectOf({ a: {} }), use: 'closeout' });
+  assert.ok(!('drawn' in read));
+  const [time, memory, depth] = (['time', 'memory', 'depth'] as const).map((by) => previewAnswered(read, by).refusals);
+  assert.deepEqual(
+    [time, memory, depth].map((refusals) => refusals?.map(({ reason }) => reason)),
+    [['Timeout'], ['OutOfMemory'], ['TooDeep']],
+  );
+  assert.match(time?.[0]?.message ?? '', /3 seconds.*save/);
+  assert.match(memory?.[0]?.message ?? '', /128 MB.*save/);
 });
 
 test('with no run, nothing of one is said: no file, nothing spent, no change judged, a wait by its name alone', () => {

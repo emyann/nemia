@@ -88,6 +88,12 @@ describe('a check is stopped at its limits, and holds no one else', () => {
     assert.deepEqual([made.length, alive()], [1, 0]);
   });
 
+  test('a value nested deeper than a worker can be handed: said so, and no worker left', async () => {
+    const value = JSON.parse('['.repeat(20_000) + ']'.repeat(20_000)) as unknown;
+    assert.equal(await Effect.runPromise(sampleChecked([{ name: 'a', schema: {}, value }])), 'depth');
+    assert.equal(alive(), 0);
+  });
+
   test('five slow checks: two at once, each other waiting for one to end, the loop free throughout', async () => {
     const five = Effect.all(
       Array.from({ length: 5 }, () => sampleChecked([ENDLESS], within({ ms: 300 }))),
@@ -116,7 +122,7 @@ describe('what the check finds of a preview', () => {
     required: Object.keys(properties),
     additionalProperties: false,
   });
-  const found: readonly (readonly [string, Omit<ViewPreviewAsked, 'use'>, readonly unknown[], RegExp])[] = [
+  const found: readonly (readonly [string, Omit<ViewPreviewAsked, 'use'>, readonly unknown[], RegExp, readonly string[]])[] = [
     [
       'two fields of the wrong type, each at its place',
       { schema: schemaOf({ a: { type: 'string' }, b: { type: 'array', items: { type: 'integer' } } }), output: { a: 1, b: [1, 'x'] } },
@@ -125,32 +131,50 @@ describe('what the check finds of a preview', () => {
         ['output', '/b/1'],
       ],
       /string/,
+      ['Invalid', 'Invalid'],
     ],
     [
       'a text its pattern refuses',
       { schema: schemaOf({ a: { type: 'string', pattern: '^b' } }), output: { a: 'a' } },
       [['output', '/a']],
       /pattern/,
+      ['Invalid'],
     ],
     [
       "a union none of whose branches takes the value: the union's own words, not its first branch's",
       { schema: schemaOf({ a: { anyOf: [{ type: 'string' }, { type: 'null' }] } }), output: { a: 1 } },
       [['output', '/a']],
       /anyOf/,
+      ['Invalid'],
     ],
     [
       'an example its own schema refuses: to be mended in the schema',
       { schema: schemaOf({ a: { type: 'integer', examples: ['x'] } }) },
       [['output', '/a']],
-      /examples/,
+      /examples.*save/,
+      ['Unsampled'],
+    ],
+    [
+      'a pattern the text made for it breaks, which a save takes: said so',
+      { schema: schemaOf({ a: { type: 'string', pattern: '^[a-z]+$' } }) },
+      [['output', '/a']],
+      /save/,
+      ['Unsampled'],
     ],
     [
       'a type there is not, which a save takes: said so',
       { schema: schemaOf({ a: { type: 'text' }, b: { type: 'string' } }) },
       [['schema', 'a']],
       /save/,
+      ['Uncheckable'],
     ],
-    ['a pattern that is no expression', { schema: schemaOf({ a: { type: 'string', pattern: '(' } }) }, [['schema', 'a']], /save/],
+    [
+      'a pattern that is no expression',
+      { schema: schemaOf({ a: { type: 'string', pattern: '(' } }) },
+      [['schema', 'a']],
+      /save/,
+      ['Uncheckable'],
+    ],
     [
       'a wrong value beside a view that is refused: both',
       { schema: schemaOf({ a: { type: 'string' } }), view: {}, output: { a: 1 } },
@@ -159,14 +183,19 @@ describe('what the check finds of a preview', () => {
         ['output', '/a'],
       ],
       /root/,
+      ['Invalid', 'Invalid'],
     ],
   ];
-  for (const [what, asked, places, said] of found)
+  for (const [what, asked, places, said, reasons] of found)
     test(what, async () => {
       const { refusals, drawn } = await Effect.runPromise(viewPreviewed({ ...asked, use: 'closeout' }));
       assert.deepEqual(
         refusals.map(({ of, node }) => [of, node]),
         places,
+      );
+      assert.deepEqual(
+        refusals.map(({ reason }) => reason),
+        reasons,
       );
       assert.match(refusals[0]?.message ?? '', said);
       assert.equal(drawn, null);

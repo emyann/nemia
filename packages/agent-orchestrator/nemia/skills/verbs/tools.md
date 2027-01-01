@@ -2421,7 +2421,7 @@ Calls `GET /api/view-catalog`.
     and its fix, exit 1. One file may be -, stdin. Nothing is written
 ```
 
-Fills a view before any run exists, from an output schema, a view or none for Nemia's default, and a sample output or none for one made from the schema: answers what is refused, each with its place and its fix, or the view as a closeout or a gate would serve it. Nothing is written or kept. A refusal is a normal answer, a 200. It takes a schema and a view of at most 32,768 characters each and an output of at most 65,536, and stops checking the output after 3 seconds or 128 MB; two are checked at once. It has no run, so files are empty, nothing is spent or measured, changes are not judged and a wait says only what it names; of a gate, it assumes a step after it that applies its changes, and that each step a budget names comes after it. Answers ViewPreview.
+Fills a view before any run exists, from an output schema, a view or none for Nemia's default, and a sample output or none for one made from the schema: answers what is refused, each with its place and its fix, or the view as a closeout or a gate would serve it. Nothing is written or kept. A refusal is a normal answer, a 200. It takes a schema and a view of at most 32,768 characters each and an output of at most 65,536, each nested at most 200 levels, and stops checking the output after 3 seconds or 128 MB; two are checked at once. It has no run, so files are empty, nothing is spent or measured, changes are not judged and a wait says only what it names; of a gate, it assumes a step after it that applies its changes, and that each step a budget names comes after it. Answers ViewPreview.
 
 Calls `POST /api/view-previews`.
 

@@ -31,6 +31,9 @@ type Refusal = ViewPreview['refusals'][number];
  */
 export const PREVIEW_SIZES = { schema: 32 * 1024, view: 32 * 1024, output: 64 * 1024 } as const;
 
+/** The most levels of lists and objects each part may nest: its readers on the daemon's thread take a part of its stack for each one. */
+export const PREVIEW_LEVELS = 200;
+
 /** What a refusal a save does not make ends on, so nobody thinks the save would fail too. */
 const PREVIEW_ALONE = "This is the preview's own limit: a save does not check it.";
 
@@ -40,45 +43,58 @@ const SAID_MOST = 300;
 /** The answer that refuses. */
 const refusing = (refusals: readonly Refusal[]) => ({ refusals, drawn: null }) satisfies ViewPreview;
 
-/** What stopped a reader of the schema, in words. */
-const STOPPED: Readonly<Record<SampleStopped, string>> = {
-  time: 'takes more than 3 seconds to check the output by',
-  memory: 'takes more than 128 MB to check the output by',
-  depth: 'nests too deep to be read',
-};
+/** What stopped the check of the sample: its reason as it is served, and its words. */
+const STOPPED = {
+  time: { reason: 'Timeout', said: 'takes more than 3 seconds to check the output by' },
+  memory: { reason: 'OutOfMemory', said: 'takes more than 128 MB to check the output by' },
+  depth: { reason: 'TooDeep', said: 'nests too deep to check the output by' },
+} as const satisfies Readonly<Record<SampleStopped, { reason: Refusal['reason']; said: string }>>;
 
 /** The refusal of a schema whose check was stopped. */
 const stoppedRefusal = (by: SampleStopped) =>
   ({
     of: 'schema',
     node: null,
-    message: `The schema ${STOPPED[by]}: give it less nesting, fewer branches (\`anyOf\`, \`oneOf\`) or a simpler \`pattern\`, or send a smaller output. ${PREVIEW_ALONE}`,
+    reason: STOPPED[by].reason,
+    message: `The schema ${STOPPED[by].said}: give it less nesting, fewer branches (\`anyOf\`, \`oneOf\`) or a simpler \`pattern\`, or send a smaller output. ${PREVIEW_ALONE}`,
   }) satisfies Refusal;
 
-/** What `work` answers, or the refusal of what nests too deep for this thread's stack. */
-const unlessDeep = <A>(work: () => A) => {
-  try {
-    return work();
-  } catch (err) {
-    if (err instanceof RangeError) return refusing([stoppedRefusal('depth')]);
-    throw err;
+/** Whether `value` nests more than `PREVIEW_LEVELS` lists and objects, read a level at a time, so no depth of it holds the stack. */
+const tooDeep = (value: unknown) => {
+  let level: readonly unknown[] = [value];
+  for (let levels = 0; levels <= PREVIEW_LEVELS; levels += 1) {
+    level = level.filter((held) => typeof held === 'object' && held !== null);
+    if (level.length === 0) return false;
+    level = level.flatMap((held) => Object.values(held as object) as unknown[]);
   }
+  return true;
 };
 
-/** The refusal of each part longer than it may be. */
+/** The refusal of each part that nests deeper, or is longer, than it may be: a part too deep is not written out to be measured. */
 const sizeRefusals = (asked: ViewPreviewAsked) =>
-  (['schema', 'view', 'output'] as const).flatMap((of) => {
-    const length = asked[of] === undefined ? 0 : JSON.stringify(asked[of]).length;
+  (['schema', 'view', 'output'] as const).flatMap<Refusal>((of) => {
+    const part = asked[of];
+    if (part === undefined) return [];
+    if (tooDeep(part))
+      return [
+        {
+          of,
+          node: null,
+          reason: 'TooDeep',
+          message: `The ${of} nests more than ${PREVIEW_LEVELS} levels of lists and objects, the most a preview reads: nest it less. ${PREVIEW_ALONE}`,
+        },
+      ];
+    const length = JSON.stringify(part).length;
     const most = PREVIEW_SIZES[of];
-    return length <= most
-      ? []
-      : [
-          {
-            of,
-            node: null,
-            message: `The ${of} is ${length} characters as JSON, and a preview reads at most ${most}: send a smaller one. ${PREVIEW_ALONE}`,
-          } satisfies Refusal,
-        ];
+    if (length <= most) return [];
+    return [
+      {
+        of,
+        node: null,
+        reason: 'TooLong',
+        message: `The ${of} is ${length} characters as JSON, and a preview reads at most ${most}: send a smaller one. ${PREVIEW_ALONE}`,
+      },
+    ];
   });
 
 /** The place of `field` in an output, as a JSON Pointer. */
@@ -110,9 +126,10 @@ const shapesOf = (output: StepOutput) => {
 const viewRead = (asked: ViewPreviewAsked, output: StepOutput) => {
   if (asked.view === undefined) return { refusals: [], output };
   const spec = viewJudged(asked.view);
-  if ('message' in spec) return { refusals: [{ of: 'view', node: null, message: `The view ${spec.message}` } satisfies Refusal], output };
+  if ('message' in spec)
+    return { refusals: [{ of: 'view', node: null, reason: 'Invalid', message: `The view ${spec.message}` } satisfies Refusal], output };
   const refusals = viewFaults(spec, output, asked.use, 'step').map(
-    ({ node, message }) => ({ of: 'view', node, message }) satisfies Refusal,
+    ({ node, message }) => ({ of: 'view', node, reason: 'Invalid', message }) satisfies Refusal,
   );
   const view = { file: 'the view', spec };
   return { refusals, output: { ...output, ...(asked.use === 'gate' ? { gateView: view } : { view }) } };
@@ -127,6 +144,7 @@ const fieldRefusals = (properties: Readonly<Record<string, unknown>>, output: Re
         ({
           of: 'output',
           node: pointerOf(field),
+          reason: 'Invalid',
           message: `The output leaves out \`${field}\`, which the schema declares: give it a value, null where its schema takes one.`,
         }) satisfies Refusal,
     ),
@@ -137,6 +155,7 @@ const fieldRefusals = (properties: Readonly<Record<string, unknown>>, output: Re
         ({
           of: 'output',
           node: pointerOf(field),
+          reason: 'Invalid',
           message: `The output gives \`${field}\`, which the schema does not declare: delete it, or declare the field.`,
         }) satisfies Refusal,
     ),
@@ -156,29 +175,29 @@ type Read = {
 
 /**
  * What is asked, its sizes held and then its schema and its view judged, with the sample to check; or the answer, where a part is too long
- * or the schema is refused, after which nothing else is read.
+ * or too deep, or the schema is refused, after which nothing else is read.
  * @param asked The schema, the view, what it is drawn for and the sample, as they were sent.
  */
-export const previewRead = (asked: ViewPreviewAsked) =>
-  unlessDeep(() => {
-    const long = sizeRefusals(asked);
-    if (long.length > 0) return refusing(long);
-    const judged = outputJudged(asked.schema);
-    if ('message' in judged) return refusing([{ of: 'schema', node: judged.node, message: `The schema ${judged.message}` }]);
-    const { refusals, output } = viewRead(asked, { file: 'the schema', ...judged });
-    const { properties } = output.schema;
-    const given = asked.output === undefined ? sampleOf(properties, shapesOf(output)) : { ...asked.output };
-    return {
-      use: asked.use,
-      output,
-      sample: asked.output === undefined ? 'made' : 'given',
-      given,
-      refusals: [...refusals, ...fieldRefusals(properties, given)],
-      fields: Object.entries(properties).flatMap(([name, schema]) =>
-        Object.hasOwn(given, name) ? [{ name, schema, value: given[name] }] : [],
-      ),
-    } satisfies Read;
-  });
+export const previewRead = (asked: ViewPreviewAsked) => {
+  const long = sizeRefusals(asked);
+  if (long.length > 0) return refusing(long);
+  const judged = outputJudged(asked.schema);
+  if ('message' in judged)
+    return refusing([{ of: 'schema', node: judged.node, reason: 'Invalid', message: `The schema ${judged.message}` }]);
+  const { refusals, output } = viewRead(asked, { file: 'the schema', ...judged });
+  const { properties } = output.schema;
+  const given = asked.output === undefined ? sampleOf(properties, shapesOf(output)) : { ...asked.output };
+  return {
+    use: asked.use,
+    output,
+    sample: asked.output === undefined ? 'made' : 'given',
+    given,
+    refusals: [...refusals, ...fieldRefusals(properties, given)],
+    fields: Object.entries(properties).flatMap(([name, schema]) =>
+      Object.hasOwn(given, name) ? [{ name, schema, value: given[name] }] : [],
+    ),
+  } satisfies Read;
+};
 
 /** What the check of the sample found, as refusals. */
 const faultRefusals = (faults: readonly SampleFault[], sample: Read['sample']) =>
@@ -188,16 +207,18 @@ const faultRefusals = (faults: readonly SampleFault[], sample: Read['sample']) =
       return {
         of,
         node: field,
+        reason: 'Uncheckable',
         message: `The schema of \`${field}\` cannot be checked with: ${said}. Mend it, or the output cannot be held to it. ${PREVIEW_ALONE}`,
       } satisfies Refusal;
     const node = pointerOf(field) + at;
     return {
       of,
       node,
+      reason: sample === 'given' ? 'Invalid' : 'Unsampled',
       message:
         sample === 'given'
           ? `\`${node}\` ${said}: give it a value its schema takes.`
-          : `The value made for \`${node}\` ${said}: give \`${field}\` an \`examples\` list with a value its schema takes, or send an output.`,
+          : `The value made for \`${node}\` ${said}: give \`${field}\` an \`examples\` list with a value its schema takes, or send an output. ${PREVIEW_ALONE}`,
     } satisfies Refusal;
   });
 
@@ -233,11 +254,13 @@ const shapeRefusals = (output: StepOutput, given: Record<string, unknown>) => {
   const { properties } = output.schema;
   const alone = Object.keys(shapesOf(output)).flatMap((field) => {
     const one = { ...output, schema: { ...output.schema, properties: { [field]: properties[field] ?? {} } } };
-    return shapeProblems(one, given).map((message) => ({ of: 'output', node: pointerOf(field), message }) satisfies Refusal);
+    return shapeProblems(one, given).map(
+      (message) => ({ of: 'output', node: pointerOf(field), reason: 'Invalid', message }) satisfies Refusal,
+    );
   });
   return alone.length > 0
     ? alone
-    : shapeProblems(output, given).map((message) => ({ of: 'output', node: null, message }) satisfies Refusal);
+    : shapeProblems(output, given).map((message) => ({ of: 'output', node: null, reason: 'Invalid', message }) satisfies Refusal);
 };
 
 /** What a step asks of a person, each open, with nothing of where the work a wait names stands. */
@@ -313,7 +336,12 @@ const filled = ({ use, output, sample, given: whole }: Read) => {
   const view = atGate ? views.gateView : views.view;
   if (view === undefined)
     return refusing([
-      { of: 'output', node: null, message: 'The output holds more than one view draws: send a smaller one, with shorter lists.' },
+      {
+        of: 'output',
+        node: null,
+        reason: 'Undrawable',
+        message: 'The output holds more than one view draws: send a smaller one, with shorter lists.',
+      },
     ]);
   return {
     refusals: [],
@@ -345,11 +373,10 @@ const filled = ({ use, output, sample, given: whole }: Read) => {
  * @param read What was read of the request (`previewRead`).
  * @param checked What the check of the sample found wrong, or what stopped it.
  */
-export const previewAnswered = (read: Read, checked: readonly SampleFault[] | SampleStopped) =>
-  unlessDeep(() => {
-    const faults = typeof checked === 'string' ? [stoppedRefusal(checked)] : faultRefusals(checked, read.sample);
-    const refusals = [...read.refusals, ...faults];
-    if (refusals.length > 0) return refusing(refusals);
-    const shaped = shapeRefusals(read.output, read.given);
-    return shaped.length > 0 ? refusing(shaped) : filled(read);
-  });
+export const previewAnswered = (read: Read, checked: readonly SampleFault[] | SampleStopped) => {
+  const faults = typeof checked === 'string' ? [stoppedRefusal(checked)] : faultRefusals(checked, read.sample);
+  const refusals = [...read.refusals, ...faults];
+  if (refusals.length > 0) return refusing(refusals);
+  const shaped = shapeRefusals(read.output, read.given);
+  return shaped.length > 0 ? refusing(shaped) : filled(read);
+};

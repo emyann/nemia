@@ -12,7 +12,7 @@ import { GateBudgets, GateChanges, GateFiles, StepArtifact } from './run-step.ts
 import { AskedQuestions, CloseoutView } from './run-tries.ts';
 import { StepAsk } from './step-ask.ts';
 import { FIELD_SHAPES } from './words.ts';
-import { VIEW_PARTS } from './words-view.ts';
+import { PREVIEW_REASONS, VIEW_PARTS } from './words-view.ts';
 
 /** What `GET /api/view-catalog` answers: every part and every shape. */
 export const ViewCatalog = Schema.Struct({
@@ -112,6 +112,10 @@ export const ViewPreview = Schema.Struct({
         description:
           "Where: the place in the schema (a field, or a path under one), the key of the view's node, or a JSON Pointer into the output; null for the whole.",
       }),
+      reason: Schema.Literals(PREVIEW_REASONS).annotate({
+        description:
+          "Why, in a word. Invalid is what a save or a run refuses too. Each other is the preview's own, which a save does not check: TooLong and TooDeep, the part is past its size or its nesting; Timeout and OutOfMemory, the check of the output was stopped; Uncheckable, the schema cannot be checked with; Unsampled, the value made for a field is not one its schema takes; Undrawable, the output holds more than one view draws.",
+      }),
       message: Schema.String.annotate({ description: 'What is wrong, and what to do.' }),
     }),
   ).annotate({ description: 'Everything refused; empty where the view is drawn.' }),
@@ -146,6 +150,6 @@ export class ViewsGroup extends HttpApiGroup.make('views').add(
     error: [BadRequest, Invalid, InternalError],
   }).annotate(
     OpenApi.Description,
-    "Fills a view before any run exists, from an output schema, a view or none for Nemia's default, and a sample output or none for one made from the schema: answers what is refused, each with its place and its fix, or the view as a closeout or a gate would serve it. Nothing is written or kept. A refusal is a normal answer, a 200. It takes a schema and a view of at most 32,768 characters each and an output of at most 65,536, and stops checking the output after 3 seconds or 128 MB; two are checked at once. It has no run, so files are empty, nothing is spent or measured, changes are not judged and a wait says only what it names; of a gate, it assumes a step after it that applies its changes, and that each step a budget names comes after it. Answers ViewPreview.",
+    "Fills a view before any run exists, from an output schema, a view or none for Nemia's default, and a sample output or none for one made from the schema: answers what is refused, each with its place and its fix, or the view as a closeout or a gate would serve it. Nothing is written or kept. A refusal is a normal answer, a 200. It takes a schema and a view of at most 32,768 characters each and an output of at most 65,536, each nested at most 200 levels, and stops checking the output after 3 seconds or 128 MB; two are checked at once. It has no run, so files are empty, nothing is spent or measured, changes are not judged and a wait says only what it names; of a gate, it assumes a step after it that applies its changes, and that each step a budget names comes after it. Answers ViewPreview.",
   ),
 ) {}

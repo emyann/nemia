@@ -134,8 +134,8 @@ async function writesBody(page: Page, builder: Locator, name: string, put: (r: R
 export default {
   /**
    * The builder, on the store's workflows: a workflow of yours made with a first step, a step added, an edge drawn from one block to the
-   * other, two keys set in the step's form, a schema pasted, a view written, saved, and the folder read back through the api and on disk,
-   * then taken back, so every page after this one, in either theme, reads the store as seeded. Each in a page of its own: a cycle drawn
+   * other, two keys set in the step's form, a schema pasted, a view written and drawn, saved, and the folder read back through the api and
+   * on disk, then taken back, so every page after this one, in either theme, reads the store as seeded. Each in a page of its own: a cycle drawn
    * and saved, with a schema pasted beside it and a view put right after its refusal, refused, and nothing written; a save of the folder
    * changed by hand since, refused; and a step with an agent, whose form shows what each agent picked gives it. The workflow made opens on
    * its page, in its builder, where its body is written.
@@ -508,7 +508,15 @@ export default {
         'the block shows the check set in its form',
       );
       await pasteSchema(builder, 'implement', PASTED);
-      await writeView(builder, 'implement', VIEW, /^Valid$/);
+      const viewed = await writeView(builder, 'implement', VIEW, /^Valid$/);
+      const drawing = viewed.locator('[data-view-preview="closeout"][data-stand="now"]');
+      await expectVisible(
+        drawing.getByText('Risks', { exact: true }),
+        'the view is drawn with its box before it is saved, its field filled',
+      );
+      await drawing.scrollIntoViewIfNeeded();
+      await settled(page);
+      await photograph(keys, path.join(OUT, `builder-view-drawn-${await themeOf(page)}.png`));
 
       const [saved] = await Promise.all([
         page.waitForResponse(puts(name), { timeout: WAIT_MS }),

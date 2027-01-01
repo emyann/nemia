@@ -492,6 +492,65 @@ async function undoneFromPage(page: Page, name: string) {
   }
 }
 
+/** A workflow proposed: its one step, which the seeded agent fills, adds a field to the agent's output and has a gate view of both. */
+const VIEWED = {
+  name: 'viewed-e2e',
+  spec: {
+    nodes: [
+      {
+        name: 'note',
+        keys: { kind: 'step', place: 'git', agent: AGENTS.seeded.name, output: 'note.schema.json', gateView: 'note.gate-view.json' },
+        body: 'Write the notes.',
+      },
+    ],
+    files: [
+      {
+        path: 'note.schema.json',
+        text: JSON.stringify({
+          type: 'object',
+          properties: { risks: { type: 'string' } },
+          required: ['risks'],
+          additionalProperties: false,
+        }),
+      },
+      {
+        path: 'note.gate-view.json',
+        text: JSON.stringify({
+          root: 'root',
+          elements: { root: { type: 'Stack', props: {}, children: ['field:notes', 'field:risks'] } },
+        }),
+      },
+    ],
+  },
+};
+
+/**
+ * A proposal of a workflow whose step has a gate view draws that view on its page before it applies, filled by the real api: a field of
+ * the agent that fills the step, and the step's own. The proposal is taken back.
+ * @param page The page.
+ */
+async function viewDrawn(page: Page) {
+  const made = await post(page, `/api/namespaces/${FACTORY}/proposals`, {
+    objects: [{ kind: 'Workflow', verb: 'create', metadata: { name: VIEWED.name, namespace: FACTORY }, spec: VIEWED.spec }],
+    title: 'the notes get a gate',
+  });
+  if (made.status !== 201) throw new Refused(`the api makes the proposal — it answered ${made.status}: ${JSON.stringify(made.answer)}`);
+  const { name } = (made.answer as { metadata: { name: string } }).metadata;
+  try {
+    await goto(page, `/factories/${FACTORY}/proposals/${name}`);
+    const views = page.locator('[data-proposal-page] [data-proposal-views]');
+    const drawing = views.locator('[data-view-preview="gate"][data-stand="now"]');
+    await expectVisible(drawing.getByText('Notes', { exact: true }), "the gate view proposed is drawn with its agent's field");
+    await expectVisible(drawing.getByText('Risks', { exact: true }), "and with the step's own");
+    await views.scrollIntoViewIfNeeded();
+    await settled(page);
+    await photograph(page, path.join(OUT, `proposal-view-${await themeOf(page)}.png`));
+  } finally {
+    await goto(page, `/factories/${FACTORY}/proposals`);
+    keyspaceWritten(name, name, () => undefined);
+  }
+}
+
 /**
  * Her roles, written over the api as the person writes them: a Role of FACTORY that grants the approval of proposals and the updates of
  * hires, and a RoleBinding of it to her, so that the rule she proposed reaches nothing her roles do not grant.
@@ -582,6 +641,7 @@ export default {
    * waits off the proposals that wait alone, and its Runs list none, asking the cards once; its link opens its page with the same part,
    * whose way back is the proposals page, each time with the diff of the hire it changes. Applied, its page stacks its sections in the
    * order the narrow form lists, stands the decision beside the diffs on a wide window, and Propose undo opens the proposal it made.
+   * Another, of a workflow whose step has a gate view, draws that view before it applies.
    * On Nemia's settings, her proposed rule over the factory's proposals is confirmed, read in force, then dropped. The page takes back
    * the factory, its proposal, its folder and hires, and her chat, and her rules.
    */
@@ -606,6 +666,7 @@ export default {
       await listedOnPage(page, name);
       await stackedInOrder(page, name);
       await undoneFromPage(page, name);
+      await viewDrawn(page);
       await ruledOverProposals(page);
     } finally {
       back();

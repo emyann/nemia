@@ -3,9 +3,10 @@
  * now, theirs the template rendered at the new version. Each file is compared whole first — one side's change taken, the same change on
  * both taken once — and a file both sides changed merges by its kind: `factory.json` by key, its `workflows` as a set and its `hires` by
  * step; a markdown file's frontmatter by key, where another spelling of the same value is no change (`sameKey`), and its body by line;
- * any other text by line (`diff3Lines`). A conflict is named by its address, its id on the command line: `<path>` for the whole file, `<path>#<key>` for a frontmatter key, `factory.json#hires.<w>/<s>`
- * for a hire, `<path>:<a>-<b>` for base lines. The person's choices are composed into the tree's files (`compose`), and the merge said as
- * `nemia factory upgrade --dry-run` prints it (`planLines`). Pure.
+ * any other text by line (`diff3Lines`). A conflict is named by its address, its id on the command line: `<path>` for the
+ * whole file, `<path>#<key>` for a frontmatter key, `factory.json#hires.<w>/<s>` for a hire, `<path>:<a>-<b>` for base lines. The person's
+ * choices are composed into the tree's files (`compose`), and the merge said as `nemia factory upgrade --dry-run` prints it (`planLines`).
+ * Pure.
  */
 import { isWorkflowPage } from '../../step/step.ts';
 import { diff2Lines, diff3Lines, linesOf } from '../../line-diff/index.ts';
@@ -147,8 +148,8 @@ function stepOf(path: string) {
 /**
  * A frontmatter merged by key into `parts`, each conflict addressed `<path>#<key>`. A side that kept base's value and comments in other
  * quotes kept base's (`sameKey`), and the text taken is the chosen side's own, never written again. Where the merged head is a wait
- * node, each key it refuses (`waitRefused`) that only the factory's side holds is a conflict too, with the refusal as its message: the template's side has
- * none, so the merge would take the factory's line, and the upgrade would be refused after approval.
+ * node, each key it refuses (`waitRefused`) that only the factory's side holds is a conflict too, with the refusal as its message: the
+ * template's side has none, so the merge would take the factory's line, and the upgrade would be refused after approval.
  */
 function headParts(path: string, base: string, ours: string, theirs: string) {
   const [b, o, t] = [entriesOf(base), entriesOf(ours), entriesOf(theirs)];

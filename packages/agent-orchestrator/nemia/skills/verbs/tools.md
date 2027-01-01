@@ -2411,6 +2411,27 @@ Lists the parts a view is written with, each with its purpose, whether a view ma
 
 Calls `GET /api/view-catalog`.
 
+## views_preview
+
+```text
+  nemia views preview --schema <file> [--view <file>] [--gate] [--output <file>] [--json]
+    a view filled before any run, as a closeout would serve it, or a step's
+    gate (--gate): the view of --view, or Nemia's default, over the output
+    of --output, or one made from the schema. Each refusal says its place
+    and its fix, exit 1. One file may be -, stdin. Nothing is written
+```
+
+Fills a view before any run exists, from an output schema, a view or none for Nemia's default, and a sample output or none for one made from the schema: answers what is refused, each with its place and its fix, or the view as a closeout or a gate would serve it. Nothing is written or kept. A refusal is a normal answer, a 200. It takes a schema and a view of at most 32,768 characters each and an output of at most 65,536, and stops checking the output after 3 seconds or 128 MB; two are checked at once. It has no run, so files are empty, nothing is spent or measured, changes are not judged and a wait says only what it names; of a gate, it assumes a step after it that applies its changes, and that each step a budget names comes after it. Answers ViewPreview.
+
+Calls `POST /api/view-previews`.
+
+Its arguments:
+
+- schema (--schema at a shell): The output schema, a JSON Schema object as a step's output file holds it, its x-shape fields unexpanded. At most 32,768 characters as JSON.
+- view (--view at a shell): The view, a json-render spec: its root and its elements by key. At most 32,768 characters as JSON. Absent for Nemia's default view.
+- use (--gate at a shell): What the view is drawn for: a closeout read whole, or the step's gate, where a person decides.
+- output (--output at a shell): A sample output: a value for each field of the schema, by its name. At most 65,536 characters as JSON. Absent for one made from the schema.
+
 ## inbox_files
 
 ```text

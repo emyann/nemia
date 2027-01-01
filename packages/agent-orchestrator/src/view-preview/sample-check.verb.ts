@@ -7,29 +7,13 @@
  */
 import { Worker } from 'node:worker_threads';
 import { Effect, Option, Semaphore } from 'effect';
-
-/** A field of an output: its name, the schema it declares and the value the sample gives it. */
-export type FieldGiven = { readonly name: string; readonly schema: Record<string, unknown>; readonly value: unknown };
-
-/**
- * One thing wrong: with the schema of a field, which ajv cannot compile, or with the value the sample gives it (`at`, a JSON Pointer under
- * the field, empty for the field itself), and ajv's words for it.
- */
-export type SampleFault = {
-  readonly of: 'schema' | 'output';
-  readonly field: string;
-  readonly at: string;
-  readonly said: string;
-};
+import type { FieldGiven, SampleFault, SampleStopped } from './sample-fault.ts';
 
 /** How long a worker may take and how much memory its heap may hold, its young part apart: without it, V8 gives that part far more. */
 export type SampleLimits = { readonly ms: number; readonly heapMb: number; readonly youngMb: number };
 
 /** The limits a served preview is checked under. */
 export const SAMPLE_LIMITS: SampleLimits = { ms: 3000, heapMb: 128, youngMb: 16 };
-
-/** What stopped a check before its answer: its time, its memory, or a schema nested too deep to read. */
-export type SampleStopped = 'time' | 'memory' | 'depth';
 
 /** The program a worker runs, by its path. */
 const PROGRAM = new URL('./sample-worker.verb.ts', import.meta.url);

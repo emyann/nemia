@@ -5,7 +5,7 @@
  */
 import { parentPort, workerData } from 'node:worker_threads';
 import { Ajv, type ErrorObject } from 'ajv';
-import type { FieldGiven, SampleFault } from './sample-check.verb.ts';
+import type { FieldGiven, SampleFault } from './sample-fault.ts';
 
 /** The most of the values a schema lists that a fault names. */
 const LISTED = 10;

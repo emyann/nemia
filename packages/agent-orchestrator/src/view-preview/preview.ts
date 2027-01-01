@@ -20,7 +20,7 @@ import { askFields, asksRefusals, stepAsksOf, waitWords } from '../step-asks/ste
 import { LOOP_REPLIES, outputFields, type StepOutput, type StepSpec } from '../step/step.ts';
 import { viewFaults } from '../view/index.ts';
 import { viewsOf } from '../view-fill/view-fill.ts';
-import type { FieldGiven, SampleFault, SampleStopped } from './sample-check.verb.ts';
+import type { FieldGiven, SampleFault, SampleStopped } from './sample-fault.ts';
 import { sampleOf } from './sample.ts';
 
 /** One thing refused, as it is served. */

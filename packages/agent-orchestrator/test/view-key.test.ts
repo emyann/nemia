@@ -110,6 +110,19 @@ describe('a node of `Items` names its items by keys its list declares', () => {
     refusesView(() => load(['path'], 'kind'));
     refusesView(() => load(['file'], 'state'));
   });
+  test('REFUSED in few words, however many keys a list declares: the first of them, and how many more', () => {
+    const keys = Array.from({ length: 1000 }, (_, i) => `k${i}`);
+    const wide = {
+      type: 'object',
+      properties: Object.fromEntries(keys.map((key) => [key, {}])),
+      required: keys,
+      additionalProperties: false,
+    };
+    assert.throws(
+      () => load(['path', 'path'], null, wide),
+      (err: Error) => err.message.length < 1000 && err.message.includes('980 more'),
+    );
+  });
   describe('of items that may be one of several objects', () => {
     const TEXT = { type: 'string' };
     const one = (...keys: string[]) => ({

@@ -1493,7 +1493,7 @@ cannot differ, and it reads and writes no store. What a run alone has is absent 
 followed by what it needs: a step that applies its changes, and each step a budget names. With no sample, one is made from the schema
 (`sampleSourceOf`, proved). A schema comes from its caller and can hold whoever checks with it for minutes, so the sample is checked in a worker
 thread that loads ajv alone, stopped at 3 seconds or 128 MB (`SAMPLE_LIMITS`), two at once; each part is refused by its size and its nesting first
-(`PREVIEW_SIZES`, `PREVIEW_LEVELS`), and each refusal says its `reason`. A save checks no sample, so it has none of these limits, and a refusal by one says so.
+(`PREVIEW_SIZES`, `PREVIEW_LEVELS`), and each refusal says its `reason`. Of these limits a save has the view's size alone, and a refusal says whether a save refuses it too.
 
 A list of objects is drawn by `Items`: the list, and the item picked read whole. Its `name` and `tag` are the keys that name and tag an item, which
 Nemia picks from the items' schema alone (`itemKeysOf`, objects): the first text it declares, with a number declared right after it, and the first

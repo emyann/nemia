@@ -127,10 +127,11 @@ const pathOf = (value: unknown) =>
   isRecord(value) && Object.keys(value).length === 1 && typeof value.$state === 'string' ? value.$state : undefined;
 
 /**
- * The most levels of lists and objects a prop may nest: no part draws as many, and it is a limit of its own, so that one refused is
- * refused in words, never by the end of the stack.
+ * The most levels of lists and objects a prop may nest, so that a deeper one is refused in words, never by the end of the stack. It is
+ * asked of a view read from disk too, so it is no less than any view was ever read with: walking one by `JSON.stringify` ended the stack
+ * past 2,708. It is no more than that needs, since the reader of a run's frozen steps ends the stack past about 2,710 (`steps.store.ts`).
  */
-const PROP_LEVELS = 2000;
+const PROP_LEVELS = 2750;
 
 /** Whether `value` holds a key json-render reads as an expression (`$state`, `$cond`, `$template`, …), at any depth. */
 const expressed = (value: unknown) => {

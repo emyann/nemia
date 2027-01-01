@@ -97,7 +97,8 @@ describe('the work is in proportion to the view', () => {
     const count = counter(10 * 10_000);
     const fields = many(10_000, (i) => countedName('name', `f${i}`, { list: true, answered: false }, count));
     const children = many(10_000, (i) => `field:f${i}`);
-    const root = { key: 'root', type: 'Stack', children, acts: false, bound: [], listed: [] };
+    const bound = many(10_000, (i) => ({ path: `/output/f${i}`, field: `f${i}` }));
+    const root = { key: 'root', type: 'Stack', children, acts: false, bound, listed: [] };
     assert.deepEqual(viewRefusals({ use: 'closeout', root: 'root', nodes: [root] }, fields, 'step'), []);
     assert.ok(count.reads() >= 10_000, 'the reads are counted');
   });

@@ -86,6 +86,11 @@ test('a view past the size a save takes is read from disk, or frozen with a run,
   assert.deepEqual(step.output?.view?.spec.elements.long, long);
 });
 
+test('a prop 2,700 lists deep, which the stack held before its depth was limited, is still read', () => {
+  const deep = { type: 'Json', props: { value: JSON.parse('['.repeat(2700) + ']'.repeat(2700)) as unknown }, children: [] };
+  assert.ok(parseWorkflow('a', STEP, reading({ 'x.schema.json': SCHEMA, 'x.view.json': viewOf(['x'], { x: deep }) })).output?.view);
+});
+
 describe('REFUSED: an element that is no node, or that could hide a field, each a cause on `view`', () => {
   const prose = { type: 'Prose', props: { text: 'x' }, children: [] };
   const group = (title: unknown) => ({ type: 'Group', props: { title }, children: ['field:report'] });

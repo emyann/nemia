@@ -13,7 +13,7 @@ import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { allowBare } from 'test-kit/unwalled';
 import { REPO } from 'test-kit/repo';
-import { SERVING_VARIABLES, SESSION_VARIABLES } from '../src/config/config.store.ts';
+import { SESSION_VARIABLES } from '../src/config/config.store.ts';
 import { BUILTIN_WORKFLOWS } from '../src/folder/folder.store.ts';
 import { cardNames, cardText, plantStandingToken, runsNow } from 'agent-orchestrator/testing';
 
@@ -21,8 +21,8 @@ import { cardNames, cardText, plantStandingToken, runsNow } from 'agent-orchestr
 export const SCRIPTS = path.join(BUILTIN_WORKFLOWS, 'stats-review');
 
 /**
- * The environment a store under `root` is served and typed in: a store, an engine and a home of its own, with the daemon's per-session and
- * serving variables and the collector's address left out, as a run's own check reads it.
+ * The environment a store under `root` is served and typed in: a store, an engine and a home of its own, with the daemon's per-session
+ * variables and the collector's address left out, as CI reads it.
  * @param root The scratch folder the store lives in.
  */
 function storeEnv(root: string) {
@@ -35,7 +35,7 @@ function storeEnv(root: string) {
     WF_MAX_CONCURRENT: '2',
     WF_MAX_RUNS: '2',
   };
-  for (const name of [...SESSION_VARIABLES, ...SERVING_VARIABLES, 'OTEL_EXPORTER_OTLP_ENDPOINT']) delete env[name];
+  for (const name of [...SESSION_VARIABLES, 'OTEL_EXPORTER_OTLP_ENDPOINT']) delete env[name];
   fs.mkdirSync(env.HOME!, { recursive: true });
   return env satisfies NodeJS.ProcessEnv;
 }

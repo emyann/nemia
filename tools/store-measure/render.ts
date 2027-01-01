@@ -83,7 +83,7 @@ export type StoreMeasure = {
   from: string;
   engine: string;
   copy: { files: number; bytes: number; ms: number; leftOut: string[] };
-  /** The copy's run files imported into its keyspace before any read: how long, the run files read into records, its largest record. */
+  /** The copy's keyspace opened by this release before any read: how long, the runs it holds, its largest run record. */
   keyspace?: { ms: number; records: number; largest: { id: string; bytes: number; ceiling: number } | null };
   counts: {
     runs: number;
@@ -145,7 +145,7 @@ export function rendered(report: StoreMeasure) {
       : []),
     ...(report.keyspace
       ? [
-          `keyspace import: ${report.keyspace.records} records in ${(report.keyspace.ms / 1000).toFixed(1)} s; largest run record: ${report.keyspace.largest ? `${report.keyspace.largest.id}, ${report.keyspace.largest.bytes} bytes of the ${report.keyspace.largest.ceiling} a record holds` : 'none'}`,
+          `keyspace opened: ${report.keyspace.records} runs in ${(report.keyspace.ms / 1000).toFixed(1)} s; largest run record: ${report.keyspace.largest ? `${report.keyspace.largest.id}, ${report.keyspace.largest.bytes} bytes of the ${report.keyspace.largest.ceiling} a record holds` : 'none'}`,
         ]
       : []),
     `${report.machine.cpu}, ${report.machine.cores} cores, ${mb(report.machine.memoryBytes)} MB, node ${report.machine.node}, load ${report.machine.load}; commit ${report.commit.slice(0, 12)}; ${report.date}; median of ${report.repeat}`,

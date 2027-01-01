@@ -68,7 +68,7 @@ import { costsRead } from '../stats/rows.store.ts';
 import { serversFiling, unsignedStep } from '../factory/servers/servers.verb.ts';
 import { trustRunHome } from '../trust/home.verb.ts';
 import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
-import { answerHeld, stopAsked } from './held.verb.ts';
+import { answerHeld, stopAsked, type Closer } from './held.verb.ts';
 import { forStep } from '../telemetry/telemetry.store.ts';
 import { stepLabels } from '../telemetry/telemetry.ts';
 import { localFields } from './assess.ts';
@@ -121,16 +121,6 @@ const checkRequestOf = (step: StepSpec, check: CheckSpec, byDefault: string) => 
  * whatever the step's other checks run, so a verdict is never held back by the memory a test suite asks, nor by a machine with no room.
  */
 const CONDITION_RESOURCES = { requests: { memory: '0' } };
-
-/**
- * The pass's closer of the tasks held open that wait for a word: `closeWaiting` closes one, and answers with the engine's refusal as a
- * note of the step's, or undefined once closed; `awaitsWord` says whether a task still waits for one, which one closed on this pass does
- * not.
- */
-export type Closer = {
-  closeWaiting: (name: string, taskId: string) => Effect.Effect<string | undefined>;
-  awaitsWord: (taskId: string | null | undefined) => boolean;
-};
 
 /**
  * One pass's filing: the engine, which files each brief with its parts beside it (`inParts`, given by `advancePass`), the run, what

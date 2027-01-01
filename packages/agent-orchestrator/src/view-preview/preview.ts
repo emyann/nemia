@@ -17,7 +17,7 @@ import { partFields, partsRefusals } from '../parts/parts.ts';
 import { askedQuestions, questionFields, questionRefusals } from '../question/index.ts';
 import { askFields, asksRefusals, stepAsksOf, waitWords } from '../step-asks/step-asks.ts';
 import { LOOP_REPLIES, outputFields, type StepOutput, type StepSpec } from '../step/step.ts';
-import { viewFaults } from '../view/index.ts';
+import { nestsPast, VIEW_MOST, viewFaults } from '../view/index.ts';
 import { viewsOf } from '../view-fill/view-fill.ts';
 import type { FieldGiven, SampleFault, SampleStopped } from './sample-fault.ts';
 import { sampleOf } from './sample.ts';
@@ -27,15 +27,22 @@ type Refusal = ViewPreview['refusals'][number];
 
 /**
  * The most characters each part may hold as JSON: what is read of them on the daemon's thread takes time by their size, and the largest
- * a real step has is a third of it.
+ * a real step has is a third of it. The view's is the one a save holds it to.
  */
-export const PREVIEW_SIZES = { schema: 32 * 1024, view: 32 * 1024, output: 64 * 1024 } as const;
+export const PREVIEW_SIZES = { schema: 32 * 1024, view: VIEW_MOST, output: 64 * 1024 } as const;
 
 /** The most levels of lists and objects each part may nest: its readers on the daemon's thread take a part of its stack for each one. */
 export const PREVIEW_LEVELS = 200;
 
 /** What a refusal a save does not make ends on, so nobody thinks the save would fail too. */
 const PREVIEW_ALONE = "This is the preview's own limit: a save does not check it.";
+
+/** What the refusal of a part too long ends on: a view's size is a save's limit too, and the others the preview's alone. */
+const SIZE_OF = {
+  schema: PREVIEW_ALONE,
+  view: 'A save refuses a view this long too.',
+  output: PREVIEW_ALONE,
+} satisfies Record<keyof typeof PREVIEW_SIZES, string>;
 
 /** The most characters of ajv's own words a refusal repeats: they can hold a pattern whole. */
 const SAID_MOST = 300;
@@ -59,23 +66,12 @@ const stoppedRefusal = (by: SampleStopped) =>
     message: `The schema ${STOPPED[by].said}: give it less nesting, fewer branches (\`anyOf\`, \`oneOf\`) or a simpler \`pattern\`, or send a smaller output. ${PREVIEW_ALONE}`,
   }) satisfies Refusal;
 
-/** Whether `value` nests more than `PREVIEW_LEVELS` lists and objects, read a level at a time, so no depth of it holds the stack. */
-const tooDeep = (value: unknown) => {
-  let level: readonly unknown[] = [value];
-  for (let levels = 0; levels <= PREVIEW_LEVELS; levels += 1) {
-    level = level.filter((held) => typeof held === 'object' && held !== null);
-    if (level.length === 0) return false;
-    level = level.flatMap((held) => Object.values(held as object) as unknown[]);
-  }
-  return true;
-};
-
 /** The refusal of each part that nests deeper, or is longer, than it may be: a part too deep is not written out to be measured. */
 const sizeRefusals = (asked: ViewPreviewAsked) =>
   (['schema', 'view', 'output'] as const).flatMap<Refusal>((of) => {
     const part = asked[of];
     if (part === undefined) return [];
-    if (tooDeep(part))
+    if (nestsPast(part, PREVIEW_LEVELS))
       return [
         {
           of,
@@ -92,7 +88,7 @@ const sizeRefusals = (asked: ViewPreviewAsked) =>
         of,
         node: null,
         reason: 'TooLong',
-        message: `The ${of} is ${length} characters as JSON, and a preview reads at most ${most}: send a smaller one. ${PREVIEW_ALONE}`,
+        message: `The ${of} is ${length} characters as JSON, and a preview reads at most ${most}: send a smaller one. ${SIZE_OF[of]}`,
       },
     ];
   });

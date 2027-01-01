@@ -59,6 +59,7 @@ Saving the agent, or checking the workflow, is refused with the node and the fix
 - puts children under a part that holds none, or names a child that is no node and no declared field;
 - holds a node inside itself;
 - acts or watches (a view is read-only);
+- is longer than 32,768 characters as JSON, spaces between not counted. One already saved is still read, and is taken when you send it again unchanged;
 - draws or binds a field the step does not declare;
 - writes out the node of a field you answer (`field:<name>` of questions, changes, asks or budgets), whatever its part: place it by name;
 - places `ChangedFiles` in a closeout's view, since only a gate has files to accept;
@@ -155,7 +156,7 @@ A preview has no run behind it, so it leaves out what only a run has:
 - Nothing is spent, no change is judged, and a wait shows only the name of what it waits for.
 - At a gate, it assumes that a later step applies the changes, and that each step a budget names comes later. A run checks both.
 
-It also has limits of its own, which a save does not have. The schema and the view may hold 32,768 characters each, and the output 65,536, each nested 200 levels at most.
+A view may hold 32,768 characters, as in a save. A preview also has limits of its own, which a save does not have: the schema may hold 32,768 characters and the output 65,536, and all three may nest 200 levels at most.
 Checking the output stops after 3 seconds or 128 MB, and a schema it cannot check with is refused. A refusal says when it is one of these.
 
 To see the real thing, let the agent work once:

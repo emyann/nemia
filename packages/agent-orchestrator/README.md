@@ -1483,13 +1483,17 @@ agent's view reads its agent's own fields: one that places a field only a step a
 agent's view is judged alone; a step's refusal says to correct the name or declare the field in the step's `output:`. An agent on disk is
 read unchecked, as before.
 
+A write, and its dry run, also refuses a view of more than 32,768 characters as JSON with no spaces (`VIEW_MOST`, view/size.ts), by the one
+constant a preview reads; one the agent or the workflow already has is taken when it is sent again unchanged. Nothing that reads a view asks
+its size, so one on disk or frozen with a run is read whatever it is, in time in proportion to it, and refused in 20 faults at most.
+
 **A view is previewed before any run** by `nemia views preview` (`POST /api/view-previews`, `viewPreviewed`, view-preview/): a schema, a view or
 none, and a sample output or none, for a closeout or a gate. It is filled by the function that fills a try's (`viewsOf`, view-fill/), so the two
 cannot differ, and it reads and writes no store. What a run alone has is absent (files, spending, where a wait stands), and a gate is taken to be
 followed by what it needs: a step that applies its changes, and each step a budget names. With no sample, one is made from the schema
 (`sampleSourceOf`, proved). A schema comes from its caller and can hold whoever checks with it for minutes, so the sample is checked in a worker
 thread that loads ajv alone, stopped at 3 seconds or 128 MB (`SAMPLE_LIMITS`), two at once; each part is refused by its size and its nesting first
-(`PREVIEW_SIZES`, `PREVIEW_LEVELS`), and each refusal says its `reason`. A save checks no sample, so it has none of these limits, and a refusal by one says so.
+(`PREVIEW_SIZES`, `PREVIEW_LEVELS`), and each refusal says its `reason`. Of these limits a save has the view's size alone, and a refusal says whether a save refuses it too.
 
 A list of objects is drawn by `Items`: the list, and the item picked read whole. Its `name` and `tag` are the keys that name and tag an item, which
 Nemia picks from the items' schema alone (`itemKeysOf`, objects): the first text it declares, with a number declared right after it, and the first
@@ -2243,7 +2247,10 @@ retries: 1
   `answer` to that task — the same task id, in the session that signed, with what is left of the step's cap — and the record gains
   the try as any other. Any other try (`--fresh`, `--model`, `--recheck`, `retries:`, the run's sign-off ask) closes the waiting
   task and files `-try<n>`. The run closes a task nobody is to answer on the pass that reads it waiting — an ungated step that signed,
-  a gate approved, a run called off or pruned — and a close the engine refuses is a note on the pass. A task filed before this, and a
+  a gate approved, a run called off or pruned — and a close the engine refuses is a note on the pass. So it closes one its step has
+  left behind, whatever moved the step on (a merge, a round, an older release): nobody can answer it, and left open it would keep the
+  run from rest. Its try keeps when and why, `setAside`, written on the pass before the close, and says so where the run is read.
+  `nemia cancel` and `nemia delete runs` close such a task at once, with no word on the try. A task filed before this, and a
   step on another harness, settles at its sign-off, and its tries are `-try<n>` tasks, as they were.
 - **A step past its budget needs `--budget <amount>`.** A step `over budget` or `budget exhausted` waits on you like a refused
   check, and `retries:` never tries it. `wf decide` offers `wf retry <run> <step> --budget <amount>` for those two statuses,
@@ -6033,6 +6040,7 @@ holding a concurrency slot forever.
 | `src/forget/prune/prune.ts` | a finished run pruned — pure: what a prune kept (`prunedKept`), whether it may run again (`pruneAgain`), what it refuses (`pruneRefusal`), what a run whose files went or a held run refuses (`filesGoneRefusal`, `heldRefusal`), and what it frees (`pruneLines`); and the teardown sweep's backstop: the run a process is of by its environment (`runOfEnvironment`), what the sweep does with it (`leftBehindOf`, proved by `contracts/left-behind.contract.ts`), and its words (`leftLineNote`, `heldWords`) |
 | `src/ending/ending.ts` | a run's end, for a person — pure: what is left to decide (`toDecide`, `gateRefusal`) and the steps whose gate ends the run (`endingSteps`) |
 | `src/gate/gate.ts` | a gate from a person's side — pure: **`approvalRefusal`**, whether `wf approve` may approve a step at its gate, the words refused with an approval (`approvalWordsRefusal`), and whether a task held open waits for a person's word (`holdsOpen`) |
+| `src/held-task/held-task.ts` | a task a step filed held open — pure: **`heldTaskAct`**, whether a pass closes it or leaves it (proved by `contracts/held-task.contract.ts`), the session tasks of a step it is asked of (`heldTasksOf`), and what the record says of one its step left behind (`setAsideTold`) |
 | `src/gate-files/gate-files.ts` | a gate that asks a yes for files — pure: which are owed, which answers are refused, what they accept and decline, whether an approval still covers the branch, whether one may be read at a commit (`gateFileAsked`, proved by `contracts/gate-file-asked.contract.ts`), and the answers a step keeps and its tries serve (`answersKept`, proved by `contracts/files-answered.contract.ts`); read off the branch by `gate-files.verb.ts`, answered by `answers.verb.ts` |
 | `src/resource/file-type.ts` | the type a file is served with and what the board does with it, by its extension — pure (`typeOf`) |
 | `src/picture-header/picture-header.ts` | a picture's format and sides, off its first bytes — pure (`headerOf`) |

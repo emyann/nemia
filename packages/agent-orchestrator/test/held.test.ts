@@ -12,18 +12,16 @@
  * The test's store is its own, at `ROOT`, given as `ENV`. `WF_VERIFY_REST` verifies the informer's answers and the open flags against
  * the records as well, and throws on a difference (`verifyRest` in tick.verb.ts).
  */
-import { secretsStandIn } from './promised.ts';
 import { readAsks, rewriteRun, runRecord, plantMarker } from '../testing.ts';
 import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { nameFor, type Sighting, type SpawnRequest, Engine as EngineService } from 'agent-runtime';
-import { asyncStore, type AsyncJournal, asyncOps, type AsyncRunner } from './promised.ts';
+import { nameFor, type Sighting } from 'agent-runtime';
+import { heldEngine } from './held-engine.ts';
 import type { Engine } from '../src/runtime-client.ts';
 import { scratch } from 'test-kit/scratch';
 import { Effect } from 'effect';
-import { plainEngine } from './promised.ts';
 import { testPlace } from '../place/memory/index.ts';
 import { eachTest, runGiven, runOver } from './placed.ts';
 import { advanceRun, approveRun, cancelRun, decideRun, forgetRun, list, retryRun, startRun, runWith as runEngine } from '../src/runner.ts';
@@ -63,86 +61,11 @@ const folder = (keys: { plan?: string; implement?: string } = {}) => {
   return dir;
 };
 
-/** The engine's store, in memory, as its own tests keep one, noting in `starts` when each attempt began, by its session's name. */
-const memoryJournal = (starts: Map<string, number>) => {
-  const tasks = new Map<string, Parameters<AsyncJournal['append']>[1][]>();
-  const feed: Awaited<ReturnType<AsyncJournal['feed']>>['entries'] = [];
-  return {
-    async append(taskId, event) {
-      tasks.set(taskId, [...(tasks.get(taskId) ?? []), event]);
-      feed.push({ taskId, event });
-      if (event.kind === 'starting') starts.set(nameFor(taskId, event.attempt), Date.parse(event.at));
-    },
-    async read(taskId) {
-      return [...(tasks.get(taskId) ?? [])];
-    },
-    async list() {
-      return [...tasks.keys()].sort();
-    },
-    async feed(after) {
-      return { entries: feed.slice(after), cursor: feed.length };
-    },
-  } satisfies AsyncJournal;
-};
-
 const SIGNED = { outcome: 'done', summary: 'the plan: parse the flag, then store it', artifacts: [], needs: null };
 const BLOCKED = { outcome: 'blocked', summary: 'two flags could be meant', artifacts: [], needs: 'which flag: --dry-run or --force?' };
 
-/**
- * The runtime, with a harness the test signs by hand: every session it is asked to start works until `sign` ends attempt `n` of a task with
- * a closeout, stamped a millisecond after the journal says the attempt began, and with what it cost, as a job prints it; each has
- * its own native id (`native-<n>`), so a turn that continues one says which. A session ends in a harness's own words (`done`,
- * `stopped`), as a runner written in Promises may still report them: the runtime reads them as A2A's. A name in `refusing` is a spawn the
- * harness refuses, as it refuses a start that ran nothing: the attempt ends `unstartable`. A check's harness keeps streams, as the
- * runtime's command harness does, and none was printed. `pass` is what the daemon does: the engine's tick, then the run's.
- */
-const engine = () => {
-  const sessions = new Map<string, Sighting>();
-  const spawned: SpawnRequest[] = [];
-  const refusing = new Set<string>();
-  const starts = new Map<string, number>();
-  const runner: AsyncRunner = {
-    async spawn(r) {
-      if (refusing.has(r.name)) throw Object.assign(new Error(`${r.name}: refused`), { refused: true });
-      spawned.push(r);
-      sessions.set(r.name, { sessionId: `s-${spawned.length}`, nativeId: `native-${spawned.length}`, state: 'working', busy: true });
-    },
-    async observe() {
-      return new Map(sessions);
-    },
-    async stop(id) {
-      for (const [name, s] of sessions) if (s.sessionId === id) sessions.set(name, { ...s, state: 'canceled', busy: false });
-    },
-    async logs() {
-      return '';
-    },
-  };
-  const e = plainEngine(
-    EngineService.layer({
-      secrets: secretsStandIn,
-      root: fs.mkdtempSync(path.join(ROOT, 'engine-')),
-      journal: asyncStore(memoryJournal(starts)),
-      harnesses: { claude: asyncOps(runner), codex: asyncOps(runner), check: asyncOps({ ...runner, output: async () => undefined }) },
-      defaultHarness: 'claude',
-    }),
-  );
-  const sign = (taskId: string, n: number, closeout: object, usage?: Sighting['usage']) => {
-    const name = nameFor(taskId, n);
-    assert.ok(sessions.has(name), `${name} was never started: ${[...sessions.keys()].join(', ')}`);
-    sessions.set(name, {
-      ...sessions.get(name)!,
-      state: 'completed',
-      busy: false,
-      closeout: { payload: closeout, at: starts.get(name)! + 1 },
-      ...(usage ? { usage } : {}),
-    });
-  };
-  const pass = async (id: string) => {
-    await Effect.runPromise(e.tick());
-    return runWith(e, advanceRun(runRecord(ROOT, id)));
-  };
-  return { e, sign, pass, spawned, sessions, refusing };
-};
+/** The runtime over this test's store (`heldEngine`). */
+const engine = () => heldEngine(ROOT, runWith);
 
 /** Each step's line on `nemia get runs`, by name. */
 const statuses = async (e: Engine, id: string) =>
@@ -541,6 +464,59 @@ test('`nemia delete runs` of a run whose step waits for a word closes its task: 
   const forgot = await runWith(e, forgetRun(run.id));
   assert.equal(forgot.kind, 'forgotten', forgot.refusal);
   assert.equal((await stateOf(e, `${run.id}-plan`)).state.closed, true);
+});
+
+test("a step answered that signs off blocked again stays open: its one task is both the try behind and the step's own", async () => {
+  const { run, e, pass, sign } = await signedPlan({}, BLOCKED);
+  const plan = `${run.id}-plan`;
+  await runWith(e, retryRun(run.id, 'plan', { mode: 'continue', message: 'the --dry-run flag' }));
+  await pass(run.id);
+  await pass(run.id);
+  sign(plan, 2, { ...BLOCKED, needs: 'and its short form: -n?' });
+  for (let n = 0; n < 3; n++) await pass(run.id);
+  const { taskId, tries } = runRecord(ROOT, run.id).steps.plan;
+  assert.deepEqual([taskId, tries?.map((t) => t.taskId)], [plan, [plan]], 'the seed: one id, behind and current');
+  const view = await stateOf(e, plan);
+  assert.deepEqual([view.phase, view.state.closed], ['input-required', false], 'a live question, never closed');
+  assert.equal(tries?.[0].setAside, undefined, 'nor told as set aside');
+});
+
+/**
+ * A plan that signed off blocked and was left behind by a later try still at work, its task never closed: as a release that closed
+ * nothing left it, and as a merge leaves a step past its loop for a pass.
+ */
+const planBehind = async () => {
+  const h = await signedPlan({}, BLOCKED);
+  const first = `${h.run.id}-plan`;
+  const second = `${first}-try2`;
+  const record = runRecord(ROOT, h.run.id);
+  await Effect.runPromise(h.e.file({ id: second, brief: 'plan it', cwd: record.steps.plan.workspace!, holdOpen: true }));
+  rewriteRun(ROOT, {
+    ...record,
+    steps: { ...record.steps, plan: { ...record.steps.plan, taskId: second, tries: [{ taskId: first, cause: 'back' }] } },
+  });
+  await Effect.runPromise(h.e.tick());
+  return { ...h, first, second };
+};
+
+test('`nemia cancel` closes a task its step left behind, and stops the later try at work', async () => {
+  const { run, e, first, second } = await planBehind();
+  await runWith(e, cancelRun(run.id));
+  const behind = (await stateOf(e, first)).state;
+  assert.deepEqual([behind.closed, behind.stopRequested], [true, false]);
+  assert.equal((await stateOf(e, second)).state.stopRequested, true);
+});
+
+test('`nemia delete runs` once its sessions have ended closes a task its step left behind, and goes through once that settled', async () => {
+  const { run, e, sign, first, second } = await planBehind();
+  sign(second, 1, SIGNED);
+  await Effect.runPromise(e.tick());
+  plantMarker(ROOT, run.id, 'cancelled', `${new Date().toISOString()}\n`);
+  assert.equal((await runWith(e, forgetRun(run.id, { onceSettled: true }))).kind, 'refused', 'its sessions are still ending');
+  assert.equal((await stateOf(e, first)).state.closed, true);
+  await Effect.runPromise(e.tick());
+  const forgot = await runWith(e, forgetRun(run.id, { onceSettled: true }));
+  assert.equal(forgot.kind, 'forgotten', forgot.refusal);
 });
 
 test("REFUSED by the engine: a close it will not journal is said on the pass, in the engine's words, and asked again by the next", async () => {

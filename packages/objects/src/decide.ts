@@ -68,7 +68,7 @@ export const DiffFile = Schema.Struct({
 }).annotate({ identifier: 'DiffFile' });
 export type DiffFile = typeof DiffFile.Type;
 
-/** The diffs of a branch's files the read's globs name, a file each; `error`, the sentence saying it is not known, when the place did not say. */
+/** The diffs of a branch's files the read's globs name, a file each; `error`, the sentence saying why not, when the place did not say. */
 export const SensitiveDiff = Schema.Struct({
   branch: Schema.String.annotate({ description: 'The branch whose diff this is.' }),
   files: List(DiffFile).annotate({ description: 'Each changed file the globs name; empty where they name none it changed.' }),
@@ -314,9 +314,9 @@ export const StepBlocker = Schema.Struct({
 export type StepBlocker = typeof StepBlocker.Type;
 
 /**
- * What there is to decide about a run: where each result branch stands, what each branch read touched, the diffs
- * asked for in full, what each filed step consumed and their total, the run's cost and OVER BUDGET line (each the package's words without a screen's
- * label), the commands, what the finished run awaits
+ * What there is to decide about a run: where each result branch stands, what each branch read touched, the diffs asked for in full, what
+ * each filed step consumed and their total, the run's cost and OVER BUDGET line (each the package's words without a screen's label), the
+ * commands, what the finished run awaits
  * (`direct` for one that worked on its base branch itself; null for a run still running with a step waiting on you), and the collisions
  * read at an ending's decision; and the questions each step waiting on you asks now (`questions`, a step that asks none left out, and
  * absent where none asks or from a decision read before them), which `answers` names back by title and label.

@@ -10,7 +10,6 @@
  * The test's store is its own, at `ROOT`, given as `ENV`.
  */
 import { listRuns, plantAsk, runRecord, runText } from '../testing.ts';
-import { createFactoryAt, rewriteRun } from '../testing.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
 import { Effect } from 'effect';
 import type { StoreConfig } from '../src/config/config.store.ts';

@@ -6,7 +6,6 @@ import { askedSaid, type Answer } from '../../lib/asks';
 import { barOf, decidableRun, decisionStamp, isDecidable, mostLines } from '../../lib/decide';
 import { inFlight } from '../../lib/factory';
 import { readShown } from '../../lib/readShown';
-import { cn } from '../../lib/utils';
 import { type AnswerMode, useAsk } from './Ask';
 import { CommandLine } from '../command/CommandLine';
 import { HEADING, pathRow, readRows, TrialMerges } from '../step/StepFacts';
@@ -297,7 +296,8 @@ export function Continue({ runId, step, line }: { runId: string; step: string; l
 }
 
 /**
- * What one branch touched: a row per group with its +/− bar; or, where the run's place did not say, the api's sentence saying what the run changed is not known, as it is given.
+ * What one branch touched: a row per group with its +/− bar; or, where the run's place did not say, the api's sentence saying what the run
+ * changed is not known, as it is given.
  */
 export function TouchedBranch({ touched: { branch, radius } }: { touched: Touched }) {
   return (

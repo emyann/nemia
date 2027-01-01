@@ -18,7 +18,7 @@ const meta: Meta<typeof DecideSection> = {
 };
 export default meta;
 
-/** A branch that touched four parts: the root, one of a binary file alone, and two packages, one with a name longer than a narrow column. */
+/** A branch that touched four parts: the root, a binary file alone, and two packages, one with a name longer than a narrow column. */
 const LONG = 'packages/agent-orchestrator-with-a-name-longer-than-its-column';
 const TOUCHED: Touched = {
   branch: 'wf/cap-the-runs-in-flight-k2p7/implement',

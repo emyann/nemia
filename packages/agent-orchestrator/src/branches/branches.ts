@@ -160,9 +160,6 @@ export type Radius = {
   groups: Group[];
 };
 
-/** A branch the screen read, and what it touched — or the sentence saying it is not known (`notKnown`). */
-export type Touched = { branch: string; radius: Radius | { error: string } };
-
 /**
  * The sentence for a branch whose changes could not be read, with what the place said: never read as a branch that changed nothing.
  * @param said What the place said instead of the changes.

@@ -105,6 +105,9 @@ function sensitiveOf({ branch, inFull }: BranchChanges) {
   return { branch, files: inFull.trim() ? diffFiles(inFull) : [], error: null };
 }
 
+/** The diffs in full of each branch of `touched`, where the read names files (`how.sensitive`); none where it names none. */
+const sensitiveAsked = (touched: readonly BranchChanges[], how: DecisionHow) => (how.sensitive?.length ? touched.map(sensitiveOf) : []);
+
 /** A run whose decision is not read, and why, in the board's words (`unjudged`) and in a reader's own (`saidBy`). */
 export type DecisionUnjudged = { run: Run; unjudged: string; saidBy: (by: string) => string };
 
@@ -197,7 +200,7 @@ const decisionOf = Effect.fnUntraced(function* (at: StepsReading, how: DecisionH
   const decision: Decidable = {
     standings: read.standings,
     touched,
-    sensitive: how.sensitive?.length ? read.touched.map(sensitiveOf) : [],
+    sensitive: sensitiveAsked(read.touched, how),
     used: Object.fromEntries(filed.map((name) => [name, usedOf(decided.used[name], steps.find((s) => s.name === name)?.context)])),
     total: totalOf(
       steps,

@@ -1,7 +1,7 @@
 import { expect, waitFor } from 'storybook/test';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { type Width, shaped } from '../../../../.storybook/appliedTab';
-import { appliedSeeded, millFactory } from '../../../../.storybook/fixtures/applied';
+import { HOME_UNOWNED, appliedSeeded, millFactory } from '../../../../.storybook/fixtures/applied';
 
 /** What the template's own view says of a home that holds files nobody owns. Nothing moves: no press of the person's brings it. */
 const meta: Meta<Width> = {
@@ -32,8 +32,7 @@ export const HomeUnowned: Story = {
                 type: 'HomeOwned',
                 status: 'False',
                 reason: 'UnownedFiles',
-                message:
-                  'The home holds settings.json, rules/grinding/n…ling-the-finest-flour.md, which belong to nobody: a home holds its page and its skills alone. Propose their removal: nemia propose -n mill --title \'Remove home files\' --objects \'[{"kind":"Factory","metadata":{"name":"mill"},"spec":{"homeFiles":{"settings.json":null,"rules/grinding/notes-on-milling-the-finest-flour.md":null}}}]\'',
+                message: HOME_UNOWNED,
               },
             ],
           },
@@ -45,7 +44,7 @@ export const HomeUnowned: Story = {
   play: async ({ canvasElement }) => {
     const row = await waitFor(() => canvasElement.querySelector('[data-condition="HomeOwned"]') ?? Promise.reject(new Error('no row')));
     await expect(row.hasAttribute('data-amiss')).toBe(true);
-    await expect(row.textContent).toContain('nemia propose -n mill');
+    await expect(row.textContent).toContain('Propose their removal');
     await expect(row.scrollWidth).toBe(row.clientWidth);
   },
 };

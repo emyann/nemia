@@ -258,11 +258,9 @@ nemia factory home shop ~/code/shop --claude-md on
 
 ### Files that belong to nobody
 
-An older home can hold other files, such as `.claude/settings.json` or `.mcp.json`. Nothing stops working: runs keep reading what they read
-before. The factory's Template tab, `nemia doctor`, and `nemia get factories <name> -o yaml` show them in the condition `HomeOwned`, with the
-command that proposes their removal. You see each file's whole text before you approve. Removing one is final: the proposal keeps its text as
-long as the factory exists, and only someone who may approve the proposal can read it there. If a removed settings file refused or asked about
-a command, the proposal is marked as widening access.
+An older home can hold other files, such as `.claude/settings.json`. Runs keep reading them as before. The Template tab and `nemia doctor`
+name them (the condition `HomeOwned`), with the command that proposes their removal. Removing one is final: the proposal keeps its
+text as long as the factory exists, for whoever may approve it.
 
 You need `claude` on your PATH, and a factory with a home. A factory created by hand has none, and is rejected with instructions for
 adopting a template.

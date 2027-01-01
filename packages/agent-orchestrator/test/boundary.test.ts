@@ -398,7 +398,7 @@ const STORE_SHARED: Record<string, readonly string[]> = {
   'src/runs/run-pages.store.ts': ['src/door/repository.store.ts', 'src/runs/marks.store.ts', 'src/runs/runs.store.ts'],
   'src/factory/rules/rules.store.ts': ['src/record/record.store.ts'],
   'src/factory/servers/servers.store.ts': ['src/record/record.store.ts', 'src/whole-file/whole-file.store.ts'],
-  'src/factory/home/home.store.ts': [],
+  'src/factory/home/home.store.ts': ['src/file-reads/file-reads.store.ts'],
   'src/factory/door/factories.store.ts': [
     'src/factory/home/home.store.ts',
     'src/door/door.store.ts',

@@ -6,15 +6,15 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileReads } from '../../file-reads/file-reads.store.ts';
 import { textIn } from '../../folder/folder.ts';
 import { HOME_FOLDER } from '../../step/step.ts';
 import { unownedAmong } from './home.ts';
 
-/** Every entry of `dir` that is no folder, at any depth, by its path from it; none where it is not there. */
+/** Every entry of the folder `dir` that is no folder, at any depth, by its path from it. */
 function entriesUnder(dir: string, rel = '') {
   const files: string[] = [];
-  if (fs.lstatSync(dir, { throwIfNoEntry: false })?.isDirectory() !== true) return files;
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+  for (const entry of fileReads.readdirSync(dir, { withFileTypes: true })) {
     const at = rel === '' ? entry.name : `${rel}/${entry.name}`;
     if (entry.isDirectory()) files.push(...entriesUnder(path.join(dir, entry.name), at));
     else files.push(at);
@@ -28,7 +28,7 @@ function entriesUnder(dir: string, rel = '') {
  */
 export const homeFileNames = (tree: string | undefined) => {
   const dir = tree === undefined ? undefined : path.join(tree, HOME_FOLDER);
-  return dir !== undefined && fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory() === true ? entriesUnder(dir) : undefined;
+  return dir !== undefined && fileReads.lstatSync(dir, { throwIfNoEntry: false })?.isDirectory() === true ? entriesUnder(dir) : undefined;
 };
 
 /**
@@ -42,9 +42,9 @@ export const unownedHomeFiles = (tree: string | undefined) => {
 
 /** The bytes of the entry `at`: a file's own, and for a link where it points, since it is the link a removal takes. */
 const bytesOf = (at: string) => {
-  const stat = fs.lstatSync(at);
+  const stat = fileReads.lstatSync(at);
   if (stat.isSymbolicLink()) return Buffer.from(fs.readlinkSync(at));
-  return stat.isFile() ? fs.readFileSync(at) : Buffer.from('');
+  return stat.isFile() ? fileReads.readFileSync(at) : Buffer.from('');
 };
 
 /** A file that is not text, said by what it is: its size and its digest. */
@@ -62,7 +62,7 @@ export const unownedHomeTexts = (tree: string | undefined) => {
     unowned.map((file) => {
       const at = path.join(tree, HOME_FOLDER, file);
       const bytes = bytesOf(at);
-      if (fs.lstatSync(at).isSymbolicLink()) return [file, `(a link to ${bytes.toString('utf8')})\n`];
+      if (fileReads.lstatSync(at).isSymbolicLink()) return [file, `(a link to ${bytes.toString('utf8')})\n`];
       return [file, textIn(bytes) ?? bytesSaid(bytes)];
     }),
   );

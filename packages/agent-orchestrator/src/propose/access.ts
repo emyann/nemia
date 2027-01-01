@@ -2,11 +2,11 @@
  * Whether a change widens access (`contracts/proposal-access.contract.ts`): an allow gained, a deny lost or a mode that reaches further
  * widens; else an allow lost, a deny gained or a mode that reaches less narrows. Rules are compared as written. Pure.
  */
-import { parse } from 'yaml';
 import { fenceReach } from 'agent-runtime/vocabulary';
 import type { Access, AccessChangeOf, AccessTogetherOf, WidenedByOf } from '../../contracts/proposal-access.contract.ts';
 import { DEFAULT_HARNESS } from '../harness/harness.ts';
 import { isLocalWritten, localServerLine } from '../factory/local-servers/index.ts';
+import { frontmatterValues } from '../frontmatter/frontmatter.ts';
 import { secretsNamed, stepUses, useLine } from '../secret/index.ts';
 import { FENCE_KEYS } from '../workflow/index.ts';
 import { rulesOfSettings } from '../rules/rules.ts';
@@ -183,7 +183,7 @@ const joined = (all: readonly Access[]) => ({
 /** What the JSON `text` reads as, by the YAML reader, which reads JSON too; undefined where it does not read. */
 const jsonOf = (text: unknown) => {
   try {
-    return parse(String(text)) as unknown;
+    return frontmatterValues(String(text));
   } catch {
     return undefined;
   }

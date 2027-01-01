@@ -17,6 +17,7 @@ const NAME = LONG.spec.path.slice(LONG.spec.path.lastIndexOf('/') + 1);
 const meta: Meta<typeof RemoveFile> = {
   title: 'Store/RemoveFile',
   component: RemoveFile,
+  tags: ['network'],
   args: { file: LONG, drawn: 'word', onRemoved: fn() },
   parameters: { msw: productHandlers(held) },
   beforeEach: () => {

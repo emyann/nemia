@@ -127,7 +127,28 @@ nemia propose -f agent.yaml -n <factory> \
 
 ## See it drawn
 
-A check says whether a view is right, not how it reads. To see it, let the agent work once:
+A check says whether a view is right, not how it reads. To see how it reads, preview it: Nemia fills the view as a real closeout or gate would, before any run, and keeps nothing.
+
+```sh
+nemia views preview --schema themis.schema.json --view themis.view.json              # a closeout
+nemia views preview --schema themis.schema.json --view themis.gate-view.json --gate  # a gate
+nemia views preview --schema themis.schema.json --output sample.json                 # Nemia's default, over your own sample
+```
+
+Over MCP, your agent calls `views_preview`. In Nemia's chat, ask her to preview the view. Whoever may edit workflows and agents may preview.
+
+Without `--output`, Nemia makes a short sample from your schema: the `examples`, the `default` or the first choice of a field where it has one, or else a plain value. When something is wrong, the answer names the part, the place in it and the fix, and the command exits with 1.
+
+A preview has no run behind it, so it leaves out what only a run has:
+
+- It shows no files: a `Files` or `ChangedFiles` part is left out.
+- Nothing is spent, no change is judged, and a wait shows only the name of what it waits for.
+- At a gate, it assumes that a later step applies the changes, and that each step a budget names comes later. A run checks both.
+
+It also has limits of its own, which a save does not have. The schema and the view may hold 32,768 characters each, and the output 65,536.
+Checking the output stops after 3 seconds or 128 MB, and a schema it cannot check with is refused. A refusal says when it is one of these.
+
+To see the real thing, let the agent work once:
 
 ```sh
 nemia agents run user <name> --brief "<words>"      # try an agent of your library, for $1 at most
@@ -135,8 +156,8 @@ nemia start "<words>" --workflows <workflow> --factory <factory>   # run the who
 nemia step <run> <step> --fields "*" --json         # read what the step serves
 ```
 
-The try's page on the board draws the closeout. A gate is drawn only by a run, once the step waits for you. A run keeps the views it
-started with, so after a change, look at the next one.
+The try's page on the board draws the closeout, and a run draws a gate once its step waits for you. A run keeps the views it started
+with, so after a change, look at the next one.
 
 ## Read one from the API
 

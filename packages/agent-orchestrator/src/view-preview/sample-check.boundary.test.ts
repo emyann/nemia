@@ -63,7 +63,10 @@ const within = (limits: Partial<SampleLimits>) => ({ ...SAMPLE_LIMITS, ...limits
 
 test('the worker loads ajv and its own thread, and nothing it could write a file or reach the store with', () => {
   const program = fs.readFileSync(new URL('./sample-worker.verb.ts', import.meta.url), 'utf8');
-  assert.deepEqual([...importsIn(program)].sort(), ['ajv', 'node:worker_threads']);
+  assert.deepEqual(
+    importsIn(program).flatMap(({ spec, typeOnly }) => (typeOnly ? [] : [spec])),
+    ['node:worker_threads', 'ajv'],
+  );
 });
 
 describe('a check is stopped at its limits, and holds no one else', () => {

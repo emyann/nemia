@@ -77,6 +77,9 @@ Check the agent first. A workflow that names an agent not yet written is refused
 For a factory made from a template, check both together, the agent before the workflow that names it, with
 `nemia propose -f <file> -n <factory> --title "<one line>" --dry-run`.
 
+Then see what a view you wrote shows: `nemia views preview --schema <file> --view <file>`, with `--gate` for a gate view. It fills the view
+with a sample made from the schema, or yours (`--output <file>`), and writes nothing. Read that every field is where you meant it.
+
 ## 7. Show the person
 
 Before anything is written, say:

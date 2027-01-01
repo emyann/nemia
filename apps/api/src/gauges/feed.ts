@@ -47,8 +47,8 @@ const feedEventOf = (line: FeedLine) =>
           : runEventOf(line);
 
 /**
- * Where a reader of the feed starts: the row its cursor names — none, or an empty one, is 0, the whole feed, as `nemia watch` and `ae
- * watch` start — or that it expired, or why it is none. The package says what a cursor is (`feedCursorRead`); the api keeps no rule of its
+ * Where a reader of the feed starts: the row its cursor names — none, or an empty one, is 0, the whole feed, as `nemia watch`
+ * starts — or that it expired, or why it is none. The package says what a cursor is (`feedCursorRead`); the api keeps no rule of its
  * own about them, and says only how a reader of the stream comes by a cursor.
  * @param raw The cursor asked for, none or empty for the feed's start.
  * @param span Where the feed stands: the id of the last line it dropped and of its last row.
@@ -246,7 +246,7 @@ export const feedEvents = (
  * `from=end` starts the stream at the feed's end as it opens, so a reader that holds no history of the feed — the board,
  * whose every query is read fresh — is sent no line that was written before it asked. A cursor wins over it, so an EventSource's
  * reconnect resumes where it was, and `from` of any other value is refused before the stream opens, saying `end` is the one it takes.
- * None given reads the feed from the start, as `nemia watch` and `ae watch` do.
+ * None given reads the feed from the start, as `nemia watch` does.
  *
  * `until=end` reads the feed once: the stream ends once it has read to the feed's end as it opened, the lines its selectors
  * take sent and a last `bookmark` there, so a line written after it opened is not sent — `nemia watch --once`. With `from=end`, or a

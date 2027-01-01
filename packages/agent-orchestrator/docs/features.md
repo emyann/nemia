@@ -394,7 +394,7 @@ What it leaves:
   such a worktree each round would lift that, and a loop over two reviewers side by side needs it.
   `workflows/ui/` had two, and loops now because looking became a skill and its reviewers one (§4 U2).
 - **`wf logs <run> <step>`** on a step of the loop waiting for its round says it has not run: it reads the
-  current try, which is not filed yet. The earlier tries are under their own ids, for `ae logs`.
+  current try, which is not filed yet. What an earlier try signed off with is `nemia step <run> <step> --try <n>`.
 - **An ask carries no message**, as `wf retry`'s did not before `--message`: `nemia retry --round` says once more, not what to look at.
 - **Nothing measures a reviewer that asks again for nits.** The cap and the person are the guard. The
   looping step is told that a finding worth a person's attention and not another round can go with
@@ -2010,7 +2010,6 @@ What it leaves:
   put a `node_modules` back under `worktrees/<id>/`. Not measured with a real `npm`. A `wf rm` of the id then names the directory, and leaves
   it for a person.
 - **`wf cancel` does not look for a step filed and never written down.** It says nothing was in flight; the next pass stops it.
-- **The engine's board keeps a forgotten run's tasks.** `ae ls` lists them for ever, and the engine has no verb to drop a task.
 - **A hand-off can make a merged branch read unmerged.** What a check left untracked is committed under the step's name as its worktree
   goes. `--delete-branches` then keeps the branch and says so, and the line names the commit.
 - **`wf get runs`, `wf decide` and the tick still die on an unfrozen record whose folder is gone.** Only `wf rm` reads past it.
@@ -2020,10 +2019,10 @@ What it leaves:
 
 ## Shipped: `wf watch` — a feed of what the tick judged
 
-The engine has a feed (`engine/feed.jsonl`) of what happened to its tasks, with a byte cursor, and `ae watch` follows it. What this
+The engine had a feed (`engine/feed.jsonl`) of what happened to its tasks, with a byte cursor, and `ae watch` followed it. What this
 package decides on top — a step at its gate, one signed off blocked, a loop out of rounds, a run waiting on another or for a slot, a run
 done — was a pass's judgement and nothing more: learned by asking again (`wf get runs` every few seconds, the board's 5 s poll). Now the tick
-writes it down as it changes. The README's *Following it: `wf watch` and `ae watch`* is the account.
+writes it down as it changes. The README's *Following it: `nemia watch`* is the account.
 
 What was built:
 

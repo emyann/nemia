@@ -1331,7 +1331,7 @@ export type FeedCloseout = { step: string; try: number; said: unknown; read: Clo
  *
  * A session's live state moves between those words on its own, many times a step, and nothing of the run's judgement moves with it: a
  * feed that wrote each would write a line every few passes for every step at work, and a watcher waiting for a gate would read through
- * them. `ae watch` is where a session's own life is followed. `pending` (filed, waiting for a session slot), `needs-human`,
+ * them. `nemia get runs` says where a session at work stands. `pending` (filed, waiting for a session slot), `needs-human`,
  * `input-required`, `idle`, `restarting` and the settled words are kept: each is something the run decides on, or a word the feed has
  * always kept as itself, so no line already in the feed table changes meaning.
  */

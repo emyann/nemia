@@ -734,14 +734,13 @@ describe('a feed file of before is imported whatever its writer signed of it, an
   });
 });
 
-test("`wf --help` says which feed is whose: nemia watch, whose words are the client's, and ae watch", async () => {
+test('`wf --help` says what nemia watch follows', async () => {
   const outSpy = vi.spyOn(console, 'log');
   const out = () => outSpy.mock.calls.flatMap((args) => [args.join(' ')]);
   await main(['--help'], engineOf(testEngine().layer), undefined, undefined, ENV);
   const printed = out().join('\n');
   assert.equal(/^ {2}nemia feed\b/m.test(printed), false, 'nemia feed is retired: nemia watch --once reads once');
   assert.match(printed, /nemia watch follows what the workflow decides/);
-  assert.match(printed, /ae watch/);
 });
 
 describe('feedWords says each run and step in the word nemia get runs prints, with its prune, its wait on a person and its slot', () => {

@@ -61,7 +61,7 @@ export function commandCloseout(
 ) {
   const taskId = run.steps[step.name]?.taskId;
   if (!taskId || taskId !== stepTaskId(run, step.name, tryOf(run, step.name))) return undefined;
-  return commandSignedOff(taskId, attemptOf(taskId), answerOf, undefined);
+  return commandSignedOff(run.id, step.name, attemptOf(taskId), answerOf, undefined);
 }
 
 /**
@@ -96,13 +96,15 @@ const ownWords = (answer: Readonly<Record<string, unknown>> | undefined) => {
 /**
  * The closeout a command try signed off with, off the last attempt of its task, whichever try it was: `commandCloseout`'s judgement of its
  * current try without the check that it is the current one.
- * @param taskId The try's task, which its body points at.
+ * @param runId The run's id, which its body names with the step to say where what it printed is read.
+ * @param step The command node's name.
  * @param attempt The task's last attempt on the turn.
  * @param answerOf The answer a script wrote, read from its text (`commandCloseout`).
  * @param printed What it printed last on each stream, where that was read; the pass reads none.
  */
 export function commandSignedOff(
-  taskId: string,
+  runId: string,
+  step: string,
   attempt: ReturnType<AttemptOf>,
   answerOf: (text: string) => Readonly<Record<string, unknown>> | undefined,
   printed: CommandPrinted | undefined,
@@ -116,7 +118,7 @@ export function commandSignedOff(
   const closeout: Closeout = {
     outcome: 'done',
     summary: commandWords(commandSaid(0, ownWords(answer), printed ?? { stdout: undefined, stderr: undefined })),
-    body: `What it printed: \`ae logs ${taskId}\`; its stderr: \`ae output ${taskId} stderr\`.`,
+    body: `What its latest try printed, stdout and stderr: \`nemia logs ${runId} ${step}\`.`,
     artifacts: [],
     ...(output === undefined || Object.keys(output).length === 0 ? {} : { output }),
   };

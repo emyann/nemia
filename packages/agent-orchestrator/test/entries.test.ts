@@ -391,7 +391,6 @@ const PINNED: Record<string, string[]> = {
     'awaitingFirstPass',
     'dropInformed',
     'firstPassOver',
-    'frozenConverted',
     'Informer',
     'informerLayer',
     'informerMemo',

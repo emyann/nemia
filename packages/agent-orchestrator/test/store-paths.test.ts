@@ -106,8 +106,6 @@ const ROOTS = [
   'cloneCache',
   'cloneCacheMade',
   'filesAt',
-  'formerHomeOf',
-  'formerHomeReal',
   'frozenDir',
   'frozenReal',
   'frozenSkillAt',

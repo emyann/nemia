@@ -34,6 +34,8 @@
  * `0035_files_imported` changes no table: it says the store was asked once for records of before the database, and held none.
  * `0036_journals_imported` says it was asked for the runtime's journals too, drops the table of their imports and moves the copy the import
  * kept under `imported/` (`journals-imported.store.ts`).
+ * `0037_runs_converted` says it was asked once for runs still as a release before the frozen store wrote them, and held none
+ * (`unconverted-runs.store.ts`), and drops what was kept of their conversions (`runs-converted.store.ts`).
  */
 import { Data, Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
@@ -43,6 +45,7 @@ import { strays } from './strays-table.store.ts';
 import { headersMoved } from './headers-moved.store.ts';
 import { journalsEnded } from './journals-imported.store.ts';
 import { pastPrefix } from './keyspace.ts';
+import { runsConverted } from './runs-converted.store.ts';
 
 /** The oldest migration a file may stop at and still be opened: the baseline's id. Below it, the file is refused `older`. */
 export const KEYSPACE_FLOOR = 13;
@@ -940,16 +943,16 @@ const runFolders = Effect.gen(function* () {
 });
 
 /**
- * Nothing in the tables: that it ran says the store held no record as a file, a journal of the runtime aside, when a release that imports
- * none first opened it, which the loader asks before it runs (`formerRefused`, `keyspace.store.ts`) and never again.
+ * The migration that says the store was asked for its old files, all but the runtime's journals, and held none: a database below it is
+ * asked for all, by the loader (`formerRefused`, `keyspace.store.ts`). It changes nothing in the tables.
  */
-const filesImported = Effect.void;
-
-/** The migration that says the store's old files were asked about, all but the runtime's journals: a database below it is asked for all. */
 export const FILES_IMPORTED = 35;
 
 /** The migration that says the store was asked for the runtime's journals too: a database below it is asked, and none at or past it. */
 export const JOURNALS_IMPORTED = 36;
+
+/** The migration that says the store was asked for unconverted runs: a database below it is asked, and none at or past it. */
+export const RUNS_CONVERTED = 37;
 
 /** The keyspace's migrations, by `<id>_<name>`, each run once in id order by Effect's Migrator: a table change is one appended here. */
 export const KEYSPACE_MIGRATIONS = {
@@ -975,8 +978,9 @@ export const KEYSPACE_MIGRATIONS = {
   '0032_folder_retention': folderRetention,
   '0033_strays': strays,
   '0034_deletions': deletions,
-  '0035_files_imported': filesImported,
+  '0035_files_imported': Effect.void,
   '0036_journals_imported': journalsEnded,
+  '0037_runs_converted': runsConverted,
 } satisfies Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
 
 /** The highest migration the code knows: the id of the last of `KEYSPACE_MIGRATIONS`. */

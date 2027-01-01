@@ -31,6 +31,7 @@ import { signInNeedOf } from './harness.ts';
 import { readinessOf, workflowNeedPiece, type CommandRead, type ReadinessFacts } from './readiness.verb.ts';
 import { needsMemo } from './needs.verb.ts';
 import { sweptFacts } from './sweep.verb.ts';
+import { FrozenDoor } from '../frozen/frozen.store.ts';
 import { RunDoor, type RunDoorShape } from '../runs/runs.store.ts';
 import type { Run } from '../record/record.ts';
 import { RunId } from '../record/record.model.ts';
@@ -486,6 +487,14 @@ test.skipIf(INSTALLED_BESIDE_NODE)(
   },
 );
 
+/** A workflow with no need of its own, kept in the frozen store of `home`; its hex. */
+const workflowKept = (home: string) =>
+  Effect.runPromise(
+    Effect.flatMap(FrozenDoor, (door) =>
+      door.frozen.keep([{ path: 'WORKFLOW.md', mode: 0o644, bytes: Buffer.from('---\ndescription: A test workflow.\n---\n') }]),
+    ).pipe(Effect.provideService(StoreRoot, home)),
+  );
+
 test.skipIf(INSTALLED_BESIDE_NODE)(
   'a run of no factory that has filed nothing names the harness its frozen steps run on, and names it no more once a step is filed',
   async (t) => {
@@ -497,7 +506,7 @@ test.skipIf(INSTALLED_BESIDE_NODE)(
 
     const run: Run = {
       ...aRun('r-folder'),
-      workflowFiles: 'ab',
+      workflowFiles: await workflowKept(home),
       stepsFiles: keepSteps(home, [{ name: 'implement', kind: 'step' as const, after: [], body: 'do it', harness: other }]),
       steps: { implement: { taskId: null } },
     };
@@ -516,7 +525,7 @@ test('the worktrees kept for unsaved work are counted with their disk, and one k
   const home = scratch('wf-readiness-unsaved-');
   const steps = { implement: { taskId: null } };
   const frozen = {
-    workflowFiles: 'ab',
+    workflowFiles: await workflowKept(home),
     stepsFiles: keepSteps(home, [{ name: 'implement', kind: 'step' as const, after: [], body: 'do it' }]),
   };
   const words = { state: 'kept', message: 'kept', at: '2026-12-20T10:00:00.000Z' } as const;
@@ -585,7 +594,7 @@ test('the read finds the runs their needs may hold by their open flags: it lists
   const runs = <A, E>(program: (door: RunDoorShape) => Effect.Effect<A, E>) =>
     Effect.runPromise(Effect.provideService(Effect.flatMap(RunDoor, program), StoreRoot, home));
   const frozen = {
-    workflowFiles: 'ab',
+    workflowFiles: await workflowKept(home),
     stepsFiles: keepSteps(home, [{ name: 'implement', kind: 'step' as const, after: [], body: 'do it' }]),
   };
   const finished: Run = { ...aRun('r-finished'), ...frozen, steps: { implement: { taskId: 'r-finished-implement' } } };

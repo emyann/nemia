@@ -118,6 +118,7 @@ A file is kept where a person or a tool opens it by its path, where its bytes ar
 | 34 | `deletions` |
 | 35 | `files_imported` |
 | 36 | `journals_imported` |
+| 37 | `runs_converted` |
 
 ## access
 
@@ -370,7 +371,7 @@ The roles that hold across the store, one row for each, with who wrote it and it
 
 ## conversions
 
-Marks that say a one-time conversion of the store is done, one row for each, and when the feed said the folder of old files that is to be removed.
+What is kept of a one-time change of the store, one row for each: when the feed said the folder of old files is to be removed.
 
 ### Columns
 

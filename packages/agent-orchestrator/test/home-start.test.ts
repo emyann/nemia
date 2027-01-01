@@ -138,7 +138,6 @@ describe('a run of a factory with a home: frozen at start, its switches recorded
     id = (await started(['build it', '--workflows', plain, '--factory', 'homed', '--repo', repo])).id;
     const run = runRecord(ROOT, id);
     assert.equal(typeof run.frozenHome, 'string', 'the digest of the home is recorded');
-    assert.equal(run.homeFiles, undefined, 'no copy of its own is named');
     const own = path.join(ROOT, 'runs', id);
     const held = fs.existsSync(own) ? fs.readdirSync(own) : [];
     assert.deepEqual(

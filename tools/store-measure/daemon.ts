@@ -88,7 +88,7 @@ export function totalsSince(now: Totals, was: Totals) {
 }
 
 /** Every read and row of `totals` in one figure. */
-export const readsIn = (totals: Totals) => CLASSES.reduce((sum, c) => sum + totals[c].reads + totals[c].rows, 0);
+const readsIn = (totals: Totals) => CLASSES.reduce((sum, c) => sum + totals[c].reads + totals[c].rows, 0);
 
 /** One second of the idle window: the processor time in ms, and what was read. */
 export type IdleSecond = { cpuMs: number; rssMb: number; reads: Totals };
@@ -119,7 +119,6 @@ export type DaemonLine =
       startReads: Totals;
       counts: { runs: number; finishedRuns: number; openRuns: number; tasks: number };
     } & BoardsRead)
-  | { kind: 'converted'; ms: number; reads: Totals }
   | { kind: 'sessions'; ms: number | null; spawned: number; wanted: number; why?: string }
   | { kind: 'idle'; seconds: IdleSecond[]; passes?: number; kinds?: ReadsByKind }
   | ({ kind: 'probe' } & ProbeMove)
@@ -141,8 +140,6 @@ export type DaemonReport = {
   heapLimitMb: number | null;
   firstAnswerMs: number | null;
   startReads: Totals | null;
-  /** The one-off conversion of the runs written before the frozen store, alone: its time and reads, counted apart from the start. */
-  converted: { ms: number; reads: Totals } | null;
   boards: BoardsRead | null;
   counts: { runs: number; finishedRuns: number; openRuns: number; tasks: number } | null;
   peak: { heapMb: number; rssMb: number; rssAtMs: number | null };
@@ -261,12 +258,10 @@ function peakOf(samples: readonly Resident[]) {
 /** What the child's `started` and `answered` lines say of its start. */
 function startOf(lines: readonly DaemonLine[]) {
   const answered = of(lines, 'answered')[0];
-  const converted = of(lines, 'converted')[0];
   return {
     heapLimitMb: of(lines, 'started')[0]?.heapLimitMb ?? null,
     firstAnswerMs: answered?.ms ?? null,
     startReads: answered?.startReads ?? null,
-    converted: converted === undefined ? null : { ms: converted.ms, reads: converted.reads },
     boards: answered ? { reads: answered.reads as never, unanswered: answered.unanswered } : null,
     counts: answered?.counts ?? null,
   };
@@ -490,17 +485,6 @@ async function countedRuns(c: Child) {
   return { counts, open };
 }
 
-/**
- * The conversion phase: the runs written before the frozen store converted (`frozenConverted`), as the daemon's first pass does, apart
- * from the start and the fill: its time and the reads it made, counted by class. A store already converted reads one key.
- */
-async function convertedPhase(c: Pick<Child, 'fence' | 's' | 'append'>) {
-  const was = totalsOf(c.fence);
-  const t0 = performance.now();
-  await c.s.built.runtime.runPromise(c.s.orch.frozenConverted([]));
-  c.append({ kind: 'converted', ms: performance.now() - t0, reads: totalsSince(totalsOf(c.fence), was) });
-}
-
 /** The start phase: until the runs list first answers, the boards reading meanwhile; what was read is counted by class. */
 async function startPhase(c: Child) {
   const t0 = performance.now();
@@ -679,7 +663,6 @@ export async function daemonIn(root: string, asked: DaemonAsked) {
     const s = await serving(root, fence, true);
     try {
       s.orch.awaitingFirstPass(s.informer);
-      await convertedPhase({ fence, s, append });
       upExit = upRunning(s, root, control.signal);
       const failedEarly = upExit.then((exit) => {
         throw new Error(

@@ -1834,7 +1834,7 @@
     },
     {
       "term": "Run folder",
-      "meaning": "a folder a run leaves behind, with one row of `run_folders` and none for a file in it: a step's `work` folder, a `worktree` and the `dependencies` installed in it, the run's `cache` and `home`, a session's `transcript`, its checks' logs and closeouts, and the `inputs` a person handed it. `runFolderOf` (`packages/agent-orchestrator/src/store-files/folders.ts`) says which folder is one, and a link, as a factory's volume is among them, is none. It is there or gone, and sized once its run is at rest.",
+      "meaning": "a folder a run leaves behind, with one row of `run_folders` and none for a file in it: a step's `work` folder, a `worktree` and the `dependencies` installed in it, the run's `cache`, a session's `transcript`, its checks' logs and closeouts, and the `inputs` a person handed it. `runFolderOf` (`packages/agent-orchestrator/src/store-files/folders.ts`) says which folder is one, and a link, as a factory's volume is among them, is none. It is there or gone, and sized once its run is at rest.",
       "type": "RunFolderKind"
     },
     {

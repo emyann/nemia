@@ -392,7 +392,9 @@ written, and a new run at an id that has a record is refused `Conflict`. What be
 and its card's claim, a pass's record and the asks it spent (`runs.settle`). A program given no door reads the keyspace at the root it
 is given (`StoreRoot`), and is refused `Invalid` given none. Every caller yields the door (`test/run-store.test.ts`). A store that still holds
 a record an earlier release kept as a file, the runtime's journals among them, is refused at its first open,
-before anything in it changes, naming the release that imports it (`formerRefusal`, `src/keyspace/former-records.store.ts`).
+before anything in it changes, naming the release that imports it (`formerRefusal`, `src/keyspace/former-records.store.ts`). So
+is one that holds a run as a release before the frozen store wrote it, naming the release that converts it (`unconvertedRefusal`,
+`src/keyspace/unconverted-runs.store.ts`): which run is one is `runUnconverted`'s, proved by `contracts/unconverted-run.contract.ts`.
 
 ## The Factory door
 
@@ -3290,7 +3292,7 @@ named by a closeout or not, a page at a time (`filesFrom`, `filesLimit`). Sizes 
   says kept is written `lost` as it is opened, unless the run's files were removed.
 
 **Each folder a run leaves behind has a row, and no file in it any.** A run leaves folders as it works, none of them handed over: the folder a
-step works in, its worktrees and what was installed in them, its cache and home, its sessions' transcripts, and its checks' logs and
+step works in, its worktrees and what was installed in them, its cache, its sessions' transcripts, and its checks' logs and
 closeouts. Each is a *byproduct* with one row of `run_folders`, made by the same look that lists the files (`folders.store.ts`), and so is the
 folder of what a person handed the run, an upload. A name that is a link has none, so a factory's volume never has. The disk sweep, which
 reads each name of the store once, writes the size of each folder of a run at rest on its row, and again only once the run changed. A
@@ -4677,13 +4679,6 @@ until a pass finds the file mended. The content is shared, so its trust follows 
 daemon's sweep takes back every record at or under `frozen/<hex>` as it removes the folder (`untrustFrozenHomes`, the runtime's
 `untrustFolder`), the harness's own records of each folder a session started in included, so its file does not grow with every home; one
 it cannot take back is said, and the removal goes on.
-
-A run started before the store kept homes holds its own copy, `runs/<id>/home/<hex>/` (`homeFiles`), and its sessions go on starting
-there while the run is not over: a harness resumes a session only from the folder it ran in. Once the run is over (its observed status)
-and no task of it is at work, and its record is converted to the store (`agentFiles`: a record not yet converted points to no frozen key, so a home it named would stand unpinned), the tick's home conversion (`homeConverted`, `src/frozen/home-converted.verb.ts`, decided by
-`homeConversionOf`) keeps the copy in the store, rewrites the record to name it (`frozenHome`, no `homeFiles`), takes back the copy's
-trust and removes the copy, which the store then holds. A failed run is not over, and waits. Once every run is converted the store
-says so (the row `home` of the `conversions` table) and a later process reads that row alone.
 
 A person sees the home as a step does with `nemia factory home <factory> [<repo>]`, a verb of the client's own: the api serves the home
 whole, its files and the digest a run keeps it in the store under (`GET /api/factories/:name/home`, `factoryHomeOf`,
@@ -6098,8 +6093,8 @@ holding a concurrency slot forever.
 | `src/following/following.ts` | one step's session followed live, pure: the moments a follower is handed (`StepMoment`), and where a following goes each time the step is read again — another attempt, a wait on the feed, or its end (`nextOf`) |
 | `src/following/following.verb.ts` | one step's session followed live across a person's answer, the next turn and a try, waking on the step's lines of the feed between them (`followStep`) |
 | `src/meter/tally.store.ts` | a pass counted as it runs: the time in each phase (`within`, `metered`), the run records read, and the bytes and processes counted by its thin wrappers (`countRead`, `execCounted`); at the bottom of the store's tree, open only during a pass |
-| `src/frozen/frozen.store.ts`, `src/frozen/files.store.ts`, `src/frozen/converted.verb.ts`, `src/frozen/sweep.verb.ts` | what a run froze, kept once by the digest of its content (`FrozenDoor`, `workflowFilesOf`): its records and what the sweep lets go of, the bytes in `frozen/<hex>/` being the layer's (`src/store-files/frozen-files.store.ts`), and the tick's conversion of runs written before it (`frozenConverted`, which removes the old copies once the run is at rest), and the sweep of what no run names (`frozenSweep`) |
-| `src/store-files/` | the one layer that keeps the store's files: the classes of what the store keeps, where each lives and what stays in files (`store-files.ts`), the paths and what is done on them (`paths.store.ts`), what the run writes in a step's files folder and what is there (`step-files.store.ts`), a run's inputs, work, cache and worktrees, a clone's cache and the inbox's markdown files (`run-files.store.ts`), what runs froze, written, read and removed, and the layout of before (`frozen-files.store.ts`), the uploads (`uploads.ts`, their bytes `upload-files.store.ts`, their rows `uploads.store.ts`), the products' states and when a folder is listed (`products.ts`), one list of them all (`product-list.store.ts`, `product-list.verb.ts`, its selector `product-field.ts`), the removal of one (`product-removal.ts`), their rows (`products.store.ts`) and those a deleted run left (`products-gone.store.ts`), the folders a run leaves behind (`folders.ts`, their rows `folders.store.ts`) and what a step left in its own (`left.ts`), the sweep that lists them (`products.verb.ts`), the folder of old files earlier releases moved aside, and when it goes (`imported.ts`, `imported-folder.store.ts`), and what a run's page and a step's read of them (`read.verb.ts`) |
+| `src/frozen/frozen.store.ts`, `src/frozen/files.store.ts`, `src/frozen/sweep.verb.ts` | what a run froze, kept once by the digest of its content (`FrozenDoor`, `workflowFilesOf`): its records and what the sweep lets go of, the bytes in `frozen/<hex>/` being the layer's (`src/store-files/frozen-files.store.ts`), and the sweep of what no run names (`frozenSweep`) |
+| `src/store-files/` | the one layer that keeps the store's files: the classes of what the store keeps, where each lives and what stays in files (`store-files.ts`), the paths and what is done on them (`paths.store.ts`), what the run writes in a step's files folder and what is there (`step-files.store.ts`), a run's inputs, work, cache and worktrees, a clone's cache and the inbox's markdown files (`run-files.store.ts`), what runs froze, written, read and removed (`frozen-files.store.ts`), the uploads (`uploads.ts`, their bytes `upload-files.store.ts`, their rows `uploads.store.ts`), the products' states and when a folder is listed (`products.ts`), one list of them all (`product-list.store.ts`, `product-list.verb.ts`, its selector `product-field.ts`), the removal of one (`product-removal.ts`), their rows (`products.store.ts`) and those a deleted run left (`products-gone.store.ts`), the folders a run leaves behind (`folders.ts`, their rows `folders.store.ts`) and what a step left in its own (`left.ts`), the sweep that lists them (`products.verb.ts`), the folder of old files earlier releases moved aside, and when it goes (`imported.ts`, `imported-folder.store.ts`), and what a run's page and a step's read of them (`read.verb.ts`) |
 | `src/engine-output/sweep.verb.ts`, `src/engine-output/compact.verb.ts` | the daemon's daily pass over the output of ended runs (`outputSweep`), ten minutes after its first pass and once a day after, and the program it starts and waits on, which asks the engine's `compact`, so that no output is read in the daemon's memory |
 | `src/record/places.store.ts` | where a folder run's steps work (`place: folder`): a step's directory under `runs/<id>/work`, made before it is filed with what its brief names copied in (`folderPlace.make`), and nothing to hand off but the files where the step left them; at the bottom of the store's tree beside `skills/read.store.ts`, and reads no git |
 | `src/workspace/worktree.store.ts` | git and a repository run's worktrees: the `git` helpers, a step's worktree cut and merged (`workspaceFor`), what `.worktreeinclude` copies into it, its `node_modules` (`provisionDeps`), and the hand-off commit |

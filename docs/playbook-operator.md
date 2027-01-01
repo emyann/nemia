@@ -259,15 +259,13 @@ rm "$S"/node_modules; git worktree remove "$S"
   5. **To roll back,** `nemia upgrade <an older tag>`: a tag built already at the same commit is switched to without a rebuild. A tag
      moved since it was built is refused: tag the new commit with a new name.
   6. Old releases stay under `releases/` until removal by rule lands. Leave them.
-  7. **A release that moves what runs freeze** (`frozen/<hex>/`, shared by every run) converts the store on its first passes. Before the
-     upgrade stop the daemon, copy `db/` and `runs/` to a place of your own, and take the store's size (`du -sk ~/.agent-workflows`): the
-     conversion removes the runs' own copies, so without your copy of `runs/` there is no way back. The first pass after it converts every run
-     once, tens of seconds for some hundreds of runs, and files nothing meanwhile; a run with a task at work is converted at once and keeps
-     its own copies until the task settles; once the run is converted and at rest, its own copies are removed, and the store holds their
-     content. The `frozen` row of the `conversions` table is written once none is left. The database grows by about one record a run until
-     the keyspace compacts. To roll back past the release that first converted, put the copies of the database and of `runs/` you took
-     back. Frozen content in
-     `frozen/` goes once the last run naming it is deleted and a day has passed since it was last kept.
+  7. **v1.125.0 is the last release that moves what runs freeze** (`frozen/<hex>/`, shared by every run): it converts the store on its first
+     passes, and a later release refuses a store it did not (12). Before you upgrade to it from a release older than the frozen store, stop the
+     daemon, copy `db/` and `runs/` to a place of your own, and take the store's size (`du -sk ~/.agent-workflows`): the conversion removes the
+     runs' own copies, so without your copy of `runs/` there is no way back. The first pass after it converts every run once, tens of seconds
+     for some hundreds of runs, and files nothing meanwhile; a run with a task at work is converted at once and keeps its own copies until
+     the task settles. To roll back past it, put the copies of the database and of `runs/` you took back. Frozen content in `frozen/` goes
+     once the last run naming it is deleted and a day has passed since it was last kept.
   8. **A release that drops Kine's table** (`kine`, the keyspace's first table) migrates `db/state.db` the first time a process opens it, and
      refuses the file, naming the release to open it with first, where a record of a kind the release before moved is still in that table. Before
      the upgrade copy the database to a place of your own and take its size (`ls -l ~/.agent-workflows/db/state.db`). The migration drops the
@@ -330,6 +328,20 @@ rm "$S"/node_modules; git worktree remove "$S"
        `nemia inbox add <file>`.
      - **To roll back,** `nemia upgrade <an older tag>` after putting back a copy of `db/state.db` taken before: an older release refuses
        the migrated file. It needs no file of `imported/`.
+  12. **Once, for the release after v1.125.0, which converts no old run.** Say these in its release notes.
+     - **An old store takes two hops**: `nemia upgrade v1.125.0`, start the daemon and let it finish, then upgrade again. A store that
+       still holds old files is asked for those first (11).
+     - **Before the second hop, see that it has finished**: both rows `frozen` and `home` must be listed by
+
+       ```sh
+       sqlite3 ~/.agent-workflows/db/state.db "SELECT name FROM conversions WHERE name IN ('frozen', 'home')"
+       ```
+
+       A run that is not over, a failed one included, keeps its own copies and holds the conversion back until you cancel or delete it.
+     - **Stop every `nemia` process before the second hop**: the store is asked once.
+     - A store that still holds an unconverted run is refused (`NotImported`), naming the runs and these same steps, and nothing in it is
+       changed. A run still named once v1.125.0 has finished has nothing left to convert: delete it there, `nemia delete runs <id>`.
+     - **To roll back,** put back a copy of `db/state.db` taken before, then `nemia upgrade <an older tag>`.
 - **Cut a product release** (`tools/release/README.md`). These are GitHub releases `v<x.y.z>`, apart from the local `nemia-*` tags
   above, which stay local and are never read as releases; nor is `v1-final` or a `legacy/*` tag. Each
   release publishes `@nemia/sdk` to npm at its version, once a person has published it the first time (*The package on npm* there).

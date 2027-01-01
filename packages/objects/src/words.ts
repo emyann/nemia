@@ -544,8 +544,8 @@ export type ConditionWriteRefusal = (typeof CONDITION_WRITE_REFUSALS)[number];
 
 /**
  * Why a verb on a run, a start, a try or a store of the run lifecycle is refused where Kubernetes' causes cannot tell two refusals
- * apart: the run's own state (`RunCancelled`, `RunPruned`, `RunHeld`, `RunSucceeded`), another writer winning (`Raced`), a record the
- * store still holds as a file (`NotImported`), what a
+ * apart: the run's own state (`RunCancelled`, `RunPruned`, `RunHeld`, `RunSucceeded`), another writer winning (`Raced`), what the
+ * store still holds as an earlier release kept it, a record in a file or a run not converted (`NotImported`), what a
  * take-back, a hold, a pause, a forget, a start, an adoption (`Templated`, `Stranded`, `LeftBehind`), an archive, a need and a
  * try each refuse. Each is a cause code of a
  * `Status` (`CAUSE_CODES`).

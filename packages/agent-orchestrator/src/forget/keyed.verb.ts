@@ -11,7 +11,6 @@ import { RunDoor } from '../runs/runs.store.ts';
 import { tried } from '../runtime-client.ts';
 import { checkCloseout, checkFiles, emptyWorktreesRemoved } from '../store-files/paths.store.ts';
 import { checkFileRemoved } from '../store-files/step-files.store.ts';
-import { untrustRunHome } from '../trust/home.verb.ts';
 import { checkLogsOf, leftWhy } from './forget.ts';
 import { sayLeft } from './prune/prune.verb.ts';
 
@@ -22,12 +21,8 @@ import { sayLeft } from './prune/prune.verb.ts';
 type KeyedOf = { readonly names?: readonly string[]; readonly taskIds: readonly string[]; readonly fate: ProductsFate };
 
 /**
- * Remove what is under `WF_ROOT` keyed by a run's id, and answer with each path removed, from `WF_ROOT`: first every record a harness
- * keeps of its own copy of its home, where it still holds one (`untrustRunHome`: a run not yet converted by `homeConverted`; a home
- * kept in the store is the sweep's, and goes with its content), said where one stays and the removal going on, so a `nemia delete
- * runs` typed again
- * takes them again;
- * then what the run store keeps under it (the Run door's `runs.forget`: its record, cancellation, pruning, hold, asks and own directory
+ * Remove what is under `WF_ROOT` keyed by a run's id, and answer with each path removed, from `WF_ROOT`:
+ * what the run store keeps under it (the Run door's `runs.forget`: its record, cancellation, pruning, hold, asks and own directory
  * of inputs and artifacts, but the files that are kept), its check logs (`checkLogsOf`, by the steps `names`, or without them any under its
  * id that is no other stored run's), its checks' closeouts, and `worktrees/<id>` once it is empty. Nothing else, and never the engine's,
  * which `forgetTasks` asks the engine to forget. A second call takes what a first one cut short left.
@@ -37,8 +32,6 @@ type KeyedOf = { readonly names?: readonly string[]; readonly taskIds: readonly 
  */
 export const removeKeyed = Effect.fnUntraced(function* (home: string, id: string, { names, taskIds, fate }: KeyedOf) {
   const door = yield* RunDoor;
-  const kept = yield* tried(() => untrustRunHome(home, id));
-  if (kept) sayLeft(kept);
   const removed = yield* door.runs.forget(RunId.read(id), fate);
   yield* (yield* UngrantedDoor).calls.forgetRun(id);
   const remove = (name: string) => {

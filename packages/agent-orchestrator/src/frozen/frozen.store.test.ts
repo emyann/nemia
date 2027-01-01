@@ -1,8 +1,7 @@
 /**
  * Content kept once in the store (`FrozenDoor`): its bytes under `frozen/<hex>/` and its record, kept again where it is held; and
  * every folder and file of it without a write bit, and still removed by the sweep; a run's factory's home (`runHomeAt`): the one
- * kept in the
- * store, else the run's own copy of before, none for a run that froze none, a link refused before anything is kept; and what a filing finds
+ * kept in the store, none for a run that froze none, a link refused before anything is kept; and what a filing finds
  * of it (`startFoundAt`): its path and the skills of the home and of each folder a session in it may be added.
  */
 import { describe, test } from 'vitest';
@@ -12,7 +11,7 @@ import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { Effect } from 'effect';
 import { FrozenDoor, homeFilesOf, homeSkillApplies, startFoundAt } from './frozen.store.ts';
-import { formerHomeOf, runHomeAt } from '../store-files/paths.store.ts';
+import { runHomeAt } from '../store-files/paths.store.ts';
 import { workflowFilesOf, type WorkflowFile } from './files.store.ts';
 import { frozenDir } from '../store-files/paths.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
@@ -99,22 +98,11 @@ describe("a run's factory's home (runHomeAt), and what a filing finds of it", ()
     const found = startFoundAt(store, { ...run, frozenHome: hex }, workspace).start;
     assert.deepEqual(found, { home: copy, skills: { [copy]: ['steer'], [workspace]: ['repo'] } });
   });
-  test('a run started before the store kept homes is found at its own copy, and a record naming the store wins', async () => {
-    const store = scratch('wf-home-store-');
-    const own = formerHomeOf(store, 'r-7', 'abc');
-    fs.mkdirSync(path.join(own, '.claude', 'skills', 'old'), { recursive: true });
-    fs.writeFileSync(path.join(own, '.claude', 'skills', 'old', 'SKILL.md'), '---\nname: old\n---\n');
-    assert.equal(runHomeAt(store, { id: 'r-7', homeFiles: 'abc' }), own);
-    assert.deepEqual(startFoundAt(store, { id: 'r-7', homeFiles: 'abc' }, '/wt').start.skills[own], ['old']);
-    const tree = treeWith({ 'CLAUDE.md': '# home\n' });
-    const hex = await kept(store, homeFilesOf(tree) ?? assert.fail('the tree holds a home'));
-    assert.equal(runHomeAt(store, { id: 'r-7', homeFiles: 'abc', frozenHome: hex }), frozenDir(store, hex));
-  });
   test('a factory made by hand, or whose tree holds no home, keeps none, and a run that froze none finds none', () => {
     const store = scratch('wf-home-store-');
     assert.equal(homeFilesOf(undefined), undefined);
     assert.equal(homeFilesOf(scratch('wf-home-bare-')), undefined);
-    assert.equal(runHomeAt(store, { id: 'r-2' }), undefined);
+    assert.equal(runHomeAt(store, {}), undefined);
     assert.deepEqual(startFoundAt(store, { id: 'r-2' }, '/wt').start, { skills: { '/wt': [] } }, 'no home: the workspace still answers');
   });
   test("a run's dependency skills are kept as a plugin once, a refused one left out, and found again by every run's filing", async () => {

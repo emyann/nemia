@@ -55,7 +55,7 @@ export const stepAt = (step: string, signed: boolean, { n = 1, id = ID }: { read
  * @param steps The run's steps, by name.
  * @param id The run's id.
  */
-export const runOf = (steps: Run['steps'], id: string = ID) => ({ ...aRun(id), id: RunId.read(id), steps }) satisfies Run;
+export const runOf = (steps: Run['steps'], id: string = ID) => ({ ...aRun(id), id: RunId.read(id), agentFiles: {}, steps }) satisfies Run;
 
 /**
  * A store: its folder, its keyspace and the Run door over `through`, the keyspace itself unless a test stands between them.

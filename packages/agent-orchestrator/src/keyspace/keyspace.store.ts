@@ -52,7 +52,16 @@ import { fileReads } from '../file-reads/file-reads.store.ts';
 import { Invalid, isRefusal } from '../refusal/refusal.ts';
 import { StoreOpened } from './headers-moved.store.ts';
 import { formerRecordsLeft, formerRefusal } from './former-records.store.ts';
-import { FILES_IMPORTED, JOURNALS_IMPORTED, KEYSPACE_FLOOR, KEYSPACE_MIGRATIONS, KEYSPACE_SCHEMA, KineNotMoved } from './schema.store.ts';
+import {
+  FILES_IMPORTED,
+  JOURNALS_IMPORTED,
+  KEYSPACE_FLOOR,
+  KEYSPACE_MIGRATIONS,
+  KEYSPACE_SCHEMA,
+  KineNotMoved,
+  RUNS_CONVERTED,
+} from './schema.store.ts';
+import { unconvertedRefusal, unconvertedRuns } from './unconverted-runs.store.ts';
 import {
   docRecordAt,
   docRecordsOf,
@@ -260,10 +269,39 @@ const formerRefused = (home: string, file: number) => {
 };
 
 /**
+ * What the store `home` is refused with where it still holds an unconverted run (`unconvertedRuns`), undefined where it holds none.
+ * @param home The store's root folder.
+ * @param file The last migration its database recorded.
+ */
+const unconvertedRefused = (home: string, file: number) =>
+  Effect.map(unconvertedRuns(home), (ids) =>
+    ids.length === 0
+      ? undefined
+      : new Invalid({
+          message: unconvertedRefusal(ids, file),
+          details: { causes: ids.slice(0, 32).map((id) => ({ reason: 'NotImported' as const, field: `runs/${id}` })) },
+        }),
+  );
+
+/**
+ * What the store `home` is refused with at its first open by this release, undefined where it opens: what it holds as files, then its
+ * unconverted runs, each asked only of a database below the migration that says it was.
+ * @param home The store's root folder.
+ * @param file The last migration its database recorded, 0 where it has none, and so no run to ask of.
+ */
+const heldOfBefore = (home: string, file: number) =>
+  Effect.gen(function* () {
+    const files = file < JOURNALS_IMPORTED ? formerRefused(home, file) : undefined;
+    if (files !== undefined || file === 0 || file >= RUNS_CONVERTED) return files;
+    return yield* Effect.orDie(unconvertedRefused(home, file));
+  });
+
+/**
  * The Migrator's loader: the code's migrations, once `schemaDue` lets the file be opened. Run inside the Migrator's transaction, it reads
  * the highest migration the file recorded and fails the Migrator's own `MigrationError` (`BadState`) where a newer release wrote it or an
  * older one than the migrations upgrade from, naming what to type. A store that never opened with this release's migrations is asked once
- * whether it still holds records as files (`formerRefused`), before any migration runs, since two of them change files.
+ * whether it still holds records as files, or runs no release converted (`heldOfBefore`), before any migration runs, since two of them
+ * change files.
  */
 const loader = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -279,8 +317,8 @@ const loader = Effect.gen(function* () {
           : `the keyspace was last opened by a release of nemia older than the one this one upgrades it from (its migration ${file}, where this one starts at ${KEYSPACE_FLOOR}): open the store once with the release before this one (\`nemia upgrade v1.72.0\`, then start the daemon), and upgrade again`,
     });
   const home = yield* StoreOpened;
-  if (home !== undefined && file < JOURNALS_IMPORTED) {
-    const refused = formerRefused(home, file);
+  if (home !== undefined) {
+    const refused = yield* heldOfBefore(home, file);
     if (refused !== undefined)
       return yield* new SqliteMigrator.MigrationError({ kind: 'Failed', message: refused.message, cause: refused });
   }

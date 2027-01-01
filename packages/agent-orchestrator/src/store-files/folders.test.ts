@@ -63,7 +63,7 @@ describe('which folders of a run have a row', () => {
     for (const at of ['src/a.ts', 'node_modules/x/index.js', 'src/node_modules/y/index.js']) put(s, `worktrees/${ID}/make/${at}`);
     put(s, `worktrees/${ID}/review/a.ts`);
     put(s, `worktrees/${ID}/.clearing/old/a.ts`);
-    for (const at of ['cache/npm/a', 'home/.gitconfig', 'inputs/card.md', 'log.txt']) put(s, `runs/${ID}/${at}`);
+    for (const at of ['cache/npm/a', 'inputs/card.md', 'log.txt']) put(s, `runs/${ID}/${at}`);
     put(s, `runs/${ID}/artifacts/make/checks/unit/check.log`);
     await run(
       s.ks.within((tx) =>
@@ -77,7 +77,6 @@ describe('which folders of a run have a row', () => {
       'check-closeouts/': 'there -',
       'check-logs/': 'there -',
       'dependencies/make': 'there -',
-      'home/': 'there -',
       'inputs/': 'there -',
       'worktree/make': 'there -',
       'worktree/review': 'there -',

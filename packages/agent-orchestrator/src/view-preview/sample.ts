@@ -12,6 +12,7 @@ import type { SampleSourceOf, SampleType } from '../../contracts/sample-source.c
 /**
  * Where the sample of one schema is taken from: its field's shape, the author's example, their default, a value it lists, one of its
  * branches, or its type.
+ * @public tsverify proves it by its name.
  * @param said What the schema says that a sample can be taken from.
  */
 export const sampleSourceOf: SampleSourceOf = (said) => {

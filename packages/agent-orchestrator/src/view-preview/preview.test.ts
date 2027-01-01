@@ -1,5 +1,5 @@
 /**
- * A view previewed before any run (preview.ts), the check of its sample aside (`sample-check.boundary.test.ts`): filled as a real try's is,
+ * A view previewed before any run (preview.ts), the check of its sample aside (`sample-check.test.ts`): filled as a real try's is,
  * refused by part and place, held to its sizes before anything else is read, and empty of what only a run has.
  */
 import { describe, test } from 'vitest';
@@ -163,6 +163,20 @@ describe('what is refused names its part and its place', () => {
       assert.deepEqual(placesOf(asked), places);
       assert.equal(previewed(asked).drawn, null);
     });
+});
+
+test('a node that names its items by a key its list lacks is told the first keys it has, however many there are', () => {
+  const keys = Array.from({ length: 1000 }, (_, i) => `k${i}`);
+  const items = objectOf(Object.fromEntries(keys.map((key) => [key, {}])));
+  const list = { type: 'Items', props: { items: { $state: '/output/a' }, name: ['x', 'x'], tag: null }, children: [] };
+  const view = { root: 'root', elements: { root: { type: 'Stack', props: {}, children: ['list'] }, list } };
+  const { refusals } = previewed({ schema: objectOf({ a: { type: 'array', items } }), view, use: 'closeout' });
+  assert.deepEqual(
+    refusals.map(({ of, node }) => [of, node]),
+    [['view', 'list']],
+  );
+  const said = refusals[0]?.message ?? '';
+  assert.ok(said.includes('k0') && !said.includes('k999') && said.length < 1000, said);
 });
 
 describe('a part past its size is refused before anything else is read', () => {

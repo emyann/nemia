@@ -135,7 +135,7 @@ nemia views preview --schema themis.schema.json --view themis.gate-view.json --g
 nemia views preview --schema themis.schema.json --output sample.json                 # Nemia's default, over your own sample
 ```
 
-Over MCP, your agent calls `views_preview`. In Nemia's chat, ask her to preview the view. Whoever may edit workflows and agents may preview.
+Over MCP, your agent calls the tool **views_preview**. In Nemia's chat, ask her to preview the view. Whoever may edit workflows and agents may preview.
 
 Without `--output`, Nemia makes a short sample from your schema: the `examples`, the `default` or the first choice of a field where it has one, or else a plain value. When something is wrong, the answer names the part, the place in it and the fix, and the command exits with 1.
 

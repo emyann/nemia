@@ -1,10 +1,9 @@
 /**
  * A local MCP server as a factory records it: a package at an exact version, which Nemia installs once on the machine, the program of it
  * to start where it names one, its arguments and its environment. What a record refuses of one (`localServerRefusal`, its reading of what
- * was written in `localServerSeen`), the line a gate shows of one (`localServerRule`), and its two folders filled in as a step is filed
- * (`filledIn`). Pure; the package's install is `install.ts`'s.
+ * was written in `localServerSeen`) and the line a gate shows of one (`localServerRule`). Pure; the package's install is `install.ts`'s.
  */
-import { LOCAL_TRANSPORT, PACKAGE_REGISTRIES, serverTarget, type EnvValue, type McpServerSpec } from 'objects';
+import { LOCAL_TRANSPORT, PACKAGE_REGISTRIES, RECORD_PLACEHOLDER, serverTarget, type EnvValue, type McpServerSpec } from 'objects';
 import { secretRefOf } from '../../secret/index.ts';
 import type {
   LocalServerRefusal,
@@ -64,12 +63,6 @@ const PROGRAM_NAME = /^[a-z0-9_](?:\.?[a-z0-9_-])*$/i;
 /** An environment variable's name. */
 const ENV_NAME = /^[a-z_]\w*$/i;
 
-/** The folders every step has, which a record may name as `${<name>}` or `${<name>:-<default>}`. */
-const RECORD_FOLDERS = ['WF_STEP_FILES', 'WF_WORKSPACE'] as const;
-
-/** Each folder a text names, with its default where it gives one. */
-const PLACEHOLDER = /\$\{(WF_STEP_FILES|WF_WORKSPACE)(?::-([^}$]*))?\}/g;
-
 const isMap = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -111,7 +104,7 @@ export const localServerSeen = (server: Written) => {
     exact: typeof version === 'string' && isExactVersion(version),
     command: command === undefined || (typeof command === 'string' && PROGRAM_NAME.test(command)),
     values: texts !== undefined,
-    placeholders: (texts ?? []).every((text) => !text.replace(PLACEHOLDER, '').includes('${')),
+    placeholders: (texts ?? []).every((text) => !text.replace(RECORD_PLACEHOLDER, '').includes('${')),
   } satisfies LocalServerSeen;
 };
 
@@ -176,14 +169,3 @@ export const localServerLine = (name: string, server: Pick<McpServerSpec, 'packa
     env: JSON.stringify(Object.fromEntries(env)),
   });
 };
-
-/** The folders of one step, by the names a record says them by. */
-export type RecordFolders = Readonly<Record<(typeof RECORD_FOLDERS)[number], string | undefined>>;
-
-/**
- * `text` with each folder it names put in: the step's, else the default the text gives, else nothing.
- * @param text An argument or an environment value of a record.
- * @param folders The step's folders.
- */
-export const filledIn = (text: string, folders: RecordFolders) =>
-  text.replace(PLACEHOLDER, (_whole, name: keyof RecordFolders, otherwise: string | undefined) => folders[name] ?? otherwise ?? '');

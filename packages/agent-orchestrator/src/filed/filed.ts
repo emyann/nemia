@@ -13,7 +13,7 @@ import { DEFAULT_HARNESS, declarationOf, isRemoteHarness } from '../harness/harn
 import { addedFolderReadsOf, fenceReach, unruledIn } from 'agent-runtime/vocabulary';
 import { filedSettings, SETTINGS_HARNESS } from '../harness-settings/harness-settings.ts';
 import { type HandedServer } from '../factory/servers/index.ts';
-import { filledIn, type RecordFolders } from '../factory/local-servers/index.ts';
+import { filledIn, type RecordFolders } from 'objects';
 import type { HandedRunMounts } from '../../contracts/handed-runs.contract.ts';
 import type { HandedRunFolders } from '../../contracts/handed-folders.contract.ts';
 import { handedFolders } from './handed-folders/handed-folders.ts';

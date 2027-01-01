@@ -24,7 +24,7 @@ the documentation site import it, and the Design System artifact reads it; the a
 
 ## The parts
 
-- `src/parts` holds the parts of a closeout's view (`Questions`, `Budgets`, `Changes`, `Asks`, `Files`, `Values`, and `ViewNode`, which picks
+- `src/parts` holds the parts of a closeout's view (`Questions`, `Budgets`, `Changes`, `Asks`, `Files`, `Unasked`, `Values`, and `ViewNode`, which picks
   one by a node's type) and what they are drawn with; `src/facts` the pure functions they read, those a contract proves under
   `contracts/`. A new part is exported from `src/parts/index.ts`, its only door.
 - **A part is told facts, never where it stands.** It takes a `ViewContext` (`src/facts/viewContext.ts`): how the view stands, what the

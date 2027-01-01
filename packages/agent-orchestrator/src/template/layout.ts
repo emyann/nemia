@@ -452,7 +452,20 @@ const SPECS: Readonly<Record<Exclude<DocumentFile['kind'], 'Lock'>, Shape>> = {
       upgrade: {
         fields: {
           renames: {
-            list: { fields: { version: 'string', addOn: 'string', programs: { fields: {}, rest: 'string' } }, required: ['version'] },
+            list: {
+              fields: {
+                version: 'string',
+                addOn: 'string',
+                programs: { fields: {}, rest: 'string' },
+                settings: {
+                  list: {
+                    fields: { from: 'string', to: 'string', whenValue: 'any', valueOf: 'string' as const, says: 'string' },
+                    required: ['from', 'to'],
+                  },
+                },
+              },
+              required: ['version'],
+            },
           },
         },
       },

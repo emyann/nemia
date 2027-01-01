@@ -8,6 +8,7 @@
 import { isMap } from '../../template/index.ts';
 import { settingsWritten, type SettingDeclaration, type SettingsDeclared } from '../../setting/setting.ts';
 import type { SettingRenderedOf } from '../../../contracts/setting-render.contract.ts';
+import type { SettingFollowedOf } from '../../../contracts/add-on-renames.contract.ts';
 
 /** A setting's value: a string, a number or a boolean, as its declaration types it. */
 type SettingValue = string | number | boolean;
@@ -29,6 +30,18 @@ export const settingRendered: SettingRenderedOf = (template, offered, given) => 
   const declared = template ?? offered;
   if (declared !== undefined) return { kind: 'typed', type: declared.type };
   return given === 'set' ? { kind: 'refused', reason: 'undeclared' } : { kind: 'dropped' };
+};
+
+/**
+ * What an upgrade does of a setting that gave way to another: whether the rename is followed, and the value the new one is then held at.
+ * @param held What the factory holds of the settings the rename names, each null where it holds none.
+ * @param heldMajor The major of the add-on's version the factory holds.
+ * @param rename The rename, as the add-on's new version declares it.
+ */
+export const settingFollowed: SettingFollowedOf = (held, heldMajor, rename) => {
+  if (held.from === null || !(rename.major > heldMajor)) return { followed: false, gives: null };
+  if (held.to !== null || (rename.whenValue !== null && held.from !== rename.whenValue)) return { followed: true, gives: null };
+  return { followed: true, gives: rename.valueOf === null ? held.from : held.valueOf };
 };
 
 /**

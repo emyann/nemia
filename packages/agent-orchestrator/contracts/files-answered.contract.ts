@@ -18,13 +18,17 @@ export type FileAnswered = FileOwed & { readonly answer: 'accept' | 'decline'; r
 /** What tells an answer from the others of its step: a try may be answered again once the branch moved after a yes. */
 export type AnswerMark = { readonly try: number; readonly at: string };
 
-/** One answer of a gate of files, whole: `message` is the words given for all of it. */
+/**
+ * One answer of a gate of files, whole: `message` is the words given for all of it, and `refused` why a no was not taken, where the run
+ * went on past the gate before it was filed.
+ */
 export type FilesAnswer = AnswerMark & {
   readonly base: string;
   readonly head: string;
   readonly files: readonly FileAnswered[];
   readonly message?: string;
   readonly actor?: Actor;
+  readonly refused?: string;
 };
 
 /** Whether two are one answer. */

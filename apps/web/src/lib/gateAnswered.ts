@@ -44,14 +44,15 @@ export function answersShown(step: StepView) {
 
 /**
  * The files of a step's gate, as the viewer's sheet lists them: those answered at the try shown, each marked with its answer, else those
- * the gate lists.
+ * the gate lists; then those it only shows, marked unaccepted.
  * @param step The step, as the run's view has it.
  */
 export function gateFilesOf(step: StepView) {
   const answered = answersShown(step);
-  if (answered.length === 0) return owedFiles(step.gate?.files?.items ?? []);
-  return answered.map(({ said, ...file }) => ({
-    ...file,
-    mark: file.mark === undefined ? ANSWERED[said.answer] : `${file.mark}, ${ANSWERED[said.answer].toLowerCase()}`,
-  }));
+  const marked = (mark: string | undefined, word: string) => (mark === undefined ? word : `${mark}, ${word.toLowerCase()}`);
+  const unasked = owedFiles((step.gate?.files?.unasked ?? []).filter((file) => !answered.some((one) => one.path === file.path))).map(
+    (file) => ({ ...file, mark: marked(file.mark, 'Unaccepted') }),
+  );
+  if (answered.length === 0) return [...owedFiles(step.gate?.files?.items ?? []), ...unasked];
+  return [...answered.map(({ said, ...file }) => ({ ...file, mark: marked(file.mark, ANSWERED[said.answer]) })), ...unasked];
 }

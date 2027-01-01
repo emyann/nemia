@@ -7,14 +7,14 @@ import { test } from 'vitest';
 import { addOnRenamesIn } from './add-on-renames.ts';
 import { checkAddOn } from './add-on.ts';
 
-/** The add-on `beacon` at 2.1.0, which has the program `beacon` and declares `renames`. */
-const declaring = (renames: readonly unknown[]) => {
+/** The add-on `beacon` at 2.1.0, which has the program `beacon` and the settings `settings`, and declares `renames`. */
+const declaring = (renames: readonly unknown[], settings: Readonly<Record<string, unknown>> = {}) => {
   const program = 'programs/beacon/program.yaml';
   const manifest = {
     apiVersion: 'nemia.dev/v1alpha1',
     kind: 'AddOn',
     metadata: { name: 'beacon', description: 'Lights.' },
-    spec: { version: '2.1.0', upgrade: { renames } },
+    spec: { version: '2.1.0', settings, upgrade: { renames } },
   };
   const document = {
     apiVersion: 'nemia.dev/v1alpha1',
@@ -33,9 +33,9 @@ const declaring = (renames: readonly unknown[]) => {
 };
 
 /** The problems of the add-on that declares `renames`; no file of it holds words or a picture that is read. */
-const problemsOf = (renames: readonly unknown[]) =>
+const problemsOf = (renames: readonly unknown[], settings: Readonly<Record<string, unknown>> = {}) =>
   checkAddOn(
-    declaring(renames),
+    declaring(renames, settings),
     () => '',
     () => undefined,
   );
@@ -52,7 +52,25 @@ test('an entry that stands is taken, and read by the major it was made in', () =
       { major: 2, from: 'watch', to: 'beacon' },
       { major: 2, from: 'land', to: 'beacon' },
     ],
+    settings: [],
   });
+});
+
+test('a setting that gave way is read with the value it carries, and refused at its key where it does not stand', () => {
+  const settings = { glow: { type: 'string', description: 'Where.' }, oil: { type: 'string', description: 'What.' } };
+  const stands = { from: 'bright', whenValue: true, to: 'glow', valueOf: 'oil', says: 'It glows where it burns.' };
+  const at = (...entries: unknown[]) => [{ version: '2.0.0', settings: entries }];
+  assert.deepEqual(problemsOf(at(stands), settings), []);
+  assert.deepEqual(addOnRenamesIn(declaring(at(stands), settings)).settings, [{ ...stands, major: 2 }]);
+  const wrong = [
+    { ...stands, from: 'oil' },
+    { ...stands, from: 'dim', to: 'gone' },
+    { ...stands, from: 'dark', valueOf: 'gone' },
+    stands,
+    stands,
+  ];
+  const found = problemsOf(at(...wrong), settings).map((one) => one.at.slice(3).join('.'));
+  assert.deepEqual(found, ['0.settings.0', '0.settings.1', '0.settings.2', '0.settings.4']);
 });
 
 test('REFUSED at its key: each entry that does not stand', () => {

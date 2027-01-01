@@ -45,7 +45,7 @@ export function Asked({ of, head, context, children }: { of: ViewPart; head: Ask
     section.current?.querySelector<HTMLElement>('[data-answer="accept"]')?.focus();
   };
   const note =
-    owed !== null && owed.message === null ? (
+    owed !== null && owed.message === null && owed.items.length > 0 ? (
       <span data-files-left={left}>
         <RollingCount value={left} /> left
       </span>

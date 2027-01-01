@@ -543,7 +543,11 @@ const gateLine = (step: StepSpec) => {
   const listed = (words: readonly string[]) => `[${words.map((word) => JSON.stringify(word)).join(', ')}]`;
   const keys = [
     ...(role === undefined ? [] : [`role: ${role}`]),
-    ...(files === undefined ? [] : [`files: { paths: ${listed(files.paths)}, changes: [${files.changes.join(', ')}] }`]),
+    ...(files === undefined
+      ? []
+      : [
+          `files: { paths: ${listed(files.paths)}, changes: [${files.changes.join(', ')}]${files.added === undefined ? '' : `, added: ${listed(files.added)}`} }`,
+        ]),
   ];
   return `{ ${keys.join(', ')} }`;
 };

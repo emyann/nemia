@@ -104,6 +104,16 @@ test('nemia approve prints each change declined, after the line of the try', () 
   assert.ok(lines.some((l) => /declined\s+file-cards\/foo/.test(l)));
 });
 
+test('nemia approve says how many files go on not accepted, and nothing where there is none', () => {
+  const approved = { step: 'next', try: 1, at: 't', message: null, file: 'f', next: 'step' as const };
+  const said = (notAccepted?: number) =>
+    approveLines({ ...approved, ...(notAccepted === undefined ? {} : { notAccepted }) }, 'r-1', false).filter((l) =>
+      /not accepted/.test(l),
+    );
+  assert.match(said(3).join(), /\b3 files\b/);
+  assert.deepEqual([said(0), said()], [[], []]);
+});
+
 test('--model step=model reads into models; one that is not a step and a model is refused, exit 2', () => {
   assert.deepEqual(modelsOf(['implement=opus', 'review=sonnet']), { implement: 'opus', review: 'sonnet' });
   assert.equal(modelsOf([]), undefined);

@@ -170,7 +170,11 @@ const frozenStepFields = {
   gate: Schema.optionalKey(Schema.Literal(true)),
   gateRole: Schema.optionalKey(Schema.String),
   gateFiles: Schema.optionalKey(
-    Schema.Struct({ paths: Schema.Array(Schema.String), changes: Schema.Array(Schema.Literals(GATE_FILE_CHANGES)) }),
+    Schema.Struct({
+      paths: Schema.Array(Schema.String),
+      changes: Schema.Array(Schema.Literals(GATE_FILE_CHANGES)),
+      added: Schema.optionalKey(Schema.Array(Schema.String)),
+    }),
   ),
   output: Schema.optionalKey(
     Schema.StructWithRest(

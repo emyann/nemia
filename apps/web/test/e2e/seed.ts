@@ -511,6 +511,8 @@ export const REGATED = {
   buildEnded: 3.5,
   /** The pictures build's branch changed, where its gate asks a yes for each. */
   files: ['board/home.png', 'board/runs.png'],
+  /** The picture it added, which its gate shows and does not ask about. */
+  shown: 'board/new.png',
 } as const;
 
 /**
@@ -2243,8 +2245,8 @@ function regatedOwed(root: string) {
   const repo = regatedRepo(root);
   fs.mkdirSync(repo, { recursive: true });
   const git = gitIn(repo);
-  const drawn = (shade: number) => {
-    for (const [at, file] of REGATED.files.entries()) {
+  const drawn = (shade: number, files: readonly string[] = REGATED.files) => {
+    for (const [at, file] of files.entries()) {
       fs.mkdirSync(path.dirname(path.join(repo, file)), { recursive: true });
       fs.writeFileSync(
         path.join(repo, file),
@@ -2258,11 +2260,13 @@ function regatedOwed(root: string) {
   git('init', '-q', '-b', 'main');
   const base = drawn(120);
   git('checkout', '-q', '-b', `wf/${REGATED.id}/build`);
-  const head = drawn(220);
+  const head = drawn(220, [...REGATED.files, REGATED.shown]);
   git('checkout', '-q', 'main');
-  const owed = REGATED.files.map((file) => ({ path: file, change: 'modified', content: git('rev-parse', `${head}:${file}`).trim() }));
+  const contentOf = (file: string) => git('rev-parse', `${head}:${file}`).trim();
+  const owed = REGATED.files.map((file) => ({ path: file, change: 'modified', content: contentOf(file) }));
+  const unasked = [{ path: REGATED.shown, change: 'added', content: contentOf(REGATED.shown) }];
   const asks = { paths: ['board/**'], changes: ['modified'] };
-  const read = { taskId: `${REGATED.id}-build`, base, head, owed, asked: JSON.stringify([asks.paths, asks.changes]) };
+  const read = { taskId: `${REGATED.id}-build`, base, head, owed, unasked, asked: JSON.stringify([asks.paths, asks.changes, []]) };
   return { repo, base, asks, read };
 }
 

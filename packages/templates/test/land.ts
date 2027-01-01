@@ -44,11 +44,12 @@ const waiting = (name: string, served?: Served) => ({
   },
 });
 
-/** The files a gate asks about, as the api serves them on its step: the head it read, those it lists, and those accepted before. */
+/** The files of a gate, as the api serves them on its step: the head it read, those asked about, those accepted before, and those shown. */
 export type Files = {
   head: string | null;
   items: { path: string; accepted: boolean }[];
   kept?: { path: string }[];
+  unasked?: { path: string }[];
 };
 
 /**

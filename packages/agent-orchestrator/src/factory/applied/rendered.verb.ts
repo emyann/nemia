@@ -11,7 +11,7 @@ import { templateReads, type TemplateReads } from '../../template/readings.verb.
 import { assembledFrom, treesKey, treesRead } from './add-ons.verb.ts';
 import { loadRefusals } from './loads.ts';
 import type { Unrendered } from './pins.ts';
-import { LOCK_FILE, lockedDigestIn, lockText } from './packages.ts';
+import { LOCK_FILE, lockedDigestIn, lockText, settingsFollowed, type SettingsGaveWay } from './packages.ts';
 import { acceptedInto } from './accepted-wiring.store.ts';
 import { addOnRenamesIn, declaredSettings, listensUnheld, type FactorySpec } from '../../template/index.ts';
 import { templateDigestOf, treeWiringOf, type Entry, type Status } from './applied.store.ts';
@@ -27,7 +27,7 @@ import type { AddOnRenamed } from '../upgrade/index.ts';
  * `<name>/<path>`), the settings held that neither it nor `offered` declares, dropped (none where nothing was held), every setting it and
  * its add-ons declare (`declared`) and those the workflows offered beside it do (`offered`, as asked), the agent its wiring hires into
  * each `<workflow>/<step>`, the closeout fields its version says it removes (`spec.upgrade.removedOutputs`), and what each of its add-ons
- * says it renamed (`spec.upgrade.renames`).
+ * says it renamed (`spec.upgrade.renames`), with the settings held that gave way to others (`gaveWay`).
  */
 export type RenderedAt = {
   name: string;
@@ -42,16 +42,18 @@ export type RenderedAt = {
   hires: Readonly<Record<string, string>>;
   removedOutputs: readonly string[];
   renames: readonly AddOnRenamed[];
+  gaveWay: SettingsGaveWay;
 };
 
 /**
  * What a template is rendered with: the `--set` words, each `<key>=<value>`; a factory's own settings they go over, where it is given
- * (`held`); the add-ons assembled with it; and the settings the workflows the factory offers beside the template's own declare
- * (`offeredSettings`), which it may hold too.
+ * (`held`), and the add-ons it has (`was`), from which a setting that gave way is followed; the add-ons assembled with it; and the
+ * settings the workflows the factory offers beside the template's own declare (`offeredSettings`), which it may hold too.
  */
 type RenderWith = {
   readonly sets: readonly string[];
   readonly held?: Settings;
+  readonly was?: readonly FactoryAddOn[] | undefined;
   readonly addOns?: readonly FactoryAddOn[] | undefined;
   readonly offered: SettingsDeclared;
 };
@@ -76,12 +78,12 @@ export const setsOf = (params: Settings) => Object.entries(params).map(([key, va
  * the door refuses a read.
  */
 export const renderedAt = Effect.fn('renderedAt')(function* (template: TemplateAt, asked: RenderWith) {
-  const { addOns = [], sets, held, offered } = asked;
+  const { addOns = [], sets, held, was, offered } = asked;
   const { source, from, accepts } = template;
   const reads = yield* templateReads();
   const trees = yield* treesRead(template, addOns);
   const read = treesKey(trees);
-  const key = read && [source, from, accepts, ...read, sets, held, offered];
+  const key = read && [source, from, accepts, ...read, sets, held, was, offered];
   return yield* reads.rendered(key, renderMade(template, asked, addOns, trees, reads));
 });
 
@@ -96,7 +98,14 @@ const renderMade = Effect.fnUntraced(function* (
   const read = yield* assembledFrom(template, addOns, trees, reads);
   if ('problems' in read) return read satisfies RenderedAt | Unrendered;
   yield* Effect.yieldNow;
-  const rendered = yield* tried(() => renderOpened(read.opened, read.digest, asked));
+  const renames = yield* tried(() =>
+    trees.pins.flatMap(({ pin, tree }) =>
+      tree === undefined ? [] : [{ name: pin.name, renames: addOnRenamesIn(reads.checked(tree).folder) }],
+    ),
+  );
+  const { settings: held, gaveWay } = settingsFollowed(asked.held ?? {}, asked.was, renames);
+  const followed = { ...asked, ...(asked.held === undefined ? {} : { held }) };
+  const rendered = yield* tried(() => renderOpened(read.opened, read.digest, followed));
   if ('problems' in rendered) return rendered satisfies RenderedAt | Unrendered;
   const unheard = unheardOf(rendered.entries);
   if (unheard.length) return refusedWhole(rendered, unheard) satisfies RenderedAt | Unrendered;
@@ -110,12 +119,7 @@ const renderMade = Effect.fnUntraced(function* (
     addOns,
   );
   const entries = [...rendered.entries, { path: LOCK_FILE, bytes: Buffer.from(lock) }];
-  const renames = yield* tried(() =>
-    trees.pins.flatMap(({ pin, tree }) =>
-      tree === undefined ? [] : [{ name: pin.name, renames: addOnRenamesIn(reads.checked(tree).folder) }],
-    ),
-  );
-  return acceptedInto({ ...rendered, entries, renames }, template.accepts) satisfies RenderedAt | Unrendered;
+  return acceptedInto({ ...rendered, entries, renames, gaveWay }, template.accepts) satisfies RenderedAt | Unrendered;
 });
 
 /**
@@ -193,9 +197,18 @@ function renderOpened(read: OpenTemplate, digest: string, { sets: given, held, o
   const { hires } = rendered.wiring;
   const removedOutputs = spec.upgrade?.removedOutputs ?? [];
   const settings = { params, dropped, declared, offered };
-  return { name: read.name, version: spec.version, digest, ...settings, entries, source, hires, removedOutputs, renames: [] } satisfies
-    | RenderedAt
-    | Unrendered as RenderedAt | Unrendered;
+  return {
+    name: read.name,
+    version: spec.version,
+    digest,
+    ...settings,
+    entries,
+    source,
+    hires,
+    removedOutputs,
+    renames: [],
+    gaveWay: [],
+  } satisfies RenderedAt | Unrendered as RenderedAt | Unrendered;
 }
 
 /**

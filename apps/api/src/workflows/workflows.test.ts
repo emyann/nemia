@@ -37,6 +37,7 @@ import {
   runText,
   stepsRecorded,
   taskIdsOf,
+  plantCard,
 } from 'agent-orchestrator/testing';
 /**
  * The scratch repository, a git repository, as `nemia start` reads its HEAD: read in the default factory by `?repo=`, which the factory
@@ -741,8 +742,7 @@ describe('a person starts runs from the board: the record as `nemia start` write
   s.test(
     "POST /api/namespaces/default/runs takes `cards` and passes them to `start()`, which copies each into the run's inputs/cards as `nemia start --card` does",
     async () => {
-      fs.mkdirSync(path.join(root, 'inbox'), { recursive: true });
-      fs.writeFileSync(path.join(root, 'inbox', 'rows-qeyh.md'), 'Say which rows a run reads.\n');
+      plantCard(root, 'rows-qeyh', 'Say which rows a run reads.\n');
       const res = await post({ workflow: 'good', from: 'repo', brief: 'Read it.', cards: ['rows-qeyh'] });
       assert.equal(res.status, 201, await res.clone().text());
       const { id } = (await res.json()) as { id: string };

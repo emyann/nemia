@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Layer } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { keepSteps, plantRun, testPlace } from 'agent-orchestrator/testing';
+import { keepSteps, plantRun, testPlace, plantCard } from 'agent-orchestrator/testing';
 import { addFactory } from 'agent-orchestrator/testing';
 import { Api, type ApiGetName, READS } from 'objects';
 import { AnswerBound } from '../src/layer.ts';
@@ -53,8 +53,7 @@ beforeEachTest(() => {
 });
 addFactory({ name: 'bf', volumes: [root].map((r) => `${r}:rw`) });
 plantAppliedFactory(root, 'sdlc');
-fs.mkdirSync(path.join(root, 'inbox'), { recursive: true });
-fs.writeFileSync(path.join(root, 'inbox', 'c-bound.md'), 'Do it.\n');
+plantCard(root, 'c-bound', 'Do it.\n');
 
 /** The name each path segment is filled with: the planted object's, where one is, else one no object has. */
 const NAMES: Readonly<Record<string, Readonly<Record<string, string>>>> = {

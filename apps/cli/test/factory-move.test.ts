@@ -7,6 +7,7 @@
  * the target: an import it refuses exits with its refusal's code, and the target lists no such factory. Each refusal asserts its code
  * and the command it names, never its sentence.
  */
+import { plantCard } from 'agent-orchestrator/testing';
 import { afterAll, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
@@ -14,16 +15,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { configWritten } from '../src/context.ts';
-import { type Said, servedStore, write } from './served.ts';
+import { type Said, servedStore } from './served.ts';
 
 const CLI = path.join(import.meta.dirname, '..', 'bin', 'nemia.ts');
 
 /** The source, this machine's store: a card of the factory `mill` in its inbox, unstarted, to follow it. */
 const source = await servedStore('nemia-move-source-', (root) =>
-  write(
-    path.join(root, 'inbox', 'polish-it.md'),
-    '---\nworkflow: press\nfactory: mill\nqueued: 2026-11-01T00:00:00.000Z\n---\n\nPolish it.\n',
-  ),
+  plantCard(root, 'polish-it', '---\nworkflow: press\nfactory: mill\nqueued: 2026-11-01T00:00:00.000Z\n---\n\nPolish it.\n'),
 );
 afterAll(source.stop);
 /** The target, another store, reached under the context `far`. */

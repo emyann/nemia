@@ -8,7 +8,7 @@
  * `FilePointer`), which the keyspace holds to a live File: a card's by the key `/registry/files/<namespace>/<id>` (`uploadKey`), a
  * proposal's by the columns of its row, which are foreign keys to `files`. A proposal's objects and its result are Files too (`bytesKept`).
  *
- * Every File no inbox card and no proposal names — a card's record, or a card file not yet taken up — is let go of `FILE_KEPT_FOR`
+ * Every File no inbox card and no proposal names is let go of `FILE_KEPT_FOR`
  * after it was uploaded (`pruned`, which each upload and each card's removal asks first, as `fileLetGo` decides, its candidates chosen in
  * SQL): its row deleted through the keyspace, which refuses while a live record points to it (`referenced`, the File kept), then its bytes.
  * Bytes and parts no row names, what a write cut off between its bytes and its row left, are the disk sweep's (`strays.verb.ts`), which
@@ -17,18 +17,16 @@
  *
  * An Effect service, `Uploads`, its default rooted (`rootedDoor`) as the Proposal door's is; a test gives it `uploadsMemory(root)`
  * (`uploads-memory.store.ts`), the same code over an in-memory keyspace, its bytes under the root it is given. Both are built by
- * `uploadRecords`, and the walks of `test/file-walks.ts` hold both to one table. The rooted one opens the store's keyspace with its File
- * records of before it imported (`uploads-former.store.ts`).
+ * `uploadRecords`, and the walks of `test/file-walks.ts` hold both to one table.
  */
 import crypto from 'node:crypto';
 import { Context, Effect, Option, Schema } from 'effect';
 import { FILE_KEPT_FOR, FileObject } from 'objects';
 import { checked, fromThrow, rootedDoor } from '../door/door.store.ts';
 import { fileLetGo } from '../inbox/index.ts';
-import type { KeyTxn, Keyspace } from '../keyspace/keyspace.store.ts';
+import { storeKeyspace, storeKeyspaceHeld, type KeyTxn, type Keyspace } from '../keyspace/keyspace.store.ts';
 import { AlreadyExists, Conflict, NotFound, type Refusal } from '../refusal/refusal.ts';
-import { bytesAt, bytesRemoved, bytesWhole, bytesWritten, namedInInbox, partBegun, partKept, partRemoved } from './upload-files.store.ts';
-import { uploadsKeyspace, uploadsKeyspaceHeld } from './uploads-former.store.ts';
+import { bytesAt, bytesRemoved, bytesWhole, bytesWritten, partBegun, partKept, partRemoved } from './upload-files.store.ts';
 import {
   namespaceKept,
   UPLOAD_ID,
@@ -115,7 +113,7 @@ const recordPruned = (keyspace: Keyspace, row: FileRow, home: string, named: Rea
 /** Every File of `held` past its day let go of (`recordPruned`): each as `<namespace>/<id>`. */
 const prunedIn = (held: Held, home: string, now: number) =>
   Effect.gen(function* () {
-    const named = namedInInbox(home);
+    const named = new Set<string>();
     const keyspace = yield* held;
     for (const card of keyspace === undefined ? [] : yield* keyspace.rows.all<{ readonly doc: string }>('SELECT doc FROM cards'))
       for (const id of card.doc.match(UPLOAD_IDS) ?? []) named.add(id);
@@ -265,7 +263,7 @@ const namesIn = (held: Held) =>
  * answers no File where it answers no keyspace, so a store read is not a store made.
  * @param open Opens the keyspace the Files' records are held in, refused as opening it is.
  * @param held The keyspace a read reads, or undefined where the store holds none yet; `open` where every read may make it.
- * @param home The store's root, its Files' bytes under its `files/` and the cards that keep them in its `inbox/`.
+ * @param home The store's root, its Files' bytes under its `files/`.
  */
 export function uploadRecords(open: Effect.Effect<Keyspace, Refusal>, held: Held, home: string) {
   return {
@@ -294,5 +292,5 @@ export function uploadRecords(open: Effect.Effect<Keyspace, Refusal>, held: Held
 
 /** The uploads, as the service a program yields: rooted, refused `Invalid` where the program was given no store root. */
 export const Uploads = Context.Reference<UploadsShape>('agent-orchestrator/Uploads', {
-  defaultValue: () => rootedDoor((root) => uploadRecords(uploadsKeyspace(root), uploadsKeyspaceHeld(root), root), 'door of the uploads'),
+  defaultValue: () => rootedDoor((root) => uploadRecords(storeKeyspace(root), storeKeyspaceHeld(root), root), 'door of the uploads'),
 });

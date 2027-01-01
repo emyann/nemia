@@ -4,8 +4,8 @@
  * written back with none of them, refused once it is gone; whether a run is there and whether a person called it off; the stamps a pass
  * compares, and the asks it reads, settles and answers from, each a record at its key; and the tick asking it, before each filing,
  * whether a person called the run off since (`mayFileOf`). And a person's writes: an ask of each kind at its key, never over a record
- * there, a hold standing while its file does, a run forgotten key by key and file by file. And the import of a store's run files, once,
- * moved aside under `<root>/imported/` and never deleted. And what `nemia delete runs` and `nemia prune --artifacts` read of it.
+ * there, a hold standing while its file does, a run forgotten key by key and file by file. And what `nemia delete runs` and
+ * `nemia prune --artifacts` read of it.
  *
  * And the refusals that keep the interface the one way in: a file of `src` but the store's own that imports a run's or a person's file
  * functions from `record.store.ts`, or through `runner.ts`, and a read of runs past the door a program is given. The store is the

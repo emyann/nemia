@@ -24,7 +24,17 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { SKILLS_EXTENSION_ID, SkillsClient } from '@modelcontextprotocol/client/ext/skills';
 import { loadSkills } from '@modelcontextprotocol/server/ext/skills/node';
 import { testEngine } from 'agent-runtime/testing';
-import { approvalAsk, askText, keepSteps, markerText, plantFactory, plantRun, runRecord, testPlace } from 'agent-orchestrator/testing';
+import {
+  approvalAsk,
+  askText,
+  keepSteps,
+  markerText,
+  plantFactory,
+  plantRun,
+  runRecord,
+  testPlace,
+  plantCard,
+} from 'agent-orchestrator/testing';
 import { CLI_VERBS, NEMIA_SKILLS, storeConfigLayer, TABLE, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import { parseWorkflow } from 'agent-orchestrator/workflow';
 import { userToken } from '../../test/harness.ts';
@@ -1013,8 +1023,7 @@ test("a card's file is read whole from the link inbox_files answers, found by th
   form.append('file', new Blob([bytes], { type: 'application/zip' }), 'the plans.zip');
   const uploaded = await app().request('/api/namespaces/default/files', { method: 'POST', body: form });
   const { id } = (await uploaded.json()) as { id: string };
-  fs.mkdirSync(path.join(root, 'inbox'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'inbox', 'carries-plans.md'), 'Read the plans.\n');
+  plantCard(root, 'carries-plans', 'Read the plans.\n');
   const client = await connected(app);
   const attached = await client.callTool({
     name: 'inbox_attach',

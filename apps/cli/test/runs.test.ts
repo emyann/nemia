@@ -16,7 +16,7 @@ import { scratch } from 'test-kit/scratch';
 import { ambient } from './ambient.ts';
 import { configWritten } from '../src/context.ts';
 import { type Said, servedStore, write } from './served.ts';
-import { markerText, runIds, runText } from 'agent-orchestrator/testing';
+import { markerText, runIds, runText, plantFactory, plantCard } from 'agent-orchestrator/testing';
 
 const CLI = path.join(import.meta.dirname, '..', 'bin', 'nemia.ts');
 const TEAM = path.join(import.meta.dirname, '..', '..', '..', 'packages', 'agent-orchestrator', 'test', 'fixtures', 'team');
@@ -33,8 +33,9 @@ function repoMade(prefix: string) {
 const factoryIn = (name: string, repo: string) => (root: string) => {
   const tree = path.join(root, 'factories', name, 'tree');
   fs.cpSync(TEAM, path.join(tree, 'workflows'), { recursive: true });
-  write(
-    path.join(root, 'factories', `${name}.json`),
+  plantFactory(
+    root,
+    name,
     JSON.stringify({ volumes: [{ path: repo, readOnly: false }], template: { source: '/t/team', version: '0.1.0', params: {} } }),
   );
   write(path.join(tree, 'factory.json'), JSON.stringify({ workflows: ['dev'], hires: {} }));
@@ -139,7 +140,7 @@ test('nemia start of an inbox card with three pictures of 3 MB in all uploads ea
     fs.writeFileSync(file, bytes);
     return { file, name, bytes };
   });
-  write(path.join(store.root, 'inbox', 'pictured-card.md'), '---\nworkflow: dev\nfactory: acme\n---\nMatch the pictures.\n');
+  plantCard(store.root, 'pictured-card', '---\nworkflow: dev\nfactory: acme\n---\nMatch the pictures.\n');
   const said = await store.nemia(['start', 'pictured-card', ...pictures.flatMap((p) => ['--input', p.file])]);
   assert.equal(said.code, 0, said.err);
   const id = idIn(said);
@@ -179,7 +180,7 @@ test("nemia start of a file starts its text; of a plan card's file, its body on 
 });
 
 test('nemia start of an inbox card by its name starts its body (cards.start), and --brief in its place', async () => {
-  write(path.join(store.root, 'inbox', 'cache-card.md'), '---\nworkflow: dev\nfactory: acme\n---\nAdd a cache, from the inbox\n');
+  plantCard(store.root, 'cache-card', '---\nworkflow: dev\nfactory: acme\n---\nAdd a cache, from the inbox\n');
   const said = await store.nemia(['start', 'cache-card', '--brief', 'Add a cache, said instead']);
   assert.equal(said.code, 0, said.err);
   assert.match(recordOf(store.root, idIn(said)).brief, /Add a cache, said instead/);

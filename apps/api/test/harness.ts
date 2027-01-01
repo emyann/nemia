@@ -119,8 +119,8 @@ process.env.HOME = away;
  * address its api listens on, the store marked exposed): a test that means one sets it itself. The package is imported here, after
  * every variable above is set, since its modules read some as they load (`CLAUDE_CONFIG_DIR`).
  */
-const { RoleDoor, SERVING_VARIABLES, SESSION_VARIABLES, StoreRoot, TokenDoor, tokenDigest, tokenDoorAt } =
-  await import('agent-orchestrator');
+const { RoleDoor, SERVING_VARIABLES, SESSION_VARIABLES, StoreRoot, TokenDoor, tokenDoorAt } = await import('agent-orchestrator');
+const { plantStandingToken } = await import('agent-orchestrator/testing');
 for (const name of [...SESSION_VARIABLES, ...SERVING_VARIABLES]) delete process.env[name];
 
 /**
@@ -139,30 +139,11 @@ export const NO_TOKEN = { 'x-harness-token': 'none' } as const;
 
 /**
  * `PERSON_TOKEN` kept in the store `home`, as the record a standing token the person minted is kept by
- * (a row of `standing_tokens`), so an app over a store of a test's own takes it too: dropped as the file of before
- * (`person-tokens/<digest>.json`) and read once through the Token door, whose import takes it up now rather than in a test. Idempotent.
+ * (a row of `standing_tokens`), so an app over a store of a test's own takes it too. Idempotent.
  * @param home The store's root folder.
  */
 export function seatPerson(home: string) {
-  const digest = tokenDigest(PERSON_TOKEN);
-  const read = () =>
-    Effect.runSync(
-      Effect.gen(function* () {
-        const door = yield* TokenDoor;
-        return yield* door.standing.read(digest);
-      }).pipe(Effect.provide(tokenDoorAt(home))),
-    );
-  if (read() !== null) return;
-  const dir = path.join(home, 'person-tokens');
-  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  fs.writeFileSync(
-    path.join(dir, `${digest}.json`),
-    `${JSON.stringify({ name: 'harness', createdAt: '2026-01-01T00:00:00.000Z', user: 'owner', mintedBy: 'owner' })}\n`,
-    {
-      mode: 0o600,
-    },
-  );
-  read();
+  plantStandingToken(home, PERSON_TOKEN, { name: 'harness', createdAt: '2026-01-01T00:00:00.000Z', user: 'owner', mintedBy: 'owner' });
 }
 seatPerson(root);
 

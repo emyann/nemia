@@ -240,12 +240,12 @@ is a function of it, and `test/store-paths.test.ts` refuses a call elsewhere tha
 same file, a function an object of the file holds and is called on it, a loop's variable, the callback of a list's method or a destructured
 variable, no file excepted. The test does not follow a path through the callback of any other call (`Effect.map`, `then`), a parameter of a
 function an object holds, such a function named and called later, a function of another file that is not one of the layer's, one its object
-holds among them, or a path read back from a record, and code outside the layer still reaches one so. What writes there: the import of a
-kind's files of before, which lists them by the kind's own function and moves them aside (`src/keyspace/import.store.ts`); and a run's place
+holds among them, or a path read back from a record, and code outside the layer still reaches one so. What writes there: a run's place
 and its installs, inside its worktrees. The rest only looks or reads, as the disk sweep's walk, the sizes teardown and
 `nemia prune` measure, `nemia exec`, the pictures a session is shown and the workflow read from `frozen/` do.
 What the store keeps is of six classes by who writes it, each
-living in one place (`FILE_CLASSES`, drawn in `packages/agent-orchestrator/docs/database.md`). A file a step leaves is a product, and has a
+living in one place (`FILE_CLASSES`), and what stays in files is listed with why (`STORE_FILES`); both are drawn in
+`packages/agent-orchestrator/docs/database.md`. A file a step leaves is a product, and has a
 row under the run: listed level-triggered by `productSweep`, its state moved by one function (`productMove`) and written by one store. A
 folder a run leaves behind (a work folder, a worktree, its installs, a transcript) is a byproduct and has one row, none for a file in it:
 the same look says which there are (`runFolderOf`, `folderWritten`), and `disk` hands the layer the sizes its one walk read of a run at rest.
@@ -741,7 +741,7 @@ do; the pattern — `doorOf`, `checked`, `fromThrow` and `rootedDoor` in `src/do
 that with no root at all. A default here departs from the rule above on purpose: `RunDoor` is no fact of where a program runs, as the
 place and the root are, and requiring it would have changed the type of every verb and of each of their callers at once. Every
 caller of `src` yields the door: there is no synchronous face, and `test/run-store.test.ts` refuses a read of runs past it with no
-baseline. A store's run files of before the keyspace (`runs/<id>.json`, `runs/<id>.asks/`, `started/<card>.json`) are no longer imported: a keyspace file that the release before the tables never opened is refused `older` at open, naming the release to open it with first. A run from a card is created once: the claim is written with the record or neither is, and a second run from the card is refused
+baseline. A keyspace file that the release before the tables never opened is refused `older` at open, naming the release to open it with first. A run from a card is created once: the claim is written with the record or neither is, and a second run from the card is refused
 `Conflict` (`cardStartedTwice`). Forgetting a run (`runs.forget`, `nemia delete runs`) removes the claim that names it, and its product rows but those of files the delete keeps, whose folders it marks gone. The memory stand-in refuses
 the same off its map. It is the Run door's to hold, not the Card door's: only this door can tell whether a claim's run still has a record.
 
@@ -789,8 +789,7 @@ a caller that has no door given opens one at its root (`doorAt`) and runs the Ef
 
 The factories' own records are rows of the keyspace's tables: a factory (`factories`, key `/registry/factories/<name>`), its access mode
 (`access`), its servers (`servers`) and what the controller last observed of it (`applied`, key `/registry/applied/<name>`), each a `doc` text
-written by the Factory door's layer in one transaction where several move together, a generation it counts; the files of before — `factories/<name>.json` and `servers.json`, `status.json` in the factory's folder — are imported
-once by the kind's import (`FACTORY_FILES`) and moved under `<root>/imported/`. A factory's folder, its rules and its instruction stay files.
+written by the Factory door's layer in one transaction where several move together, a generation it counts. A factory's folder, its rules and its instruction stay files.
 
 **The Card door.** A card of the inbox, and the tick's tries of a queued one, are read and written through `CardDoor`
 (`packages/agent-orchestrator/src/cards/cards.store.ts`), rooted as the Factory door is: two layers built the one way (`cardDoorOver`),
@@ -800,9 +799,8 @@ stand-in (`cardDoorMemory`, `src/cards/memory.store.ts`, in `STAND_INS`), held t
 name is checked as `CardName.OnCreate` checks it, its text read as a card by `parseInboxCard` — the reader the model's `Card` says holds
 its invariants — a name taken is `Conflict` (a create refused `exists`, so `nemia inbox add` draws another), a card written back that is not there
 `NotFound`, and a try is decoded through the model's `MissedStart`. The inbox's verbs (`src/inbox/inbox.store.ts`, `inbox.verb.ts`) are
-programs that yield it, and its handlers yield the `StoreRoot` their program is given; the files of a store from before the keyspace, `inbox/<name>.md` and
-`queue/<name>.json`, are imported once by the kind's import (`CARD_FILES`) and moved under `<root>/imported/`. A card is listed from its
-row, whether its file is in `inbox/` or not; an entry there that is no card file, a link included, is left and said in the log. A step that reads
+programs that yield it, and its handlers yield the `StoreRoot` their program is given. A card is listed from its row alone: a Markdown file put in `inbox/` is not read and not
+removed, and `nemia doctor` counts such files. A step that reads
 the inbox (`reads: [inbox]`) is handed a view of the cards rendered into `runs/<id>/inbox` when it is filed (`cardsViewed`). The run
 store holds no inbox.
 
@@ -875,8 +873,7 @@ the testing entry (`agent-orchestrator/testing`, `packages/agent-orchestrator/te
 **The Subscription door.** A subscription, and its deliverer's file beside it, are read and written through `SubscriptionDoor`
 (`packages/agent-orchestrator/src/subscription/subscription.store.ts`), by `SubscriptionName`, rooted as the Factory door is: two layers
 built the one way (`subscriptionDoorOver`), rows of the keyspace's tables (`subscriptionRecords`: `subscriptions` and
-`deliveries`, the former `wake` key still read; the files of before, `subscriptions/<name>.json` and
-`<name>.state.json`, imported once by `SUBSCRIPTION_FILES` and moved under `<root>/imported/`) and a memory stand-in (`subscriptionDoorMemory`,
+`deliveries`, the former `wake` key still read) and a memory stand-in (`subscriptionDoorMemory`,
 `src/subscription/memory.store.ts`, in `STAND_INS`), held to one table of walks (`test/subscription-walks.ts`). A subscription is put
 once, checked by `SubscriptionName.OnCreate` and the model's `Subscription` — a name taken is `Conflict` (a create refused `exists`), one dropped
 that is not there `NotFound` — and a delivery written is decoded through the model's `Delivery`. Its list answers the unreadable ones
@@ -927,8 +924,7 @@ table, in the write's own transaction, by the shared `tableWrite` in `src/keyspa
 judges Files by `pointersHold` and leaves SQL's foreign keys behind them, and which keeps in `was` what a watch resumed from a revision asks
 of the row as it stood: a card's `doc`, a run's namespace and labels, nothing for any other kind). Unlike the doors above, it has no synchronous layer: its
 shape's Effects are the keyspace's, its stand-in (`proposalDoorMemory`) the same code over a keyspace in memory, and no `doorOf`
-reaches it. A store's proposal files of before it were imported by the releases that kept them, then moved aside under
-`<root>/imported/proposals/`, never deleted.
+reaches it.
 
 A record stays under 1.5 MiB (`RECORD_CEILING`, etcd's) and names what is larger by a pointer: a row names the rows it points to by its
 foreign keys (`files`, and `run_frozen` for the frozen records a run points to), which a compaction leaves and a
@@ -938,8 +934,7 @@ refused `referenced`. Files are the kind a pointer names: `Uploads` (`src/store-
 each as a row of `files` (`namespace`, id), its `digest` sha256 of its bytes, which stay a file under `<root>/files/<namespace>/`,
 written before the record and removed after it, and named by objects' `FilePointer` (OCI's descriptor with the File's id). Its prune lets
 go of a File through the keyspace, so one a live record points to is kept; bytes no row names, which a cut-off upload leaves, are strays:
-the disk sweep lets them be for a day after they were last written, says them on the feed, and removes them 7 days after that. A
-store's File records of before it are imported once, each hashed, and moved aside under `<root>/imported/files/`.
+the disk sweep lets them be for a day after they were last written, says them on the feed, and removes them 7 days after that.
 
 **Frozen content** is what a run froze — its workflow folder, its carried folder, its dependencies' plugin and each step's rendered agent folder — kept
 once under the digest of what it holds: the bytes at `<root>/frozen/<hex>/` (written beside it and renamed into place, every file read-only) and a row
@@ -949,7 +944,7 @@ refresh write nothing under `runs/<id>/` but its artifacts, inputs, work and hom
 day or more ago, which the keyspace refuses while a run names it (`referenced`), and only a record it deleted has its folder moved aside in the same
 transaction and then removed, so a `keep` of the same content (which checks the folder in its own transaction and stamps `keptAt`) is never left with a record and
 no folder; folders no record names go once a day old. A run written before it is converted by the tick (`frozenConverted`, `src/frozen/converted.verb.ts`), level-triggered and run by run: its
-content is kept and its pointers written at once, and its own copies are moved aside under `<root>/imported/frozen/<id>/` once no task of it is at work; the store's mark, the row `frozen` of the `conversions` table
+content is kept and its pointers written at once, and its own copies are removed once no task of it is at work (`contracts/` proves that none goes before the run is converted and at rest); the store's mark, the row `frozen` of the `conversions` table
 (`/registry/conversions/frozen`), says when none is left, so a later process lists no run folder.
 
 A watch from a revision is served from the keyspace (`Keyspace.sinceKind`): each kind the api lists is made of records (`WATCHED_KINDS`,
@@ -963,12 +958,14 @@ of `sweeps` (a table of the baseline), and a compaction reaches the head of the 
 The other kinds of record followed it into the keyspace: subscriptions and their deliveries,
 session and standing tokens (`session_tokens`, `standing_tokens`, plain rows; a standing token's name checked and
 taken in the transaction that writes it) and the inbox's cards and the tick's tries. Each kind's door is one real engine over the
-keyspace (`<kind>Records`), its memory stand-in the same code over a keyspace in memory (`STAND_INS`). A kind's files of before are
-imported by one decision (`src/keyspace/import.store.ts`, an `ImportKind` per kind: its folders, and for each file its key, where it is
-moved aside and how its text reads), each file the first time a process opens the keyspace after it, moved under `<root>/imported/` and
-never deleted; a file that does not read is left where it was. A pass of the tick asks for new files once for each kind
-(`importsAskedOnce`), so a file dropped during a pass is imported by the next one. The keyspace is its owner's alone: `db/` is 0700 and `state.db` 0600. A
-run's markers are rows of its own tables; the factory's record stays files until a card of its own moves it.
+keyspace (`<kind>Records`), its memory stand-in the same code over a keyspace in memory (`STAND_INS`). No release after
+v1.124.0 imports the files earlier ones kept these in. The migration `0035_files_imported` asks the store once, before it changes
+anything, whether it still holds one (`formerRecordsLeft`, `src/keyspace/former-records.store.ts`, whose judgement of a path is proved by
+`contracts/former-record.contract.ts`), and refuses the open `NotImported`, naming the release to run first; an open after it reads no
+folder for a record. What the import had moved aside, `<root>/imported/`, is said on the feed once by the disk sweep, with its size and
+its date, and removed seven days later unless a person keeps it (`importedFate`, `src/store-files/imported.ts`, proved by
+`contracts/imported-folder.contract.ts`). The keyspace is its owner's alone: `db/` is 0700 and `state.db` 0600. A
+run's markers are rows of its own tables.
 
 **The Task door.** A task's journal is read and written through the runtime's `Journal` (`packages/agent-runtime/src/core/engine/journal.ts`),
 which is the Task door: every store reaches the engine through `Journal.layer`, so the door holds a hand-written store as it holds the
@@ -1012,8 +1009,7 @@ question of that request takes that answer (`lookedOnce`, `apps/api/src/layer.ts
 only while one `stat` of the path still marks what was read, and never on a mark younger than two seconds, so an edit by hand shows on the
 next request, one of the same size within the same tick included (`contracts/kept-file.contract.ts`). What is **builtin**, coming with the running
 code (its skills, workflows, servers and templates), is read once for the life of the process, since an upgrade starts another. A write, a
-daemon's pass and the CLI open no look and read the disk itself, but for what is builtin. An import of a kind's files that a GET finds due
-(`kindKeyspace`) is a write, and reads the disk itself too: only the question of whether it is due goes through the look. `WF_VERIFY_REST` reads each kept answer afresh too, and refuses one that differs.
+daemon's pass and the CLI open no look and read the disk itself, but for what is builtin. `WF_VERIFY_REST` reads each kept answer afresh too, and refuses one that differs.
 
 ## The rules
 

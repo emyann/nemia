@@ -229,9 +229,9 @@ test('no api test file loads a module with import(): the harness sets the store 
   );
 });
 
-test("the harness loads the package with its one import(), after the last variable it sets, since the package's modules read some as they load", () => {
+test("the harness loads the package, then its testing entry, with its only import()s, after the last variable it sets, since the package's modules read some as they load", () => {
   const text = fs.readFileSync(path.join(API, 'test', 'harness.ts'), 'utf8');
-  assert.deepEqual(importCalls(text), ["import('agent-orchestrator')"]);
+  assert.deepEqual(importCalls(text), ["import('agent-orchestrator')", "import('agent-orchestrator/testing')"]);
   const lastSet = Math.max(...[...text.matchAll(/^process\.env\.\w+ = /gm)].map((m) => m.index));
   assert.ok(text.indexOf("await import('agent-orchestrator')") > lastSet, 'the import follows every process.env.X = … of the harness');
 });

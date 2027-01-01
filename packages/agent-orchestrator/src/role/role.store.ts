@@ -11,12 +11,11 @@
  */
 import { Context, Effect, Result, Schema } from 'effect';
 import { ClusterRoleBindingSpec, RoleBindingSpec, RoleSpec, type RoleSubject } from 'objects';
-import { fileReads } from '../file-reads/file-reads.store.ts';
 import { checked, fromThrow, rootedDoor } from '../door/door.store.ts';
 import { factoryNameRefusal } from '../factory/factory.ts';
 import { agentNameRefusal } from '../agents/agents.ts';
 import { BINDINGS_NAMING_SQL } from '../keyspace/access-tables.store.ts';
-import { keyspaceAt, keyspaceFile, type KeyTxn, type Keyspace } from '../keyspace/keyspace.store.ts';
+import { storeKeyspace, storeKeyspaceHeld, type KeyTxn, type Keyspace } from '../keyspace/keyspace.store.ts';
 import { tableKeyOf, type AccessTable } from '../keyspace/index.ts';
 import { firstRefusal } from '../record/record.store.ts';
 import { Conflict, Invalid, type Refusal } from '../refusal/refusal.ts';
@@ -391,24 +390,7 @@ export function roleRecords(open: Effect.Effect<Keyspace, Refusal>, held: Effect
   } satisfies RoleDoorShape;
 }
 
-/**
- * The keyspace of the store `home`, made where it is none, and the one a read reads, none where the store has no keyspace file yet.
- * @param home The store's root folder.
- */
-export const rootedKeyspace = (home: string) => {
-  const open = keyspaceAt(keyspaceFile(home));
-  const held = Effect.suspend(() => (fileReads.existsSync(keyspaceFile(home)) ? open : Effect.succeed(undefined))) satisfies Effect.Effect<
-    Keyspace | undefined,
-    Refusal
-  >;
-  return { open, held };
-};
-
 /** The Role door, as the service a program yields: rooted, refused `Invalid` where the program was given no store root. */
 export const RoleDoor = Context.Reference<RoleDoorShape>('agent-orchestrator/RoleDoor', {
-  defaultValue: () =>
-    rootedDoor((root) => {
-      const { open, held } = rootedKeyspace(root);
-      return roleDoorOver(roleRecords(open, held));
-    }, 'Role door'),
+  defaultValue: () => rootedDoor((root) => roleDoorOver(roleRecords(storeKeyspace(root), storeKeyspaceHeld(root))), 'Role door'),
 });

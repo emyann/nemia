@@ -35,7 +35,6 @@ import {
   type ProposalStatus,
   type ProposedObject,
 } from 'objects';
-import { fileReads } from '../file-reads/file-reads.store.ts';
 import { PROPOSAL_INITIAL, proposalMove, type ProposalEvent } from './machine.ts';
 import { proposalLine, type ProposalHappening } from './news.ts';
 import { feedLinesPut, lineLogged } from '../feed/feed.store.ts';
@@ -44,7 +43,7 @@ import { factoryNameRefusal } from '../factory/factory.ts';
 import { bytesKept, bytesRead } from '../store-files/uploads.store.ts';
 import { firstRefusal } from '../record/record.store.ts';
 import { AlreadyExists, Conflict, Invalid, NotFound, type Refusal } from '../refusal/refusal.ts';
-import { keyspaceAt, keyspaceFile, KeyRefused, RECORD_CEILING, type KeyTxn, type Keyspace } from '../keyspace/keyspace.store.ts';
+import { KeyRefused, RECORD_CEILING, storeKeyspace, storeKeyspaceHeld, type KeyTxn, type Keyspace } from '../keyspace/keyspace.store.ts';
 
 /** The process that applies a proposal: its pid, and when it started where the machine says, as `thisProcess` names it. */
 export type ProposalHolder = { readonly pid: number; readonly procStart?: number };
@@ -664,21 +663,8 @@ export function proposalDoorOver(records: ProposalRecordsShape) {
   } satisfies ProposalDoorShape;
 }
 
-/**
- * The keyspace of the store `home`: its file, opened and migrated.
- * @param home The store's root folder.
- */
-export const proposalKeyspace = (home: string) => keyspaceAt(keyspaceFile(home));
-
-/**
- * The keyspace of the store `home` a read reads: undefined where the store has no keyspace file, so a read makes no file.
- * @param home The store's root folder.
- */
-const proposalKeyspaceHeld = (home: string) =>
-  Effect.suspend(() => (fileReads.existsSync(keyspaceFile(home)) ? proposalKeyspace(home) : Effect.succeed(undefined)));
-
 /** The Proposal door, as the service a program yields: rooted, refused `Invalid` where the program was given no store root. */
 export const ProposalDoor = Context.Reference<ProposalDoorShape>('agent-orchestrator/ProposalDoor', {
   defaultValue: () =>
-    rootedDoor((root) => proposalDoorOver(proposalRecords(proposalKeyspace(root), root, proposalKeyspaceHeld(root))), 'Proposal door'),
+    rootedDoor((root) => proposalDoorOver(proposalRecords(storeKeyspace(root), root, storeKeyspaceHeld(root))), 'Proposal door'),
 });

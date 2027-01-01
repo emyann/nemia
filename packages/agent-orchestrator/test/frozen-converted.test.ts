@@ -1,23 +1,29 @@
 /**
  * The runs written before the frozen store are converted by the tick (`frozenConverted`): each record is given the digests of what it
- * froze, its content kept once in the store and its pointers written; its own copies are moved aside, under `imported/frozen/<id>/`, only
- * once no task of it is at work; content the store holds is not written again; and once nothing is left to do the store's mark says so and
- * a later process lists no run folder. Each test plants an old run in a store of its own, since a process remembers a store's conversion.
+ * froze, its content kept once in the store and its pointers written; its own copies are removed, only once no
+ * task of it is at work; content the store holds is not written again; and once nothing is left to do the store's mark says so and a later
+ * process lists no run folder. Wherever the daemon is killed, before or after the record is written and between two folders removed, the
+ * passes of the next one end with the record naming its content and the content in the store. Each test plants an old run in a store of
+ * its own, since a process remembers a store's conversion.
  */
 import { describe, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
+import { exploreKills, NotExplored } from '@emyann/tsverify/lifecycle';
 import { scratch, unlocked } from 'test-kit/scratch';
 import { staged } from './story.ts';
 import { rewriteRun, runRecord } from '../testing.ts';
 import { startRun, runWith as runEngine } from '../src/runner.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { main } from '../src/cli/main.ts';
-import { keyspaceAt, keyspaceFile } from '../src/keyspace/keyspace.store.ts';
+import { keyspaceAt, keyspaceFile, keyspacesClosed } from '../src/keyspace/keyspace.store.ts';
+import type { frozenConverted } from '../src/frozen/converted.verb.ts';
 import { FROZEN_CONVERTED_KEY, frozenKey } from '../src/frozen/frozen-keys.ts';
+import { formerRemoved } from '../src/store-files/frozen-files.store.ts';
 import { frozenDir } from '../src/store-files/paths.store.ts';
+import { RunDoor } from '../src/runs/runs.store.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
 import type { Env } from '../src/config/config.store.ts';
 
@@ -25,6 +31,7 @@ import type { Env } from '../src/config/config.store.ts';
 const FORMER = ['workflow', 'carried', 'dependencies', 'agents'];
 
 const ROOT = scratch('wf-frozen-converted-');
+const WORLDS = scratch('wf-frozen-kills-');
 const ENV: Env = { ...process.env, WF_ROOT: ROOT, WF_MAX_CONCURRENT: undefined, WF_MAX_RUNS: undefined };
 const stage = staged({ runWith: runEngine, main, engineOf, env: ENV });
 
@@ -89,10 +96,10 @@ const deleting = async (keyspace: Awaited<ReturnType<typeof oldRun>>['keyspace']
 };
 
 describe('the conversion of a run written before the frozen store', () => {
-  test('a run with nothing at work is converted at once: its content kept, its pointers written, its copies moved aside, the store marked', async () => {
+  test('a run with nothing at work is converted at once: its content kept, its pointers written, its copies removed, the store marked', async () => {
     const old = await oldRun();
     const done = await old.pass();
-    assert.deepEqual(done, { converted: 1, aside: 1, waiting: 0 });
+    assert.deepEqual(done, { converted: 1, removed: 1, waiting: 0 });
     const record = runRecord(old.root, old.id);
     assert.equal(record.workflowFiles, old.hexes.workflow, 'its digest stays as it was');
     assert.equal(record.agentFiles?.build, old.hexes.agent);
@@ -106,13 +113,13 @@ describe('the conversion of a run written before the frozen store', () => {
       [],
       'no copy is left under the run',
     );
-    assert.deepEqual(fs.readdirSync(path.join(old.root, 'imported', 'frozen', old.id)).sort(), [...FORMER].sort());
+    assert.equal(fs.existsSync(path.join(old.root, 'imported')), false, 'nothing is moved aside');
     assert.ok((await Effect.runPromise(old.keyspace.docGet(FROZEN_CONVERTED_KEY))) !== undefined, 'the store says it is converted');
   });
-  test('a run with a task at work is converted but keeps its copies until the task settles, and the pass after moves them aside without copying again', async () => {
+  test('a run with a task at work is converted but keeps its copies until the task settles, and the pass after removes them without copying again', async () => {
     const old = await oldRun();
     const working = [{ id: `${old.id}-build`, phase: 'running' }];
-    assert.deepEqual(await old.pass(working), { converted: 1, aside: 0, waiting: 1 });
+    assert.deepEqual(await old.pass(working), { converted: 1, removed: 0, waiting: 1 });
     assert.ok(runRecord(old.root, old.id).agentFiles, 'the record is converted');
     assert.deepEqual(
       fs
@@ -124,7 +131,7 @@ describe('the conversion of a run written before the frozen store', () => {
     );
     assert.equal(await Effect.runPromise(old.keyspace.docGet(FROZEN_CONVERTED_KEY)), undefined, 'not marked while a run waits');
     const was = fs.statSync(frozenDir(old.root, old.hexes.agent)).mtimeMs;
-    assert.deepEqual(await old.pass([{ id: `${old.id}-build`, phase: 'succeeded' }]), { converted: 0, aside: 1, waiting: 0 });
+    assert.deepEqual(await old.pass([{ id: `${old.id}-build`, phase: 'succeeded' }]), { converted: 0, removed: 1, waiting: 0 });
     assert.equal(fs.statSync(frozenDir(old.root, old.hexes.agent)).mtimeMs, was, 'what the store holds is not written again');
     assert.deepEqual(
       fs.readdirSync(old.own).filter((name) => FORMER.includes(name)),
@@ -136,7 +143,7 @@ describe('the conversion of a run written before the frozen store', () => {
     const bad = await oldRun();
     const good = await oldRun();
     fs.symlinkSync(path.join(bad.own, 'agents', 'build', 'prompt.md'), path.join(bad.own, 'agents', 'build', 'link'));
-    assert.deepEqual(await good.pass(), { converted: 1, aside: 1, waiting: 1 });
+    assert.deepEqual(await good.pass(), { converted: 1, removed: 1, waiting: 1 });
     assert.equal(runRecord(good.root, good.id).agentFiles?.build, good.hexes.agent, 'the healthy run is converted');
     assert.equal(runRecord(bad.root, bad.id).agentFiles, undefined, 'the other keeps its record as it was');
     assert.equal(await Effect.runPromise(good.keyspace.docGet(FROZEN_CONVERTED_KEY)), undefined, 'not marked while a run waits');
@@ -162,8 +169,72 @@ describe('the conversion of a run written before the frozen store', () => {
     const fresh = { frozenConverted: await freshConversion() };
     const opened = vi.spyOn(fs, 'opendirSync');
     const again = await Effect.runPromise(fresh.frozenConverted([]).pipe(Effect.provide(StoreRoot.layer(old.root))));
-    assert.deepEqual(again, { converted: 0, aside: 0, waiting: 0 });
+    assert.deepEqual(again, { converted: 0, removed: 0, waiting: 0 });
     assert.equal(opened.mock.calls.length, 0, 'no folder of runs/ was listed');
     opened.mockRestore();
+  });
+});
+
+/**
+ * The world of a store that holds an old run at rest, copied from `from`: one pass of the process `first`, killed before each write of a
+ * file and on both sides of each write of a record, which a file written beside it marks since the search sees no write of the database;
+ * then a pass of the process after. `hasty`, the run's copies go before the pass has converted it.
+ */
+const killed =
+  (from: string, id: string, file: string, first: typeof frozenConverted, next: typeof frozenConverted, hasty: boolean) => () => {
+    const root = fs.mkdtempSync(path.join(WORLDS, 'w-'));
+    fs.cpSync(from, root, { recursive: true });
+    let acts = 0;
+    const marked = Effect.sync(() => fs.writeFileSync(path.join(root, `act-${++acts}`), ''));
+    const pass = (converting: typeof frozenConverted) =>
+      Effect.runSync(
+        Effect.gen(function* () {
+          const door = yield* RunDoor;
+          const rewrite: typeof door.runs.rewrite = (run) => Effect.ensuring(Effect.andThen(marked, door.runs.rewrite(run)), marked);
+          return yield* converting([]).pipe(Effect.provideService(RunDoor, { ...door, runs: { ...door.runs, rewrite } }));
+        }).pipe(Effect.provide(StoreRoot.layer(root))),
+      );
+    return {
+      program: () => {
+        if (hasty) formerRemoved(root, id);
+        pass(first);
+      },
+      recovery: () => void pass(next),
+      invariant: () => {
+        const { workflowFiles = '', carriedFiles = '', dependencyFiles = '', agentFiles } = runRecord(root, id);
+        const named = [
+          path.join(workflowFiles, 'build.md'),
+          path.join(carriedFiles, 'helper.ts'),
+          path.join(dependencyFiles, '.claude-plugin', 'plugin.json'),
+          path.join(agentFiles?.build ?? '', file),
+        ];
+        const lost = named.filter((one) => !fs.existsSync(path.join(frozenDir(root), one)));
+        if (lost.length > 0) return `lost: ${lost.join(', ')}`;
+        const left = fs.readdirSync(path.join(root, 'runs', id)).filter((name) => FORMER.includes(name));
+        return left.length === 0 ? null : `left under the run: ${left.join(', ')}`;
+      },
+      close: () => {
+        Effect.runSync(keyspacesClosed);
+        unlocked(root);
+        fs.rmSync(root, { recursive: true, force: true });
+      },
+    };
+  };
+
+describe('a daemon killed while it converts a run', () => {
+  const planted = async () => {
+    const old = await oldRun();
+    const file = fs.readdirSync(path.join(old.own, 'agents', 'build'))[0];
+    Effect.runSync(keyspacesClosed);
+    return [ROOT, old.id, file, await freshConversion(), await freshConversion()] as const;
+  };
+  test('loses nothing the run froze and leaves no copy of it, wherever it is killed', async () => {
+    await exploreKills(killed(...(await planted()), false));
+  });
+  test('REFUSED: copies removed before the record is converted are lost', async () => {
+    await assert.rejects(
+      exploreKills(killed(...(await planted()), true)),
+      (failed) => failed instanceof NotExplored && failed.verdict.status === 'broken',
+    );
   });
 });

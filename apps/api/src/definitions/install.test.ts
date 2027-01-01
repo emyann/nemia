@@ -13,7 +13,7 @@ import path from 'node:path';
 import { Layer } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { TemplateRenders, type Running } from 'agent-orchestrator';
-import { BuiltinTemplates, definitionsIndexed } from 'agent-orchestrator/testing';
+import { BuiltinTemplates, definitionsIndexed, plantFactory } from 'agent-orchestrator/testing';
 import type { Status, Agent, FactoryList, ProposalList, Skill, Workflow, WorkflowStepPage } from 'objects';
 import { appOf, liveOf } from '../app.ts';
 import { ApiConfig } from '../layer.ts';
@@ -43,8 +43,9 @@ write(path.join(builtins, 'mill', 'workflows', 'press', 'draft.md'), '---\nkind:
  */
 function pmillIn(home: string) {
   const repo = scratch('nemia-api-install-pmill-repo-');
-  write(
-    path.join(home, 'factories', 'pmill.json'),
+  plantFactory(
+    home,
+    'pmill',
     JSON.stringify({ volumes: [{ path: repo, readOnly: false }], template: { source: '/t/team', version: '0.1.0', params: {} } }),
   );
   const tree = path.join(home, 'factories', 'pmill', 'tree');

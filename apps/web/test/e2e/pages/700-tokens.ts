@@ -160,7 +160,7 @@ export default {
     try {
       mintStandingToken(store!, RETIRED);
       mintStandingToken(store!, OTHER.name, OTHER.user);
-      mintStandingToken(store!, LAPSED, 'owner', false, '2020-01-01T00:00:00.000Z');
+      mintStandingToken(store!, LAPSED, 'owner', '2020-01-01T00:00:00.000Z');
       await page.reload({ waitUntil: 'load' });
       await idle(page);
       await expectCount(page.locator('[data-tokens-page] [data-new-token]'), 0, 'the page holds no form');

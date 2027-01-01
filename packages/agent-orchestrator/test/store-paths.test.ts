@@ -89,7 +89,7 @@ const ROOT = path.join(import.meta.dirname, '..', '..', '..');
 const SOURCES = ['packages/agent-orchestrator/src', 'apps/api/src'];
 
 /** The stores of the one layer that keeps the store's files which touch them: a store of rows alone is held as any other file is. */
-const OWN = ['frozen-files', 'paths', 'run-files', 'step-files', 'upload-files', 'uploads-former'].map(
+const OWN = ['frozen-files', 'paths', 'run-files', 'step-files', 'upload-files', 'imported-folder'].map(
   (name) => `packages/agent-orchestrator/src/store-files/${name}.store.ts`,
 );
 
@@ -113,6 +113,7 @@ const ROOTS = [
   'frozenSkillAt',
   'handedFolders',
   'homeSkillAt',
+  'importedRoot',
   'inboxDir',
   'inboxMarkdown',
   'inboxReal',

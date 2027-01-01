@@ -18,7 +18,7 @@ import { promisify } from 'node:util';
 import { serve } from '@hono/node-server';
 import { testEngine } from 'agent-runtime/testing';
 import { CLI_VERBS, TABLE } from 'agent-orchestrator';
-import { addFactory, testPlace } from 'agent-orchestrator/testing';
+import { addFactory, testPlace, plantCard } from 'agent-orchestrator/testing';
 import { Api, type FactoryExport, type FileObject } from 'objects';
 import { scratch } from 'test-kit/scratch';
 import { appOver, eachTest } from '../../test/placed.ts';
@@ -85,8 +85,7 @@ test('a 5 MB picture sent by the command line upload_link answers is attached to
     const { digest, mediaType, name } = (await ordinary.json()) as FileObject;
     assert.deepEqual([file.digest, file.mediaType, file.name], [digest, mediaType, name]);
 
-    fs.mkdirSync(path.join(root, 'inbox'), { recursive: true });
-    fs.writeFileSync(path.join(root, 'inbox', 'large-picture.md'), 'Look at it.\n');
+    plantCard(root, 'large-picture', 'Look at it.\n');
     const card = (await tool('inbox_attach', { namespace: 'default', name: 'large-picture', files: [{ file: file.id }] })) as {
       status: { files?: { file: string; name: string; kept: boolean }[] };
     };

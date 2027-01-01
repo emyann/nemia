@@ -249,10 +249,10 @@ of its kind, never from an older file that looks alike:
   reads the keyspace at the root it hands them whatever door was given (`src/subscription/subscription.store.test.ts` refuses one);
   none is left on the feed's: its tests play it through `test/feed-sync.ts`, the door's Effects run where they are called. The feed's fold memo is `emitFeed`'s, never the layer's.
 - **Subscriptions and deliveries, tokens, and cards and their tries are records of the keyspace**, each kind's
-  door one engine over it (`<kind>Records`) and its stand-in the same code over a keyspace in memory. A kind's files of before are
-  imported by its `ImportKind` (`src/keyspace/import.store.ts`) the first time a process opens the keyspace, and moved under
-  `<root>/imported/`: a test that plants a file of before reads it back only after the import (`kindsTakenUp`, the testing entry), and
-  one that plants a record writes it (`plantRecord`, `plantCard`). A run's markers and the factory's record stay files until a card of their own moves them.
+  door one engine over it (`<kind>Records`) and its stand-in the same code over a keyspace in memory. No file is read for one: a test
+  plants a record by its row (`plantCard`, `plantFactory`, `plantStandingToken`, the testing entry), and a store that holds an
+  earlier release's file of one is refused at its first open (`formerRefusal`, `src/keyspace/former-records.store.ts`). What stays
+  in files is `STORE_FILES` (`src/store-files/store-files.ts`), which `docs/database.md` draws.
 - **A proposal is read and written through the Proposal door (`ProposalDoor`, `src/proposal/proposal.store.ts`), over the keyspace**
   (`src/keyspace/keyspace.store.ts`, `<root>/db/state.db`, one SQLite file), rooted as the Factory door is. A proposal is a row of the
   `proposals` table (with Files), its objects (`spec.objects`) and what it replaced
@@ -340,7 +340,7 @@ of its kind, never from an older file that looks alike:
 - **A store a GET reaches reads the disk through `fileReads`** (`src/file-reads/file-reads.store.ts`), never `node:fs` straight: one left on `fs`
   asks its paths again in each request, which `apps/api/src/request/frame-reads.test.ts` counts. A read a write judges by stays on `fs`. A
   Buffer it returns is shared: never write into it. A GET that writes
-  what it then reads judges that write with `FileReads` given `undefined`, as `renderStaged` and a kind's import (`kindKeyspace`) do, or it answers what it
+  what it then reads judges that write with `FileReads` given `undefined`, as `renderStaged` does, or it answers what it
   replaced.
 - **A served kind's `resourceVersion` is the highest revision of the records it is made of** (`WATCHED_KINDS`, `src/list-watch/kind-watch.ts`: each
   prefix of the keyspace a kind reads, and the object a key under it names): a new input of a kind's object that is a record goes into its

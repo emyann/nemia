@@ -504,6 +504,10 @@
             {
               "path": "packages/agent-orchestrator/src/record/record.store.ts",
               "why": "`readRun` drops the key a record of that time may hold"
+            },
+            {
+              "path": "packages/agent-orchestrator/src/store-files/store-files.ts",
+              "why": "the list of what stays in files names the pause's file as it is on disk"
             }
           ]
         }
@@ -641,7 +645,7 @@
     },
     {
       "term": "Keyspace",
-      "meaning": "the orchestrator's store of records: one SQLite file, `<store>/db/state.db`, opened through Effect's SQL client for SQLite on Node (the package @effect/sql-sqlite-node), with a table for each kind of record (`packages/agent-orchestrator/src/keyspace/keyspace.store.ts`): proposals and their objects, files, the factories' records, the frozen store's, the run's rows, the inbox's cards, subscriptions, tokens and the rest, each row published under the key it has (`/registry/<table>/<name>`) and written by one shared table write (`packages/agent-orchestrator/src/keyspace/tables.store.ts`). It gives the guarantees as etcd and Kubernetes state them: a revision on every write, a change only if still at that revision, a watch from a revision, a transaction across several records, records of at most 1.5 MiB, and a write that was answered on disk. Its tables change by Effect's Migrator (`KEYSPACE_MIGRATIONS`, `packages/agent-orchestrator/src/keyspace/schema.store.ts`): a baseline of the tables of release 1.71 and the migration that drops the first table of the store, which a file of before held every record in. A file a newer release wrote is refused, naming `nemia upgrade`, and so is one older than the baseline (`older`), naming the release to open it with first. Each kind's files of before the keyspace are imported once and moved aside under `<store>/imported/` (`packages/agent-orchestrator/src/keyspace/import.store.ts`).",
+      "meaning": "the orchestrator's store of records: one SQLite file, `<store>/db/state.db`, opened through Effect's SQL client for SQLite on Node (the package @effect/sql-sqlite-node), with a table for each kind of record (`packages/agent-orchestrator/src/keyspace/keyspace.store.ts`): proposals and their objects, files, the factories' records, the frozen store's, the run's rows, the inbox's cards, subscriptions, tokens and the rest, each row published under the key it has (`/registry/<table>/<name>`) and written by one shared table write (`packages/agent-orchestrator/src/keyspace/tables.store.ts`). It gives the guarantees as etcd and Kubernetes state them: a revision on every write, a change only if still at that revision, a watch from a revision, a transaction across several records, records of at most 1.5 MiB, and a write that was answered on disk. Its tables change by Effect's Migrator (`KEYSPACE_MIGRATIONS`, `packages/agent-orchestrator/src/keyspace/schema.store.ts`): a baseline of the tables of release 1.71 and the migration that drops the first table of the store, which a file of before held every record in. A file a newer release wrote is refused, naming `nemia upgrade`, and so is one older than the baseline (`older`), naming the release to open it with first. A store that still holds a record an earlier release kept as a file is refused at its first open, before anything in it changes (`packages/agent-orchestrator/src/keyspace/former-records.store.ts`).",
       "type": "Keyspace",
       "retired": [
         {
@@ -784,7 +788,7 @@
     },
     {
       "term": "File record",
-      "meaning": "a File as the keyspace holds it, a row of its `files` table at its namespace and id (a record that points to it names the key `/registry/files/<namespace>/<id>`): its file object with the sha256 digest of its bytes, which stay a file under `<store>/files/<namespace>/`, written before the record and removed after it. Read and written through `Uploads` (`packages/agent-orchestrator/src/store-files/uploads.store.ts`), whose prune lets go of one through the keyspace, so a File a live record points to is kept; a store's `<id>.json` records of before it are imported once and moved aside under `<store>/imported/files/`.",
+      "meaning": "a File as the keyspace holds it, a row of its `files` table at its namespace and id (a record that points to it names the key `/registry/files/<namespace>/<id>`): its file object with the sha256 digest of its bytes, which stay a file under `<store>/files/<namespace>/`, written before the record and removed after it. Read and written through `Uploads` (`packages/agent-orchestrator/src/store-files/uploads.store.ts`), whose prune lets go of one through the keyspace, so a File a live record points to is kept.",
       "type": "UploadsShape"
     },
     {
@@ -1415,7 +1419,7 @@
     },
     {
       "term": "Run records",
-      "meaning": "a run's record, its card's claim and its asks as records of the store's keyspace (`runRecords`, `packages/agent-orchestrator/src/runs/records.store.ts`): the layer under the Run door, which writes what belongs together in one transaction, and imports a store's run files once each, moving them aside under the store's `imported` folder.",
+      "meaning": "a run's record, its card's claim and its asks as records of the store's keyspace (`runRecords`, `packages/agent-orchestrator/src/runs/records.store.ts`): the layer under the Run door, which writes what belongs together in one transaction.",
       "type": "RunsLayer",
       "retired": [
         {

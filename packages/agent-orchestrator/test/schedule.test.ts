@@ -15,7 +15,7 @@
  * `ROOT`, given as `ENV`; `WF_MAX_RUNS` is read off it on every pass. `WF_VERIFY_REST=1` judges in full every run a pass answers
  * from its memo, and a difference throws.
  */
-import { clearFactories, emptyRuns, factoryText, listRuns, plantFactory, runRecord, runsNow } from '../testing.ts';
+import { clearFactories, emptyRuns, factoryText, listRuns, plantFactory, runRecord, runsNow, plantCard } from '../testing.ts';
 import { beforeAll, describe, test, vi } from 'vitest';
 import type { Finishes } from 'test-kit/checkpoints';
 import { teardowns } from 'test-kit/checkpoints';
@@ -195,8 +195,7 @@ describe('a due fire waits behind the run cap and behind the queue, then starts'
     ENV.WF_MAX_RUNS = undefined;
   });
   s.test('the queue goes first: a queued card and the next due fire on one pass start the card alone', async () => {
-    fs.mkdirSync(path.join(ROOT, 'inbox'), { recursive: true });
-    fs.writeFileSync(path.join(ROOT, 'inbox', 'a-card.md'), '---\nworkflow: dev\nfactory: solo\n---\nBuild it.\n');
+    plantCard(ROOT, 'a-card', '---\nworkflow: dev\nfactory: solo\n---\nBuild it.\n');
     await verb(['inbox', 'queue', 'a-card'], e);
     vi.setSystemTime(Date.parse('2026-10-12T13:00:30Z'));
     const first = await runWith(e, tickRun());

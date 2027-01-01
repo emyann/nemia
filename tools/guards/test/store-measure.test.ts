@@ -362,9 +362,13 @@ test('on an empty store the report counts no run and holds every measure, the ma
 
 test('the invariant count is the records the Run model refuses, a record that is no JSON left to the unreadable count', async () => {
   const wf = scratch('store-measure-model-');
-  fs.mkdirSync(path.join(wf, 'runs'));
-  fs.writeFileSync(path.join(wf, 'runs', 'r-shapeless.json'), '{}');
-  fs.writeFileSync(path.join(wf, 'runs', 'r-torn.json'), '{"id": "r-to');
+  fs.mkdirSync(path.join(wf, 'db'));
+  const db = new DatabaseSync(path.join(wf, 'db', 'state.db'));
+  db.exec('CREATE TABLE runs (name TEXT PRIMARY KEY, doc TEXT NOT NULL)');
+  const filed = db.prepare('INSERT INTO runs (name, doc) VALUES (?, ?)');
+  filed.run('r-shapeless', '{}');
+  filed.run('r-torn', '{"id": "r-to');
+  db.close();
   assert.equal(await invariantRefusals(wf), 1);
 });
 

@@ -4,22 +4,18 @@
  * nobody put is a 404; `DELETE /api/subscriptions/:name`, the api's own route, still answers `{ name }`.
  */
 import { root } from '../../test/harness.ts';
+import { plantRow } from 'agent-orchestrator/testing';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
 import { Schema } from 'effect';
 import { Subscription, SubscriptionList } from 'objects';
 import { app } from '../app.ts';
 
 const BOARD = { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin' };
-const folder = path.join(root, 'subscriptions');
 
-/** A subscription's file, as `nemia apply -f subscription.yaml` writes one. */
-const subscribe = (name: string, task: string, from = 0) => {
-  fs.mkdirSync(folder, { recursive: true });
-  fs.writeFileSync(path.join(folder, `${name}.json`), JSON.stringify({ task, selectors: ['reason=Failed'], digestEvery: 15, from }));
-};
+/** A subscription the store holds. */
+const subscribe = (name: string, task: string, from = 0) =>
+  plantRow(root, 'subscriptions', name, JSON.stringify({ task, selectors: ['reason=Failed'], digestEvery: 15, from }));
 
 test('a subscription in the store is listed and read as an object; DELETE still answers { name }', async () => {
   subscribe('news', 'watcher');

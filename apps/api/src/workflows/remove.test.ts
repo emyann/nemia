@@ -17,7 +17,7 @@ import { app } from '../app.ts';
 import { listedIn } from '../../test/definitions.ts';
 import { Effect } from 'effect';
 import { definitionRevisionNow, StoreRoot } from 'agent-orchestrator';
-import { addFactory, definitionsIndexed, dropCard } from 'agent-orchestrator/testing';
+import { addFactory, definitionsIndexed, dropCard, plantCard } from 'agent-orchestrator/testing';
 /**
  * The scratch repository, read in the default factory by `?repo=` (`ON_REPO`), which the factory `remover`, filed on it, lets the api
  * read.
@@ -81,11 +81,9 @@ const statusOf = async (res: Response) => (await res.json()) as Status;
 
 describe("a person removes a folder of theirs: refused while it is stale, unsaid, still needed or the repository's, then removed whole at the version read", () => {
   let dir!: string;
-  let card!: string;
   beforeAll(() => {
     const t = teardowns();
     dir = planned('done');
-    card = path.join(root, 'inbox', 'needing.md');
     return t.end;
   });
   const s = story(test);
@@ -116,7 +114,7 @@ describe("a person removes a folder of theirs: refused while it is stale, unsaid
   s.test(
     "REFUSED: a folder a queued card still needs is the package's 409, naming the card and the line that takes it back, and the folder is kept",
     async () => {
-      write(card, `---\nworkflow: ${dir}\nqueued: 2026-10-01T00:00:00.000Z\n---\nAn idea.\n`);
+      plantCard(root, 'needing', `---\nworkflow: ${dir}\nqueued: 2026-10-01T00:00:00.000Z\n---\nAn idea.\n`);
       const before = snapshot(dir);
       const res = await remove('done');
       assert.equal(res.status, 409);

@@ -14,7 +14,17 @@
 
  */
 import { factoryKey } from '../src/factory/door/index.ts';
-import { clearFactories, dropFactory, factoryNamesAt, factoryText, plantFactory, runFolderNames, runIds, runText } from '../testing.ts';
+import {
+  clearFactories,
+  dropFactory,
+  factoryNamesAt,
+  factoryText,
+  plantFactory,
+  runFolderNames,
+  runIds,
+  runText,
+  plantCard,
+} from '../testing.ts';
 import { cardText, factoriesNow, plantKey, recordText, runRecord, stepsOfRecord } from '../testing.ts';
 import { beforeAll, describe, test, vi } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
@@ -241,9 +251,8 @@ function aPlanOf(build: string) {
 
 /** A card filed in the inbox as `<name>.md`, with `text` whole: its path. */
 function aCard(name: string, text: string) {
-  fs.mkdirSync(inboxDir(ROOT), { recursive: true });
   const card = path.join(inboxDir(ROOT), `${name}.md`);
-  fs.writeFileSync(card, text);
+  plantCard(ROOT, name, text);
   return card;
 }
 

@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Layer } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { cardText as heldText, keepSteps, plantRun, testPlace } from 'agent-orchestrator/testing';
+import { cardText as heldText, keepSteps, plantRun, testPlace, plantCard } from 'agent-orchestrator/testing';
 import { Informer, informerMemo } from 'agent-orchestrator';
 import type { CardList } from 'objects';
 import { appOver, eachTest, engineFor } from '../../test/placed.ts';
@@ -27,9 +27,8 @@ const CARD = 'cache-the-views-k2q9';
 const RUN = 'r-from-card';
 const PARKED = 'parked-idea-a1b2';
 
-fs.mkdirSync(path.join(root, 'inbox'), { recursive: true });
-fs.writeFileSync(path.join(root, 'inbox', `${CARD}.md`), 'Cache the views between passes.\n');
-fs.writeFileSync(path.join(root, 'inbox', `${PARKED}.md`), 'An idea not yet started.\n');
+plantCard(root, CARD, 'Cache the views between passes.\n');
+plantCard(root, PARKED, 'An idea not yet started.\n');
 fs.mkdirSync(path.join(root, 'runs'), { recursive: true });
 plantRun(
   root,

@@ -58,14 +58,6 @@ export const cardTexts = (home: string, run: Of) => {
 };
 
 /**
- * When a card's file in the inbox was last written, as an ISO time: undefined where it is not there.
- * @param home The store's root folder.
- * @param name The card's name.
- */
-export const cardWrittenAt = (home: string, name: string) =>
-  fs.statSync(path.join(inboxDir(home), `${name}.md`), { throwIfNoEntry: false })?.mtime.toISOString();
-
-/**
  * Where the inbox really is, every link followed; its path as it is written where it does not resolve.
  * @param home The store's root folder.
  */
@@ -84,6 +76,17 @@ export const inboxReal = (home: string) => {
 export const inboxMarkdown = (home: string) => {
   const inbox = inboxDir(home);
   return fs.existsSync(inbox) && isDirectory(inbox) ? markdownIn(inbox) : [];
+};
+
+/**
+ * How many Markdown files are directly in the inbox's folder, where a person may have put them for cards, which no reader takes up. Those
+ * in a folder of it are the steps of a workflow a card may name.
+ * @param home The store's root folder.
+ */
+export const inboxLoose = (home: string) => {
+  const inbox = inboxDir(home);
+  if (!fs.existsSync(inbox) || !isDirectory(inbox)) return 0;
+  return fs.readdirSync(inbox, { withFileTypes: true }).filter((entry) => entry.isFile() && entry.name.endsWith('.md')).length;
 };
 
 /**

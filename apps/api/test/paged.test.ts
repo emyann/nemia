@@ -13,7 +13,16 @@
  */
 import { root } from './harness.ts';
 import { ProposalDoor } from 'agent-orchestrator';
-import { atStore, keepSteps, plantAccess, plantRun } from 'agent-orchestrator/testing';
+import {
+  atStore,
+  keepSteps,
+  plantAccess,
+  plantRun,
+  plantCard,
+  plantFactory,
+  plantRow,
+  writeFactoryServers,
+} from 'agent-orchestrator/testing';
 import { Effect } from 'effect';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -62,11 +71,11 @@ for (const id of RUNS)
   );
 
 const CARDS = names('c-paged');
-for (const name of CARDS) write(path.join(root, 'inbox', `${name}.md`), `Do ${name}.\n`);
+for (const name of CARDS) plantCard(root, name, `Do ${name}.\n`);
 
 /** The factories past the most, each with no volume: a page reads each factory's volumes, which the list is not about. */
 const FACTORIES = names('f-paged');
-for (const name of FACTORIES) write(path.join(root, 'factories', `${name}.json`), JSON.stringify({ volumes: [] }));
+for (const name of FACTORIES) plantFactory(root, name, JSON.stringify({ volumes: [] }));
 
 const WORKFLOWS = names('wf-paged', SOME);
 const STEPS = WORKFLOWS.map((wf) => `${wf}/implement`);
@@ -92,11 +101,8 @@ const skillsGone = () => {
 };
 
 const SERVERS = names('server-paged');
-write(
-  path.join(root, 'factories', FACTORY, 'servers.json'),
-  JSON.stringify({ servers: Object.fromEntries(SERVERS.map((n) => [n, { type: 'http', url: `https://${n}.example/mcp` }])) }),
-);
-write(path.join(root, 'factories', `${FACTORY}.json`), JSON.stringify({ volumes: [{ path: repo, readOnly: false }] }));
+plantFactory(root, FACTORY, JSON.stringify({ volumes: [{ path: repo, readOnly: false }] }));
+writeFactoryServers(root, FACTORY, Object.fromEntries(SERVERS.map((n) => [n, { type: 'http' as const, url: `https://${n}.example/mcp` }])));
 
 /**
  * The factory the workflows are attached in, each hired and scheduled: a Hire is a step of a workflow it offers, read with it, and a
@@ -105,8 +111,9 @@ write(path.join(root, 'factories', `${FACTORY}.json`), JSON.stringify({ volumes:
 const WORKFLOW_FACTORY = 'pw';
 const HIRES = WORKFLOWS.map((wf) => `${wf}.implement`);
 const SCHEDULES = WORKFLOWS;
-write(
-  path.join(root, 'factories', `${WORKFLOW_FACTORY}.json`),
+plantFactory(
+  root,
+  WORKFLOW_FACTORY,
   JSON.stringify({
     volumes: [{ path: repo, readOnly: false }],
     workflows: WORKFLOWS,
@@ -152,10 +159,7 @@ const CLUSTER_BINDINGS = names('crb-paged');
     plantAccess(root, 'cluster_role_bindings', '', name, held({ roleRef: { kind: 'ClusterRole', name: 'view' }, subjects }));
 }
 for (const name of SUBSCRIPTIONS)
-  write(
-    path.join(root, 'subscriptions', `${name}.json`),
-    JSON.stringify({ task: 'nemia', selectors: ['reason=AwaitingAnswer'], digestEvery: 60, from: 0 }),
-  );
+  plantRow(root, 'subscriptions', name, JSON.stringify({ task: 'nemia', selectors: ['reason=AwaitingAnswer'], digestEvery: 60, from: 0 }));
 
 const EVENTS = names('r-event');
 write(

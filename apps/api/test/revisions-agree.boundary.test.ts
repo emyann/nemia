@@ -11,6 +11,7 @@
  * listing's digest.
  */
 import { root } from './harness.ts';
+import { plantFactory } from 'agent-orchestrator/testing';
 import { AGENTS, definitionRevisionsNow, engine, hireObject, SKILLS_READ, WORKFLOWS_WRITE } from 'agent-orchestrator';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -26,10 +27,7 @@ fs.cpSync(path.join(TEAM, 'agents'), path.join(STORE, 'agents'), { recursive: tr
 fs.cpSync(path.join(TEAM, 'skills'), path.join(STORE, 'skills'), { recursive: true });
 fs.cpSync(path.join(TEAM, 'dev'), path.join(STORE, 'dev'), { recursive: true });
 fs.mkdirSync(path.join(root, 'factories'), { recursive: true });
-fs.writeFileSync(
-  path.join(root, 'factories', 'agree.json'),
-  JSON.stringify({ volumes: [{ path: root, readOnly: false }], workflows: ['dev'], hires: {}, schedules: {} }),
-);
+plantFactory(root, 'agree', JSON.stringify({ volumes: [{ path: root, readOnly: false }], workflows: ['dev'], hires: {}, schedules: {} }));
 
 const SKILL = 'implement-a-change';
 

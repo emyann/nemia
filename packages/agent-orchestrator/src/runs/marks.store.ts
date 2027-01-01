@@ -83,7 +83,7 @@ export const raced = (err: { readonly key: string; readonly refusal?: string; re
         : `${err.key} changed while it was written: run the command again.`,
   }) satisfies Refusal as Refusal;
 
-/** The keyspace a write writes, opened and its files imported. */
+/** The keyspace a write writes, opened. */
 export type Opened = Effect.Effect<Keyspace, Refusal>;
 
 /** The keyspace a read reads, or undefined where there is none. */
@@ -574,7 +574,7 @@ const teardownMethods = ({ inside }: Marking) =>
  * The Run door's markers beside a run: written in `open`, read from `held`; the store's pause and a run's files directory are read in
  * `home`.
  * @param home The store's root folder.
- * @param open The keyspace a write writes, opened and its files imported.
+ * @param open The keyspace a write writes, opened.
  * @param held The keyspace a read reads, or undefined where there is none.
  */
 export function markerMethods(home: string, open: Opened, held: Held) {

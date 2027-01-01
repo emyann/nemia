@@ -4,11 +4,11 @@
  */
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterAll, test, vi, type TestContext } from 'vitest';
 import { fed } from './e2e/board.ts';
+import { mintStandingToken } from './e2e/served.ts';
 import { API, setStore } from './e2e/world.ts';
 import { scratch } from 'test-kit/scratch';
 
@@ -16,25 +16,6 @@ type Line = { at: string; run: string; step?: string; word: string; note?: strin
 
 const dir = scratch('e2e-feed-');
 afterAll(() => setStore(undefined));
-
-/**
- * A token of the owner's kept in `store` as the store keeps one, its record under `person-tokens/` named by its sha-256 digest: every
- * route of the api takes a token, loopback included. Answers the token, to present as `Authorization: Bearer <token>`.
- */
-function personToken(store: string) {
-  const token = crypto.randomBytes(32).toString('base64url');
-  const dir = path.join(store, 'person-tokens');
-  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const digest = crypto.createHash('sha256').update(token).digest('hex');
-  fs.writeFileSync(
-    path.join(dir, `${digest}.json`),
-    `${JSON.stringify({ name: 'e2e-feed', createdAt: new Date().toISOString(), user: 'owner', mintedBy: 'owner' })}\n`,
-    {
-      mode: 0o600,
-    },
-  );
-  return token;
-}
 
 /**
  * The feed as the api reads it back: `GET /api/feed/wait?from=f0` of an api served over the store, ticking nothing, the read `nemia watch
@@ -62,7 +43,9 @@ async function apiFeed(t: TestContext, store: string) {
     child.stderr.on('data', look);
     void ended.then(() => reject(new Error(`the api ended before it listened:\n${printed}`)));
   });
-  const answer = await fetch(`${url}/api/feed/wait?from=f0&for=1s`, { headers: { authorization: `Bearer ${personToken(store)}` } });
+  const answer = await fetch(`${url}/api/feed/wait?from=f0&for=1s`, {
+    headers: { authorization: `Bearer ${mintStandingToken(store, 'e2e-feed')}` },
+  });
   assert.equal(answer.status, 200, `the api answers the feed's wait: ${await answer.clone().text()}`);
   const body = (await answer.json()) as {
     lines: { metadata: { labels: { run: string; step?: string } }; message: string }[];

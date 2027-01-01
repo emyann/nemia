@@ -7,13 +7,13 @@
  *
  * The store is the file's own, at `ROOT`, given as `ENV`.
  */
-import { cardNames, cardText, runFolderNames, runIds, runRecord } from '../testing.ts';
+import { cardNames, cardText, runFolderNames, runIds, runRecord, plantCard } from '../testing.ts';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
-import { INBOX_ADD, INBOX_ATTACH, inboxDir, runWith, startFromInbox } from '../src/runner.ts';
+import { INBOX_ADD, INBOX_ATTACH, runWith, startFromInbox } from '../src/runner.ts';
 import { Effect } from 'effect';
 import { StoreRoot } from '../src/config/root.store.ts';
 import { Uploads } from '../src/store-files/uploads.store.ts';
@@ -72,12 +72,8 @@ const kept = (bytes: Buffer, name = 'upload.png') =>
 
 /** Files the card `name` on the workflow `look`, carrying `files`, its text naming the first. */
 const card = (name: string, files: Record<string, string>) => {
-  fs.mkdirSync(inboxDir(ROOT), { recursive: true });
   const lines = Object.entries(files).map(([n, id]) => `  ${n}: ${id}`);
-  fs.writeFileSync(
-    path.join(inboxDir(ROOT), `${name}.md`),
-    `---\nworkflow: look\nfiles:\n${lines.join('\n')}\n---\nLook at ![it](shot.png).\n`,
-  );
+  plantCard(ROOT, name, `---\nworkflow: look\nfiles:\n${lines.join('\n')}\n---\nLook at ![it](shot.png).\n`);
   return name;
 };
 

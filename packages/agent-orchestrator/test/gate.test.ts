@@ -23,6 +23,7 @@ import {
   runRecord,
   runText,
   stepsOfRecord,
+  plantCard,
 } from '../testing.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
@@ -42,7 +43,6 @@ import {
   approveRun,
   cancelRun,
   forgetRun,
-  inboxDir,
   list,
   parentRead,
   retryRun,
@@ -699,8 +699,7 @@ describe("an inbox card's `gate:` is frozen on the run it starts", () => {
   });
   const s = story(test);
   const card = (name: string, gate: string) => {
-    fs.mkdirSync(inboxDir(ROOT), { recursive: true });
-    fs.writeFileSync(path.join(inboxDir(ROOT), `${name}.md`), `---\nworkflow: ${plannedIn(repo)}\ngate: ${gate}\n---\nPlan the flag.\n`);
+    plantCard(ROOT, name, `---\nworkflow: ${plannedIn(repo)}\ngate: ${gate}\n---\nPlan the flag.\n`);
   };
   s.test("beside a start's --gate, a step both name once", async () => {
     card('plan-the-flag-a1b2', 'plan');
@@ -722,8 +721,7 @@ describe('`--gate` and a card’s `gate:`, REFUSED before a run is written', () 
   const starting = (...gates: string[]) => runPlaced(startRun({ brief: 'plan the flag', repo, workflowDir: planned(), gates }));
   const typed = (...flags: string[]) => stage.main(['start', 'plan the flag', '--workflows', planned(), '--repo', repo, ...flags]);
   const card = (name: string, gate: string) => {
-    fs.mkdirSync(inboxDir(ROOT), { recursive: true });
-    fs.writeFileSync(path.join(inboxDir(ROOT), `${name}.md`), `---\nworkflow: ${plannedIn(repo)}\ngate: ${gate}\n---\nPlan the flag.\n`);
+    plantCard(ROOT, name, `---\nworkflow: ${plannedIn(repo)}\ngate: ${gate}\n---\nPlan the flag.\n`);
     return name;
   };
   const fromCard = (name: string, gates?: string[]) => runPlaced(startFromInbox({ name, callerRepo: repo, ...(gates ? { gates } : {}) }));

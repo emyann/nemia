@@ -2,7 +2,7 @@
  * A user's standing tokens in the store's keyspace: minted once under a name and a user and answered once, kept as the row its
  * digest names and never in
  * the clear, in a keyspace readable by its owner alone in a folder only its owner opens; listed by name and date, never by digest; two
- * mints of one name at once making one token and one `AlreadyExists`; removed by name; and a token file of before the keyspace imported.
+ * mints of one name at once making one token and one `AlreadyExists`; and removed by name.
  * Refusals are asserted by their kind and exit code, never by their sentence. Who a request presenting one is, before and after its
  * removal, is `test/session-token.test.ts`'s. And the store's credential, as the daemon puts it in place at its start: the file
  * written 0600 holding a token the store keeps as the owner's under `local`; a live one left as it is; and a new one minted where the
@@ -116,25 +116,6 @@ test('two mints of one name at once make one token, and the other is AlreadyExis
     standingTokens(home).map((t) => t.name),
     ['laptop'],
   );
-});
-
-test('a token file of before the keyspace is imported as a row and moved aside; one that says no user stays where it is', () => {
-  const home = aStore();
-  const digest = tokenDigest('a-filed-token');
-  const silent = tokenDigest('a-token-of-before-users');
-  fs.mkdirSync(path.join(home, 'person-tokens'), { recursive: true });
-  fs.writeFileSync(
-    path.join(home, 'person-tokens', `${digest}.json`),
-    JSON.stringify({ name: 'filed', createdAt: '2026-01-01T00:00:00.000Z', user: 'ops', mintedBy: 'owner' }),
-  );
-  fs.writeFileSync(
-    path.join(home, 'person-tokens', `${silent}.json`),
-    JSON.stringify({ name: 'old', createdAt: '2026-01-01T00:00:00.000Z' }),
-  );
-  assert.equal(standingTokenOf(home, digest)?.user, 'ops', 'read as a row once imported');
-  assert.equal(standingTokenOf(home, silent), null, 'a record that says no user is not a standing token');
-  assert.deepEqual(fs.readdirSync(path.join(home, 'person-tokens')), [`${silent}.json`]);
-  assert.ok(fs.existsSync(path.join(home, 'imported', 'person-tokens', `${digest}.json`)));
 });
 
 test("a user's tokens are listed by the user, and no other's", () => {
@@ -296,30 +277,6 @@ test('REFUSED: a file of src that uses one again', () => {
     'src/token/caller.verb.ts': `${sources['src/token/caller.verb.ts']}\nconst x = standingTokens('/s');\n`,
   };
   assert.equal(seamRefusals(again).length, 1);
-});
-
-test('a token file filed before tokens said what they were minted for is imported as an agent’s, in no workflow, so a live session survives a restart', async () => {
-  const home = aStore();
-  const token = 'a-session-token-filed-before-holds';
-  fs.mkdirSync(path.join(home, 'tokens'), { recursive: true });
-  fs.writeFileSync(
-    path.join(home, 'tokens', `${tokenDigest(token)}.json`),
-    JSON.stringify({ agent: 'implement', factory: 'acme', run: 'r-1', step: 'implement', attempt: 1, task: 't-1' }),
-  );
-  const read = await Effect.runPromise(
-    Effect.flatMap(TokenDoor, (door) => door.tokens.read(token)).pipe(Effect.provide(tokenDoorAt(home))),
-  );
-  assert.deepEqual(read, {
-    agent: 'implement',
-    holds: 'agent',
-    asks: false,
-    factory: 'acme',
-    run: 'r-1',
-    workflow: null,
-    step: 'implement',
-    attempt: 1,
-    task: 't-1',
-  });
 });
 
 test('a store with no standing token reads none and keeps none', () => {

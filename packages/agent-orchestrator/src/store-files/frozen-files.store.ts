@@ -2,10 +2,10 @@
  * The content runs froze (`frozen/<hex>`), written, read, moved aside and removed by its digest: `frozen.store.ts` keeps its records and
  * decides what goes, and no other caller writes here. A run's factory's home (`runHomeAt`) is read here too: its skills and where it
  * really is. And the layout of a run's frozen folders before the frozen store, which the conversions (`converted.verb.ts`,
- * `home-converted.verb.ts`) read and move aside and nothing else does: a run held its own copy of its factory's home under
+ * `home-converted.verb.ts`) read and remove and nothing else does: a run held its own copy of its factory's home under
  * `runs/<id>/home/<hex>`, and its own copies under `runs/<id>/workflow/<hex>`, `carried/<hex>`, `dependencies` and
  * `agents/<step>`. A folder of a run holding one of them is due; its content is read as files to keep,
- * and once its record names the content in the store its folders are moved under `imported/frozen/<id>/`, which the operator removes.
+ * and once its record names the content in the store its folders are removed.
  */
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
@@ -307,20 +307,20 @@ export function* formerHomeRunsOf(home: string) {
   }
 }
 
+/** Removes the folder `dir`, its read-only folders made writable first. */
+const folderRemoved = (dir: string) => {
+  writable(dir);
+  fs.rmSync(dir, { recursive: true, force: true });
+};
+
 /**
- * Moves the run's own `home/` folder under `imported/frozen/<id>/home`, never over a folder there (a name taken gets `.2`, `.3`, …).
- * Answers whether a folder was moved.
+ * Removes the run's own `home/` folder, its read-only folders made writable first. Answers whether there was one.
  * @param home The store's root.
  * @param id The run's id.
  */
-export function formerHomeMovedAside(home: string, id: string) {
-  const from = formerHomeOf(home, id);
+export function formerHomeRemoved(home: string, id: string) {
   if (!formerHomeThere(home, id)) return false;
-  const base = path.join(home, 'imported', 'frozen', id, 'home');
-  fs.mkdirSync(path.dirname(base), { recursive: true });
-  let to = base;
-  for (let k = 2; fs.existsSync(to); k++) to = `${base}.${k}`;
-  fs.renameSync(from, to);
+  folderRemoved(formerHomeOf(home, id));
   return true;
 }
 
@@ -401,20 +401,12 @@ export function formerAgentsOf(home: string, id: string) {
 }
 
 /**
- * Moves the run's folders of the former layout under `imported/frozen/<id>/`, never over a folder there (a name taken gets `.2`, `.3`, …).
- * Answers the folders moved.
+ * Removes the run's folders of the former layout, each one's read-only folders made writable first. Answers the folders removed.
  * @param home The store's root.
  * @param id The run's id.
  */
-export function formerMovedAside(home: string, id: string) {
-  const moved: string[] = [];
-  for (const name of formerFoldersOf(home, id)) {
-    const base = path.join(home, 'imported', 'frozen', id, name);
-    fs.mkdirSync(path.dirname(base), { recursive: true });
-    let to = base;
-    for (let k = 2; fs.existsSync(to); k++) to = `${base}.${k}`;
-    fs.renameSync(runFolder(home, id, name), to);
-    moved.push(name);
-  }
-  return moved;
+export function formerRemoved(home: string, id: string) {
+  const there = formerFoldersOf(home, id);
+  for (const name of there) folderRemoved(runFolder(home, id, name));
+  return there;
 }

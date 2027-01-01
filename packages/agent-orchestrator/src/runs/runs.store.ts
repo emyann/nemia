@@ -21,9 +21,10 @@ import { Context, Effect, Layer } from 'effect';
 import { LIST_PAGE } from 'objects';
 import { checked, rootedDoor } from '../door/door.store.ts';
 import { walked } from '../door/repository.store.ts';
+import { storeKeyspace, storeKeyspaceHeld } from '../keyspace/keyspace.store.ts';
 import { Run as RunModel, RunId } from '../record/record.model.ts';
 import type { Run, RunStore } from '../record/record.ts';
-import { markedKeyspace, markedKeyspaceHeld, runRecords, type Shape } from './records.store.ts';
+import { runRecords, type Shape } from './records.store.ts';
 import type { RunWhere } from './run-asked.ts';
 
 export { cardStartedTwice, childStartedTwice, runTaken } from './records.store.ts';
@@ -78,7 +79,7 @@ export function runDoorChecked(door: RunDoorShape) {
  * The Run door over the keyspace of the store `home`, a person's markers files beside it.
  * @param home The store's root folder.
  */
-const keyspaceDoor = (home: string) => runDoorChecked(runRecords(home, markedKeyspace(home), markedKeyspaceHeld(home)));
+const keyspaceDoor = (home: string) => runDoorChecked(runRecords(home, storeKeyspace(home), storeKeyspaceHeld(home)));
 
 /**
  * The Run door, as the service a program yields: a reference whose default is rooted (`rootedDoor`) — the door over the keyspace of the

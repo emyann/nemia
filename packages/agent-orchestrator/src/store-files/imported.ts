@@ -37,8 +37,19 @@ const timeWords = (at: number) => `${new Date(at).toISOString().slice(0, 16).rep
 export const importedNote = (bytes: number, goesMs: number) =>
   `imported/, ${bytesWords(bytes)}: the files earlier releases left when they moved their records to the database, which nothing reads. It is removed from ${timeWords(goesMs)}. To keep it, make an empty file named ${KEEP} in it (touch imported/${KEEP} in the store's folder), or move it out of the store.`;
 
-/** What is said of the folder while a person keeps it. */
-export const IMPORTED_KEPT_NOTE = `imported/ holds files earlier releases left, which nothing reads, and is kept by the file imported/${KEEP}: remove that file to let it go 7 days later`;
+/**
+ * What is said of the folder while a person keeps it.
+ * @param journals Whether the runtime's old journals are in it, which the upgrade that ended their import moved there.
+ */
+export const importedKeptNote = (journals: boolean) =>
+  `imported/ holds files earlier releases left, which nothing reads, and is kept by the file imported/${KEEP}: remove that file to let it go 7 days later${journals ? '. Its folder imported/engine/, the runtime’s old journals, is kept too and can hold old secret values' : ''}`;
+
+/**
+ * What is said of the copy of the runtime's old journals the upgrade could not move to `imported/`.
+ * @param at Where it is.
+ */
+export const importedJournalsNote = (at: string) =>
+  `${at} holds the runtime’s old journals, which nothing reads and which can hold old secret values. Nemia could not move them to imported/ and does not remove them: remove them by hand (rm -r '${at}')`;
 
 /** What is said of the folder before a sweep has said when it goes. */
 export const IMPORTED_FOUND_NOTE = `imported/ holds files earlier releases left, which nothing reads: the feed says within minutes when it is removed, at least 7 days ahead. To keep it, make an empty file named ${KEEP} in it`;

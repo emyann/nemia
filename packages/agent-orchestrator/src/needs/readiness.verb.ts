@@ -78,7 +78,7 @@ import {
 } from '../service/index.ts';
 import { claudeTokenStatus, tokenAgeWords, tokenWarningLine, TOKEN_MAKER, TOKEN_NAME } from '../sign-in/sign-in.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
-import { importedSaid } from '../store-files/imported-folder.store.ts';
+import { importedJournalsSaid, importedSaid } from '../store-files/imported-folder.store.ts';
 import { inboxLoose } from '../store-files/run-files.store.ts';
 import { toGoOf, toGoWords, type ToGo } from '../teardown/index.ts';
 import { RunId } from '../record/record.model.ts';
@@ -1019,7 +1019,7 @@ export const readinessOf = Effect.fn('readinessOf')(function* (facts: ReadinessF
       wallPiece(wall),
       unsavedPiece(unsaved),
       foldersPiece(toGoOf(home)),
-      ...leftFilesPieces(imported, inboxLoose(home)),
+      ...leftFilesPieces(imported, importedJournalsSaid(home), inboxLoose(home)),
       ...droppedPieces(home, [DEFAULT_NAMESPACE, ...factories.map((f) => f.name)]),
       ...needPieces(memo, workflows, untrusted),
     ],

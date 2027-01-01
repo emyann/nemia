@@ -15,7 +15,7 @@
  * starts and a watch from before the revision compacted up to is refused `gone`. The heads of the sweeps are in `sweeps`. Beside them the
  * file holds the workflow feed (`feed`, `feed_folded` and `feed_imports`: the Feed door's, `src/feed/feed.store.ts`) and the runtime's
  * tasks (`tasks`,
- * `task_events` and `task_imports`: `src/task-events/task-events.store.ts`; `task_packs` and `packed_tasks`, the journals packed:
+ * `task_events`: `src/task-events/task-events.store.ts`; `task_packs` and `packed_tasks`, the journals packed:
  * `src/task-events/packs.store.ts`) and the long-lived sessions' attempts (`session_attempts`, the
  * stats': `src/stats/rows.store.ts`) and how long each factory was idle (`activity_spans`, the stats' too:
  * `src/stats/idle-rows.store.ts`), which are no kind and move no revision.
@@ -52,7 +52,7 @@ import { fileReads } from '../file-reads/file-reads.store.ts';
 import { Invalid, isRefusal } from '../refusal/refusal.ts';
 import { StoreOpened } from './headers-moved.store.ts';
 import { formerRecordsLeft, formerRefusal } from './former-records.store.ts';
-import { FILES_IMPORTED, KEYSPACE_FLOOR, KEYSPACE_MIGRATIONS, KEYSPACE_SCHEMA, KineNotMoved } from './schema.store.ts';
+import { FILES_IMPORTED, JOURNALS_IMPORTED, KEYSPACE_FLOOR, KEYSPACE_MIGRATIONS, KEYSPACE_SCHEMA, KineNotMoved } from './schema.store.ts';
 import {
   docRecordAt,
   docRecordsOf,
@@ -251,7 +251,7 @@ const compactRange = (to: number) =>
  * @param file The last migration its database recorded, 0 where it has none.
  */
 const formerRefused = (home: string, file: number) => {
-  const left = formerRecordsLeft(home, file === 0);
+  const left = formerRecordsLeft(home, file === 0 ? 'new' : file < FILES_IMPORTED ? 'unasked' : 'asked');
   if (left.length === 0) return undefined;
   return new Invalid({
     message: formerRefusal(left, file),
@@ -263,7 +263,7 @@ const formerRefused = (home: string, file: number) => {
  * The Migrator's loader: the code's migrations, once `schemaDue` lets the file be opened. Run inside the Migrator's transaction, it reads
  * the highest migration the file recorded and fails the Migrator's own `MigrationError` (`BadState`) where a newer release wrote it or an
  * older one than the migrations upgrade from, naming what to type. A store that never opened with this release's migrations is asked once
- * whether it still holds records as files (`formerRefused`), before any migration runs, since one of them writes files.
+ * whether it still holds records as files (`formerRefused`), before any migration runs, since two of them change files.
  */
 const loader = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -279,7 +279,7 @@ const loader = Effect.gen(function* () {
           : `the keyspace was last opened by a release of nemia older than the one this one upgrades it from (its migration ${file}, where this one starts at ${KEYSPACE_FLOOR}): open the store once with the release before this one (\`nemia upgrade v1.72.0\`, then start the daemon), and upgrade again`,
     });
   const home = yield* StoreOpened;
-  if (home !== undefined && file < FILES_IMPORTED) {
+  if (home !== undefined && file < JOURNALS_IMPORTED) {
     const refused = formerRefused(home, file);
     if (refused !== undefined)
       return yield* new SqliteMigrator.MigrationError({ kind: 'Failed', message: refused.message, cause: refused });
@@ -716,7 +716,7 @@ export const storeKeyspace = (home: string) => keyspaceAt(keyspaceFile(home));
  */
 export const storeKeyspaceHeld = (home: string) =>
   Effect.suspend(() =>
-    fileReads.existsSync(keyspaceFile(home)) || formerRecordsLeft(home, true).length > 0 ? storeKeyspace(home) : Effect.succeed(undefined),
+    fileReads.existsSync(keyspaceFile(home)) || formerRecordsLeft(home, 'new').length > 0 ? storeKeyspace(home) : Effect.succeed(undefined),
   );
 
 /**

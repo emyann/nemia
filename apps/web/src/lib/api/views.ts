@@ -4,7 +4,7 @@
  */
 import { queryOptions, skipToken } from '@tanstack/react-query';
 import type { ResourceAttributes, ViewPreviewAsked } from 'objects';
-import { oneAtATime } from '../oneAtATime.ts';
+import { oneAtATime } from './oneAtATime.ts';
 import { views } from './objects.ts';
 
 /** Every part a view may be written with and every shape a schema may name. It changes with the package, so once a visit. */

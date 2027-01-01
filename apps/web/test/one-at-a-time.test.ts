@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { oneAtATime } from '../src/lib/oneAtATime.ts';
+import { oneAtATime } from '../src/lib/api/oneAtATime.ts';
 
 test('each ask starts once the one before it has ended, a refused one among them, and one aborted in its wait is never made', async () => {
   const inTurn = oneAtATime();

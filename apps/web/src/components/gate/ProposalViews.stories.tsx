@@ -82,7 +82,7 @@ export const NotDrawn: Story = {
   args: { proposal: viewsChanged('nemia-v4n5d', 'declined', 'nobody') },
   play: async ({ canvasElement }) => {
     await userEvent.click(await rowOf(canvasElement, 'plan · Gate view'));
-    await expect(await within(canvasElement).findByText(/^Not drawn\. There is no agent nobody here/)).toBeVisible();
+    await waitFor(() => expect(within(canvasElement).getByText(/^Not drawn\. There is no agent nobody here/)).toBeVisible());
     await expect(heard).toEqual([]);
   },
 };

@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { CLOSEOUT_PREVIEW, SAMPLE_REFUSED } from '../../../.storybook/fixtures/views';
 import type { PreviewSample } from '@/lib/useViewPreview';
-import { jsonRead } from '@/lib/viewPreview';
+import { jsonRead } from '@/lib/api/viewJson';
 import { SampleBox } from './SampleBox';
 
 /** What the sample starts as. */

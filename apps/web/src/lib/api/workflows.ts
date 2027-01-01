@@ -21,7 +21,7 @@ import type { StepLayers } from './layers.ts';
 import { files, library, proposals, runs, workflows as served, type Refuse, type StartFiles } from './objects.ts';
 import { namespaceOf } from './namespace.ts';
 import { draftChecked } from './draftChecked.ts';
-import { schemaAsked } from '../viewPreview.ts';
+import { schemaAsked } from './viewJson.ts';
 import { WriteRefusal } from './read.ts';
 import type { EditPress } from '../stepEdit.ts';
 import { sourceOf, type BesideFile, NodeKeySchema, WorkflowStepSpecSchema, type NodeKey, type WorkflowStepSpec } from './library.ts';

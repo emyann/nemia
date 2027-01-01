@@ -5,7 +5,7 @@
 import { outputSchemaMerged } from 'objects';
 import type { ProposalFields } from './useProposalFields';
 import type { ViewKey } from './viewCheck.ts';
-import { isObject, jsonRead, type JsonObject } from './viewPreview.ts';
+import { isObject, jsonRead, type JsonObject } from './api/viewJson.ts';
 
 /** Who fills a proposed step, whose output's fields come first: an agent by its name, the factory's Hire of the step, or nobody. */
 export type ProposedFiller = { readonly kind: 'agent'; readonly name: string } | { readonly kind: 'hire'; readonly name: string } | null;

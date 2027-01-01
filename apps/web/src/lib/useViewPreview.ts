@@ -10,13 +10,14 @@ import { PREVIEW_CALL, viewPreviewQuery } from './api/views';
 import { useRested } from './useDraftCheck';
 import { useTabShown } from './useTabShown';
 import type { DraftCheck, ViewKey } from './viewCheck';
-import { jsonRead, previewStandOf, type JsonObject, type PreviewAsked, type PreviewStand } from './viewPreview';
+import { jsonRead, type JsonObject } from './api/viewJson';
+import { previewStandOf, type PreviewAsked, type PreviewStand } from './viewPreview';
 
 /** A view filled, as the api's preview answers it. */
 export type PreviewDrawn = NonNullable<ViewPreview['drawn']>;
 
 /** One thing the preview refuses. */
-export type PreviewRefusal = ViewPreview['refusals'][number];
+type PreviewRefusal = ViewPreview['refusals'][number];
 
 /** What a view's drawing is drawn from. */
 export type PreviewShown = {

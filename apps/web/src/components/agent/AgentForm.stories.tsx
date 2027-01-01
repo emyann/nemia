@@ -97,20 +97,27 @@ const rowOf = (canvasElement: HTMLElement, name: string) => {
   return { box: within(box), drawing: within(box.parentElement!) };
 };
 
-/** Both views drawn, inside the form's own column. */
-const showsTheViews: Story['play'] = async ({ canvasElement }) => {
-  await waitFor(() => expect(within(canvasElement).getAllByText('Example')).toHaveLength(2), { timeout: 5000 });
-  await expect(within(canvasElement).getByText('Sample notes')).toBeVisible();
-  await expect(within(canvasElement).getByText('Which option should it take?')).toBeVisible();
-  const drawn = canvasElement.querySelector<HTMLElement>('[data-agent-form]')!;
-  const room = [...drawn.querySelectorAll('[data-view-box], [data-view-preview]')].map((each) => each.getBoundingClientRect().height);
-  await expect(room).toHaveLength(4);
-  await expect(Math.min(...room)).toBeGreaterThan(0);
-  await expect(drawn.scrollWidth).toBeLessThanOrEqual(drawn.clientWidth);
-};
+/** Both views drawn, each `beside` its box or under it, inside the form's own column. */
+const showsTheViews =
+  (beside: boolean) =>
+  async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    await waitFor(() => expect(within(canvasElement).getAllByText('Example')).toHaveLength(2), { timeout: 5000 });
+    await expect(within(canvasElement).getByText('Sample notes')).toBeVisible();
+    await expect(within(canvasElement).getByText('Which option should it take?')).toBeVisible();
+    const drawn = canvasElement.querySelector<HTMLElement>('[data-agent-form]')!;
+    const roomOf = (marked: string) => [...drawn.querySelectorAll(marked)].map((each) => each.getBoundingClientRect());
+    const drawings = roomOf('[data-view-preview]');
+    await expect(drawings).toHaveLength(2);
+    for (const [at, box] of roomOf('[data-view-box]').entries()) {
+      await expect(box.height).toBeGreaterThan(0);
+      if (beside) await expect(drawings[at]?.left).toBeGreaterThanOrEqual(box.right);
+      else await expect(drawings[at]?.top).toBeGreaterThanOrEqual(box.bottom);
+    }
+    await expect(drawn.scrollWidth).toBeLessThanOrEqual(drawn.clientWidth);
+  };
 
 /** Both its views, each drawn beside its box where there is room. */
-export const Viewed: Story = { args: { listing: viewed, check: async () => cleanDraft('scribe') }, play: showsTheViews };
+export const Viewed: Story = { args: { listing: viewed, check: async () => cleanDraft('scribe') }, play: showsTheViews(true) };
 
 /** The same in a phone's column: each drawing under its box. */
 export const ViewedNarrow: Story = {
@@ -122,7 +129,7 @@ export const ViewedNarrow: Story = {
       </div>
     ),
   ],
-  play: showsTheViews,
+  play: showsTheViews(false),
 };
 
 /**
@@ -184,7 +191,7 @@ export const SampleTyped: Story = {
   },
   play: async (context) => {
     const { canvasElement } = context;
-    await showsTheViews(context);
+    await showsTheViews(true)(context);
     const form = within(canvasElement);
     await userEvent.click(form.getByRole('button', { name: 'Edit sample' }));
     const sample = form.getByRole('textbox', { name: 'Sample' });
@@ -253,7 +260,7 @@ export const ViewsBarred: Story = {
     heard.length = 0;
   },
   play: async ({ canvasElement }) => {
-    await expect(await within(canvasElement).findByText('Only an editor can preview a view.')).toBeVisible();
+    await waitFor(() => expect(within(canvasElement).getByText('Only an editor can preview a view.')).toBeVisible());
     await waitFor(() => expect(rowOf(canvasElement, 'View').box.getByRole('status')).toHaveTextContent('Valid'));
     await expect(heard).toEqual([]);
   },

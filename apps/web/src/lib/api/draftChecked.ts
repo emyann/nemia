@@ -1,5 +1,5 @@
 import type { DraftChecked } from '../viewCheck';
-import type { JsonObject } from '../viewPreview.ts';
+import type { JsonObject } from './viewJson.ts';
 import { WriteRefusal } from './read.ts';
 
 /**

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { jsonRead, refusalLinesOf, schemaAsked } from '../src/lib/viewPreview.ts';
+import { jsonRead, schemaAsked } from '../src/lib/api/viewJson.ts';
+import { refusalLinesOf } from '../src/lib/viewPreview.ts';
 
 test('a shaped field of a served schema gets its marker back, its title and description kept, and every other field stays as it is', () => {
   const notes = { type: 'string', description: 'What changed.' };

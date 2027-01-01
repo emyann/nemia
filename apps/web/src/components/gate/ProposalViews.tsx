@@ -10,7 +10,7 @@ import { troubleLine } from '@/lib/api/read';
 import { proposedSchemaOf, proposedViewsOf, type ProposedFiller, type ProposedView } from '@/lib/proposalViews';
 import type { ProposalFields } from '@/lib/useProposalFields';
 import { useViewPreview } from '@/lib/useViewPreview';
-import { isObject, jsonRead } from '@/lib/viewPreview';
+import { isObject, jsonRead } from '@/lib/api/viewJson';
 import { ViewPreview } from '../closeout/ViewPreview';
 
 /** What each view is called on its row. */

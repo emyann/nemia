@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent, within } from 'storybook/test';
-import { Button } from 'ui/ds';
+import { expect, fn, spyOn, userEvent, within } from 'storybook/test';
 import { CLOSEOUT_PREVIEW, GATE_PREVIEW, shownAs } from '../../../.storybook/fixtures/views';
+import { Form } from '@/components/look';
 import type { PreviewShown } from '@/lib/useViewPreview';
 import { ViewPreview } from './ViewPreview';
 
@@ -13,19 +13,11 @@ const meta: Meta<Args> = {
   title: 'Factory/ViewPreview',
   args: { use: 'closeout', shown: shownAs(CLOSEOUT_PREVIEW), width: 560, onSend: fn() },
   render: ({ use, shown, width, onSend }) => (
-    <form
-      data-width={width}
-      style={{ maxWidth: width }}
-      onSubmit={(event) => {
-        event.preventDefault();
-        onSend();
-      }}
-    >
-      <ViewPreview use={use} shown={shown} />
-      <Button type="submit" className="mt-3">
-        Save
-      </Button>
-    </form>
+    <div data-width={width} style={{ maxWidth: width }}>
+      <Form action={{ label: 'Save', onSend, pending: false, isDisabled: false }}>
+        <ViewPreview use={use} shown={shown} />
+      </Form>
+    </div>
   ),
 };
 export default meta;
@@ -47,8 +39,12 @@ const says =
 /** A closeout, filled with values Nemia made: drawn as a real one is, read and not answered. */
 export const Closeout: Story = { play: says('Example', true) };
 
-/** Chooses an option and types a budget, then presses Enter in it: the answers are kept in the drawing, and the form is not sent. */
+/**
+ * Chooses an option and types a budget, then presses Enter in it: the answers are kept in the drawing, no request leaves the page, and the
+ * form is not sent.
+ */
 const answersTheGate: Story['play'] = async ({ canvasElement, args }) => {
+  const asked = spyOn(window, 'fetch');
   const preview = within(canvasElement);
   await userEvent.click(preview.getByRole('radio', { name: /The second/ }));
   await expect(preview.getByRole('radio', { name: /The second/ })).toBeChecked();
@@ -57,12 +53,13 @@ const answersTheGate: Story['play'] = async ({ canvasElement, args }) => {
   await userEvent.type(amount, '7{Enter}');
   await expect(amount).toHaveValue('$7.00');
   await expect(args.onSend).not.toHaveBeenCalled();
+  await expect(asked).not.toHaveBeenCalled();
   const box = canvasElement.querySelector<HTMLElement>('[data-width]')!;
   await expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth);
   await userEvent.tab();
 };
 
-/** A gate, answered in the drawing: nothing is asked of the api, since no handler answers here, and the form around it is not sent. */
+/** A gate, answered in the drawing: its answers go nowhere. */
 export const Gate: Story = { args: { use: 'gate', shown: shownAs(GATE_PREVIEW) }, play: answersTheGate };
 
 /** The same in a phone's column. */

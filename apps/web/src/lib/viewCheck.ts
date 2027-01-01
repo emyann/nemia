@@ -5,7 +5,7 @@
 import type { StatusCause } from 'objects';
 import type { DraftAnswer, DraftCause, ViewKey, ViewStand, ViewStandOf } from '../../contracts/view-check.contract.ts';
 import { problemOf } from './stepEdit.ts';
-import type { JsonObject } from './viewPreview.ts';
+import type { JsonObject } from './api/viewJson.ts';
 
 export type { ViewKey };
 

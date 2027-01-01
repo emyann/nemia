@@ -1,8 +1,8 @@
 /**
  * How a CI job reads: the lines of a failing one's log that say whose it is, and how a check of a commit reads (its name, whether it is
  * over, its verdict, the latest run of each, and the jobs that did not pass as a refusal
- * lists them), with what is said of a red at the merge. A job no line failed is still the change's where the command that failed counted its
- * own faults (`refusal`). It also decides whose a red job is and whether a red context is worth a second run
+ * lists them), with what is said of a red at the merge. A job no line failed is still the change's where the command that failed
+ * counted its own faults (`refusal`). It also decides whose a red job is and whether a red context is worth a second run
  * before the step hears of it (`toldOf`, `rerunDue`, proved by `contracts/second-run.contract.ts`). Pure.
  */
 import type { RerunDue, Second, Told, ToldOf } from '../../contracts/second-run.contract.ts';

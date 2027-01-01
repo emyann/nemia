@@ -6,4 +6,5 @@ export const useTabShown = () =>
   useSyncExternalStore(
     (told) => focusManager.subscribe(told),
     () => focusManager.isFocused(),
+    () => true,
   );

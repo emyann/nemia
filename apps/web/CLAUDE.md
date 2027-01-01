@@ -478,7 +478,7 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   record (`branchPictures`, `lib/branchPictures.ts`), which `BranchPictures` draws under Changed on the run's page. Where a file opens, over the page or in a new tab, is
   `useViewer` (`lib/useViewer.ts`), and the button is `OpenWide` (`packages/ui/src/parts/OpenWide.tsx`), for a step's files, a gate's and a branch's alike.
 - The files of every run are the Files page's (`/files`, `components/files/`), off the api's list of products alone: what its filters ask,
-  what a row lets a person do and what the totals say are `lib/files.ts` (proved by its contract), and a removal tells every cache
+  what a row lets a person do and what the totals say are `lib/files.ts` (proved by `contracts/file-acts.contract.ts`), and a removal tells every cache
   through `fileRemoved` (`lib/fileRemoved.ts`). A file opens in the viewer's sheet at `?view=.product/<name>`, drawn by `ListedFile`,
   which reads that one file and never its run, since the run may be gone.
 - An agent's file is read by `AgentFile` (`components/agent/AgentFile.tsx`), on its own page and in a factory; a skill the board does not

@@ -121,9 +121,7 @@ export type Program = {
  * `spec.requiredLabels`; a card that lacks one is filed all the same and answers it (`labelsMissing`). `programs`: the programs its
  * template declares (`programs/<name>/program.yaml`), by name, read from its tree's wiring, which the daemon keeps running for it
  * (`programController`).
- * `radius`: the globs of the files a branch changes that its team wants shown at decide (`agentFacing`, `checkAffecting`, `lessons`),
- * kept as `labelValues` is, rendered from its manifest's `spec.radius`; none flags nothing. `firstWorkflow`: the workflow a first
- * card on it runs in, from its manifest's `spec.firstWorkflow`.
+ * `firstWorkflow`: the workflow a first card on it runs in, kept as `labelValues` is, rendered from its manifest's `spec.firstWorkflow`.
  */
 export type Factory = {
   name: string;
@@ -143,7 +141,6 @@ export type Factory = {
   labelValues?: Readonly<Record<string, readonly string[]>>;
   requiredLabels?: readonly string[];
   programs?: Readonly<Record<string, Program>>;
-  radius?: { readonly agentFacing: readonly string[]; readonly checkAffecting: readonly string[]; readonly lessons: readonly string[] };
   firstWorkflow?: string;
   generation?: number;
 };

@@ -159,7 +159,6 @@ const decisionOf = () =>
   ({
     standings: [],
     touched: [],
-    lesson: { said: '', state: 'none' },
     sensitive: [
       {
         branch: 'b',

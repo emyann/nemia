@@ -10,7 +10,7 @@ import { Effect, Option, Schema } from 'effect';
 import type { ChangedFile, PlaceOutcome, PlaceRequests } from '../place/place.ts';
 import type { Place } from '../place/place.store.ts';
 import type { RepositoryRun } from '../record/record.ts';
-import { NO_RADIUS, notKnown, radius, sensitivePaths, type Radius, type RadiusGlobs } from './branches.ts';
+import { notKnown, radius, sensitivePaths, type Radius } from './branches.ts';
 
 /** A root `package.json`'s `workspaces`, as npm writes them: a list of globs, or an object holding them as `packages`. */
 const workspacesOf = Schema.decodeUnknownOption(
@@ -28,7 +28,7 @@ const isList = (value: unknown): value is readonly unknown[] => Array.isArray(va
 
 /**
  * The npm `workspaces` of a repository's root `package.json` text, as written — its list, or its `packages` — and none when there is no
- * file or it does not read: `radius` reads `./packages/*` as `packages/*`, and names a glob with `**` (`workspaceGlob`, `deepWorkspaces`).
+ * file or it does not read: `radius` reads `./packages/*` as `packages/*` (`workspaceGlob`).
  * @param packageJson The root `package.json`'s text; null or undefined where there is no file.
  */
 export function workspacesIn(packageJson: string | null | undefined) {
@@ -110,7 +110,7 @@ type BranchRead =
  * Each of `branches`, a name or a commit, read by one `report` that asks no diff: its files, grouped by the workspaces of the base's
  * `package.json` (`workspacesIn`). Asks nothing for none.
  */
-const branchesRead = Effect.fnUntraced(function* (place: Place, run: RepositoryRun, branches: readonly string[], globs: RadiusGlobs) {
+const branchesRead = Effect.fnUntraced(function* (place: Place, run: RepositoryRun, branches: readonly string[]) {
   const none: BranchRead[] = [];
   if (!branches.length) return none;
   const report = yield* reportOf(place, run, { branches, atBase: ['package.json'] });
@@ -120,7 +120,7 @@ const branchesRead = Effect.fnUntraced(function* (place: Place, run: RepositoryR
     const [files, commit, from] = [report.files[branch], report.at.tips[branch], report.at.from[branch]];
     if (files === undefined || commit === undefined || from === undefined)
       return { branch, error: notKnown(`the place has no branch ${branch} in ${run.repo}`), why: 'gone' };
-    return { branch, commit, from, files, radius: radius(files, workspaces, globs) };
+    return { branch, commit, from, files, radius: radius(files, workspaces) };
   });
   return read;
 });
@@ -134,10 +134,10 @@ const branchesRead = Effect.fnUntraced(function* (place: Place, run: RepositoryR
  * @param branches The branches read.
  */
 export const branchesChanged = Effect.fnUntraced(function* (place: Place, run: RepositoryRun, branches: readonly string[]) {
-  const named = yield* branchesRead(place, run, [...new Set(branches)], NO_RADIUS);
+  const named = yield* branchesRead(place, run, [...new Set(branches)]);
   const tipOf = (one: BranchRead) => ('error' in one && one.why === 'gone' ? run.tips?.[one.branch] : undefined);
   const tips = named.map(tipOf).filter((tip) => tip !== undefined);
-  const kept = yield* branchesRead(place, run, [...new Set(tips)], NO_RADIUS);
+  const kept = yield* branchesRead(place, run, [...new Set(tips)]);
   return named.map((one) => {
     const at = kept.find(({ branch }) => branch === tipOf(one));
     if (at === undefined || ('error' in at && at.why !== 'unheard')) return one;
@@ -153,17 +153,15 @@ export const branchesChanged = Effect.fnUntraced(function* (place: Place, run: R
  * @param place The run's place, which reads the repository.
  * @param run The repository run, whose base the branches are read against.
  * @param branches The branches read.
- * @param globs The factory's radius: each list flags its own files.
- * @param sensitive The globs whose files' diffs are read whole; the radius's `checkAffecting` where absent.
+ * @param sensitive The globs whose files' diffs are read whole; none where absent.
  */
 export const changesOf = Effect.fnUntraced(function* (
   place: Place,
   run: RepositoryRun,
   branches: readonly string[],
-  globs: RadiusGlobs,
-  sensitive: readonly string[] = globs.checkAffecting,
+  sensitive: readonly string[] = [],
 ) {
-  const read = yield* branchesRead(place, run, [...new Set(branches)], globs);
+  const read = yield* branchesRead(place, run, [...new Set(branches)]);
   const wanted = (files: readonly ChangedFile[]) => [...sensitivePaths(files, sensitive), ...notesIn(files)];
   const diffOf = [...new Set(read.flatMap((one) => ('error' in one ? [] : wanted(one.files))))];
   const readable = read.filter((one) => !('error' in one)).map(({ branch }) => branch);

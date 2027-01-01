@@ -45,7 +45,6 @@ export const wiringWith = <W extends Wiring>(factory: Factory, wiring: W, entrie
     ...(factory.workflowRepos !== undefined && { workflowRepos: factory.workflowRepos }),
     ...(factory.labelValues !== undefined && { labelValues: factory.labelValues }),
     ...(factory.requiredLabels !== undefined && { requiredLabels: factory.requiredLabels }),
-    ...(factory.radius !== undefined && { radius: factory.radius }),
     ...(factory.firstWorkflow !== undefined && { firstWorkflow: factory.firstWorkflow }),
   }) satisfies Wiring;
 

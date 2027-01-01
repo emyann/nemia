@@ -1018,15 +1018,6 @@
       }
     },
     {
-      "term": "Lesson state",
-      "meaning": "whether a decision left a lesson written.",
-      "type": "LessonState",
-      "lifecycle": {
-        "is": "not-a-lifecycle",
-        "why": "computed once for a decision, nothing written"
-      }
-    },
-    {
       "term": "Quota state",
       "meaning": "how a read of a plan's quota ended.",
       "type": "QuotaState",

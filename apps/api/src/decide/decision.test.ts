@@ -15,7 +15,7 @@ import { prunedKept, prunedWords } from 'agent-orchestrator';
 import type { Decidable, DecideCommand, RunDecision, Status } from 'objects';
 import { app } from '../app.ts';
 import { objectOf } from '../../test/run-reads.ts';
-import { keepSteps, plantAsk, plantFactory, plantMarker, plantRun, taskJournalWritten } from 'agent-orchestrator/testing';
+import { keepSteps, plantAsk, plantMarker, plantRun, taskJournalWritten } from 'agent-orchestrator/testing';
 
 const git = (repo: string, ...args: string[]) =>
   execFileSync(
@@ -93,18 +93,8 @@ const workflow = [
   { name: 'review', after: ['implement'], body: 'Review it.', harness: 'codex' },
 ];
 
-const RADIUS = {
-  agentFacing: ['**/CLAUDE.md', '**/AGENTS.md', '**/.claude/', '**/.codex/', '**/.mcp.json', '**/README.md'],
-  checkAffecting: ['**/package.json', '**/package-lock.json', '**/tsconfig*.json', '**/.oxlintrc.json', '**/*.test.*', '**/test/'],
-  lessons: ['**/CLAUDE.md', '**/AGENTS.md', 'docs/', 'packages/*/docs/', 'apps/*/docs/'],
-};
-
-/** The factory every run here is filed in, which sets the radius its decision flags files by. */
-const FACTORY = 'radiused';
-
 function writeRun(run: { id: string; repo: string; baseRef: string } & Record<string, unknown>) {
   fs.mkdirSync(path.join(root, 'runs'), { recursive: true });
-  plantFactory(root, FACTORY, JSON.stringify({ volumes: [], workflows: [], hires: {}, schedules: {}, radius: RADIUS }));
   plantRun(
     root,
     run.id,
@@ -112,7 +102,6 @@ function writeRun(run: { id: string; repo: string; baseRef: string } & Record<st
       workspace: run.repo,
       branch: 'main',
       isolate: true,
-      factory: FACTORY,
       brief: 'Decide it',
       createdAt: at,
       workflowDir: path.join(root, 'no-such-workflow'),
@@ -171,7 +160,6 @@ describe("a run's decision on the api, and the run object beside it: one reading
       assert.deepEqual(Object.keys(body), [
         'standings',
         'touched',
-        'lesson',
         'sensitive',
         'used',
         'total',
@@ -183,7 +171,6 @@ describe("a run's decision on the api, and the run object beside it: one reading
         'awaiting',
         'collisions',
       ]);
-      assert.deepEqual(body.lesson, { said: 'CLAUDE.md +2 −0', state: 'written' });
       assert.deepEqual(
         body.commands.map((c: DecideCommand) => c.label),
         ['merge it', 'drop it'],
@@ -197,32 +184,38 @@ describe("a run's decision on the api, and the run object beside it: one reading
       assert.equal(detail.status.pruned, null, 'a run never pruned says so with a null, not a missing field');
     },
   );
-  s.test("a decision answers each check-affecting file's path and counts, its lines asked with diffs, by path or `*`", async () => {
-    const files = async (query: string) => {
-      const res = await app.request(`/api/runs/r-d1/decision${query}`);
-      assert.equal(res.status, 200);
-      return ((await res.json()) as Decidable).sensitive.flatMap((b) => b.files);
-    };
-    const whole = await files('?diffs=*');
-    assert.ok(
-      whole.some((f) => f.lines.length > 0),
-      'asked with diffs=*, the diffs are answered whole',
-    );
-    assert.deepEqual(await files('?diffs='), await files(''), 'asked with none, as asked for no diff');
-    const narrow = await files('');
-    assert.deepEqual(
-      narrow.map((f) => [f.path, f.lines.length, f.linesLeftOut, f.added]),
-      whole.map((f) => [f.path, 0, true, f.added]),
-      'every file named, its lines left out, its counts kept',
-    );
-    assert.ok(narrow.every((f) => typeof f.added === 'number' && typeof f.removed === 'number'));
-    const one = await files('?diffs=package.json');
-    assert.deepEqual(
-      one.map((f) => [f.path, f.lines.length > 0]),
-      whole.map((f) => [f.path, f.path === 'package.json']),
-      'a file asked by its path is answered whole',
-    );
-  });
+  s.test(
+    'a decision answers the path and counts of each file sensitive names, its lines asked with diffs, by path or `*`, and none where it names none',
+    async () => {
+      const decided = async (query: string) => {
+        const res = await app.request(`/api/runs/r-d1/decision${query}`);
+        assert.equal(res.status, 200);
+        return (await res.json()) as Decidable;
+      };
+      const files = async (query: string) =>
+        (await decided(`?sensitive=${encodeURIComponent('**/package.json,**/test/')}${query}`)).sensitive.flatMap((b) => b.files);
+      assert.deepEqual((await decided('?diffs=*')).sensitive, [], 'no glob, no file');
+      const whole = await files('&diffs=*');
+      assert.ok(
+        whole.some((f) => f.lines.length > 0),
+        'asked with diffs=*, the diffs are answered whole',
+      );
+      assert.deepEqual(await files('&diffs='), await files(''), 'asked with none, as asked for no diff');
+      const narrow = await files('');
+      assert.deepEqual(
+        narrow.map((f) => [f.path, f.lines.length, f.linesLeftOut, f.added]),
+        whole.map((f) => [f.path, 0, true, f.added]),
+        'every file named, its lines left out, its counts kept',
+      );
+      assert.ok(narrow.every((f) => typeof f.added === 'number' && typeof f.removed === 'number'));
+      const one = await files('&diffs=package.json');
+      assert.deepEqual(
+        one.map((f) => [f.path, f.lines.length > 0]),
+        whole.map((f) => [f.path, f.path === 'package.json']),
+        'a file asked by its path is answered whole',
+      );
+    },
+  );
   s.test('a run still running is `running`, and a step of it not filed has consumed nothing on its object', async () => {
     journal('t-d2-implement', [filed('t-d2-implement'), { kind: 'starting', at, attempt: 1 }, { kind: 'spawned', at, attempt: 1 }]);
     writeRun({ id: 'r-d2', repo, baseRef: base, steps: { implement: { taskId: 't-d2-implement', branch }, review: { taskId: null } } });

@@ -318,21 +318,6 @@ export const FactorySpec = Schema.Struct({
         'The label keys every card of it carries: a card filed or labelled without one is written all the same and answers it as missing; absent where it names none.',
     }),
   ),
-  radius: Schema.optionalKey(
-    Schema.Struct({
-      agentFacing: Schema.Array(Schema.String).annotate({
-        description: 'Globs of the files its agents read as instructions; a change to one is listed as agent-facing.',
-      }),
-      checkAffecting: Schema.Array(Schema.String).annotate({
-        description: 'Globs of the files that change what its checks judge; a change to one is listed and read in full.',
-      }),
-      lessons: Schema.Array(Schema.String).annotate({
-        description: 'Globs of the files that keep what was learned; a change to one is counted as a lesson.',
-      }),
-    }).annotate({
-      description: 'The files a branch changes that its team wants shown at decide, by glob; absent where its record names none.',
-    }),
-  ),
   firstWorkflow: Schema.optionalKey(
     Schema.String.annotate({
       description: 'The workflow a first card on this factory runs in; absent where its record names none.',

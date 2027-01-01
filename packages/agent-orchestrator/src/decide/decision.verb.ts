@@ -8,13 +8,12 @@ import { Effect } from 'effect';
 import type { Decidable, RunDecision } from 'objects';
 import { PlaceService } from '../place/place.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
-import { factoryOrNone } from '../factory/door/factories.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { isRepositoryRun, namesInOrder, type Run } from '../record/record.ts';
 import { branchWord } from '../status/status.ts';
 import { stepsReading, type StepsReading } from '../object/read.verb.ts';
 import { partStops, stepStop } from '../step-stop/step-stop.verb.ts';
-import { branchesToRead, countsLine, NO_RADIUS, lessonOf, resultBranchesOf } from '../branches/index.ts';
+import { branchesToRead, countsLine, resultBranchesOf } from '../branches/index.ts';
 import { branchStandings, type BranchReader } from '../branches/branches.store.ts';
 import { changesOf, type BranchChanges } from '../branches/changes.store.ts';
 import { mergesRead } from '../branches/merges.verb.ts';
@@ -34,7 +33,7 @@ import { skillsOfferedOf } from '../stats/index.ts';
 import { namesIn, unloadedNamedOf, unloadedSaid } from '../skills/index.ts';
 import { loadedSkillsOf } from '../skills/loaded.verb.ts';
 
-/** How many lines of one file's check-affecting diff a decision carries. `nemia decide` prints them all, off the place's whole diff. */
+/** How many lines of one file's diff a decision carries; the rest are counted (`cut`). */
 export const DIFF_LINES = 400;
 
 /**
@@ -45,7 +44,7 @@ export const DIFF_LINES = 400;
  */
 export type DecisionRead = { run: Run; decision: RunDecision; decided?: Decided; touched: BranchChanges[]; results: BranchChanges[] };
 
-/** How a decision is read: the globs whose changed files' diffs it carries, the check-affecting ones by default. */
+/** How a decision is read: the globs whose changed files' diffs it carries, none where absent. */
 export type DecisionHow = { sensitive?: readonly string[] };
 
 /**
@@ -100,7 +99,7 @@ function diffPath(lines: readonly string[]) {
   return Number.isInteger(half) && both.slice(2, half) === both.slice(half + 3) ? both.slice(2, half) : both;
 }
 
-/** A branch's check-affecting diff, off what the place gave (`BranchChanges.inFull`): an error, none, or the files. */
+/** A branch's diffs in full, off what the place gave (`BranchChanges.inFull`): an error, none, or the files. */
 function sensitiveOf({ branch, inFull }: BranchChanges) {
   if (typeof inFull !== 'string') return { branch, files: [], error: inFull.error };
   return { branch, files: inFull.trim() ? diffFiles(inFull) : [], error: null };
@@ -198,8 +197,7 @@ const decisionOf = Effect.fnUntraced(function* (at: StepsReading, how: DecisionH
   const decision: Decidable = {
     standings: read.standings,
     touched,
-    lesson: lessonOf(touched),
-    sensitive: read.touched.map(sensitiveOf),
+    sensitive: how.sensitive?.length ? read.touched.map(sensitiveOf) : [],
     used: Object.fromEntries(filed.map((name) => [name, usedOf(decided.used[name], steps.find((s) => s.name === name)?.context)])),
     total: totalOf(
       steps,
@@ -332,8 +330,6 @@ const branchesOf = Effect.fnUntraced(function* (
 ) {
   if (!isRepositoryRun(run)) return { touched: [], results: [], standings: [] };
   const place = yield* PlaceService;
-  const filed = yield* factoryOrNone(run.factory).pipe(Effect.orElseSucceed(() => undefined));
-  const radiusOf = filed?.radius ?? NO_RADIUS;
   const results = resultBranchesOf(run, steps);
   const branches = awaiting ?? results;
   const toRead = branchesToRead(
@@ -341,7 +337,7 @@ const branchesOf = Effect.fnUntraced(function* (
     namesInOrder(run, decided.steps).map((name) => run.steps[name]?.branch),
     run.isolate ? run.branch : undefined,
   );
-  const changes = yield* changesOf(place, run, [...toRead, ...branches, ...(run.isolate ? results : [])], radiusOf, how.sensitive);
+  const changes = yield* changesOf(place, run, [...toRead, ...branches, ...(run.isolate ? results : [])], how.sensitive);
   const touched = toRead.map((branch) => changeOf(changes, branch));
   const read = branches.map((branch) => changeOf(changes, branch));
   if (!run.isolate) return { touched, results: read, standings: [] };

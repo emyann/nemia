@@ -48,13 +48,9 @@ const DECISIONS: Record<string, unknown> = {
         radius: {
           changes: [{ path: 'src/a.ts', added: 14, removed: 1 }],
           groups: [{ name: 'src', files: 1, added: 14, removed: 1, binary: 0 }],
-          agentFacing: [],
-          checkAffecting: ['package.json'],
-          lessons: [],
         },
       },
     ],
-    lesson: { said: 'the run wrote nothing where the next agent reads', state: 'nothing' },
     sensitive: [{ branch: 'wf/r-1/plan', files: [{ path: 'package.json', lines: ['+  "x": 1'], cut: 0 }], error: null }],
     used: { plan: used },
     total: used,
@@ -200,8 +196,6 @@ test('off a terminal, the screen of the decision is printed off the api read, it
   const out = said();
   assert.match(out, /^r-1$/m);
   assert.match(out, /touched {2}wf\/r-1\/plan: 1 file/);
-  assert.match(out, /check-affecting: package\.json/);
-  assert.match(out, /lesson {2}the run wrote nothing where the next agent reads/);
   assert.match(out, /in full {2}wf\/r-1\/plan: package\.json/);
   assert.match(out, /wf\/r-1\/plan {2}ahead of main by 2 commits {2}3 files: \+14 −1/);
   assert.match(out, /^ {2}1\. approve: nemia approve r-1 plan/m);
@@ -346,15 +340,16 @@ test('the decision of a run that is no choice yet is said in its words, its hold
   assert.deepEqual(decisionLines('r-3', { nothing: 'cancelled — nothing to decide' }), ['r-3', '', '  cancelled — nothing to decide']);
 });
 
-test('the decision of a run to decide is said in its order: over budget, touched, the lesson, in full, used, standings, commands', () => {
+test('the decision of a run to decide is said in its order: over budget, touched, in full, used, standings, commands', () => {
   const d = DECISIONS['r-1'] as Parameters<typeof decisionLines>[1] & { commands: unknown[] };
   const lines = decisionLines('r-1', { ...d, overBudget: 'OVER BUDGET: plan' });
   const at = (start: string) => lines.findIndex((line) => line.trimStart().startsWith(start));
-  const order = [at('OVER BUDGET'), at('touched  '), at('lesson  '), at('in full  '), at('used  '), at('wf/r-1/plan  ahead'), at('1. ')];
+  const order = [at('OVER BUDGET'), at('touched  '), at('in full  '), at('used  '), at('wf/r-1/plan  ahead'), at('1. ')];
   assert.ok(
     order.every((n, i) => n >= 0 && (i === 0 || n > (order[i - 1] ?? -1))),
     `${JSON.stringify(order)}\n${lines.join('\n')}`,
   );
+  assert.doesNotMatch(decisionLines('r-1', { ...d, sensitive: [] }).join('\n'), /in full/, 'no glob asked, no such part');
 });
 
 test('the skills the sessions loaded are said after what they consumed, a read by path marked, then the line for a skill the brief names', () => {

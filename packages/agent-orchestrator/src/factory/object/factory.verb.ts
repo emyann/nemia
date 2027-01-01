@@ -175,15 +175,6 @@ const filedOf = Effect.fn('filedOf')(function* (listing: FactoryListing, home: s
       ? {}
       : { labelValues: Object.fromEntries(Object.entries(listing.labelValues).map(([key, values]) => [key, [...values]])) }),
     ...(listing.requiredLabels === undefined || listing.requiredLabels.length === 0 ? {} : { requiredLabels: [...listing.requiredLabels] }),
-    ...(listing.radius === undefined
-      ? {}
-      : {
-          radius: {
-            agentFacing: [...listing.radius.agentFacing],
-            checkAffecting: [...listing.radius.checkAffecting],
-            lessons: [...listing.radius.lessons],
-          },
-        }),
     ...(listing.firstWorkflow === undefined ? {} : { firstWorkflow: listing.firstWorkflow }),
     ...(listing.revisions === undefined ? {} : { revisions: listing.revisions }),
     ...(listing.template === undefined ? {} : { template: { ...listing.template } }),

@@ -1,48 +1,28 @@
 /**
- * The decider screen's pure part, at shipped defaults: what a branch touched, the files that decide a
- * check, the lesson line, and what a step consumed. Every guard here has a case that makes it refuse.
+ * The decider screen's pure part, at shipped defaults: what a branch touched, the files a glob names, and
+ * what a step consumed. Every guard here has a case that makes it refuse.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import {
-  ROOT_GROUP,
-  branchesToRead,
-  deepWorkspaces,
-  groupOf,
-  inFullLines,
-  isLesson,
-  lessonLine,
-  matches,
-  countsLine,
-  notKnown,
-  parseGlobs,
-  radius,
-  radiusLines,
-  sensitiveHeading,
-  sensitivePaths,
-  touchedLines,
-} from '../src/branches/branches.ts';
+import { ROOT_GROUP, branchesToRead, groupOf, matches, countsLine, radius, sensitivePaths } from '../src/branches/branches.ts';
 import { workspacesIn } from '../src/branches/changes.store.ts';
 import { count, sumUsage, usedLines, peakMark, readWords, rebuiltCache } from '../src/usage/usage.ts';
 import { budgetWord, dollars } from '../src/money/money.ts';
 
 const WORKSPACES = ['packages/*', 'apps/*'];
-/** A factory's radius, as its team might set it: the lists a decide screen is given, since the core names none. */
-const GLOBS = {
-  agentFacing: ['**/CLAUDE.md', '**/AGENTS.md', '**/.claude/', '**/.codex/', '**/.mcp.json', '**/README.md'],
-  checkAffecting: [
-    '**/package.json',
-    '**/package-lock.json',
-    '**/tsconfig*.json',
-    '**/turbo.json',
-    '**/.oxlintrc.json',
-    '**/.oxfmtrc.json',
-    '**/*.test.*',
-    '**/test/',
-    '**/.e2e/',
-  ],
-  lessons: ['**/CLAUDE.md', '**/AGENTS.md', 'docs/', 'packages/*/docs/', 'apps/*/docs/'],
-};
+/** Globs of two kinds a caller might give: files of a name or an extension anywhere, and everything under a folder of a name. */
+const CHECKS = [
+  '**/package.json',
+  '**/package-lock.json',
+  '**/tsconfig*.json',
+  '**/turbo.json',
+  '**/.oxlintrc.json',
+  '**/.oxfmtrc.json',
+  '**/*.test.*',
+  '**/test/',
+  '**/.e2e/',
+];
+const GUIDES = ['**/CLAUDE.md', '**/AGENTS.md', '**/.claude/', '**/.codex/', '**/.mcp.json', '**/README.md'];
 /**
  * The files a branch changed, as the place's `report` lists them, each written `added<TAB>removed<TAB>path`: `-` for a binary file's
  * count, and a rename's path `from => to`.
@@ -67,7 +47,6 @@ test('radius reads a rename at both ends, a binary file with no counts, and a fi
       '1\t1\tdocs/old.md => notes/new.md',
     ),
     WORKSPACES,
-    GLOBS,
   );
 
   assert.deepEqual(r.changes, [
@@ -90,28 +69,6 @@ test('radius reads a rename at both ends, a binary file with no counts, and a fi
     ],
     'a move between two parts of the repository, docs and notes, touched both',
   );
-  assert.deepEqual(r.agentFacing, ['CLAUDE.md']);
-  assert.deepEqual(
-    r.checkAffecting,
-    ['packages/agent-orchestrator/test/old.test.ts → packages/agent-orchestrator/spec/old.test.ts'],
-    "moving a test out of test/ changes what the check runs: the rename's old end counts",
-  );
-
-  assert.deepEqual(radiusLines(r), [
-    '(root)                       1 file   +2 −0',
-    'apps/web                     3 files  +6 −1 · 1 binary',
-    'docs                         1 file   +1 −1',
-    'notes                        1 file   +1 −1',
-    'packages/agent-orchestrator  2 files  +12 −3',
-    'agent-facing     CLAUDE.md',
-    'check-affecting  packages/agent-orchestrator/test/old.test.ts → packages/agent-orchestrator/spec/old.test.ts',
-  ]);
-});
-
-test('a group of binary files says binary — never +0 −0, which would be a count nobody made', () => {
-  const lines = radiusLines(radius(numstat('-\t-\tassets/a.png', '-\t-\tassets/b.png')));
-  assert.deepEqual(lines, ['assets  2 files  binary']);
-  assert.ok(!lines.some((l) => /\+0|−0/.test(l)));
 });
 
 test('without workspaces a change groups by its top-level directory, and a file in none by the root', () => {
@@ -119,36 +76,6 @@ test('without workspaces a change groups by its top-level directory, and a file 
   assert.equal(groupOf('packages/agent-orchestrator/src/cli.ts', WORKSPACES), 'packages/agent-orchestrator');
   assert.equal(groupOf('packages/README.md', WORKSPACES), 'packages', 'a file directly in a workspace container is not in a package');
   assert.equal(groupOf('package.json', WORKSPACES), ROOT_GROUP);
-});
-
-test('the agent-facing and check-affecting lines are absent when nothing qualifies', () => {
-  const lines = radiusLines(
-    radius(numstat('3\t1\tsrc/index.ts', '10\t0\tsrc/testing/latest.ts', '1\t1\tdocs/claude.md'), WORKSPACES, GLOBS),
-  );
-  assert.deepEqual(lines, ['docs  1 file   +1 −1', 'src   2 files  +13 −1']);
-  assert.ok(!lines.some((l) => l.startsWith('agent-facing') || l.startsWith('check-affecting')));
-  const both = radiusLines(radius(numstat('3\t1\tsrc/index.ts', '1\t0\t.mcp.json', '4\t0\tsrc/index.test.ts'), [], GLOBS));
-  assert.deepEqual(
-    both.slice(-2),
-    ['agent-facing     .mcp.json', 'check-affecting  src/index.test.ts'],
-    'and present when something does, or the absence above would prove nothing',
-  );
-});
-
-test('a radius that names nothing flags nothing: the core knows no repository file, so no list is a default', () => {
-  const r = radius(numstat('1\t0\tCLAUDE.md', '1\t0\tpackage.json', '1\t0\tsrc/a.test.ts', '1\t0\tdocs/a.md'), WORKSPACES);
-  assert.deepEqual([r.agentFacing, r.checkAffecting, r.lessons], [[], [], []]);
-  assert.deepEqual(sensitivePaths(r.changes, r.checkAffecting), []);
-  assert.deepEqual(
-    radius(numstat('1\t0\tMakefile', '1\t0\tpackage.json'), [], { agentFacing: [], checkAffecting: ['**/Makefile'], lessons: [] })
-      .checkAffecting,
-    ['Makefile'],
-    'a factory that names a file has it flagged, and only it',
-  );
-});
-
-test('a branch that changed nothing says so, rather than printing an empty radius', () => {
-  assert.deepEqual(radiusLines(radius([])), ['nothing — the branch changed no file against the base']);
 });
 
 test("how much a branch changed is said in our words: files, lines, and the binary files beside them, never git's sentence", () => {
@@ -166,8 +93,8 @@ test("the base's workspaces are read from its package.json text: a list, or its 
   assert.deepEqual(workspacesIn('{not json'), []);
 });
 
-test("a team's lists, as a factory states them, name what they name and refuse what they do not", () => {
-  const inCheck = [
+test('a list of globs names what it names and refuses what it does not', () => {
+  const inChecks = [
     'package.json',
     'apps/web/package.json',
     'package-lock.json',
@@ -183,7 +110,7 @@ test("a team's lists, as a factory states them, name what they name and refuse w
     '.oxlintrc.json',
     'packages/x/.oxfmtrc.json',
   ];
-  const notInCheck = [
+  const notInChecks = [
     'src/index.ts',
     'package.json.bak',
     'mypackage.json',
@@ -194,10 +121,10 @@ test("a team's lists, as a factory states them, name what they name and refuse w
     'README.md',
     'oxlintrc.json',
   ];
-  for (const f of inCheck) assert.ok(matches(f, GLOBS.checkAffecting), `check-affecting: ${f}`);
-  for (const f of notInCheck) assert.ok(!matches(f, GLOBS.checkAffecting), `not check-affecting: ${f}`);
+  for (const f of inChecks) assert.ok(matches(f, CHECKS), `named: ${f}`);
+  for (const f of notInChecks) assert.ok(!matches(f, CHECKS), `not named: ${f}`);
 
-  const inAgent = [
+  const inGuides = [
     'CLAUDE.md',
     'packages/x/CLAUDE.md',
     'AGENTS.md',
@@ -207,108 +134,19 @@ test("a team's lists, as a factory states them, name what they name and refuse w
     'packages/x/README.md',
     'README.md',
   ];
-  const notInAgent = ['docs/claude.md', 'src/index.ts', 'CLAUDE.md.orig', 'my.claude/x', 'README.mdx', 'package.json'];
-  for (const f of inAgent) assert.ok(matches(f, GLOBS.agentFacing), `agent-facing: ${f}`);
-  for (const f of notInAgent) assert.ok(!matches(f, GLOBS.agentFacing), `not agent-facing: ${f}`);
-
-  const lesson = GLOBS.lessons;
-  for (const f of ['CLAUDE.md', 'AGENTS.md', 'apps/web/CLAUDE.md', 'docs/plan.md', 'packages/x/docs/features.md', 'apps/web/docs/a/b.md'])
-    assert.ok(isLesson(f, lesson), `lesson: ${f}`);
-  for (const f of [
-    'README.md',
-    'src/docs.ts',
-    'packages/x/documents/a.md',
-    '.claude/settings.json',
-    'apps/web/src/routes/docs/index.tsx',
-    'src/docs/strings.ts',
-    'packages/x/src/docs/a.md',
-    'packages/docs/a.md',
-    'vendor/lib/docs/a.md',
-  ])
-    assert.ok(!isLesson(f, lesson), `not a lesson: ${f}`);
-  assert.ok(
-    !isLesson('packages/x/docs/features.md', ['docs/']),
-    "lessons are exactly the globs given: none is derived from the base's workspaces",
-  );
+  const notInGuides = ['docs/claude.md', 'src/index.ts', 'CLAUDE.md.orig', 'my.claude/x', 'README.mdx', 'package.json'];
+  for (const f of inGuides) assert.ok(matches(f, GUIDES), `named: ${f}`);
+  for (const f of notInGuides) assert.ok(!matches(f, GUIDES), `not named: ${f}`);
 });
 
-test('--sensitive with a glob that matches nothing names no path, and the heading says whose list it is', () => {
+test('the files read in full are those a glob names at either end, and none where none does', () => {
   const { changes } = radius(numstat('3\t1\tsrc/index.ts', '4\t0\tsrc/index.test.ts', '0\t0\ttest/a.ts => spec/a.ts'));
-  assert.deepEqual(sensitivePaths(changes, parseGlobs('nothing/**, *.nope')), []);
+  assert.deepEqual(sensitivePaths(changes, ['nothing/**', '*.nope']), []);
   assert.deepEqual(
-    sensitivePaths(changes, GLOBS.checkAffecting),
+    sensitivePaths(changes, CHECKS),
     ['src/index.test.ts', 'spec/a.ts'],
-    'a rename the default names at either end is asked by its path, and the place diffs both ends as one',
+    'a rename named at either end is asked by its path, and the place diffs both ends as one',
   );
-  assert.match(sensitiveHeading(parseGlobs('nothing/**, *.nope')), /--sensitive names \(nothing\/\*\*, \*\.nope\)/);
-  assert.match(sensitiveHeading(undefined), /check-affecting .* make its check pass/);
-  assert.deepEqual(parseGlobs(' , ,'), []);
-});
-
-const on = (branch: string, ...lines: string[]) => ({ branch, radius: radius(numstat(...lines), WORKSPACES, GLOBS) });
-const gone = (branch: string) => ({ branch, radius: { error: notKnown(`the place has no branch ${branch} in /r`) } });
-
-test("the lesson line: a branch that touched only a package's docs says so, and one that touched nothing agent-facing says nothing was written", () => {
-  assert.equal(lessonLine([on('wf/a', '3\t1\tpackages/x/docs/features.md')]), 'lesson  packages/x/docs/features.md +3 −1');
-  assert.equal(lessonLine([on('wf/a', '2\t0\tCLAUDE.md', '9\t9\tsrc/a.ts')]), 'lesson  CLAUDE.md +2 −0');
-  assert.equal(
-    lessonLine([on('wf/a', '9\t9\tsrc/a.ts', '1\t0\tREADME.md', '1\t0\tsrc/a.test.ts')]),
-    'lesson  nothing written where the next agent reads',
-    'README.md is agent-facing, but it is not where a lesson goes',
-  );
-  assert.equal(lessonLine([on('wf/a')]), 'lesson  nothing written where the next agent reads');
-  assert.equal(
-    lessonLine([on('wf/a', '40\t0\tapps/web/src/routes/docs/index.tsx', '3\t0\tsrc/docs/strings.ts', '2\t0\tpackages/x/src/docs/a.md')]),
-    'lesson  nothing written where the next agent reads',
-    "a docs page in an app, or a docs/ in a package's source, is not a lesson",
-  );
-  assert.equal(
-    lessonLine([on('wf/a', '40\t0\tapps/web/src/routes/docs/index.tsx', '1\t0\tapps/web/docs/notes.md')]),
-    'lesson  apps/web/docs/notes.md +1 −0',
-  );
-  assert.equal(
-    lessonLine([on('wf/a'), gone('wf/gone')]),
-    'lesson  not known — wf/gone could not be read',
-    'a branch that could not be read is not a branch that wrote nothing',
-  );
-  assert.equal(
-    lessonLine([on('wf/a', '1\t0\tAGENTS.md'), on('wf/b', '2\t0\tdocs/x.md')]),
-    'lesson  AGENTS.md +1 −0 (wf/a) · docs/x.md +2 −0 (wf/b)',
-  );
-});
-
-test('what each branch touched is said under the branch, and a branch that could not be read says why', () => {
-  assert.deepEqual(touchedLines([on('wf/a', '1\t0\tsrc/a.ts', '2\t2\tpackages/x/test/a.ts'), gone('wf/gone')]), [
-    'touched  wf/a',
-    '  packages/x  1 file   +2 −2',
-    '  src         1 file   +1 −0',
-    '  check-affecting  packages/x/test/a.ts',
-    'touched  wf/gone  —  what this run changed is not known: the place has no branch wf/gone in /r',
-  ]);
-});
-
-test('the files in full: the heading says why, then the diff — or none, said — or why it was not read', () => {
-  const t = on('wf/a', '3\t1\tsrc/index.ts');
-  const [heading, ...body] = inFullLines(t, parseGlobs('nothing/**'), '');
-  assert.match(heading, /^── in full: the files --sensitive names \(nothing\/\*\*\)/);
-  assert.deepEqual(body, ['none']);
-  assert.match(
-    inFullLines(t, undefined, '')[0],
-    /^── in full: the check-affecting files — what a change could edit to make its check pass ─+$/,
-  );
-  assert.deepEqual(inFullLines(t, undefined, 'diff --git a/x.test.ts b/x.test.ts\n-assert.equal(1, 1);\n+assert.ok(true);\n\n').slice(1), [
-    'diff --git a/x.test.ts b/x.test.ts',
-    '-assert.equal(1, 1);',
-    '+assert.ok(true);',
-  ]);
-  const unread = { error: notKnown("the place's report was not heard: spawn git ENOENT") };
-  assert.deepEqual(inFullLines(t, undefined, unread).slice(1), [
-    "what this run changed is not known: the place's report was not heard: spawn git ENOENT",
-  ]);
-  assert.deepEqual(inFullLines(gone('wf/gone'), undefined, '').slice(1), [
-    'what this run changed is not known: the place has no branch wf/gone in /r',
-  ]);
-  assert.match(inFullLines(t, undefined, '', true)[0], /, on wf\/a /);
 });
 
 test('a step with no usage says used not measured, and cost never prints a number no runner measured', () => {
@@ -369,14 +207,14 @@ test('a count reads to three figures', () => {
   ]);
 });
 
-test("REFUSED before, now read: `./packages/*` from the base's package.json groups by package and counts a package's docs as a lesson, as `packages/*` does", () => {
+test("REFUSED before, now read: `./packages/*` from the base's package.json groups by package, as `packages/*` does", () => {
   const same = numstat(
     '3\t1\tpackages/x/src/a.ts',
     '2\t0\tpackages/x/docs/notes.md',
     '1\t0\tpackages/y/src/docs/b.md',
     '1\t0\tpackages/README.md',
   );
-  const r = radius(same, ['./packages/*'], GLOBS);
+  const r = radius(same, ['./packages/*']);
   assert.deepEqual(
     r.groups.map((g) => [g.name, g.files]),
     [
@@ -385,24 +223,16 @@ test("REFUSED before, now read: `./packages/*` from the base's package.json grou
       ['packages/y', 1],
     ],
   );
-  assert.deepEqual(
-    r.lessons.map((c) => c.path),
-    ['packages/x/docs/notes.md'],
-    "a package's own docs/, and no docs/ in its source",
-  );
-  assert.equal(lessonLine([{ branch: 'wf/a', radius: r }]), 'lesson  packages/x/docs/notes.md +2 −0');
   assert.equal(groupOf('packages/x/src/a.ts', ['./packages/*']), 'packages/x');
   for (const written of ['./packages/*', './packages/*/', './/packages/*', 'packages/*/'])
     assert.deepEqual(
       radius(same, [written]).groups,
       radius(same, ['packages/*']).groups,
-      `${written}: taken as written, it matches no path git prints, every package in one packages group and nothing read as a lesson`,
+      `${written}: taken as written, it matches no path git prints, every package in one packages group`,
     );
-  assert.deepEqual(radius(same, ['./packages/*']).deepWorkspaces, [], 'no ** glob, so nothing to name');
-  assert.ok(!radiusLines(r).some((l) => l.startsWith('workspaces')), 'and the screen names none');
 });
 
-test('a workspace glob with `**` is not refused but named on the screen — and each file counts once, in the outermost package on its way', () => {
+test('a workspace glob with `**` is not refused, and each file counts once, in the outermost package on its way', () => {
   const r = radius(
     numstat(
       '1\t0\tpackages/x/src/docs/a.md',
@@ -412,7 +242,6 @@ test('a workspace glob with `**` is not refused but named on the screen — and 
       '5\t0\tsrc/index.ts',
     ),
     ['packages/**', 'apps/*'],
-    GLOBS,
   );
   assert.deepEqual(r.groups, [
     { name: 'packages/docs', files: 1, added: 4, removed: 0, binary: 0 },
@@ -424,17 +253,6 @@ test('a workspace glob with `**` is not refused but named on the screen — and 
     r.changes.length,
     'every file in one group',
   );
-  assert.deepEqual(
-    r.lessons.map((c) => c.path),
-    ['packages/x/docs/notes.md'],
-    "the factory's lessons are the globs it names, whatever the workspaces say",
-  );
-  assert.deepEqual(deepWorkspaces(['./packages/**', 'apps/*']), ['./packages/**'], 'named as written');
-  assert.equal(
-    radiusLines(r).at(-1),
-    "workspaces       packages/** in the base's package.json crosses directories: a file counts once, in the outermost package on its way",
-  );
-  assert.deepEqual(touchedLines([{ branch: 'wf/a', radius: r }]).filter((l) => l.includes('packages/**')).length, 1);
 });
 
 test('the screen reads the result branches, or — before a terminal step has one — every branch a step worked on, never the base branch of a run that cut worktrees', () => {

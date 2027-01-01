@@ -1400,10 +1400,6 @@ export type TranscriptOrigin = (typeof TRANSCRIPT_ORIGINS)[number];
 export const DECIDE_LABELS = ['merge it', 'drop it', 'read it', 'refresh', 'approve', 'send back', 'answer', 'forget it'] as const;
 export type DecideLabel = (typeof DECIDE_LABELS)[number];
 
-/** Which of its three the lesson line of a decision is (`Lesson`, decide.ts): written where the next agent reads, nothing, or not known. */
-export const LESSON_STATES = ['written', 'nothing', 'unknown'] as const;
-export type LessonState = (typeof LESSON_STATES)[number];
-
 /** What still finishes under a pause: a step's session or its check. */
 export const FINISHING_KINDS = ['session', 'check'] as const;
 export type FinishingKind = (typeof FINISHING_KINDS)[number];

@@ -28,7 +28,7 @@ import { names, refusedAbout, refusedFor } from '../../../test/assessed.ts';
 import type { PlaceTrust } from '../../trust/trust.ts';
 import { factoryController } from '../../controller/factory.verb.ts';
 import { appliedDir, appliedSourceDir, treeDir } from './applied.store.ts';
-import { factoriesNow, factoryText, keysUnder, plantFactory, plantKey, readStatus, recordText } from '../../../testing.ts';
+import { factoriesNow, factoryText, keysUnder, plantFactory, plantKey, readStatus, recordText, runRecord } from '../../../testing.ts';
 import { appliedKey } from '../door/index.ts';
 import { FactoryDoor } from '../door/factories.store.ts';
 import { FactoryName } from '../factory.model.ts';
@@ -180,6 +180,21 @@ describe('what apply and a start of a templated factory refuse, by kind and exit
       async () => await main(['start', 'Use the nested skill', '--factory', 'nested', '--workflows', 'dev'], noEngine()),
       refusedFor('Invalid', 'FieldValueNotFound', { field: 'steps[implement].skills' }),
     );
+  });
+  test('a template that comes to write a key taken out of Nemia is TemplateInvalid, the key and its removal said, and a start on its factory passes', async () => {
+    const { dir, repo } = template();
+    await apply('retired', dir, repo, '--set', 'budget=7');
+    assert.equal((await reconciled(templated('retired'))).conditions[0].status, 'True');
+    edit(dir, 'nemia.yaml', (spec) => {
+      spec.version = '0.2.0';
+      spec.radius = { agentFacing: '**/CLAUDE.md', checkAffecting: '', lessons: '' };
+    });
+    const [applied] = (await reconciled(templated('retired'))).conditions;
+    assert.deepEqual([applied.status, applied.reason], ['False', 'TemplateInvalid']);
+    for (const said of ['spec.radius', 'remove the radius: block', "reviewer's instructions"])
+      assert.ok(applied.message.includes(said), applied.message);
+    const { id } = (await main(['start', 'Cache the views', '--factory', 'retired', '--workflows', 'dev'], noEngine())) as { id: string };
+    assert.equal(runRecord(ROOT, id).factory, 'retired');
   });
 });
 

@@ -547,21 +547,16 @@ describe('what a render refuses by name, with nothing of it to write', () => {
     assert.equal(refused.wiring.requiredLabels, undefined);
     assert.equal('requiredLabels' in rendered(dir, ['v=']).out.wiring, false);
   });
-  test("the radius's globs, rendered from settings into the wiring and the factory's file, and the first workflow passed through", () => {
+  test("the workflow of a first card is passed through into the wiring and the factory's file", () => {
     const { dir } = exported();
     edit(dir, 'nemia.yaml', (spec) => {
-      spec.settings = { ...spec.settings, g: { type: 'string', default: '' } };
-      spec.radius = { agentFacing: '${{ settings.g }}', checkAffecting: '**/a.json  **/test/', lessons: '' };
       spec.firstWorkflow = 'dev';
     });
-    const taken = rendered(dir, ['g=**/GUIDE.md **/AGENTS.md']).out;
+    const taken = rendered(dir).out;
     assert.deepEqual(taken.refusals, []);
-    const radius = { agentFacing: ['**/GUIDE.md', '**/AGENTS.md'], checkAffecting: ['**/a.json', '**/test/'], lessons: [] };
-    assert.deepEqual(taken.wiring.radius, radius);
     assert.equal(taken.wiring.firstWorkflow, 'dev');
     const filed = JSON.parse(taken.files.find((f) => f.path === 'factory.json')?.text ?? '{}');
-    assert.deepEqual([filed.radius, filed.firstWorkflow], [radius, 'dev']);
-    assert.deepEqual(rendered(dir, ['g=']).out.wiring.radius?.agentFacing, [], 'an empty string renders an empty list');
+    assert.equal(filed.firstWorkflow, 'dev');
   });
   test("a block's variables and flags are written into the agent's file, and the loader reads them back", () => {
     const { dir } = exported();

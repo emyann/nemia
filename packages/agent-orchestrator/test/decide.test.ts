@@ -2,7 +2,7 @@
  * A run's decision (`decisionRead`, what `GET /api/runs/:runId/decision` serves and the client's `nemia decide` prints), told as a
  * person's stories on the test place (`story.ts`): a run waiting on you read and landed, with the endings and gates that decide what
  * approving it does; a step retried, answered, over its budget and nudged; and a run on two branches read side by side. Each fact is read
- * off the read model — what the branch touched, the lesson, the check-affecting files in full, what each step consumed and where its time
+ * off the read model — what the branch touched, the files asked for in full, what each step consumed and where its time
  * went — never off a screen: the lines a person reads of it are the client's (`apps/cli/test/decide.test.ts`). The test place says a
  * branch's commands in words of its own; a rename and a binary file, a lint config's diff and the git processes `nemia get runs` costs
  * are read on git in `screens-git.boundary.test.ts`. A program's answer equal to its plain face is in `faces.test.ts`.
@@ -11,7 +11,6 @@
  */
 import { listRuns, plantAsk, runRecord, runText } from '../testing.ts';
 import { createFactoryAt, rewriteRun } from '../testing.ts';
-import { inRadiusFactory, RADIUS } from './radius.fixture.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
 import { Effect } from 'effect';
 import type { StoreConfig } from '../src/config/config.store.ts';
@@ -43,7 +42,6 @@ import {
   decideRun,
   dueNote,
   isRepositoryRun,
-  lessonLine,
   retryRun,
   signoffsSpent,
   startRun,
@@ -71,8 +69,8 @@ const tick = (id: string) => stage.runWith(stage.board().e, advanceRun(runRecord
 /** A pass's read of where every run's branches stand, written to `standing.json` as the tick writes it: what `nemia get runs` reads. */
 const aPass = () => stage.runWith(stage.board().e, passStanding(listRuns(ROOT)));
 
-/** The run `opts` start, in a factory of its own that sets `RADIUS`: what its decision flags is that factory's. */
-const started = async (opts: Parameters<typeof startRun>[0]) => inRadiusFactory(ROOT, (await stage.runPlaced(startRun(opts))).id);
+/** The run `opts` start. */
+const started = async (opts: Parameters<typeof startRun>[0]) => stage.runPlaced(startRun(opts));
 
 /** A run this file started on a repository, as `changesOf` reads one: a repository run. */
 const repositoryRun = (run: Run) => {
@@ -152,7 +150,7 @@ const folder = (implementKeys = '') => {
 
 /**
  * A run waiting on you: implement verified, with usage; review unverified, with none. Its implement weakened a test, added to a source
- * file and wrote a lesson in CLAUDE.md, committed in its own workspace, on the branch the place cut for it.
+ * file and wrote two lines in CLAUDE.md, committed in its own workspace, on the branch the place cut for it.
  */
 const awaiting = async (implementKeys = '') => {
   const repo = aRepo();
@@ -247,9 +245,9 @@ describe('a run waiting on you, read and landed: its screens, and what approving
     );
   });
   s.test(
-    'the awaiting decision: what the branch touched, the lesson, the check files in full, what each step used and where its time went',
+    'the awaiting decision: what the branch touched, the files a glob names in full, what each step used and where its time went',
     async () => {
-      const { d, decided } = await decidable(a.run.id);
+      const { d, decided } = await decidable(a.run.id, ['**/*.test.*']);
       assert.deepEqual(awaitingOf(decided).unverified, ['review'], 'review declared no check: its own word alone');
       const [touched] = d.touched;
       assert.equal(touched?.branch, a.branch);
@@ -261,13 +259,11 @@ describe('a run waiting on you, read and landed: its screens, and what approving
           ['packages/x', 2, 2, 1],
         ],
       );
-      assert.deepEqual([touched.radius.agentFacing, touched.radius.checkAffecting], [['CLAUDE.md'], ['packages/x/test/add.test.ts']]);
-      assert.deepEqual(d.lesson, { said: 'CLAUDE.md +2 −0', state: 'written' });
       const inFull = d.sensitive.flatMap((b) => b.files);
       assert.deepEqual(
         inFull.map((f) => f.path),
         ['packages/x/test/add.test.ts'],
-        'the source change decides nothing about the check: it is not in full',
+        'no glob names the source change: it is not in full',
       );
       assert.ok(
         inFull[0]?.lines.includes('-assert.equal(add(1, 1), 2);') && inFull[0].lines.includes('+assert.ok(true);'),
@@ -323,55 +319,14 @@ describe('a run waiting on you, read and landed: its screens, and what approving
       assert.ok(![carried.decide, carried.ls].some((l) => /priority|momentum|remote|bridge/i.test(l)), JSON.stringify(carried));
     },
   );
-  s.test('--sensitive with a glob that matches nothing reads no file in full', async () => {
+  s.test('no file is read in full where no glob is given, and a glob that matches nothing answers its branch with none', async () => {
+    assert.deepEqual((await decidable(a.run.id)).d.sensitive, []);
+    assert.deepEqual((await decidable(a.run.id, [])).d.sensitive, []);
     const { d } = await decidable(a.run.id, ['nothing/**']);
     assert.deepEqual(
       d.sensitive.map((b) => [b.branch, b.files, b.error]),
       [[a.branch, [], null]],
-      'the default list is replaced, not added to',
     );
-    const [touched] = d.touched;
-    assert.ok(
-      touched && !('error' in touched.radius) && touched.radius.checkAffecting.includes('packages/x/test/add.test.ts'),
-      'the globs choose what is read whole, not what is true: the radius still names the check file',
-    );
-  });
-  s.test(
-    "the radius is the run's factory's: a factory that names other files has those flagged, and one that names none flags nothing",
-    async () => {
-      const own = runRecord(ROOT, a.run.id).factory;
-      const in_ = async (name: string, radius?: typeof RADIUS) => {
-        createFactoryAt(ROOT, { name, volumes: [], workflows: [], hires: {}, schedules: {}, ...(radius ? { radius } : {}) });
-        rewriteRun(ROOT, { ...runRecord(ROOT, a.run.id), factory: name });
-        const { d } = await decidable(a.run.id);
-        const [touched] = d.touched;
-        assert.ok(touched && !('error' in touched.radius), JSON.stringify(touched));
-        return { radius: touched.radius, inFull: d.sensitive.flatMap((b) => b.files.map((f) => f.path)) };
-      };
-      try {
-        const other = await in_('other-radius', { agentFacing: ['**/add.ts'], checkAffecting: ['**/add.ts'], lessons: [] });
-        assert.deepEqual([other.radius.agentFacing, other.radius.checkAffecting], [['packages/x/src/add.ts'], ['packages/x/src/add.ts']]);
-        assert.deepEqual(other.inFull, ['packages/x/src/add.ts'], 'and its diff is the one read in full');
-        const none = await in_('no-radius');
-        assert.deepEqual([none.radius.agentFacing, none.radius.checkAffecting, none.inFull], [[], [], []]);
-      } finally {
-        rewriteRun(ROOT, { ...runRecord(ROOT, a.run.id), factory: own });
-      }
-    },
-  );
-  s.test("the lesson line reads the base's workspaces: a package's docs/ is a lesson, a docs/ in its source is not", async () => {
-    const world = stage.place().world;
-    world.branch(a.repo, 'wf/source-docs', { 'packages/x/src/docs/strings.ts': 'export const title = "Docs";\n' });
-    world.branch(a.repo, 'wf/package-docs', {
-      'packages/x/src/docs/strings.ts': 'export const title = "Docs";\n',
-      'packages/x/docs/features.md': 'what is left\n',
-    });
-    const read = async (branch: string) => lessonLine(await Effect.runPromise(changesOf(stage.place().place, a.run, [branch], RADIUS)));
-    assert.equal(await read('wf/source-docs'), 'lesson  nothing written where the next agent reads');
-    assert.equal(await read('wf/package-docs'), 'lesson  packages/x/docs/features.md +1 −0');
-    const [gone] = await Effect.runPromise(changesOf(stage.place().place, a.run, ['wf/never'], RADIUS));
-    assert.ok('error' in gone.radius && /wf\/never/.test(gone.radius.error), 'a branch that is gone is not read as nothing');
-    assert.equal(lessonLine([gone]), 'lesson  not known — wf/never could not be read');
   });
   s.test('what a branch changed is asked off the loop, both times, so a decision holds no other request', async () => {
     const { place, world } = stage.place();
@@ -388,7 +343,7 @@ describe('a run waiting on you, read and landed: its screens, and what approving
         return place.askNow(verb, request, options);
       },
     };
-    const [change] = await Effect.runPromise(changesOf(heard, a.run, ['wf/asked'], RADIUS));
+    const [change] = await Effect.runPromise(changesOf(heard, a.run, ['wf/asked'], ['**/test/']));
     assert.match(change?.inFull as string, /more\.test\.ts/, 'the diffs were asked too');
     assert.deepEqual(asked, ['ask report', 'ask report']);
   });
@@ -432,10 +387,10 @@ describe('a run waiting on you, read and landed: its screens, and what approving
     },
   );
   s.test(
-    'a place whose report is not heard: the decision says what the run changed is not known — touched, the lesson, in full and the branch — never that it changed nothing',
+    'a place whose report is not heard: the decision says what the run changed is not known — touched, in full and the branch — never that it changed nothing',
     async () => {
       const deaf = placeOver(stage.place().place, { report: () => unreadBy('report', 'the place exited 1') });
-      const read = await decisionOf(stage.board().e, a.run.id, { place: deaf, env: ENV });
+      const read = await decisionOf(stage.board().e, a.run.id, { place: deaf, env: ENV, sensitive: ['**/test/'] });
       assert.ok('touched' in read.decision, JSON.stringify(read.decision));
       const d = read.decision;
       const unknown = "what this run changed is not known: the place's report was not heard: ";
@@ -450,7 +405,6 @@ describe('a run waiting on you, read and landed: its screens, and what approving
         [[a.branch, true]],
         "the branch's counts are not known, never none",
       );
-      assert.deepEqual(d.lesson, { said: `not known — ${a.branch} could not be read`, state: 'unknown' });
       assert.deepEqual(
         d.sensitive.map((b) => [b.branch, b.files, b.error?.startsWith(unknown)]),
         [[a.branch, [], true]],
@@ -754,10 +708,10 @@ describe('a run on two branches, side by side: each read, each in full, the long
     await tick(id);
   });
   s.test(
-    'the decision, once a pass has read where the branches stand, reads what each branch touched, and the check files in full on each',
+    'the decision, once a pass has read where the branches stand, reads what each branch touched, and the files a glob names on each',
     async () => {
       await aPass();
-      read = await decidable(id);
+      read = await decidable(id, ['**/test/']);
       assert.deepEqual(awaitingOf(read.decided).unverified, ['docs', 'implement'], 'no check: declared; only its own word says it worked');
       assert.deepEqual(
         read.d.touched.map((x) => [
@@ -775,7 +729,7 @@ describe('a run on two branches, side by side: each read, each in full, the long
           [`wf/${id}/run`, [], null],
           [`wf/${id}/implement`, [], null],
         ],
-        'no check-affecting file on either',
+        'no file it names on either',
       );
     },
   );

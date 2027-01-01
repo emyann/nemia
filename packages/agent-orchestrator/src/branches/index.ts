@@ -6,18 +6,12 @@ export {
   branchesToRead,
   countsLine,
   countsOf,
-  inFullLines,
-  lessonLine,
-  lessonOf,
   matches,
-  NO_RADIUS,
-  parseGlobs,
   resultBranchesOf,
   resultSteps,
   mergedOver,
   tipBranches,
   tipsSeen,
-  touchedLines,
 } from './branches.ts';
 export { mergeWord, mergeWordOf } from './merges.ts';
 export type { MergeWord, StandingMerge } from './merges.ts';

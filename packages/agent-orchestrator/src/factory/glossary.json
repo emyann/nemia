@@ -127,13 +127,8 @@
       "type": "LabelMissing"
     },
     {
-      "term": "Radius",
-      "meaning": "the files a branch changes that a factory's team wants shown at `nemia decide`, three lists of globs (`radius`: `agentFacing`, `checkAffecting`, `lessons`): kept in its own file, or in its tree's wiring where it is made from a template, rendered from the manifest's `spec.radius`, each list whitespace-apart words, often a setting's value (`renderedSettings`, in `packages/agent-orchestrator/src/factory/applied/render.ts`). A factory that sets none flags nothing: the core names no file. Served on the factory's `spec.radius`; `?sensitive=` overrides `checkAffecting` for one call.",
-      "type": "Factory"
-    },
-    {
       "term": "First workflow",
-      "meaning": "the workflow a first card on a factory runs in (`firstWorkflow`): kept as the radius is, rendered from the manifest's `spec.firstWorkflow`, which the template's check refuses where it names no workflow of the template (`firstWorkflowRefusals`, in `packages/agent-orchestrator/src/template/check.ts`). Served on the factory's `spec.firstWorkflow`; the board starts its welcome card there and gates it at the step before the workflow's first wait node.",
+      "meaning": "the workflow a first card on a factory runs in (`firstWorkflow`): kept as the label values are, rendered from the manifest's `spec.firstWorkflow`, which the template's check refuses where it names no workflow of the template (`firstWorkflowRefusals`, in `packages/agent-orchestrator/src/template/check.ts`). Served on the factory's `spec.firstWorkflow`; the board starts its welcome card there and gates it at the step before the workflow's first wait node.",
       "type": "Factory"
     },
     {

@@ -76,7 +76,6 @@ const wired = (was: Factory, spec: FactorySpec, lines: ReadonlyArray<readonly [s
       costLines: _c,
       labelValues: _l,
       requiredLabels: _q,
-      radius: _d,
       firstWorkflow: _f,
       settings: _v,
       ...kept
@@ -120,7 +119,7 @@ const changesJudged = (home: string, held: SettingsHeld, next: Factory) => {
 
 /**
  * A factory written whole (`PUT /api/factories/<name>`): its workflows and the repository each works on, its harness settings,
- * revisions policy, cost lines, label values, radius, first workflow and settings, in one write of its record, at the `resourceVersion`
+ * revisions policy, cost lines, label values, first workflow and settings, in one write of its record, at the `resourceVersion`
  * it was read at. The settings it adds, changes or leaves out are judged as a proposal's are (`settingsJudged`), over the factory wired as
  * it will be; one it leaves as it is never is. Refused before anything is written: `NotFound` for a name no factory has
  * (`factoryApplyRefusal`), `Invalid` for a change of its hires, volumes or template, or a part the wiring or the settings refuse,
@@ -167,7 +166,6 @@ export const FACTORY_PUT: Handled<{ file: string; was: RevisionsPolicy | null },
         ...(spec.revisions === undefined ? {} : { revisions: spec.revisions }),
         ...(spec.labelValues === undefined ? {} : { labelValues: spec.labelValues }),
         ...(spec.requiredLabels === undefined || spec.requiredLabels.length === 0 ? {} : { requiredLabels: spec.requiredLabels }),
-        ...(spec.radius === undefined ? {} : { radius: spec.radius }),
         ...(spec.firstWorkflow === undefined ? {} : { firstWorkflow: spec.firstWorkflow }),
         ...(spec.settings === undefined || Object.keys(spec.settings).length === 0 ? {} : { settings: spec.settings }),
       };

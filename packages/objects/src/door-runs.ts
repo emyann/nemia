@@ -138,7 +138,6 @@ export {
   decisionNarrowed,
   DecisionTouched,
   DiffFile,
-  Lesson,
   optionLetter,
   RunDecision,
   RunSlot,

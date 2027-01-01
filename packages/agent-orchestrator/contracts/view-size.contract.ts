@@ -1,7 +1,7 @@
 /**
  * Whether a view is too large to be saved (`viewOversize`, src/view/size.ts), asked of each view a write of an agent or a workflow sends,
  * its dry run included, and of none that is only read: a view already on disk, or frozen with a run, is read whatever its size. The largest
- * view Nemia ships is under 2,000 characters. Pure.
+ * builtin view is under 2,000 characters. Pure.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 

@@ -24,6 +24,7 @@ function Alone({ proposal }: { proposal: Proposal }) {
 const meta: Meta<Args> = {
   title: 'Factory/ProposalViews',
   args: { proposal: viewsChanged('nemia-v13w5', 'waiting'), width: 640, form: 'alone' },
+  tags: ['network'],
   parameters: { msw: { handlers: previewAnswers({ heard: (asked) => heard.push(asked) }) } },
   beforeEach: () => {
     heard.length = 0;

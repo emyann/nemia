@@ -14,7 +14,6 @@ const meta: Meta<typeof AgentForm> = {
   title: 'Store/AgentForm',
   component: AgentForm,
   args: { listing: scribe, keyForm: undefined, saving: false, refusal: null, onSave: fn(), check: async () => ({ kind: 'unread' }) },
-  parameters: { msw: { handlers: previewAnswers() } },
   render: (args) => (
     <QueryClientProvider client={seeded([[skillsQuery.queryKey, skillPlaces]])}>
       <AgentForm {...args} />
@@ -117,10 +116,17 @@ const showsTheViews =
   };
 
 /** Both its views, each drawn beside its box where there is room. */
-export const Viewed: Story = { args: { listing: viewed, check: async () => cleanDraft('scribe') }, play: showsTheViews(true) };
+export const Viewed: Story = {
+  tags: ['network'],
+  args: { listing: viewed, check: async () => cleanDraft('scribe') },
+  parameters: { msw: { handlers: previewAnswers() } },
+  play: showsTheViews(true),
+};
 
 /** The same in a phone's column: each drawing under its box. */
 export const ViewedNarrow: Story = {
+  tags: ['network'],
+  parameters: { msw: { handlers: previewAnswers() } },
   args: { listing: viewed, check: async () => cleanDraft('scribe') },
   decorators: [
     (Story) => (
@@ -137,6 +143,7 @@ export const ViewedNarrow: Story = {
  * burst of typing in one view, one dry run and one preview, the last good drawing standing meanwhile and Save pressable throughout.
  */
 export const ViewsAsked: Story = {
+  tags: ['network'],
   args: { listing: viewed, check: fn(async () => cleanDraft('scribe')) },
   parameters: {
     msw: {
@@ -184,6 +191,7 @@ export const ViewsAsked: Story = {
 
 /** A sample of a person's own: where a broken one stops reading, the last good drawing standing; then what the preview is asked with. */
 export const SampleTyped: Story = {
+  tags: ['network'],
   args: { listing: viewed, check: async () => cleanDraft('scribe') },
   parameters: { msw: { handlers: previewAnswers({ heard: (asked) => heard.push(asked) }) } },
   beforeEach: () => {
@@ -227,6 +235,8 @@ const refusesTheGateView = async (canvasElement: HTMLElement) => {
 
 /** The gate view refused: its problems are under its own box alone, and Save is not held, since the api judges the save itself. */
 export const ViewRefused: Story = {
+  tags: ['network'],
+  parameters: { msw: { handlers: previewAnswers() } },
   args: { listing: viewedWrong, check: async () => refusedView('gateView', null) },
   play: async ({ canvasElement }) => {
     await refusesTheGateView(canvasElement);
@@ -236,6 +246,8 @@ export const ViewRefused: Story = {
 
 /** The same while a newer check is out: the last refusals stay under the gate view, and Save is still not held. */
 export const ViewRefusedChecking: Story = {
+  tags: ['network'],
+  parameters: { msw: { handlers: previewAnswers() } },
   args: {
     listing: viewedWrong,
     check: async (draft) =>
@@ -254,6 +266,7 @@ export const ViewRefusedChecking: Story = {
 
 /** A person who may read but not edit: told once why no view is drawn, and the preview is not asked. */
 export const ViewsBarred: Story = {
+  tags: ['network'],
   args: { listing: viewed, check: async () => cleanDraft('scribe') },
   parameters: { msw: { handlers: previewAnswers({ may: false, heard: (asked) => heard.push(asked) }) } },
   beforeEach: () => {

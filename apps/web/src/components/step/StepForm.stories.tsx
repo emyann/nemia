@@ -47,7 +47,6 @@ type Args = { budget: number | null; retries: number | null };
 const meta: Meta<Args> = {
   title: 'Factory/StepForm',
   args: { budget: 5, retries: 1 },
-  parameters: { msw: { handlers: previewAnswers() } },
   decorators: [
     (Story) => (
       <QueryClientProvider client={seeded([[skillsQuery.queryKey, skillPlaces]])}>
@@ -276,6 +275,8 @@ function ViewsDrafted({ text, check }: { text: string; check: DraftCheck }) {
 
 /** A view refused, at the aside's width: its file's text, what else names it, each refusal under it, and its agent's gate view said. */
 export const ViewRefused: Story = {
+  tags: ['network'],
+  parameters: { msw: { handlers: previewAnswers() } },
   render: () => <ViewsDrafted text={WRONG_VIEW} check={{ answer: refusedView('view', 'implement'), fresh: true }} />,
   play: async ({ canvasElement }) => {
     const box = canvasElement.querySelector<HTMLElement>('[data-width]')!;
@@ -292,6 +293,8 @@ export const ViewRefused: Story = {
 
 /** A view drawn under its box, at the aside's width, filled from the fields the check answered for the step, and the sample under both. */
 export const ViewDrawn: Story = {
+  tags: ['network'],
+  parameters: { msw: { handlers: previewAnswers() } },
   render: () => <ViewsDrafted text={GOOD_VIEW} check={{ answer: cleanDraft('implement'), fresh: true }} />,
   play: async ({ canvasElement }) => {
     const box = canvasElement.querySelector<HTMLElement>('[data-width]')!;

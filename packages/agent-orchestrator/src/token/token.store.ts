@@ -14,9 +14,7 @@
  * refused as unknown. A name is checked free and taken in one transaction, so two mints of one name at once make one token and one
  * `Conflict`. Both are plain rows, as the audit's are: no revision and no change log, since nothing watches them.
  *
- * The keyspace's folder and file are its owner's alone (`src/keyspace/keyspace.store.ts`), as the token files were. A store's token files
- * of before the keyspace (`<home>/tokens/<digest>.json`, `<home>/person-tokens/<digest>.json`) are imported once by the kind's import
- * (`TOKEN_FILES`) and moved aside under `<home>/imported/`.
+ * The keyspace's folder and file are its owner's alone (`src/keyspace/keyspace.store.ts`).
  *
  * Rooted: the door (`TokenDoor`) reads the root the program is given (`StoreRoot`). The minting of a step's token as its try is filed
  * (`stepToken`), which the tick's filings spread into the config they file; and the store's credential, the owner's own token for this
@@ -28,14 +26,13 @@ import { runNamespace } from '../run-list/index.ts';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Context, Effect, Layer, Option, Result, Schema } from 'effect';
+import { Context, Effect, Layer } from 'effect';
 import { fromThrow, rootedDoor } from '../door/door.store.ts';
 import { isRemoteHarness } from '../harness/harness.ts';
 import { SESSION_SECRET } from '../filed/filed.ts';
-import { asideOf, kindKeyspace, kindKeyspaceHeld, namesIn, type ImportKind } from '../keyspace/import.store.ts';
 import { OWNER_USER, type StatusDetails } from 'objects';
 import { SESSION_PAGE_SQL, SESSION_TASK_SQL, SESSION_TOKEN_SQL, STANDING_TOKEN_SQL } from '../keyspace/access-tables.store.ts';
-import type { KeyRefused, KeyTxn, Keyspace } from '../keyspace/keyspace.store.ts';
+import { storeKeyspace, storeKeyspaceHeld, type KeyRefused, type KeyTxn, type Keyspace } from '../keyspace/keyspace.store.ts';
 import type { Run } from '../record/record.ts';
 import type { StepSpec } from '../workflow.ts';
 import { AlreadyExists, Conflict, Invalid, NotFound, type Refusal } from '../refusal/refusal.ts';
@@ -52,24 +49,6 @@ export type TokenFiled = TokenRecord & { readonly task: string };
 export type TokenMinted = Omit<TokenFiled, 'asks'> & { readonly asks?: boolean };
 
 /**
- * A record filed before tokens said what they were minted for (no `holds`, no `workflow`) reads as an agent's, in no workflow: the
- * records of live sessions' tokens survive the daemon's restart on this code, and a session whose token read as unknown would be refused
- * 401 until its try ended. This is the one reading of an older record, not a path kept for later: every record minted now says both.
- */
-
-const TokenFiledSchema = Schema.Struct({
-  agent: Schema.String,
-  holds: Schema.optionalKey(Schema.Literals(['agent', 'step', 'program'])),
-  asks: Schema.optionalKey(Schema.Boolean),
-  factory: Schema.NullOr(Schema.String),
-  run: Schema.NullOr(Schema.String),
-  workflow: Schema.optionalKey(Schema.NullOr(Schema.String)),
-  step: Schema.NullOr(Schema.String),
-  attempt: Schema.Number,
-  task: Schema.String,
-});
-
-/**
  * The digest a token is kept and found by: its sha-256, in hex.
  * @param token The token itself, as a session or a request presents it.
  */
@@ -79,14 +58,13 @@ export const tokenDigest = (token: string) => crypto.createHash('sha256').update
  * What the store keeps of a standing token, found by its digest: the name it was minted under, when it was minted (an ISO date), when it
  * expires (`expiresAt`, an ISO time; absent: never), the user it signs in (`user`) and the user who minted it (`mintedBy`).
  */
-const StandingTokenFiledSchema = Schema.Struct({
-  name: Schema.String,
-  createdAt: Schema.String,
-  expiresAt: Schema.optionalKey(Schema.String),
-  user: Schema.String,
-  mintedBy: Schema.String,
-});
-export type StandingTokenFiled = typeof StandingTokenFiledSchema.Type;
+export type StandingTokenFiled = {
+  readonly name: string;
+  readonly createdAt: string;
+  readonly expiresAt?: string;
+  readonly user: string;
+  readonly mintedBy: string;
+};
 
 /**
  * The standing record `record` is, as `callerOf` reads it: its name, its user and its expiry in milliseconds (null: never; NaN where
@@ -102,12 +80,6 @@ export const standingOf = (record: StandingTokenFiled) => ({
 /** A name a standing token or a user takes: a letter or a digit, then letters, digits, `.`, `_` or `-`, 63 at most; no `:`, so no user
  * takes `system:`. */
 const PERSON_TOKEN_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/;
-
-/** The record a file of a standing token holds, or null where it does not read as one, which vouches for no one. */
-function personRecordOf(text: string) {
-  const read = Schema.decodeUnknownResult(Schema.fromJsonString(StandingTokenFiledSchema))(text);
-  return Result.isSuccess(read) ? read.success : null;
-}
 
 /** A new token, 32 random bytes in base64url: written nowhere but where the caller hands it. */
 const freshToken = () => crypto.randomBytes(32).toString('base64url');
@@ -468,60 +440,8 @@ function tokenRecords(open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effec
   } satisfies TokenDoorShape;
 }
 
-/**
- * The token files of a store from before the keyspace, `tokens/<digest>.json` and `person-tokens/<digest>.json`: what the kind's import
- * takes up, as rows of `session_tokens` and `standing_tokens`. A file that does not read as its record, a person's without a `user`
- * among them, stays where it is.
- */
-export const TOKEN_FILES: ImportKind = {
-  name: 'tokens',
-  folders: (home) => [path.join(home, 'tokens'), path.join(home, 'person-tokens')],
-  files: (home) =>
-    namesIn(path.join(home, 'tokens'), '.json')
-      .filter((digest) => /^[0-9a-f]{64}$/.test(digest))
-      .map((digest) => {
-        const file = path.join(home, 'tokens', `${digest}.json`);
-        return {
-          file,
-          held: { text: 'SELECT 1 AS one FROM session_tokens WHERE digest = ?', params: [digest] },
-          aside: asideOf(home, file),
-          read: (text: string) => {
-            const read = Schema.decodeUnknownOption(Schema.fromJsonString(TokenFiledSchema))(text);
-            return Option.isSome(read)
-              ? {
-                  insert: (tx: KeyTxn) =>
-                    sessionInserted(tx, digest, {
-                      ...read.value,
-                      holds: read.value.holds ?? 'agent',
-                      workflow: read.value.workflow ?? null,
-                    }),
-                }
-              : { unreadable: 'it is no token’s record' };
-          },
-        };
-      })
-      .concat(
-        namesIn(path.join(home, 'person-tokens'), '.json')
-          .filter((digest) => /^[0-9a-f]{64}$/.test(digest))
-          .map((digest) => {
-            const file = path.join(home, 'person-tokens', `${digest}.json`);
-            return {
-              file,
-              held: { text: 'SELECT 1 AS one FROM standing_tokens WHERE digest = ?', params: [digest] },
-              aside: asideOf(home, file),
-              read: (text: string) => {
-                const record = personRecordOf(text);
-                return record === null
-                  ? { unreadable: 'it is no token’s record' }
-                  : { insert: (tx: KeyTxn) => standingInserted(tx, digest, record) };
-              },
-            };
-          }),
-      ),
-};
-
 /** The token door over the keyspace at the store `root`. */
-const tokensAt = (root: string) => tokenRecords(kindKeyspace(root, TOKEN_FILES), kindKeyspaceHeld(root, TOKEN_FILES), root);
+const tokensAt = (root: string) => tokenRecords(storeKeyspace(root), storeKeyspaceHeld(root), root);
 
 /**
  * The token door, as the service a program yields: a reference whose default is rooted (`rootedDoor`), the records at the store's root

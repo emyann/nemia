@@ -8,9 +8,8 @@
  */
 import { Context, Effect, Result, Schema } from 'effect';
 import { rootedDoor } from '../door/door.store.ts';
-import type { Keyspace } from '../keyspace/keyspace.store.ts';
+import { storeKeyspace, storeKeyspaceHeld, type Keyspace } from '../keyspace/keyspace.store.ts';
 import type { Refusal } from '../refusal/refusal.ts';
-import { rootedKeyspace } from './role.store.ts';
 import { UngrantedRecordSchema, type UngrantedRecord } from './ungranted.model.ts';
 
 /** The Ungranted door's shape. */
@@ -101,9 +100,5 @@ export function ungrantedRecords(open: Effect.Effect<Keyspace, Refusal>, held: E
 
 /** The Ungranted door, as the service a program yields: rooted, refused `Invalid` where the program was given no store root. */
 export const UngrantedDoor = Context.Reference<UngrantedDoorShape>('agent-orchestrator/UngrantedDoor', {
-  defaultValue: () =>
-    rootedDoor((root) => {
-      const { open, held } = rootedKeyspace(root);
-      return ungrantedRecords(open, held);
-    }, 'Ungranted door'),
+  defaultValue: () => rootedDoor((root) => ungrantedRecords(storeKeyspace(root), storeKeyspaceHeld(root)), 'Ungranted door'),
 });

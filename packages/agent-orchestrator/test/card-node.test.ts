@@ -20,7 +20,7 @@ import { CARD_NAME_MOST } from 'objects';
 import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
 import { decisionOn } from './screens.ts';
-import { advanceRun, approveRun, inboxDir, runWith, startFromInbox, startRun } from '../src/runner.ts';
+import { advanceRun, approveRun, runWith, startFromInbox, startRun } from '../src/runner.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
 import { Uploads } from '../src/store-files/uploads.store.ts';
 import { engineOf } from '../src/runtime-client.ts';
@@ -61,10 +61,9 @@ const aRepo = (gate = false) => {
 
 /** Files the card `name`, for the workflow `act`, labelled `area: old`, with the body `body`, carrying `files` (a name to a File's id). */
 const filed = (name: string, body = 'Old body.\n', files: Record<string, string> = {}) => {
-  fs.mkdirSync(inboxDir(ROOT), { recursive: true });
   const held = Object.entries(files).map(([n, id]) => `\n  ${n}: ${id}`);
   const text = `---\nworkflow: act\nlabels:\n  area: old${held.length ? `\nfiles:${held.join('')}` : ''}\n---\n${body}`;
-  fs.writeFileSync(path.join(inboxDir(ROOT), `${name}.md`), text);
+  plantCard(ROOT, name, text);
   return name;
 };
 

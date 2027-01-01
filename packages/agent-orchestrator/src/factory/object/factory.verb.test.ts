@@ -1,9 +1,9 @@
 /**
- * The factories as objects (factory.verb.ts), off a listing as `nemia get factories` reads it, its file beside it, and the controller's
- * status
- * file in a scratch store: the default factory listed first and got, a stray file listed with its error, the generation and the status
- * read, and the commands a person types for it; and a factory's home read whole (`factoryHomeOf`), in a scratch store, its tree copied in,
- * named by the digest a run's copy takes, and its refusals. Their page and selection are `src/object/listed.verb.test.ts`'s.
+ * The factories as objects (factory.verb.ts), off a listing as `nemia get factories` reads it, its record and the
+ * controller's status in a scratch store: the default factory listed first and got, a stray file listed with its error, the generation
+ * and the status read, and the commands a person types for it; and a factory's home read whole (`factoryHomeOf`), in a scratch store,
+ * its tree copied in, named by the digest a run's copy takes, and its refusals. Their page and selection are
+ * `src/object/listed.verb.test.ts`'s.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -18,8 +18,9 @@ import { atRevisions } from '../../object/listed.verb.ts';
 import { indexSweep } from '../../definition-index/definition-index.store.ts';
 import { volumeBase } from '../volume/volume.ts';
 import { FactoryDoor } from '../door/factories.store.ts';
-import { factoriesNow } from '../../../testing.ts';
+import { factoriesNow, plantFactory, plantKey } from '../../../testing.ts';
 import { StoreRoot } from '../../config/root.store.ts';
+import { appliedKey } from '../door/factory-keys.ts';
 import { treeDir } from '../applied/applied.store.ts';
 import type { Factory } from '../factory.ts';
 import { homeFilesOf } from '../../frozen/frozen.store.ts';
@@ -45,9 +46,10 @@ const stray: FactoryListing = { name: 'broken', file: path.join(home, 'factories
 
 fs.mkdirSync(path.join(home, 'factories', 'acme'), { recursive: true });
 const { name: _name, file: _file, ...filed } = acme;
-fs.writeFileSync(path.join(home, 'factories', 'acme.json'), JSON.stringify(filed));
-fs.writeFileSync(
-  path.join(home, 'factories', 'acme', 'status.json'),
+plantFactory(home, 'acme', JSON.stringify(filed));
+plantKey(
+  home,
+  appliedKey('acme'),
   JSON.stringify({
     version: '1.2.0',
     digest: null,
@@ -187,7 +189,7 @@ test("a cloned volume's origin is on its spec, and a volume given no URL has non
     volumes: [{ path: into, readOnly: false, origin: 'https://h/o/r.git' }],
   };
   const { name: _n, file: _f, ...millFiled } = mill;
-  fs.writeFileSync(mill.file, JSON.stringify(millFiled));
+  plantFactory(home, 'mill', JSON.stringify(millFiled));
   const served = objectsOf({ factories: [mill], untrusted: [], deleting: new Map() }).find((o) => o.metadata.name === 'mill');
   assert.equal(served?.spec.volumes.at(0)?.origin, 'https://h/o/r.git');
   assert.ok(served && Schema.is(FactorySchema)(served));

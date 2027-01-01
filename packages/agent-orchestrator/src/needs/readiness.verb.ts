@@ -3,7 +3,8 @@
  * activated, with the command or the fix that puts it there and what it costs while missing (`cost`: a run waits on it, or it keeps the
  * server up or open) — each declared harness's two needs (installed, signed in), the service and its linger, the bind, the machine
  * (cgroup v2, the user's service manager, the tools folder, whether the sessions' memory fits it, whether their slice holds them to
- * what it allocates, the worktrees kept for unsaved work, the library's headers an upgrade let go of the value of, and Nemia's folder
+ * what it allocates, the worktrees kept for unsaved work, the files earlier releases moved aside and when they go, the files in the
+ * inbox's folder, which are no cards, the library's headers an upgrade let go of the value of, and Nemia's folder
  * where the keeper could not trust it), the places' needs, every factory's workflows' needs, the places' repository needs in each
  * factory's repository, a factory at all, and a newer release — and whether a run was ever started here (`ran`). Composed from facts the
  * package already holds; the machine's are read through `ReadinessFacts`, which a test hands its own. A verb: it reads the store, this
@@ -77,10 +78,13 @@ import {
 } from '../service/index.ts';
 import { claudeTokenStatus, tokenAgeWords, tokenWarningLine, TOKEN_MAKER, TOKEN_NAME } from '../sign-in/sign-in.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
+import { importedSaid } from '../store-files/imported-folder.store.ts';
+import { inboxLoose } from '../store-files/run-files.store.ts';
 import { toGoOf, toGoWords, type ToGo } from '../teardown/index.ts';
 import { RunId } from '../record/record.model.ts';
 import { lastInstallsOf, type LastInstall } from './fix.verb.ts';
 import { environmentPiece } from './environment-piece.ts';
+import { leftFilesPieces } from './left-files-piece.ts';
 import { fixCommandOf, type FixAt } from './needs.ts';
 import { harnessOfNeed, harnessVersionWord, signInNeedOf, versionIn } from './harness.ts';
 import { trustCommandOf } from '../trust/trust.ts';
@@ -1006,6 +1010,7 @@ export const readinessOf = Effect.fn('readinessOf')(function* (facts: ReadinessF
   const wall = Option.isNone(engine) ? wallServed(yield* wallNow, readBare(home)) : yield* wallOf(engine.value, home);
   const wanted = harnessesWanted(memo, yield* harnessesNamed(home, factories));
   const unsaved = yield* (yield* RunDoor).runs.unsaved();
+  const imported = yield* importedSaid();
   const groups: readonly (() => readonly ReadinessPiece[])[] = [
     () => harnessPieces(home, memo, facts, wanted, installs),
     () => [...servicePieces(facts), environmentPiece(facts.env, passEnv(facts.env)), bindPiece(facts)],
@@ -1014,6 +1019,7 @@ export const readinessOf = Effect.fn('readinessOf')(function* (facts: ReadinessF
       wallPiece(wall),
       unsavedPiece(unsaved),
       foldersPiece(toGoOf(home)),
+      ...leftFilesPieces(imported, inboxLoose(home)),
       ...droppedPieces(home, [DEFAULT_NAMESPACE, ...factories.map((f) => f.name)]),
       ...needPieces(memo, workflows, untrusted),
     ],

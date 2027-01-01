@@ -10,6 +10,7 @@ import { SqlClient } from 'effect/sql';
 import { KEYSPACE_MIGRATIONS } from '../src/keyspace/schema.store.ts';
 import { FILE_CLASSES } from '../src/store-files/index.ts';
 import { databaseSchema, SCHEMA_COMMAND, SCHEMA_DOC, schemaDocument, staleness, unsaid } from './database-schema.ts';
+import { filesUnsaid, joinedNames, NOT_THE_STORE, sourcesRead, type Source } from './store-files-said.ts';
 
 /** A migration that runs `statement`. */
 const running = (statement: string) =>
@@ -34,6 +35,35 @@ test('each table the rule of the layout names is one the migrations leave', asyn
       [],
       name,
     );
+});
+
+test('each name the code joins to the store’s root is said among what stays in files, and each name excepted is still joined', () => {
+  const joined = joinedNames(sourcesRead());
+  const names = new Set(joined.map(({ name }) => name));
+  for (const name of ['secrets', 'bare.json', 'pairings', 'db', 'credential', '<harness>-token', 'cordon.lifted', 'git', 'repositories'])
+    assert.ok(names.has(name), `and this is reading the code: ${name}`);
+  assert.deepEqual(filesUnsaid(joined), []);
+  assert.deepEqual(
+    Object.keys(NOT_THE_STORE).filter((name) => !names.has(name)),
+    [],
+  );
+});
+
+test('REFUSED: a path the code keeps that is not said, however its name is written', () => {
+  const file = 'src/parcel/parcel.store.ts';
+  const unsaidIn = (text: string) => filesUnsaid(joinedNames([{ file, text } satisfies Source]));
+  for (const text of [
+    "path.join(home, 'parcels')",
+    "path.join(home, 'parcels', id, 'note.md')",
+    "path.join(path.resolve(home), 'parcels')",
+    "path.join(wfRoot(env), 'parcels')",
+    "path.join(yield* StoreRoot, 'parcels')",
+    "const PARCELS = 'parcels';\npath.join(root, PARCELS)",
+    "const PARCEL = 'parcel';\npath.join(root, `${PARCEL}s`)",
+  ])
+    assert.deepEqual(unsaidIn(text), [`parcels, in ${file}`], text);
+  assert.deepEqual(unsaidIn('path.join(root, PARCELS)'), [`{PARCELS}, in ${file}`], 'a constant that is not found is no pass');
+  assert.deepEqual(unsaidIn("path.join(home, 'secrets', factory)\npath.join(home, `.parcel-${process.pid}`)"), []);
 });
 
 test('REFUSED: a migration appended without the document written again', async () => {

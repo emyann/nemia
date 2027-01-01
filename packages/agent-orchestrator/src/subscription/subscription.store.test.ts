@@ -2,12 +2,11 @@
  * The Subscription door at a store's root: the door's walks (`test/subscription-walks.ts`) on a fresh scratch store each, and what only a
  * store's keyspace can be asked — a delivery written today read back whole, every field of its lines kept and a v0 line upgraded; a
  * deliverer's record that does not read; a subscription record that does not read, or whose filter does not, left out with its words,
- * never a stop; a scope's agent; a stored wake list converted on read (`selectorsOfWake`); the files of before the keyspace imported; the
+ * never a stop; a scope's agent; a stored wake list converted on read (`selectorsOfWake`); the
  * default door's root; and no file of `src` on the module's spellings, refused.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import path from 'node:path';
 import { seamUses as usesOf, sourcesUnder } from 'test-kit/debt';
 import { Effect } from 'effect';
@@ -154,24 +153,6 @@ test('REFUSED: a record with no selector at all is left out with its words, neve
     const words = left.find((l) => l.name === name)?.words;
     names(words, `the subscription ${name}`, why, `nemia delete subscriptions/${name} removes it`);
   }
-});
-
-test('a store’s subscription files of before the keyspace are imported as they were, the former wake key still read, and moved aside', () => {
-  const root = scratch('wf-subscription-import-');
-  const dir = path.join(root, 'subscriptions');
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 's.json'), JSON.stringify({ task: 'nemia-1', wake: [...FORMER_NEMIA_WAKE], digestEvery: 1440, from: 0 }));
-  fs.writeFileSync(path.join(dir, 's.state.json'), JSON.stringify({ of: { task: 'nemia-1', from: 0 }, cursor: 12, digest: [] }));
-  const door = rootedOn(Effect.runSync(SubscriptionDoor), root);
-  const { listed } = done(door.subscriptions.list());
-  assert.deepEqual(
-    listed.map((one) => [one.name, one.subscription.selectors, typeof one.born]),
-    [['s', ['waits=person', 'reason=ToolDenied'], 'string']],
-  );
-  const read = done(door.deliveries.read(nameOf('s')));
-  assert.equal(read !== null && 'kept' in read ? read.kept.cursor : read, '12');
-  assert.deepEqual(fs.readdirSync(dir), []);
-  assert.deepEqual(fs.readdirSync(path.join(root, 'imported', 'subscriptions')).sort(), ['s.json', 's.state.json']);
 });
 
 test('the default door reads the keyspace at the store root the program is given, and refuses Invalid where it was given none', () => {

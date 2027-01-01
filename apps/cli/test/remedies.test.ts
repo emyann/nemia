@@ -5,6 +5,7 @@
  * a call with its arguments; the two commands typed, the label set and another try asked; and the try before serving the same record, no
  * longer to be acted on, while the run goes on and once it has ended. And what `nemia condition` refuses before it asks anything, exit 2.
  */
+import { plantFactory } from 'agent-orchestrator/testing';
 import { afterAll, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -23,8 +24,9 @@ const store = await servedStore(
   'nemia-remedies-',
   (root) => {
     const tree = path.join(root, 'factories', 'acme', 'tree');
-    write(
-      path.join(root, 'factories', 'acme.json'),
+    plantFactory(
+      root,
+      'acme',
       JSON.stringify({ volumes: [{ path: REPO, readOnly: false }], template: { source: '/t/team', version: '0.1.0', params: {} } }),
     );
     write(path.join(tree, 'factory.json'), JSON.stringify({ workflows: ['waits'], hires: {} }));

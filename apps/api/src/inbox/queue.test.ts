@@ -48,6 +48,7 @@ import {
   plantRun,
   runsNow,
   taskJournalWritten,
+  plantRow,
 } from 'agent-orchestrator/testing';
 
 const repo = scratch('nemia-api-queue-repo-');
@@ -200,8 +201,7 @@ describe("a person queues cards, reads their order and the tick's tries, and tak
         why: `no workflow gone in ${repo}/workflows.`,
         refused: true,
       };
-      fs.mkdirSync(path.join(root, 'queue'), { recursive: true });
-      fs.writeFileSync(path.join(root, 'queue', `${second.name}.json`), JSON.stringify(tried));
+      plantRow(root, 'card_tries', second.name, JSON.stringify(tried));
 
       const cards = await listed();
       const byName = new Map(cards.map((c) => [c.metadata.name, c]));

@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Layer } from 'effect';
-import { addFactory, attachWorkflow, recordText } from 'agent-orchestrator/testing';
+import { addFactory, attachWorkflow, recordText, plantFactory } from 'agent-orchestrator/testing';
 import { scratch } from 'test-kit/scratch';
 import { story } from 'test-kit/checkpoints';
 import { app, appOf, liveOf } from '../../app.ts';
@@ -161,7 +161,7 @@ describe('the Hire writes: what a hire or a fire refuses, the factory file as it
     fs.mkdirSync(path.join(home, 'factories'), { recursive: true });
     const record = JSON.parse(recordText(root, RECORD) ?? '') as object;
     const bare = { path: scratch('nemia-api-hires-bare-'), readOnly: false };
-    fs.writeFileSync(path.join(home, 'factories', 'mill.json'), JSON.stringify({ ...record, volumes: [bare] }));
+    plantFactory(home, 'mill', JSON.stringify({ ...record, volumes: [bare] }));
     const { app: moved } = appOf(Layer.merge(liveOf(), Layer.succeed(StoreRoot)(home)));
     const put = () =>
       moved.request('/api/namespaces/mill/hires/make.mine', {

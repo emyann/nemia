@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { testEngine } from 'agent-runtime/testing';
-import { runIds, runsNow, testPlace } from 'agent-orchestrator/testing';
+import { runIds, runsNow, testPlace, plantFactory, plantCard } from 'agent-orchestrator/testing';
 import { appOver, eachTest } from '../../test/placed.ts';
 
 import { TEAM } from '../../test/team.ts';
@@ -40,8 +40,9 @@ const engine = eachTest(testEngine);
 const app = () => appOver(engine(), stand());
 const tree = path.join(root, 'factories', 'acme', 'tree');
 fs.cpSync(TEAM, path.join(tree, 'workflows'), { recursive: true });
-write(
-  path.join(root, 'factories', 'acme.json'),
+plantFactory(
+  root,
+  'acme',
   JSON.stringify({ volumes: [{ path: repo, readOnly: false }], template: { source: '/t/team', version: '0.1.0', params: {} } }),
 );
 write(path.join(tree, 'factory.json'), JSON.stringify({ workflows: ['dev'], hires: {} }));
@@ -83,7 +84,7 @@ test("POST /api/namespaces/acme/runs with models, gates and inputs starts a run 
 });
 
 test('POST /api/namespaces/acme/cards/:name/start with models starts a run whose record has them', async () => {
-  write(path.join(root, 'inbox', 'cache-card.md'), '---\nworkflow: dev\nfactory: acme\n---\nAdd a cache, from the card\n');
+  plantCard(root, 'cache-card', '---\nworkflow: dev\nfactory: acme\n---\nAdd a cache, from the card\n');
   const res = await post('cards/cache-card/start', { models: { implement: 'sonnet' }, gates: ['implement'] });
   assert.equal(res.status, 201, await res.clone().text());
   const started = (await res.json()) as { id: string; card: string; run?: { from?: string } };
@@ -93,7 +94,7 @@ test('POST /api/namespaces/acme/cards/:name/start with models starts a run whose
 });
 
 test('REFUSED: `noWorktree`, which an older client sends, is a 400 naming the key on a run and on a card, and nothing is started', async () => {
-  write(path.join(root, 'inbox', 'in-place.md'), '---\nworkflow: dev\nfactory: acme\n---\nAdd a cache, in place\n');
+  plantCard(root, 'in-place', '---\nworkflow: dev\nfactory: acme\n---\nAdd a cache, in place\n');
   const before = runIds(root).length;
   for (const [url, body] of [
     ['runs', { workflow: 'dev', brief: 'Add a cache.' }],

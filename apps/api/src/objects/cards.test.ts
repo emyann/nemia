@@ -27,9 +27,8 @@ const inbox = path.join(root, 'inbox');
 
 /** A card filed by hand, as `nemia inbox add` writes one: its factory and its labels in its front matter where given. */
 const card = (name: string, keys: { factory?: string; team?: string } = {}) => {
-  fs.mkdirSync(inbox, { recursive: true });
   const front = [...(keys.factory ? [`factory: ${keys.factory}`] : []), ...(keys.team ? [`labels: { team: ${keys.team} }`] : [])];
-  fs.writeFileSync(path.join(inbox, `${name}.md`), front.length ? `---\n${front.join('\n')}\n---\nDo ${name}.\n` : `Do ${name}.\n`);
+  plantCard(root, name, front.length ? `---\n${front.join('\n')}\n---\nDo ${name}.\n` : `Do ${name}.\n`);
 };
 
 for (const name of ['c-1', 'c-2', 'c-3', 'c-4', 'c-5']) card(name, { team: name === 'c-2' || name === 'c-4' ? 'core' : 'infra' });
@@ -153,6 +152,7 @@ test('a card filed, labelled, queued, taken off and dropped through the verbs is
 
 test('a stray file of the same name as a card is passed over: the card is read and pressed by its verbs, never answered 404', async (t) => {
   card('z-notes');
+  fs.mkdirSync(inbox, { recursive: true });
   fs.writeFileSync(path.join(inbox, 'z-notes'), 'a stray file, no card\n');
   t.onTestFinished(() => {
     fs.rmSync(path.join(inbox, 'z-notes'), { force: true });
@@ -258,8 +258,7 @@ test('PUT a card with ?dryRun=All answers the Card as it would read and writes n
       steps: { implement: { taskId: null } },
     }),
   );
-  fs.mkdirSync(inbox, { recursive: true });
-  fs.writeFileSync(path.join(inbox, 'd-1.md'), '---\ngate: design\nlabels: { team: infra }\n---\nDo d-1.\n');
+  plantCard(root, 'd-1', '---\ngate: design\nlabels: { team: infra }\n---\nDo d-1.\n');
   t.onTestFinished(() => {
     dropCard(root, 'd-1');
     dropRun(root, 'ctx-d1');
@@ -353,9 +352,8 @@ test("a card filed from runs that disagree on a label says the key it left out, 
   assert.equal(plain.status.labelsLeftOut, undefined, 'none left out, none said');
 });
 
-test('a card file that does not parse is listed all the same, its status saying why, and read alone with that why', async (t) => {
-  fs.mkdirSync(inbox, { recursive: true });
-  fs.writeFileSync(path.join(inbox, 'y-broken.md'), '---\nnot-a-key: 1\n---\nDo it.\n');
+test('a card that does not parse is listed all the same, its status saying why, and read alone with that why', async (t) => {
+  plantCard(root, 'y-broken', '---\nnot-a-key: 1\n---\nDo it.\n');
   t.onTestFinished(() => dropCard(root, 'y-broken'));
   const listed = (await list('/api/cards')).body.items.find((c) => c.metadata.name === 'y-broken');
   assert.ok(listed, 'listed, never hidden');

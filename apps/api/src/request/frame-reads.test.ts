@@ -78,17 +78,17 @@ const FRAME = [
   '/api/namespaces/works/cards?limit=500&fieldSelector=status.inPlay%3Dtrue',
 ];
 
-/** The folders of the store an import takes files up from, those that are there. */
-const importFolders = () => {
+/** The folders of the store the frame lists, those that are there. */
+const foldersListed = () => {
   const factories = path.join(root, 'factories');
   const own = fs.existsSync(factories) ? fs.readdirSync(factories).map((name) => path.join(factories, name)) : [];
-  return ['inbox', 'queue', 'factories', 'subscriptions', 'tokens', 'person-tokens']
-    .map((name) => path.join(root, name))
-    .concat(own)
-    .filter((dir) => fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory());
+  return [factories, ...own].filter((dir) => fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory());
 };
 
-/** Brings the store to rest: what was planted imported, each import folder changed long ago, and each asked since, so none is due. */
+/** The folders of the store that held records before the database did, and what was moved aside from them: no address reads one. */
+const FORMER = ['queue', 'subscriptions', 'tokens', 'person-tokens', 'imported', 'engine/imported'].map((name) => path.join(root, name));
+
+/** Brings the store to rest: each folder listed changed long ago, and each asked since, so what is kept of it stands. */
 const atRest = async () => {
   const asked = () =>
     unverified(async () => {
@@ -96,7 +96,7 @@ const atRest = async () => {
     });
   await asked();
   const longAgo = new Date(Date.now() - 60_000);
-  for (const dir of importFolders()) fs.utimesSync(dir, longAgo, longAgo);
+  for (const dir of foldersListed()) fs.utimesSync(dir, longAgo, longAgo);
   await asked();
 };
 
@@ -120,6 +120,13 @@ describe('an address of the frame, asked again', () => {
         calls.filter(({ call, at }) => call !== 'existsSync' && call !== 'realpathSync' && at.startsWith(`${CODE}${path.sep}`)),
         [],
       );
+      const left =
+        url === '/api/readiness' ? FORMER.filter((dir) => dir !== path.join(root, 'imported')) : [...FORMER, path.join(root, 'inbox')];
+      assert.deepEqual(
+        calls.filter(({ at }) => left.some((dir) => at === dir || at.startsWith(`${dir}${path.sep}`))),
+        [],
+        'no record is looked for among the files: the doctor alone says what is left of them',
+      );
     });
 });
 
@@ -142,14 +149,6 @@ describe('the next request answers what the store holds', () => {
         assert.match(await got('/api/factories'), new RegExp(workflow));
       }
     });
-  });
-
-  test('a card dropped in inbox/ by hand', async () => {
-    const cards = '/api/namespaces/default/cards';
-    assert.doesNotMatch(await got(cards), /dropped-by-hand/);
-    fs.mkdirSync(path.join(root, 'inbox'), { recursive: true });
-    fs.writeFileSync(path.join(root, 'inbox', 'dropped-by-hand.md'), 'an idea\n');
-    assert.match(await got(cards), /dropped-by-hand/);
   });
 
   test('a card whose row is there and whose file in inbox/ is a link to nothing', async () => {

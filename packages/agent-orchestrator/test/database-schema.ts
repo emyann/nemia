@@ -9,7 +9,7 @@ import { SqliteClient, SqliteMigrator } from '@effect/sql-sqlite-node';
 import { Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
 import { KEYSPACE_MIGRATIONS } from '../src/keyspace/schema.store.ts';
-import { FILE_CLASSES } from '../src/store-files/index.ts';
+import { FILE_CLASSES, STORE_FILES } from '../src/store-files/index.ts';
 
 /** The migrations as the keyspace holds them: each an Effect over the SQL client. */
 type Migrations = Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
@@ -53,7 +53,8 @@ export const TABLE_ABOUT: Record<string, string> = {
   card_claims: 'The inbox cards a run has claimed, one row for each card, with the run that holds the claim and whether it was released.',
   access: 'The factories’ access modes, one row for each, which only a person writes.',
   applied: 'What the factory controller last observed of each factory, one row for each.',
-  conversions: 'Marks that say a one-time conversion of the store is done, one row for each.',
+  conversions:
+    'Marks that say a one-time conversion of the store is done, one row for each, and when the feed said the folder of old files that is to be removed.',
   definitions: 'The index of the workflow and agent definitions found in the files, rebuilt by the store’s sweep.',
   factory_deletions: 'The deletes of factories, one row for each name: whether it goes on, and what was asked, kept, left and waited on.',
   retention: 'How long the finished runs of a factory keep their folders, one row for each factory that set days of its own.',
@@ -301,6 +302,12 @@ export const schemaDocument = (schema: Schema) => {
       grid(
         ['Class', 'Who writes it', 'Where it lives', 'Tables'],
         Object.entries(FILE_CLASSES).map(([name, { writer, lives, tables }]) => [name, writer, lives, codes([...tables])]),
+      ),
+      '### What stays in files',
+      'A file is kept where a person or a tool opens it by its path, where its bytes are too large for a row, or where it holds a secret, which the database never does. Some records and settings are still files only because no table holds them yet, and the last column says so. Each path is from the store’s folder.',
+      grid(
+        ['Path', 'Class', 'Why it is a file'],
+        Object.entries(STORE_FILES).map(([at, { is, why }]) => [`\`${at}\``, is, why]),
       ),
       '## Migrations',
       grid(

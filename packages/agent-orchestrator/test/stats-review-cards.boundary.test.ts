@@ -6,6 +6,7 @@
  * files nothing and writes nothing; each refusal has a fixture that breaks its rule, and leaves the inbox as it was. A refusal is held
  * by its exit and by what it left, never by its words.
  */
+import { plantCard } from '../testing.ts';
 import { runFolderNames } from 'agent-orchestrator/testing';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -83,8 +84,7 @@ function run(env: NodeJS.ProcessEnv, args: string[], wf = 'read-the-stats-ab12',
 
 /** Plants a card file in the inbox of `root`, as a person drops one there, in the factory acme. */
 function plant(root: string, name: string, body: string) {
-  fs.mkdirSync(path.join(root, 'inbox'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'inbox', `${name}.md`), body);
+  plantCard(root, name, body);
 }
 
 /** Runs the check on `closeout` and holds it refused, naming `names` where given, with the inbox as it was. */

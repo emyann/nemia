@@ -23,7 +23,7 @@ import { nodeChild } from '../../test/child.ts';
 import { scratch } from 'test-kit/scratch';
 import { promised } from '../../test/promised.ts';
 import { until, WAITED } from 'agent-runtime/testing';
-import { factoryText } from '../../testing.ts';
+import { dropFactory, factoryText, plantFactory } from '../../testing.ts';
 import { testPlace } from '../../place/memory/index.ts';
 import { eachTest, runGiven } from '../../test/placed.ts';
 import { collector, seriesOf } from '../../test/collector.ts';
@@ -1168,11 +1168,9 @@ test('`up` raises a lower floor of the store to its own as it takes the store, a
   clear();
 });
 
-test("`up` moves a factory's file an earlier release wrote into one list of volumes as it takes the store, and the floor it raises is v1.26.0 or later", async () => {
+test("`up` moves a factory's record an earlier release wrote into one list of volumes as it takes the store, and the floor it raises is v1.26.0 or later", async () => {
   const repo = path.join(ROOT, '..', 'moved-repo');
-  const file = path.join(ROOT, 'factories', 'moved.json');
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify({ repos: [repo], origins: { [repo]: 'https://example.com/me/moved.git' }, workflows: [] }));
+  plantFactory(ROOT, 'moved', JSON.stringify({ repos: [repo], origins: { [repo]: 'https://example.com/me/moved.git' }, workflows: [] }));
   clear();
   await runPlaced(Effect.scoped(up(engineOf(), { every: 10, repo: ROOT, holder: 'api' }))).then(
     () => assert.fail('the daemon returned'),
@@ -1187,9 +1185,9 @@ test("`up` moves a factory's file an earlier release wrote into one list of volu
   );
   assert.ok(
     STORE_READABLE_FROM.major > 1 || STORE_READABLE_FROM.minor >= 26,
-    'the floor is v1.26.0 or later: an earlier release cannot read the moved file',
+    'the floor is v1.26.0 or later: an earlier release cannot read the moved record',
   );
-  fs.rmSync(file, { force: true });
+  dropFactory(ROOT, 'moved');
   clear();
 });
 

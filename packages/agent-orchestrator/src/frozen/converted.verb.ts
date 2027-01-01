@@ -1,7 +1,7 @@
 /**
  * The conversion of the runs written before the frozen store: each run's record is given the digests of what it froze, its content kept
- * once in the store (`FrozenDoor`) and its pointers written, and once none of its tasks is at work its own copies are moved aside
- * (`formerMovedAside`). Run by the tick before any run is reconciled, so nothing is filed on a record it has not converted.
+ * once in the store (`FrozenDoor`) and its pointers written, and once none of its tasks is at work its own copies are removed
+ * (`formerRemoved`). Run by the tick before any run is reconciled, so nothing is filed on a record it has not converted.
  *
  * Level-triggered: each pass reads the disk and the records. The first pass of a process streams `runs/` (`formerRunsOf`, one run at a
  * time, never a list of every record) and reads the record of each run that holds a folder of the former layout; the runs still waiting are
@@ -21,23 +21,23 @@ import {
   formerAgentsOf,
   formerFilesOf,
   formerFoldersOf,
-  formerMovedAside,
+  formerRemoved,
   formerRunsOf,
   frozenFilesOf,
 } from '../store-files/frozen-files.store.ts';
 import { FrozenDoor } from './frozen.store.ts';
 
-/** What this process knows of a store's conversion, by root: done, or the runs still waiting to be moved aside. */
+/** What this process knows of a store's conversion, by root: done, or the runs still waiting for their copies to be removed. */
 const KNOWN = new Map<string, { readonly done: true } | { readonly waiting: Set<string> }>();
 
 /** The phases of a task that have settled. */
 const SETTLED: ReadonlySet<string> = new Set(['succeeded', 'failed', 'stopped']);
 
 /**
- * What one pass of the conversion did: the runs it converted, moved aside, and left waiting for a task to settle.
+ * What one pass of the conversion did: the runs it converted, those whose copies it removed, and those left waiting for a task.
  * @public
  */
-export type FrozenConversion = { readonly converted: number; readonly aside: number; readonly waiting: number };
+export type FrozenConversion = { readonly converted: number; readonly removed: number; readonly waiting: number };
 
 /**
  * Converts one run: keeps the content its record names, or its former folders hold, in the store, then rewrites the record with the digests
@@ -73,8 +73,8 @@ const convertedRun = Effect.fnUntraced(function* (home: string, run: Run) {
 });
 
 /**
- * One run of the conversion: its record converted where it is not (`convert`), its former folders moved aside where it is and no task of
- * it is at work (`aside`), or left for a later pass (`wait`). A run with no record is left alone.
+ * One run of the conversion: its record converted where it is not (`convert`), its former folders removed where it is and no task of
+ * it is at work (`remove`), or left for a later pass (`wait`). A run with no record is left alone.
  */
 const converting = Effect.fnUntraced(function* (home: string, id: string, views: readonly TaskView[]) {
   const doorOfRuns = (yield* RunDoor).runs;
@@ -86,20 +86,18 @@ const converting = Effect.fnUntraced(function* (home: string, id: string, views:
   if (done === 'convert') {
     const converted = yield* convertedRun(home, run);
     yield* doorOfRuns.rewrite(converted);
-    return { did: runAtWork(id, tasks) ? ('wait' as const) : yield* movedAside(home, id), newly: true };
+    return { did: runAtWork(id, tasks) ? ('wait' as const) : yield* copiesRemoved(home, id), newly: true };
   }
-  if (done === 'aside') return { did: yield* movedAside(home, id), newly: false };
+  if (done === 'remove') return { did: yield* copiesRemoved(home, id), newly: false };
   return { did: done, newly: false };
 });
 
-/** The former folders of the run `id` moved aside, said in the log. */
-const movedAside = Effect.fnUntraced(function* (home: string, id: string) {
-  const moved = yield* fromThrow(() => formerMovedAside(home, id));
-  if (moved.length > 0)
-    yield* Effect.logInfo(
-      `run ${id}: its own copies (${moved.join(', ')}) are in the frozen store now, and were moved under imported/frozen/${id}/`,
-    );
-  return 'aside' as const;
+/** The former folders of the run `id` removed, said in the log. */
+const copiesRemoved = Effect.fnUntraced(function* (home: string, id: string) {
+  const gone = yield* fromThrow(() => formerRemoved(home, id));
+  if (gone.length > 0)
+    yield* Effect.logInfo(`run ${id}: its own copies (${gone.join(', ')}) are in the frozen store now, and were removed`);
+  return 'remove' as const;
 });
 
 /**
@@ -109,17 +107,17 @@ const movedAside = Effect.fnUntraced(function* (home: string, id: string) {
 export const frozenConverted = Effect.fn('frozenConverted')(function* (views: readonly TaskView[]) {
   const home = yield* StoreRoot;
   let known = KNOWN.get(home);
-  if (known !== undefined && 'done' in known) return { converted: 0, aside: 0, waiting: 0 } satisfies FrozenConversion;
+  if (known !== undefined && 'done' in known) return { converted: 0, removed: 0, waiting: 0 } satisfies FrozenConversion;
   const keyspace = yield* keyspaceAt(keyspaceFile(home));
   if (known === undefined && (yield* keyspace.docGet(FROZEN_CONVERTED_KEY)) !== undefined) {
     KNOWN.set(home, { done: true });
-    return { converted: 0, aside: 0, waiting: 0 } satisfies FrozenConversion;
+    return { converted: 0, removed: 0, waiting: 0 } satisfies FrozenConversion;
   }
   const ids =
     known !== undefined && 'waiting' in known ? [...known.waiting].sort() : yield* fromThrow(() => [...formerRunsOf(home)].sort());
   const waiting = new Set<string>();
   let converted = 0;
-  let aside = 0;
+  let removed = 0;
   for (const id of ids) {
     const { did, newly } = yield* converting(home, id, views).pipe(
       Effect.catch((err) =>
@@ -129,7 +127,7 @@ export const frozenConverted = Effect.fn('frozenConverted')(function* (views: re
       ),
     );
     if (did === 'wait') waiting.add(id);
-    if (did === 'aside') aside += 1;
+    if (did === 'remove') removed += 1;
     if (newly) converted += 1;
   }
   known = { waiting };
@@ -140,7 +138,9 @@ export const frozenConverted = Effect.fn('frozenConverted')(function* (views: re
       .pipe(Effect.catchTag('KeyRefused', (err) => (err.refusal === 'exists' ? Effect.void : Effect.die(err))));
     KNOWN.set(home, { done: true });
   }
-  if (converted + aside > 0 || waiting.size > 0)
-    yield* Effect.logInfo(`frozen store: ${converted} runs converted, ${aside} moved aside, ${waiting.size} waiting for a task to settle`);
-  return { converted, aside, waiting: waiting.size } satisfies FrozenConversion;
+  if (converted + removed > 0 || waiting.size > 0)
+    yield* Effect.logInfo(
+      `frozen store: ${converted} runs converted, ${removed} had their own copies removed, ${waiting.size} waiting for a task to settle`,
+    );
+  return { converted, removed, waiting: waiting.size } satisfies FrozenConversion;
 });

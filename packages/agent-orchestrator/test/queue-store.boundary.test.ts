@@ -8,7 +8,7 @@
  *
  * The store is the test's own, at `ROOT`, given as `ENV`.
  */
-import { cardText, emptyCards, emptyRuns, listRuns, plantRun, runRecord, runText, cardTryDoc, rowNames } from '../testing.ts';
+import { cardText, emptyCards, emptyRuns, listRuns, plantRun, runRecord, runText, cardTryDoc, rowNames, plantCard } from '../testing.ts';
 import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -201,10 +201,10 @@ const aRepoWith = (...workflows: string[]) => {
 
 /** A card written by hand, under a name of the test's: its keys as given, then its body. */
 const aCard = (name: string, keys: Record<string, string>, body: string) => {
-  fs.mkdirSync(INBOX, { recursive: true });
   const file = path.join(INBOX, `${name}.md`);
-  fs.writeFileSync(
-    file,
+  plantCard(
+    ROOT,
+    name,
     `---\n${Object.entries(keys)
       .map(([k, v]) => `${k}: ${v}`)
       .join('\n')}\n---\n${body}\n`,

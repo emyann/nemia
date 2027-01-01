@@ -410,9 +410,40 @@ export function storeReconciled() {
   inApi("await t.reconciledOnceAt(root); return '';");
 }
 
-/** Every kind's files the seed wrote as a store before the keyspace taken up into its records, as each door's first read would. */
-export function storeTakenUp() {
-  inApi('t.kindsTakenUp(root);');
+/**
+ * The factory `name` planted in the store at `root` as `text`, as `storeFactory` plants it: what the seed writes before the api serves it.
+ * @param root The store's root folder.
+ * @param name The factory's name.
+ * @param text The record's text.
+ */
+export function storeFactoryAt(root: string, name: string, text: string) {
+  inApi('t.plantFactory(input.root, input.name, input.text);', { root, name, text });
+}
+
+/**
+ * The card `name` planted in the store at `root` as `text`, as `storeCard` plants it: what the seed writes before the api serves it.
+ * @param root The store's root folder.
+ * @param name The card's name.
+ * @param text The card's text.
+ * @param filedAt When it was filed, an ISO time.
+ */
+export function storeCardAt(root: string, name: string, text: string, filedAt: string) {
+  inApi('t.plantCard(input.root, input.name, input.text, input.filedAt);', { root, name, text, filedAt });
+}
+
+/**
+ * The tick's last try to start the card `name`, planted in the store at `root`.
+ * @param root The store's root folder.
+ * @param name The card's name.
+ * @param tried What the try says.
+ */
+export function storeCardTryAt(root: string, name: string, tried: object) {
+  inApi("t.plantRow(input.root, 'card_tries', input.name, JSON.stringify(input.tried));", { root, name, tried });
+}
+
+/** The open flags of the seeded store's runs built, as the daemon's first read builds them: the store is printed as reads leave it. */
+export function storeMarked() {
+  inApi('t.runsMarked(root);');
 }
 
 /** The names of the standing tokens the seeded store keeps: what a page reads the tokens it added by, to take them back. */
@@ -501,7 +532,7 @@ export function dropStoredKey(key: string) {
 }
 
 /**
- * The text of the card `name` in the seeded store, as the Card door reads it (a card file dropped into its inbox taken up first), or null
+ * The text of the card `name` in the seeded store, as the Card door reads it, or null
  * where it holds none: what a page reads a card filed or written back by, now that a card is a record and no file.
  * @param name The card's name.
  */

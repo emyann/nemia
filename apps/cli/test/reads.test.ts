@@ -16,7 +16,16 @@
  * `--no-tick`, so the test writes the one the client reads, its `url` alone: a lease that names no holder. Every child is waited on for
  * its end, or for the line it says, never for a length of time.
  */
-import { credentialKeptNow, freezeFolder, keepSteps, plantMarker, plantRun, taskJournalWritten } from 'agent-orchestrator/testing';
+import {
+  credentialKeptNow,
+  freezeFolder,
+  keepSteps,
+  plantMarker,
+  plantRun,
+  taskJournalWritten,
+  plantCard,
+  plantFactory,
+} from 'agent-orchestrator/testing';
 import { statusPassOver } from './served.ts';
 import { afterAll, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -233,15 +242,13 @@ settled(
   { outcome: 'blocked', summary: 'Half.', needs: 'Two questions.', artifacts: [], open: [question('How?'), question('Where?')] },
   310,
 );
-write(
-  path.join(root, 'inbox', 'cache-the-views.md'),
-  "---\nworkflow: dev\nlabels:\n  team: core\n---\nCache the engine's views between passes.\n",
-);
-write(path.join(root, 'inbox', 'tidy-the-docs.md'), '---\nlabels:\n  team: docs\n---\nTidy the docs.\n');
-write(path.join(root, 'inbox', 'hold-the-reads.md'), 'Hold the reads to the old path.\n');
-write(path.join(root, 'inbox', 'called-off.md'), '---\nlabels:\n  team: gone\n---\nCalled off.\n');
-write(
-  path.join(root, 'factories', 'nightly.json'),
+plantCard(root, 'cache-the-views', "---\nworkflow: dev\nlabels:\n  team: core\n---\nCache the engine's views between passes.\n");
+plantCard(root, 'tidy-the-docs', '---\nlabels:\n  team: docs\n---\nTidy the docs.\n');
+plantCard(root, 'hold-the-reads', 'Hold the reads to the old path.\n');
+plantCard(root, 'called-off', '---\nlabels:\n  team: gone\n---\nCalled off.\n');
+plantFactory(
+  root,
+  'nightly',
   JSON.stringify({
     volumes: [{ path: root, readOnly: false }],
     schedules: { tidy: { cron: '0 3 * * *', brief: 'Tidy the docs.', since: at(0) } },

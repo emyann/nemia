@@ -8,6 +8,7 @@
  * command, nothing started; no `claude` on PATH, exit 2 naming the install, the copy rendered all the same; a factory with no home, its
  * refusal's exit 2 naming the takeover. Each refusal asserts its code and the command it names, never its sentence.
  */
+import { plantFactory } from 'agent-orchestrator/testing';
 import { afterAll, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -27,17 +28,14 @@ const HOME: Record<string, { text: string; mode: number }> = {
 
 /** The store: `mill`, made from a template, its tree's home planted; `hand`, made by hand, which has none. */
 const store = await servedStore('nemia-home-', (root) => {
-  write(
-    path.join(root, 'factories', 'mill.json'),
-    JSON.stringify({ volumes: [], template: { source: '/templates/mill', version: '1.0.0', params: {} } }),
-  );
+  plantFactory(root, 'mill', JSON.stringify({ volumes: [], template: { source: '/templates/mill', version: '1.0.0', params: {} } }));
   write(path.join(root, 'factories', 'mill', 'tree', 'factory.json'), JSON.stringify({ workflows: [], hires: {} }));
   for (const [at, { text, mode }] of Object.entries(HOME)) {
     const file = path.join(root, 'factories', 'mill', 'tree', 'home', at);
     write(file, text);
     fs.chmodSync(file, mode);
   }
-  write(path.join(root, 'factories', 'hand.json'), JSON.stringify({ volumes: [] }));
+  plantFactory(root, 'hand', JSON.stringify({ volumes: [] }));
 });
 afterAll(store.stop);
 

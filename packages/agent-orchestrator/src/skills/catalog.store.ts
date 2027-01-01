@@ -8,11 +8,10 @@ import { Context, Effect, Result, Schema } from 'effect';
 import { CATALOG_ITEM_KINDS, CATALOG_SHAPES, CatalogSpec, SKILL_SOURCE_TYPES } from 'objects';
 import { checked, fromThrow, rootedDoor } from '../door/door.store.ts';
 import { agentNameRefusal } from '../agents/agents.ts';
-import type { Keyspace } from '../keyspace/keyspace.store.ts';
+import { storeKeyspace, storeKeyspaceHeld, type Keyspace } from '../keyspace/keyspace.store.ts';
 import { docRow, docRows, dropDocRow } from '../keyspace/rows.store.ts';
 import { firstRefusal } from '../record/record.store.ts';
 import { AlreadyExists, Conflict, Invalid, type Refusal } from '../refusal/refusal.ts';
-import { rootedKeyspace } from '../role/role.store.ts';
 
 /** One item of a catalog as kept: what was read, and never whether it is installed, which is read from the lock when it is asked. */
 const StoredItem = Schema.Struct({
@@ -172,9 +171,5 @@ function catalogDoorOver(door: CatalogDoorShape) {
 
 /** The Catalog door, as the service a program yields: rooted, refused `Invalid` where the program was given no store root. */
 export const CatalogDoor = Context.Reference<CatalogDoorShape>('agent-orchestrator/CatalogDoor', {
-  defaultValue: () =>
-    rootedDoor((root) => {
-      const { open, held } = rootedKeyspace(root);
-      return catalogDoorOver(catalogRecords(open, held));
-    }, 'Catalog door'),
+  defaultValue: () => rootedDoor((root) => catalogDoorOver(catalogRecords(storeKeyspace(root), storeKeyspaceHeld(root))), 'Catalog door'),
 });

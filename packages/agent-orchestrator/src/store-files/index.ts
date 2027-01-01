@@ -1,5 +1,5 @@
 /** The door of the layer that keeps the store's files: its pure decisions and words, for the folders beside it. */
-export { FILE_CLASSES } from './store-files.ts';
+export { FILE_CLASSES, STORE_FILES } from './store-files.ts';
 export {
   fileOpened,
   filesRead,
@@ -48,4 +48,4 @@ export {
   type StrayOwner,
   type StraySized,
 } from './strays.ts';
-export type { UploadBegun, UploadHeld } from './uploads.ts';
+export { namespaceKept, UPLOAD_ID, type UploadBegun, type UploadHeld } from './uploads.ts';

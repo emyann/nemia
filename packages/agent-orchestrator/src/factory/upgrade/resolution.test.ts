@@ -16,6 +16,9 @@ const tree = (files: Record<string, string>) => Object.entries(files).map(([path
 const texts = (files: readonly TreeFile[]) =>
   Object.fromEntries(files.map((f) => [f.path, f.bytes.includes(0) ? `${f.bytes.length} bytes` : f.bytes.toString()]));
 
+/** A conflict at `at` whose sides say nothing. */
+const conflictAt = (at: string) => ({ at, base: null, ours: 'mine\n', theirs: 'theirs\n' });
+
 /** Bytes that are no text: a NUL among them. */
 const LOGO = Buffer.from([0x89, 0x50, 0x00, 0x47]);
 
@@ -29,7 +32,7 @@ describe("an upgrade's resolution, row by row: an address's segments, and a take
       'workflows/carried/land.ts:1-1': 'theirs' as const,
     };
     const proposals = { 'Workflow/flow': 'person-a', other: 'person-b' };
-    const held = Object.keys(choices);
+    const held = Object.keys(choices).map(conflictAt);
     assert.deepEqual(resolvedAgain('crew', 'person-a', proposals, choices, held), {
       owner: 'the Workflow flow',
       lines: ["nemia factory resolve crew 'workflows/flow/check.ts:3-3' --file <path>"],
@@ -39,9 +42,20 @@ describe("an upgrade's resolution, row by row: an address's segments, and a take
     ]);
     assert.equal(resolvedAgain('crew', 'person-c', proposals, choices, held), undefined);
     assert.deepEqual(
-      resolvedAgain('crew', 'person-a', proposals, choices, [...held, 'workflows/flow/review.md#budget'])?.lines,
+      resolvedAgain('crew', 'person-a', proposals, choices, [...held, conflictAt('workflows/flow/review.md#budget')])?.lines,
       [],
       'a conflict of the owner whose choice no longer holds: no line proposes it from the kept ones',
+    );
+    const [both] = mergeTrees(
+      tree({ 'workflows/flow/check.ts': 'a\n' }),
+      tree({ 'workflows/flow/check.ts': 'a\nmine\n' }),
+      tree({ 'workflows/flow/check.ts': 'A\n' }),
+    ).conflicts;
+    assert.ok(both);
+    assert.deepEqual(
+      resolvedAgain('crew', 'person-a', proposals, { [both.at]: { text: 'A\nmine\n' } }, [both])?.lines,
+      ["nemia factory resolve crew 'workflows/flow/check.ts:1-1' --both"],
+      'a kept text that is what both sides compose is given again with no file to write',
     );
   });
   test("an address is cut to its file's path and split: a whole file, a key, base lines, the wiring's key", () => {

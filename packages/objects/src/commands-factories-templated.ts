@@ -262,7 +262,7 @@ export const FACTORY_UPGRADE_WORDS = {
   only: UPGRADE_HERE,
 } as const satisfies CommandWords;
 
-/** `nemia factory resolve`'s spec: the factory, the conflict's address, and one of `--ours`, `--theirs` and `--file`. */
+/** `nemia factory resolve`'s spec: the factory, the conflict's address, and one of `--ours`, `--theirs`, `--both` and `--file`. */
 const RESOLVE_SPEC: Spec = {
   positionals: [
     { key: 'factory', takes: 'required', kind: 'name' },
@@ -271,6 +271,7 @@ const RESOLVE_SPEC: Spec = {
   flags: [
     { flag: '--ours', kind: 'switch', key: 'ours', way: true },
     { flag: '--theirs', kind: 'switch', key: 'theirs', way: true },
+    { flag: '--both', kind: 'switch', key: 'both', way: true },
     {
       flag: '--file',
       kind: 'text',
@@ -281,20 +282,22 @@ const RESOLVE_SPEC: Spec = {
     },
   ],
   unknown: (arg) =>
-    `nemia factory resolve does not take ${arg}. It takes the factory, the conflict as nemia factory upgrade --dry-run names it, and one of --ours, --theirs and --file <path>.`,
-  oneWay: 'nemia factory resolve takes one choice: --ours keeps your tree, --theirs takes the template, --file <path> gives the text.',
+    `nemia factory resolve does not take ${arg}. It takes the factory, the conflict as nemia factory upgrade --dry-run names it, and one of --ours, --theirs, --both and --file <path>.`,
+  oneWay:
+    'nemia factory resolve takes one choice: --ours keeps your tree, --theirs takes the template, --both takes both where the preview offers it, --file <path> gives the text.',
   missing:
-    'nemia factory resolve takes the factory and the conflict, as nemia factory upgrade --dry-run names it: nemia factory resolve <name> <conflict> --ours|--theirs|--file <path>.',
+    'nemia factory resolve takes the factory and the conflict, as nemia factory upgrade --dry-run names it: nemia factory resolve <name> <conflict> --ours|--theirs|--both|--file <path>.',
 };
 
 /** `nemia factory resolve`: the person's choice for one conflict of an upgrade; an owner proposed once each of its conflicts has one. */
 export const FACTORY_RESOLVE_WORDS = {
   name: 'factory resolve',
   served: [{ endpoint: 'factories.resolve' }],
-  usage: '<name> <conflict> --ours|--theirs|--file <path>',
+  usage: '<name> <conflict> --ours|--theirs|--both|--file <path>',
   help: [
     "choose for one conflict of a templated factory's upgrade or switch: your",
-    'tree, the template (none: drop the file), or the text of a file; once',
+    'tree, the template (none: drop the file), both where the preview offers',
+    'it (the rewording inside the side that kept it), or the text of a file; once',
     'each conflict of a workflow, an agent, a skill, a hire or the rules and',
     'instruction has one, that object is proposed as they compose it, to',
     'approve (nemia proposals approve <p> -n <name>); a carried file stays',
@@ -303,7 +306,7 @@ export const FACTORY_RESOLVE_WORDS = {
   spec: RESOLVE_SPEC,
   check: (args) =>
     leftOut(RESOLVE_SPEC, args) ??
-    (args.ours === true || args.theirs === true || args.file !== undefined ? null : (RESOLVE_SPEC.oneWay ?? null)),
+    (args.ours === true || args.theirs === true || args.both === true || args.file !== undefined ? null : (RESOLVE_SPEC.oneWay ?? null)),
   writes: true,
   ticks: true,
   class: 'ask',

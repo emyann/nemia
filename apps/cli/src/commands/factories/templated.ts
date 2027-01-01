@@ -18,7 +18,7 @@ import { Refused } from '../../refused.ts';
 import { textOf as fileText } from '../files.ts';
 import { listArg, said, switchArg, textArg } from '../requests.ts';
 import { textOf } from './lines.ts';
-import { addOnLines, adoptLines, approveLine, firstLine, planLines, resolveLine, suggestLines, UNKNOWN, unwalledLines } from './plan.ts';
+import { addOnLines, adoptLines, firstLine, planLines, resolvedLines, suggestLines, UNKNOWN, unwalledLines } from './plan.ts';
 
 /** A builtin template's name: lowercase words joined by dashes. */
 const TEMPLATE_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -213,37 +213,30 @@ export async function factoryUpgrade(args: Args) {
   return 0;
 }
 
-/** The choice the resolve's arguments give: ours, theirs, or the text of `--file`, read here. */
+/** The choice the resolve's arguments give: ours, theirs, both, or the text of `--file`, read here. */
 const choiceOf = (args: Args) =>
   (switchArg(args, 'ours')
     ? { ours: true }
     : switchArg(args, 'theirs')
       ? { theirs: true }
-      : { text: fileText(textOf(args, 'file'), 'factory resolve') }) satisfies { ours: true } | { theirs: true } | { text: string };
+      : switchArg(args, 'both')
+        ? { both: true }
+        : { text: fileText(textOf(args, 'file'), 'factory resolve') }) satisfies
+    | { ours: true }
+    | { theirs: true }
+    | { both: true }
+    | { text: string };
 
 /**
- * `nemia factory resolve`: one conflict of the upgrade under way given its choice, and what still waits.
+ * `nemia factory resolve`: one conflict of the upgrade under way given its choice, the text it composes where that is both sides, and what
+ * still waits.
  * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
  */
 export async function factoryResolve(args: Args) {
   const factory = textOf(args, 'factory');
   const conflict = textOf(args, 'conflict');
   const payload = { conflict, ...choiceOf(args) };
-  const { name, at, to, file, left, proposed, waits } = await asked('factory resolve', (c) =>
-    c.factories.resolve({ params: { factory }, payload }),
-  );
-  said([
-    `${name}: ${at} resolved for the upgrade to ${to} — ${file}`,
-    ...(proposed === undefined
-      ? []
-      : [
-          `the ${proposed.kind} ${proposed.name} is proposed as your choices compose it, ${proposed.proposal}: ${approveLine(name, proposed.proposal)}`,
-        ]),
-    left.length
-      ? `${left.length} conflict${left.length === 1 ? '' : 's'} still wait for a choice: ${left.map((c) => resolveLine(name, c)).join('; ')}`
-      : waits.length
-        ? `every conflict has a choice: the daemon merges once ${waits.join(', ')} applied (${waits.map((p) => approveLine(name, p)).join('; ')})`
-        : 'every conflict has a choice: the daemon merges on its next pass (nemia up)',
-  ]);
+  const resolved = await asked('factory resolve', (c) => c.factories.resolve({ params: { factory }, payload }));
+  said(resolvedLines(resolved));
   return 0;
 }

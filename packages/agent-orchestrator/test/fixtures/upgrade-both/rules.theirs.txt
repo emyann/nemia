@@ -1,0 +1,3 @@
+  [--workflow <workflow>]`. Nothing re-routes a card on its own. Build's design is the one exception: where its decision lacks evidence, it
+  signs off `blocked` with the question alone, and the person starts a research run on that question and continues the design, so the card
+  is not sent on and the build is not cancelled.

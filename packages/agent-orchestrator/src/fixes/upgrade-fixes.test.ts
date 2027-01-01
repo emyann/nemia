@@ -144,11 +144,19 @@ const ROWS: Readonly<Record<string, readonly [readonly RefusalRemedy[], readonly
     waitingFixes(CHOICE, 'p-1'),
     [['nemia proposals approve p-1 --namespace mill'], ['nemia proposals decline p-1 --namespace mill', RESOLVE]],
   ],
+  'a proposal that waits, both sides chosen': [
+    waitingFixes({ factory: 'mill', call: resolveCall('mill', { conflict: 'RULES.md', both: true }) }, 'p-1'),
+    [
+      ['nemia proposals approve p-1 --namespace mill'],
+      ['nemia proposals decline p-1 --namespace mill', 'nemia factory resolve mill RULES.md --both'],
+    ],
+  ],
   'choices to make again': [
-    chooseFixes('mill', ['RULES.md'], ['ours', 'theirs', 'file']),
+    chooseFixes('mill', ['RULES.md'], ['ours', 'theirs', 'both', 'file']),
     [
       ["nemia factory resolve mill '<RULES.md>' --ours"],
       ["nemia factory resolve mill '<RULES.md>' --theirs"],
+      ["nemia factory resolve mill '<RULES.md>' --both"],
       ["nemia factory resolve mill '<RULES.md>' --file '<file>'"],
     ],
   ],

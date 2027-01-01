@@ -203,6 +203,53 @@ test('an upgrade whose merge would leave a workflow that does not load says so i
   assert.equal(lines[at + 1], '  workflows/dev: notes waits on review, which no step is', 'the refusal under it');
 });
 
+test('a conflict that may take both sides says so in the preview with the rewording, and its resolve prints the text they compose', async () => {
+  const { planLines, resolvedLines } = await import('../src/commands/factories/plan.ts');
+  const conflict = { base: 'b\n', ours: 'b\nmine\n', theirs: 'B\n' };
+  const lines = planLines({
+    kind: 'upgrade',
+    name: 'team',
+    from: '0.1.0',
+    to: '0.2.0',
+    merge: {
+      base: 'common',
+      merged: [],
+      conflicts: [
+        { at: 'a.md:1-1', ...conflict, both: { reworded: 'theirs' } },
+        { at: 'c.md:1-1', ...conflict },
+        { at: 'd.md:1-1', base: 'b\n', ours: 'mine\n', theirs: 'more\nb\n', both: { reworded: 'ours' } },
+      ],
+    },
+    next: { line: 'nemia factory upgrade team --to 0.2.0', digest: 'd', dropped: [] },
+  });
+  const said = lines.flatMap((line, at) => (line.includes('both is available') ? [[line, lines[at + 1]] as const] : []));
+  assert.deepEqual(
+    said.map(([line, next]) => [/(your tree|the template) reworded/.exec(line)?.[1], next]),
+    [
+      ['the template', '      | B'],
+      ['your tree', '      | mine'],
+    ],
+  );
+  assert.deepEqual(
+    lines.filter((line) => line.includes('factory resolve')).map((line) => line.includes('--both')),
+    [true, false, true],
+  );
+  const kept = {
+    name: 'team',
+    at: 'a.md:1-1',
+    to: '0.2.0',
+    file: 'resolutions.json',
+    left: ['d.md:1-1'],
+    leftBoth: ['d.md:1-1'],
+    waits: [],
+  };
+  const printed = resolvedLines({ ...kept, text: 'B\nmine\n' });
+  const at = printed.indexOf('      | B');
+  assert.ok(at > 0 && printed[at + 1] === '      | mine', printed.join('\n'));
+  assert.ok(printed.at(-1)?.includes('--both'), printed.at(-1));
+  assert.ok(!resolvedLines({ ...kept, leftBoth: [] }).some((line) => line.includes('| ') || line.includes('--both')));
+});
+
 test('a plan that warns of a machine with no wall says what it lacks and each command that installs one, and another says nothing', async () => {
   const { planLines } = await import('../src/commands/factories/plan.ts');
   const plan = {

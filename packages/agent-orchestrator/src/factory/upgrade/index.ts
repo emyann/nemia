@@ -5,6 +5,7 @@
  */
 export {
   baseTemplateOf,
+  bothText,
   compareVersions,
   compose,
   conflictCut,

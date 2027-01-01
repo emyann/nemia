@@ -325,11 +325,11 @@ const upgraded = (
   });
 
 /** `nemia factory resolve`: the choice for one conflict of `factory`'s upgrade, an owner's resolution proposed by the request's caller. */
-const resolved = (factory: string, { conflict, ours, theirs, text }: FactoryResolveWrite) =>
+const resolved = (factory: string, { conflict, ours, theirs, both, text }: FactoryResolveWrite) =>
   answeredWrite(async (s: Served) => {
     factoryNamed(`POST /api/factories/${factory}/resolve`, factory, 'params.factory');
     const proposing = withResolutionProposerAs(s.caller, { home: s.home });
-    return s.inRequest(proposing(FACTORY_RESOLVE.handler({ factory, conflict, ours, theirs, text })));
+    return s.inRequest(proposing(FACTORY_RESOLVE.handler({ factory, conflict, ours, theirs, both, text })));
   });
 
 /** `nemia delete factories`: `name`'s delete asked by the request's caller, and how it stands; the daemon goes on with it. */

@@ -639,7 +639,7 @@ nemia factory adopt <name> --template <name|folder|archive> [--set <key>=<value>
 nemia factory upgrade <name> --to <x.y.z> [--template <name|folder|archive>] --dry-run
 nemia factory upgrade <name> --to <x.y.z> [--template <name|folder|archive>] [--downgrade]
 nemia factory upgrade <name> --set <key>=<value> ... --dry-run
-nemia factory resolve <name> <conflict> --ours|--theirs|--file <path>
+nemia factory resolve <name> <conflict> --ours|--theirs|--both|--file <path>
 nemia get mcpservers -n <factory>
 nemia get factories <name> -o yaml            (a factory, whole; change it with nemia apply -f, take it back with nemia delete factories/<name>)
 nemia get volumes|hires|schedules|triggers|mcpservers -n <factory>   (its parts; write each with nemia apply -f, take it back with nemia delete)
@@ -685,7 +685,9 @@ on — the workflows it offers and the agents it hires into their steps:
                  Refused: a template at another version than --to, the version applied with nothing to change or its
                  template changed under it, a lower one without --downgrade, a --set without the --plan --dry-run printed for it.
   nemia factory resolve writes your choice for one conflict, by the address nemia factory upgrade --dry-run names: --ours keeps
-                 your tree's side, --theirs the template's, --file <path> the text of a file; kept for the merge
+                 your tree's side, --theirs the template's, --file <path> the text of a file; --both, where the preview
+                 offers it, puts the line one side reworded in place of the old one inside the side that kept it, and
+                 prints the text that makes: read it, since the two may contradict each other. Kept for the merge
                  under way in factories/<name>/resolutions.json. A conflict in a text file directly in a workflow's
                  folder is resolved by a proposal of that workflow: once each of its conflicts has a choice, the
                  folder they compose is proposed, and the daemon merges it once you approve it
@@ -808,12 +810,13 @@ nemia factory permissions <factory> [--json]
 
 Choose for one conflict of a templated factory's upgrade or switch.
 
-Flags: `--ours`, `--theirs`, `--file`
+Flags: `--ours`, `--theirs`, `--both`, `--file`
 
 ```text wrap
-nemia factory resolve <name> <conflict> --ours|--theirs|--file <path>
+nemia factory resolve <name> <conflict> --ours|--theirs|--both|--file <path>
   choose for one conflict of a templated factory's upgrade or switch: your
-  tree, the template (none: drop the file), or the text of a file; once
+  tree, the template (none: drop the file), both where the preview offers
+  it (the rewording inside the side that kept it), or the text of a file; once
   each conflict of a workflow, an agent, a skill, a hire or the rules and
   instruction has one, that object is proposed as they compose it, to
   approve (nemia proposals approve <p> -n <name>); a carried file stays

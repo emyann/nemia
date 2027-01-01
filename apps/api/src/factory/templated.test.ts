@@ -414,6 +414,27 @@ describe("a person previews a templated factory's upgrade, files it by its diges
   });
 });
 
+test('a conflict the preview says may take both sides is resolved with both: the answer holds the text they compose, kept as the choice', async () => {
+  const folder = template(scratch('nemia-api-templated-both-'), 'press');
+  const made = { name: 'sided', template: await given(folder), volumes: [`${repo}:rw`], noTrust: true };
+  await answered<FactoryMade>(send('POST', '/api/factories', made));
+  await reconciled();
+  const draft = path.join('workflows', 'press', 'draft.md');
+  fs.appendFileSync(path.join(root, 'factories', 'sided', 'tree', draft), 'Name its author.\n');
+  write(path.join(folder, draft), fs.readFileSync(path.join(folder, draft), 'utf8').replace('Draft the page.', 'Draft the whole page.'));
+  write(path.join(folder, 'nemia.yaml'), fs.readFileSync(path.join(folder, 'nemia.yaml'), 'utf8').replace('0.1.0', '0.2.0'));
+  const wanted = { to: '0.2.0', template: await given(folder) };
+  const plan = await answered<FactoryPreview>(send('POST', '/api/factories/sided/upgrade?dryRun=All', wanted));
+  assert.ok(plan.kind === 'upgrade');
+  const [conflict] = plan.merge.conflicts;
+  assert.deepEqual([plan.merge.conflicts.length, conflict?.both], [1, { reworded: 'theirs' }]);
+  await answered<FactoryUpgraded>(send('POST', '/api/factories/sided/upgrade', wanted));
+  const body = await answered<FactoryResolved>(send('POST', '/api/factories/sided/resolve', { conflict: conflict?.at, both: true }));
+  const text = 'Draft the whole page.\nName its author.\n';
+  assert.deepEqual([body.text, body.left, body.leftBoth], [text, [], []]);
+  assert.deepEqual(JSON.parse(fs.readFileSync(body.file, 'utf8')).choices, { [conflict?.at ?? '']: { text } });
+});
+
 /** The add-on `proof` at `version`, in the folder `at`: a step of `mill`'s workflow that reads the draft again. */
 const proof = (at = path.join(scratch('nemia-api-templated-add-on-'), 'proof'), version = '1.0.0') => {
   write(

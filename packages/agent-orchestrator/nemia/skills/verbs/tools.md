@@ -373,9 +373,10 @@ Its arguments:
 ## factory_resolve
 
 ```text
-  nemia factory resolve <name> <conflict> --ours|--theirs|--file <path>
+  nemia factory resolve <name> <conflict> --ours|--theirs|--both|--file <path>
     choose for one conflict of a templated factory's upgrade or switch: your
-    tree, the template (none: drop the file), or the text of a file; once
+    tree, the template (none: drop the file), both where the preview offers
+    it (the rewording inside the side that kept it), or the text of a file; once
     each conflict of a workflow, an agent, a skill, a hire or the rules and
     instruction has one, that object is proposed as they compose it, to
     approve (nemia proposals approve <p> -n <name>); a carried file stays
@@ -392,6 +393,7 @@ Its arguments:
 - conflict (<conflict> at a shell): The conflict, as the preview names it.
 - ours (--ours at a shell): Whether to keep the factory's side.
 - theirs (--theirs at a shell): Whether to take the template's side.
+- both (--both at a shell): Whether to take both sides, where the preview says the conflict's `both`: the rewording in place of the base's lines inside the side that kept them.
 - text (--file at a shell): The words the conflict becomes: the text of a file, never its path.
 
 ## factory_words

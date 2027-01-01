@@ -16,7 +16,7 @@ import type {
   UpgradeResolution,
 } from '../../../contracts/resolution.contract.ts';
 import { textIn } from '../../folder/folder.ts';
-import { isJsonObject, type Choice, type Conflict, type TreeFile } from './merge.ts';
+import { bothText, isJsonObject, type Choice, type Conflict, type TreeFile } from './merge.ts';
 
 /** The folders beside the workflows in a tree's `workflows/` that hold no workflow: its agents, its skills, the carried files. */
 const HELD_FOLDERS: readonly string[] = ['agents', 'skills', 'carried'];
@@ -253,13 +253,16 @@ export type ResolvedAgain = { readonly owner: string; readonly lines: readonly s
 
 /**
  * The line that gives the conflict `at` of the factory `factory` the choice it already has, which proposes its owner again where each of
- * the owner's conflicts has one: `--ours`, `--theirs`, or `--file <path>` for text of the person's own.
+ * the owner's conflicts has one: `--ours`, `--theirs`, `--both` where the text kept is what both sides compose, or `--file <path>` for
+ * text of the person's own.
  * @param factory The factory's name.
- * @param at The conflict's address.
+ * @param conflict The conflict, its three sides whole.
  * @param choice The choice kept for it.
  */
-export const keptChoiceLine = (factory: string, at: string, choice: Choice) =>
-  `nemia factory resolve ${factory} '${at}' ${choice === 'ours' ? '--ours' : choice === 'theirs' ? '--theirs' : '--file <path>'}`;
+export function keptChoiceLine(factory: string, conflict: Conflict, choice: Choice) {
+  const words = typeof choice === 'string' ? `--${choice}` : choice.text === bothText(conflict) ? '--both' : '--file <path>';
+  return `nemia factory resolve ${factory} '${conflict.at}' ${words}`;
+}
 
 /**
  * The line that proposes again, in the factory `factory`, the owner whose resolution is the proposal `proposal`, where `proposals` (by
@@ -270,25 +273,25 @@ export const keptChoiceLine = (factory: string, at: string, choice: Choice) =>
  * @param proposal The name of the proposal that cannot apply.
  * @param proposals The proposal recorded for each owner, by owner key.
  * @param choices The person's choice for each conflict that still holds, by its address.
- * @param conflicts The address of each conflict the merge has now; the line is given only where each of the owner's has a choice.
+ * @param conflicts Each conflict the merge has now; the line is given only where each of the owner's has a choice.
  */
 export function resolvedAgain(
   factory: string,
   proposal: string,
   proposals: Readonly<Record<string, string>>,
   choices: Readonly<Record<string, Choice>>,
-  conflicts: readonly string[],
+  conflicts: readonly Conflict[],
 ) {
   const recorded = Object.entries(proposals).find(([, name]) => name === proposal);
   if (recorded === undefined) return undefined;
   const owner = ownerOfKey(recorded[0]);
   const key = ownerKey(owner);
-  const own = conflicts.filter((at) => {
+  const own = conflicts.filter(({ at }) => {
     const of = resolvedBy(segmentsOf(at), keyOf(at), true, factory);
     return of !== null && ownerKey(of) === key;
   });
-  const [first] = own.every((at) => Object.hasOwn(choices, at)) ? own.sort() : [];
-  const choice = first === undefined ? undefined : choices[first];
+  const [first] = own.every(({ at }) => Object.hasOwn(choices, at)) ? own.sort((a, b) => (a.at < b.at ? -1 : 1)) : [];
+  const choice = first === undefined ? undefined : choices[first.at];
   return {
     owner: `the ${owner.kind} ${owner.name}`,
     lines: first === undefined || choice === undefined ? [] : [keptChoiceLine(factory, first, choice)],

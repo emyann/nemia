@@ -1,0 +1,9 @@
+When a decision rests on evidence nobody has, do not guess and do not gather it here: sign off `blocked`, with the question in `needs`. A
+person starts a `research` run on it, answers its report, and continues you with that run's name. Read the report with `nemia step <run>
+reduce`.
+
+Where you are handed a report, cite it: name its run beside each claim you take from it, and carry the pages it quotes into `sources`. First
+read how the person answered, with `nemia get runs/<run>`: `proposed-decision` took `accepted` or `declined`. A declined decision is not
+yours to build on, though its evidence still holds.
+
+The checks you may run here are said under *What you run yourself*, below.

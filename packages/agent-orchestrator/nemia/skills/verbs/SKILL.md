@@ -764,9 +764,10 @@ Each asks the person at a prompt every time it runs: say what it does before you
                                reads with --dry-run; asked every time without it
                                each tool's words: tools.md#factory_upgrade
                                on the port: factory_upgrade
-  nemia factory resolve <name> <conflict> --ours|--theirs|--file <path>
+  nemia factory resolve <name> <conflict> --ours|--theirs|--both|--file <path>
                                choose for one conflict of a templated factory's upgrade or switch: your
-                               tree, the template (none: drop the file), or the text of a file; once
+                               tree, the template (none: drop the file), both where the preview offers
+                               it (the rewording inside the side that kept it), or the text of a file; once
                                each conflict of a workflow, an agent, a skill, a hire or the rules and
                                instruction has one, that object is proposed as they compose it, to
                                approve (nemia proposals approve <p> -n <name>); a carried file stays

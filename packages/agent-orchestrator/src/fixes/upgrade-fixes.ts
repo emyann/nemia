@@ -39,14 +39,16 @@ const textGiven = (args: Words, key: string) => {
 export const upgradeCall = (factory: string, args: Words) =>
   ({ command: UPGRADE, args: { ...previewOf(factory), ...textGiven(args, 'to') } }) satisfies RefusedCall;
 
-/** The side `args` choose: the factory's, the template's, or a file's text, open where only its text was sent. */
+/** The side `args` choose: the factory's, the template's, both, or a file's text, open where only its text was sent. */
 const sideOf = (args: Words) => {
   const side: Act['args'] =
     args.ours === true
       ? { ours: { value: true } }
       : args.theirs === true
         ? { theirs: { value: true } }
-        : { file: typeof args.file === 'string' ? { value: args.file } : { open: 'file' } };
+        : args.both === true
+          ? { both: { value: true } }
+          : { file: typeof args.file === 'string' ? { value: args.file } : { open: 'file' } };
   return side;
 };
 
@@ -289,6 +291,7 @@ export const waitingFixes = (asked: UpgradeAsked, proposal: string) => {
 const SIDES = {
   ours: { name: 'Keep yours', args: { ours: { value: true } } },
   theirs: { name: "Take the template's", args: { theirs: { value: true } } },
+  both: { name: 'Take both', args: { both: { value: true } } },
   file: { name: 'Give the text', args: { file: { open: 'file' } } },
 } satisfies Readonly<Record<string, { name: string; args: Act['args'] }>>;
 

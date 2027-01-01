@@ -17,8 +17,6 @@ import {
   FactoryAdoptPlan,
   FactoryAddPlan,
   FactoryUpgradePlan,
-  FactoryResolved,
-  FactoryResolveWrite,
   FactoryWrite,
   FactoryUpgraded,
   FactoryUpgradeWrite,
@@ -27,6 +25,7 @@ import {
   FactoryWordsWrite,
   FactoryTrusted,
 } from './factory.ts';
+import { FactoryResolved, FactoryResolveWrite } from './factory-resolve.ts';
 import { DefinitionMatches } from './definition-matches.ts';
 import { FactoryHome } from './factory-home.ts';
 import { FactoryPermissions } from './factory-permissions.ts';

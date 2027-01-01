@@ -15,10 +15,10 @@
  * And the writes that name a template or a folder, with what each answers: a factory filed (`FactoryCreate`,
  * `FactoryCreated`, from a template where it names one), a hand-made one taken over by one (`FactoryAdoptWrite`, `FactoryAdopted`, or its
  * preview `FactoryAdoptPlan`), an upgrade filed (`FactoryUpgradeWrite`, `FactoryUpgraded`, or its preview `FactoryUpgradePlan`) and a
- * conflict's choice
- * (`FactoryResolveWrite`, `FactoryResolved`). A template travels as `TemplateGiven`: a builtin template by its name, any other packed as
- * `nemia template pack` packs it; a volume's path names a folder of the machine the api runs on, and a volume may be a git URL instead,
- * which that machine clones under its store. Plain Schemas of JSON, as every object of this package is.
+ * conflict's choice (`FactoryResolveWrite`, `FactoryResolved`, `factory-resolve.ts`). A template travels as `TemplateGiven`: a builtin
+ * template by its name, any other packed as `nemia template pack` packs it; a volume's path names a folder of the machine the api runs
+ * on, and a volume may be a git URL instead, which that machine clones under its store. Plain Schemas of JSON, as every object of this
+ * package is.
  */
 import { Schema } from 'effect';
 import { TriggerSpec } from './trigger.ts';
@@ -34,7 +34,6 @@ import {
   FACTORY_CONDITION_REASONS,
   FACTORY_CONDITION_STATUSES,
   FACTORY_CONDITION_TYPES,
-  PROPOSABLE_KINDS,
   PROPOSAL_PHASES,
   REVISIONS_POLICIES,
 } from './words.ts';
@@ -770,6 +769,16 @@ const MergeConflict = Schema.Struct({
       description: 'Why the merge asks a choice here where it would have taken a side; absent for a plain conflict.',
     }),
   ),
+  both: Schema.optionalKey(
+    Schema.Struct({
+      reworded: Schema.Literals(['ours', 'theirs']).annotate({
+        description: "The side that reworded the base, whose text is the rewording: the factory's (ours) or the template's (theirs).",
+      }),
+    }).annotate({
+      description:
+        "That a choice may take both sides, the rewording put in place of the base's lines inside the side that kept them; absent where it may not.",
+    }),
+  ),
 });
 
 /**
@@ -978,37 +987,3 @@ export const FactoryUpgraded = Schema.Struct({
   unwalled: Unwalled,
 });
 export type FactoryUpgraded = typeof FactoryUpgraded.Type;
-
-/**
- * The person's choice for one conflict of an upgrade (`POST /api/factories/<factory>/resolve`): the conflict, as the preview names it,
- * and one of `ours`, `theirs` and `text`, the words it becomes — the text of a file, never its path.
- */
-export const FactoryResolveWrite = Schema.Struct({
-  conflict: Schema.String.annotate({ description: 'The conflict, as the preview names it.' }),
-  ours: Schema.optionalKey(Schema.Boolean.annotate({ description: "Whether to keep the factory's side." })),
-  theirs: Schema.optionalKey(Schema.Boolean.annotate({ description: "Whether to take the template's side." })),
-  text: Schema.optionalKey(Schema.String.annotate({ description: 'The words the conflict becomes: the text of a file, never its path.' })),
-});
-export type FactoryResolveWrite = typeof FactoryResolveWrite.Type;
-
-/**
- * What a choice wrote: the factory, the conflict, the version, the file the choices are kept in, the conflicts still without one, the
- * object proposed as the choices of its conflicts compose it where one was (its kind, name and proposal), and the proposals the merge
- * waits on.
- */
-export const FactoryResolved = Schema.Struct({
-  name: Schema.String.annotate({ description: 'The factory.' }),
-  at: Schema.String.annotate({ description: 'The conflict the choice was for.' }),
-  to: Schema.String.annotate({ description: 'The version of the upgrade.' }),
-  file: Schema.String.annotate({ description: 'The file the choices are kept in.' }),
-  left: Schema.Array(Schema.String).annotate({ description: 'The conflicts still without a choice.' }),
-  proposed: Schema.optionalKey(
-    Schema.Struct({
-      kind: Schema.Literals(PROPOSABLE_KINDS).annotate({ description: 'The kind of the object proposed.' }),
-      name: Schema.String.annotate({ description: 'The name of the object proposed.' }),
-      proposal: Schema.String.annotate({ description: 'The proposal made of it.' }),
-    }).annotate({ description: 'The object proposed as the choices of its conflicts compose it; absent where none was.' }),
-  ),
-  waits: Schema.Array(Schema.String).annotate({ description: 'The proposals the merge waits on.' }),
-});
-export type FactoryResolved = typeof FactoryResolved.Type;

@@ -1763,7 +1763,7 @@ filed, it fills in the rest:
   `check` harness under `<run>-install.<folder>.<n>`, writes its folder and a cache of the run's own
   (`runs/<run>/cache`; a clone's is `caches/<clone>`), reaches the registry, and has no sign-in and an empty
   home. The pass that files it goes on: what waits on the folder is left out, the run's page says the packages
-  are being installed, and a later pass reads the end, tells it once and files the
+  are being installed and names the task, and a later pass reads the end, tells it once and files the
   step (`installMove`, proved by `contracts/install-move.contract.ts`). `Run.installs` holds the last one of
   each folder. It asks `2560Mi` of the machine's memory
   (`installMemoryRequest`), above the 2296Mi an `npm ci` of a repository of several workspaces was measured at; or what a session asks by

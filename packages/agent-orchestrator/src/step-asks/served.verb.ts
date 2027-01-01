@@ -17,7 +17,7 @@ import { holdOf, releasedOf } from '../wait-point/wait-point.ts';
 import { waitedAct } from '../waited-ways/waited-ways.ts';
 import { downstreamOf } from '../workspace/index.ts';
 import { waitsStood, type WaitStood } from './asks-read.verb.ts';
-import { askStateOf, heldFirst, stepAsksOf, type DoAsk, type GateAsking, type StepAskSaid } from './step-asks.ts';
+import { askStateOf, heldFirst, stepAsksOf, type DoAsk, type GateAsking, type StepAskSaid, waitWords } from './step-asks.ts';
 
 /** The first line of some words, null where there is none. */
 const firstLine = (words: string | undefined) => {
@@ -173,7 +173,7 @@ const waitServed = Effect.fnUntraced(function* (
     name: ask.name,
     field,
     kind: 'wait',
-    words: ask.on.kind === 'Run' ? `${ask.on.name} succeeds` : `the work of card ${ask.on.name} succeeds`,
+    words: waitWords(ask.on),
     why: ask.why,
     state: met ? 'met' : 'open',
     ...(yield* metOf(stood)),

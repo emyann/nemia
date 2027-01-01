@@ -101,8 +101,8 @@ const marked = (value: unknown) =>
 
 /**
  * An output schema's `properties` with each marked field expanded to the schema of its shape, its `title` and `description` kept, and
- * the shape each marked field was (`shapes`, none for an unmarked one); or why they cannot be. Refuses a shape it does not know, a marker
- * beside any schema key but those two, and a marker anywhere but on a field itself.
+ * the shape each marked field was (`shapes`, none for an unmarked one); or why they cannot be, and at which field. Refuses a shape it
+ * does not know, a marker beside any schema key but those two, and a marker anywhere but on a field itself.
  * @param properties The output schema's `properties`, by field name.
  */
 export function expandShapes(properties: Record<string, unknown>) {
@@ -111,7 +111,7 @@ export function expandShapes(properties: Record<string, unknown>) {
   for (const [name, field] of Object.entries(properties)) {
     if (!isObject(field) || !Object.hasOwn(field, SHAPE_KEY)) {
       if (marked(field))
-        return { error: `\`${name}\` holds \`${SHAPE_KEY}\` inside it: the marker is read on a field itself, never deeper` };
+        return { field: name, error: `\`${name}\` holds \`${SHAPE_KEY}\` inside it: the marker is read on a field itself, never deeper` };
       expanded[name] = field;
       continue;
     }
@@ -119,12 +119,14 @@ export function expandShapes(properties: Record<string, unknown>) {
     if (!isShape(shape)) {
       const known = Object.keys(SHAPES).map((k) => `\`${k}\``);
       return {
+        field: name,
         error: `\`${name}\` asks for the shape ${JSON.stringify(shape)}, which is none of the shapes there are: ${known.join(', ')}`,
       };
     }
     const beside = Object.keys(field).filter((k) => k !== SHAPE_KEY && !SAID_BESIDE.some((said) => said === k));
     if (beside.length) {
       return {
+        field: name,
         error: `\`${name}\` sets ${beside.map((k) => `\`${k}\``).join(', ')} beside \`${SHAPE_KEY}\`, which stands for the whole schema of the field: keep only \`title\` and \`description\``,
       };
     }

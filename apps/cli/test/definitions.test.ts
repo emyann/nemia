@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { stringify } from 'yaml';
 import { scratch } from 'test-kit/scratch';
+import type { ViewPreview } from 'objects';
 import { ambient } from './ambient.ts';
 import { configWritten } from '../src/context.ts';
 import { type Said, servedStore, write } from './served.ts';
@@ -251,4 +252,37 @@ test('`nemia skills use` says who gets a library skill in a factory and `skills 
   assert.doesNotMatch(ok(await store.nemia(['get', 'skilluses', '-n', 'elsewhere']), 'get skilluses again'), /^tidy /m);
   const wrong = await store.nemia(['skills', 'use', 'tidy', '--gets', 'sometimes', '--factory', 'elsewhere']);
   assert.equal(wrong.code, 2, 'a word for who gets it that is none of the three is refused before anything is asked');
+});
+
+test('`nemia views preview` sends what its files hold: a view filled, exit 0; each refusal with its place, exit 1; a file that is none, exit 2', async () => {
+  const folder = scratch('nemia-definitions-preview-');
+  const schema = path.join(folder, 'out.json');
+  const fields = { found: { type: 'string' } };
+  write(schema, JSON.stringify({ type: 'object', properties: fields, required: ['found'], additionalProperties: false }));
+  write(path.join(folder, 'bad.json'), '{');
+  const view = (text: unknown) =>
+    JSON.stringify({
+      root: 'all',
+      elements: { all: { type: 'Stack', props: {}, children: ['said'] }, said: { type: 'Prose', props: { text }, children: [] } },
+    });
+  const typed = ['views', 'preview', '--schema', schema];
+
+  const drawn = await store.nemia([...typed, '--view', '-', '--gate', '--json'], view({ $state: '/output/found' }));
+  const answer = JSON.parse(ok(drawn, 'preview')) as ViewPreview;
+  assert.deepEqual([answer.drawn?.plain.state, answer.drawn?.view.source, answer.refusals], ['open', 'authored', []]);
+  assert.match(ok(await store.nemia(typed), 'the default'), /^ +source: default$/m);
+
+  const refused = await store.nemia([...typed, '--view', '-'], view({ $state: '/output/lost' }));
+  assert.equal(refused.code, 1, refused.err);
+  assert.match(refused.out, /^view said: /m);
+
+  for (const [file, named] of [
+    [path.join(folder, 'nowhere.json'), /nowhere\.json/],
+    [path.join(folder, 'bad.json'), /bad\.json/],
+  ] as const) {
+    const none = await store.nemia([...typed, '--output', file]);
+    assert.equal(none.code, 2, none.err);
+    assert.match(none.err, named);
+  }
+  assert.equal((await store.nemia(['views', 'preview'])).code, 2);
 });

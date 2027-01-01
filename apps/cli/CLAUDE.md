@@ -90,7 +90,8 @@ this machine's daemon, reached through its api. It sits beside the board, above 
   A read that prints the api's answer as it is (`objects`' `answerSpec`: `server version`, `server upgrades`,
   `factory commands`, `factory server sign-in`, `workflows keys`, `views catalog`,
   `library <kind> <name>`)
-  prints it as YAML, or JSON with `--json`, through `src/commands/answer.ts`, its one printer.
+  prints it as YAML, or JSON with `--json`, through `src/commands/answer.ts`, its one printer. `views preview` prints a view filled so
+  too, and a view refused as a line a refusal, exit 1.
 - **The feed's stream is followed under `src/watch/` alone**: no other file names `/api/feed/stream` or an `EventSource`. `nemia watch`
   prints its lines; a list's watch is followed by `src/watch/list.ts` (`followList`), which `nemia get -w` prints through `src/objects/get-watch.ts` (its table from the rows the watch sends, no list asked again; which row a change prints is `rowPrintedOf`, proved by `contracts/watched-row.contract.ts`), and the channel reads its frames with the same `framesOf`, an ERROR ending either follow with its Status; `nemia channel` (`src/watch/channel.ts`, a verb of `CLIENT_VERBS`) pushes them into a Claude Code session as its
   notifications, a stdio MCP server Claude Code spawns. Its notifications are `objects`' Events, read off the Event list's watch

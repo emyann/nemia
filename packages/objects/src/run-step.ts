@@ -628,7 +628,7 @@ export type StepProducts = typeof StepProducts.Type;
  * run has spent, what the steps not here may still spend, and the run's line in a person's words, what it has spent and the most it may
  * cost under these caps; and, where that most passes the cost line the run froze from its factory, the line and its sentence.
  */
-const GateBudgets = Schema.Struct({
+export const GateBudgets = Schema.Struct({
   from: Schema.Literals(GATE_BUDGETS_FROM).annotate({
     description: 'Whether the budgets are those the step proposed or those the approval set.',
   }),

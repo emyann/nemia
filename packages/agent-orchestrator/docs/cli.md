@@ -2238,6 +2238,20 @@ nemia views catalog [--json]
   and the shapes of x-shape, as YAML; --json: as JSON
 ```
 
+## nemia views preview
+
+A view filled before any run, as a closeout would serve it, or a step's gate (`--gate`).
+
+Flags: `--schema`, `--view`, `--gate`, `--output`, `--json`
+
+```text wrap
+nemia views preview --schema <file> [--view <file>] [--gate] [--output <file>] [--json]
+  a view filled before any run, as a closeout would serve it, or a step's
+  gate (--gate): the view of --view, or Nemia's default, over the output
+  of --output, or one made from the schema. Each refusal says its place
+  and its fix, exit 1. One file may be -, stdin. Nothing is written
+```
+
 ## nemia wait
 
 Wait for the feed's next line `-l` takes, and print it with the cursor after it.

@@ -32,26 +32,29 @@ const NullString = Schema.NullOr(Schema.String);
 const StepPhase = Schema.Literals(STEP_PHASES);
 const StepReason = Schema.Literals(STEP_REASONS);
 
+/** The questions one field of a closeout's output asks (`Question`, question.ts), in the order the agent gave them. */
+export const AskedQuestions = List(
+  Schema.Struct({
+    title: Schema.String.annotate({ description: 'The question, in one line; unique among the questions of the field.' }),
+    body: Schema.String.annotate({ description: 'What a person needs to know to answer it.' }),
+    options: List(
+      Schema.Struct({
+        label: Schema.String.annotate({ description: 'The option, as a person picks it; unique among the options.' }),
+        meaning: Schema.String.annotate({ description: 'What picking it means.' }),
+      }),
+    ).annotate({ description: 'The options it offers.' }),
+    recommended: Schema.NullOr(Schema.Union([Schema.String, List(Schema.String)])).annotate({
+      description:
+        'The option the agent recommends, as it wrote it: one label, or a list of labels on a question that takes multiple; null where none.',
+    }),
+    multiple: Schema.Boolean.annotate({ description: 'Whether several options may be chosen together.' }),
+  }),
+).annotate({ description: 'Its questions, in the order the agent gave them.' });
+
 /** A closeout's questions under one field of its output (`Asked`, question.ts). */
 const Asked = Schema.Struct({
   field: Schema.String.annotate({ description: 'The output field the questions were asked under.' }),
-  questions: List(
-    Schema.Struct({
-      title: Schema.String.annotate({ description: 'The question, in one line; unique among the questions of the field.' }),
-      body: Schema.String.annotate({ description: 'What a person needs to know to answer it.' }),
-      options: List(
-        Schema.Struct({
-          label: Schema.String.annotate({ description: 'The option, as a person picks it; unique among the options.' }),
-          meaning: Schema.String.annotate({ description: 'What picking it means.' }),
-        }),
-      ).annotate({ description: 'The options it offers.' }),
-      recommended: Schema.NullOr(Schema.Union([Schema.String, List(Schema.String)])).annotate({
-        description:
-          'The option the agent recommends, as it wrote it: one label, or a list of labels on a question that takes multiple; null where none.',
-      }),
-      multiple: Schema.Boolean.annotate({ description: 'Whether several options may be chosen together.' }),
-    }),
-  ).annotate({ description: 'Its questions, in the order the agent gave them.' }),
+  questions: AskedQuestions,
 });
 
 /** A JSON object whose keys a step's workflow decides (a closeout's `output`, the schema it was read by). */

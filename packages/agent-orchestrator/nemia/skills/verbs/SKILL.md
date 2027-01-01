@@ -369,6 +369,13 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                and the shapes of x-shape, as YAML; --json: as JSON
                                each tool's words: tools.md#views_catalog
                                on the port: views_catalog
+  nemia views preview --schema <file> [--view <file>] [--gate] [--output <file>] [--json]
+                               a view filled before any run, as a closeout would serve it, or a step's
+                               gate (--gate): the view of --view, or Nemia's default, over the output
+                               of --output, or one made from the schema. Each refusal says its place
+                               and its fix, exit 1. One file may be -, stdin. Nothing is written
+                               each tool's words: tools.md#views_preview
+                               on the port: views_preview
   nemia inbox files <name> [--get <file> [--out <path>]]
                                list the files a card carries; --get writes one of them out,
                                to --out or to a file of its own name where the command is typed.

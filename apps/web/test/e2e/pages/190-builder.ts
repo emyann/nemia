@@ -516,7 +516,7 @@ export default {
       );
       await drawing.scrollIntoViewIfNeeded();
       await settled(page);
-      await photograph(keys, path.join(OUT, `builder-view-drawn-${await themeOf(page)}.png`));
+      await photograph(page, path.join(OUT, `builder-view-drawn-${await themeOf(page)}.png`));
 
       const [saved] = await Promise.all([
         page.waitForResponse(puts(name), { timeout: WAIT_MS }),

@@ -63,18 +63,20 @@ export function ChoiceGroup<Id extends string>({
 
 /**
  * One choice of a `ChoiceGroup`: its word, and before it an `icon` where it has one, whose place the check takes once it is chosen. It
- * takes `data-` marks too.
+ * takes `data-` marks too, and the focus as it is drawn with `autoFocus`, for the first control of a dialog.
  */
 export function Choice({
   id,
   icon,
   isDisabled,
+  autoFocus,
   children,
   ...marks
 }: {
   id: string;
   icon?: IconComponent;
   isDisabled?: boolean;
+  autoFocus?: boolean;
   children: ReactNode;
 }) {
   const chosen = useContext(Chosen) === id;
@@ -86,6 +88,8 @@ export function Choice({
       variant="choice"
       icon={chosen ? CheckIcon : icon}
       isDisabled={isDisabled}
+      // oxlint-disable-next-line jsx-a11y/no-autofocus -- the caller says where the focus of a dialog it opened starts
+      autoFocus={autoFocus}
       className="flex-none"
       style={{ '--choice-shape': cutShape(chosen ? CUT : 0, 'top-right') } as CSSProperties}
     >

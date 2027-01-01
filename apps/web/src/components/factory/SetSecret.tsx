@@ -2,18 +2,15 @@
  * The dialog that sets a key of a factory's Secret, or replaces it, opened from the Secrets card and from a server's row that awaits one.
  * What is typed as the value is held by the form alone: it is never read back, and it is gone once the dialog closes.
  *
- * `SetSecretForm` is the form alone, drawn from its props, for its stories. `SecretBox` is the dialog, which the removal's question
- * shares.
+ * `SetSecretForm` is the form alone, drawn from its props, for its stories.
  */
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { XIcon } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { SECRET_NAME } from 'objects';
-import { IconButton, ModalDialog, Title } from 'ui/ds';
 import { Refusal } from 'ui/parts';
-import { CutFrame, Form, FormField, FormFields } from '@/components/look';
+import { Form, FormField, FormFields } from '@/components/look';
 import { changeSecret, secretsQuery, type SecretChange } from '@/lib/api/secrets';
-import { CUT_MODAL } from '@/lib/classes';
+import { FormBox } from './FormBox';
 
 /** The key a person sets: which, both blank for one they name themselves, and whether it has a value now. */
 export type SecretKeyAsked = { readonly name: string; readonly key: string; readonly replaces: boolean };
@@ -92,41 +89,6 @@ export function SetSecretForm({
 }
 
 /**
- * The dialog of a Secret's form or question: its title and Close over what it asks.
- * @param props.title What is asked, in a few words.
- * @param props.isOpen Whether it is open.
- * @param props.onClose Called to close it.
- * @param props.children The form or the question.
- */
-export function SecretBox({
-  title,
-  isOpen,
-  onClose,
-  children,
-}: {
-  title: string;
-  isOpen: boolean;
-  onClose: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <ModalDialog isOpen={isOpen} onClose={onClose} title={title} className={CUT_MODAL}>
-      <CutFrame size={24} className="w-[560px] max-w-full">
-        <div data-secret-box className="flex max-h-[calc(100dvh-2rem-2px)] flex-col gap-4 overflow-y-auto p-4">
-          <div className="flex items-center justify-between gap-4">
-            <Title size="medium" component="h2" className="m-0 min-w-0 break-words">
-              {title}
-            </Title>
-            <IconButton variant="standard" size="xsmall" icon={XIcon} aria-label="Close" onPress={onClose} className="shrink-0" />
-          </div>
-          {children}
-        </div>
-      </CutFrame>
-    </ModalDialog>
-  );
-}
-
-/**
  * One change of a factory's Secrets, sent from a dialog: a written one closes it before the Secrets are read again, so it shrinks into its
  * press while that is still there. The change is forgotten once it is over, the value it carried with it.
  * @param factory The factory's name.
@@ -173,7 +135,7 @@ export function SetSecret({
   const { change, close } = useSecretChange(factory, onClose);
   const title = asked.name === '' ? 'Set a secret' : `${asked.replaces ? 'Replace' : 'Set'} ${asked.name}/${asked.key}`;
   return (
-    <SecretBox title={title} isOpen={isOpen} onClose={close}>
+    <FormBox title={title} isOpen={isOpen} onClose={close}>
       {isOpen && (
         <SetSecretForm
           asked={asked}
@@ -183,6 +145,6 @@ export function SetSecret({
           onCancel={close}
         />
       )}
-    </SecretBox>
+    </FormBox>
   );
 }

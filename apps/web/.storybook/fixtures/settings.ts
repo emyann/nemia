@@ -3,8 +3,8 @@
  * reads them, the factory in each of its states (`settingsFactory`) and the cache a page story is drawn over (`settingsSeeded`).
  */
 import { http, HttpResponse } from 'msw';
-import type { Factory as FactoryObject, FactoryStorage, Program } from 'objects';
-import { factoriesQuery, factoryInstructionQuery, factoryRulesQuery, factoryTriggersQuery, type Factory } from '../../src/lib/api/factories';
+import type { Factory as FactoryObject, FactoryRetention, FactoryRetentionSet, FactoryStorage, Program, Retention, RetentionClock } from 'objects';
+import { factoriesQuery, factoryInstructionQuery, factoryRulesQuery, factoryTriggersQuery, retentionAsked, type Factory } from '../../src/lib/api/factories';
 import { factoryProgramsQuery, restartAsked } from '../../src/lib/api/programs';
 import { mayKey, mayQuery } from '../../src/lib/api/roles';
 import { nemiaQuery } from '../../src/lib/api/nemia';
@@ -193,6 +193,48 @@ export const storageAnswer = http.get('/api/factories/:name', ({ request, params
   } satisfies FactoryObject);
 });
 
+/** The server's own days, which a clock put back to `server` follows. */
+const SERVER_DAYS: Record<RetentionClock, number> = { succeeded: 3, failed: 7, transcripts: 30 };
+
+/**
+ * The api as the form that sets a factory's days asks it, a dry run and a write alike: what would hold, and what is past it.
+ * @param held How long the factory keeps each thing now.
+ * @param past What is past the days that would hold; one that never settles holds the answer open.
+ * @param heard Where each set asked for is noted, in order.
+ */
+export const retentionAnswer = (
+  held: Retention,
+  past: (retention: Retention) => FactoryRetention['past'] | Promise<FactoryRetention['past']>,
+  heard: FactoryRetentionSet[] = [],
+) =>
+  http.put<{ name: string }, FactoryRetentionSet>('/api/factories/:name/retention', async ({ request, params }) => {
+    const set = await request.json();
+    heard.push(set);
+    const of = (clock: RetentionClock) => {
+      const asked = set[clock];
+      if (asked === undefined) return held[clock];
+      if (asked === 'server') return { days: SERVER_DAYS[clock], by: 'server' } as const;
+      return { days: asked === 'never' ? null : asked, by: 'factory' } as const;
+    };
+    const retention = { succeeded: of('succeeded'), failed: of('failed'), transcripts: of('transcripts') };
+    return HttpResponse.json({
+      factory: params.name,
+      dryRun: new URL(request.url).searchParams.get('dryRun') === 'All',
+      retention,
+      past: await past(retention),
+    } satisfies FactoryRetention);
+  });
+
+/**
+ * What the roles answer of setting how long the factory `name` keeps folders, as the cache holds it.
+ * @param name The factory's name.
+ * @param may Whether the person may.
+ */
+export const mayRetain = (name: string, may: 'yes' | 'no' = 'yes') => {
+  const asked = retentionAsked(name);
+  return [mayQuery([asked]).queryKey, { [mayKey(asked)]: { may, roles: [] } }] as const;
+};
+
 /** The cache a page story draws over: the factory, and what its parts read. */
 export const settingsSeeded = (factory: Factory, rules: string | null = RULES_WORDS, rulesError: string | null = null, nemiaOn = true) =>
   seeded([
@@ -204,5 +246,6 @@ export const settingsSeeded = (factory: Factory, rules: string | null = RULES_WO
     [factoryInstructionQuery(FACTORY).queryKey, instructionAnswer(NEMIA_WORDS)],
     [factoryTriggersQuery(FACTORY).queryKey, []],
     [secretsQuery(factory.name).queryKey, []],
+    mayRetain(factory.name),
     [nemiaQuery.queryKey, { ...nemiaStatus(null), bindings: nemiaOn ? [{ factory: FACTORY, binding: 'nemia', role: 'edit' }] : [] }],
   ]);

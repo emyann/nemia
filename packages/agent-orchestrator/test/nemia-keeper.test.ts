@@ -362,6 +362,7 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
         'factory server sign-in',
         'workflows keys',
         'views catalog',
+        'views preview',
       ])
         assert.ok(allowed.includes(`Bash(nemia ${name}:*)`), `nemia ${name} hers to read, by its verb`);
       const curls = allowed.filter((rule) => /^Bash\(curl\b/.test(rule));

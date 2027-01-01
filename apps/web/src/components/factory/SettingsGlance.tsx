@@ -23,6 +23,7 @@ import { FileName } from 'ui/parts';
 import { ink } from 'ui/facts/meaning';
 import { rankOn } from 'ui/facts/rank';
 import { ACCESS_WORDS, KEPT_WORDS } from '@/lib/words';
+import { SetRetention } from './SetRetention';
 
 /** The template's source as a person reads it: without the `builtin:` it is named by. */
 const sourceWord = (source: string) => source.replace(/^builtin:/, '');
@@ -75,10 +76,11 @@ function Sum({ name, words }: { name: string; words: string }) {
 }
 
 /**
- * What the factory's runs hold on the disk: their files and their folders apart, how long those are kept, then the largest runs, each a
+ * What the factory's runs hold on the disk: their files and their folders apart, how long those are kept, with the press that changes it,
+ * under them where the room is short, then the largest runs, each a
  * link to its page on one line with its size, its name cut in its middle where the room is short.
  */
-function Disk({ storage }: { storage: FactoryStorage }) {
+function Disk({ factory, storage }: { factory: string; storage: FactoryStorage }) {
   return (
     <Body
       component="div"
@@ -94,7 +96,10 @@ function Disk({ storage }: { storage: FactoryStorage }) {
         <Sum name="folders" words={foldersWords(storage.byproducts)} />
         {storage.uploads.count > 0 && <Sum name="uploads" words={`${foldersWords(storage.uploads)} given`} />}
       </p>
-      <Kept retention={storage.retention} />
+      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+        <Kept retention={storage.retention} />
+        <SetRetention factory={factory} retention={storage.retention} />
+      </div>
       {storage.largest.length > 0 && (
         <ul aria-label="Largest runs" className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0">
           {storage.largest.map(({ run, size }) => (
@@ -162,7 +167,7 @@ export function SettingsGlance({
           <RankTag {...rankOn('access', factory.access)}>{ACCESS_WORDS[factory.access]}</RankTag>
         </Item>
       </div>
-      {storage && <Disk storage={storage} />}
+      {storage && <Disk factory={factory.name} storage={storage} />}
       <div className="my-3 min-w-0 empty:hidden @3xl/page:mb-0">{children}</div>
     </div>
   );

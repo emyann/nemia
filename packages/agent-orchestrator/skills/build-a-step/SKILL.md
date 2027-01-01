@@ -77,6 +77,8 @@ Check the agent first. A workflow that names an agent not yet written is refused
 For a factory made from a template, check both together, the agent before the workflow that names it, with
 `nemia propose -f <file> -n <factory> --title "<one line>" --dry-run`.
 
+See what a view shows with `nemia views preview --schema <file> --view <file>`, and `--gate` for a gate view: it writes nothing.
+
 ## 7. Show the person
 
 Before anything is written, say:
@@ -106,10 +108,10 @@ A step with no `agent` needs a Hire: `nemia explain hire.spec` says its fields.
 ## 9. See it drawn
 
 - **The closeout**: `nemia agents run user <name> --brief "<words>"` tries an agent of the library in a folder of its own, for a dollar at
-  most. Give it something small to work on. Where its schema asks for budgets, say in the brief that no step follows, so the list is
-  empty: a budget for a step that is not there is refused. The try's page on the board draws the agent's closeout view.
-- **The gate**: it is drawn by a run. Start a small one with
-  `nemia start "<words>" --workflows <workflow> --factory <factory>`, and read the step at its gate with
+  most. Give it little to work on. Where its schema asks for budgets, say in the brief that no step follows, so the list is empty: a
+  budget for a step that is not there is refused. The try's page on the board draws the closeout.
+- **The gate**: start a small run with
+  `nemia start "<words>" --workflows <workflow> --factory <factory>`, and read the step with
   `nemia step <run> <step> --fields "*" --json`, or on the board. The person answers it. `nemia approve <run> <step> --budget <step>=<amount>`
   approves it and changes a budget.
 

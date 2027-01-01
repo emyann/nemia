@@ -89,8 +89,14 @@ const listOf = (node: StepSpec, steps: readonly StepSpec[], closeoutOf: (step: s
   return { producer, items: Array.isArray(items) ? items : [] };
 };
 
-/** One item as the gate lists it: its answers so far, and what the machinery judged of a definition item (`seen`). */
-const changeOf = (node: string, item: ChangeEntry, answered: { declined: boolean; accepted: boolean }, seen: ReturnType<Judged>) =>
+/**
+ * One item as the gate lists it.
+ * @param node The applying node that carries it out.
+ * @param item The item, as its step listed it.
+ * @param answered Whether an approval declined it or accepted it.
+ * @param seen What the machinery judged of a definition item, undefined where it judged none.
+ */
+export const changeOf = (node: string, item: ChangeEntry, answered: { declined: boolean; accepted: boolean }, seen: ReturnType<Judged>) =>
   ({
     node,
     kind: item.kind,

@@ -759,6 +759,7 @@ const PINNED: Record<string, string[]> = {
     'verdictWord',
     'verifiesRest',
     'viewCatalog',
+    'viewPreviewed',
     'viewedOnce',
     'viewsFor',
     'viewsOf',

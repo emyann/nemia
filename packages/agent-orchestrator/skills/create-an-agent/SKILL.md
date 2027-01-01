@@ -107,7 +107,8 @@ instructions say what holds for the role everywhere, and nothing about one workf
   agent, written with it as the schema is (`spec.view`, `spec.gateView`) and checked against that schema as they are written. A gate view
   may place any field by name, in any order; what approving acts on and it leaves out is added after it. They read the agent's own fields; a view of a field one step adds is that step's.
   Most agents need neither: the defaults draw each field by its shape or its schema. The `build-a-step` skill says when to write
-  one, in what form, and how the step around it is built (`nemia get skills build-a-step -o yaml`).
+  one, in what form, and how the step around it is built (`nemia get skills build-a-step -o yaml`). See what one shows before a run with
+  `nemia views preview --schema <file> --view <file>`, and `--gate` for a gate view.
 
 ## Its skills
 

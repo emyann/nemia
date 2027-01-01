@@ -66,7 +66,4 @@ export const productFileUrl = ({ metadata: { name, namespace = DEFAULT_NAMESPACE
  * @param product The file, as the list has it.
  */
 export const removeProduct = ({ metadata: { name, namespace = DEFAULT_NAMESPACE } }: Pick<Product, 'metadata'>) =>
-  call(
-    (c) => c.products.delete({ params: { namespace, name } }),
-    write(Product, 'The file may be removed: read the list again before removing it again.'),
-  );
+  call((c) => c.products.delete({ params: { namespace, name } }), write(Product, 'It may be removed. Read the list first.'));

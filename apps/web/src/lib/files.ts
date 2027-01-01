@@ -24,7 +24,7 @@ export const fileActs: FileActsOf = (file) => {
  * those whose run was deleted alone (`owner`). A factory and a deleted one of its name are two keys, so neither is taken for the other.
  */
 export type FilesSearch = {
-  readonly factory?: string;
+  readonly namespace?: string;
   readonly from?: string;
   readonly run?: string;
   readonly state?: ProductState;
@@ -38,15 +38,15 @@ const NAMED = /^[^\s,=!]+$/;
 const nameOf = (value: unknown) => (typeof value === 'string' && NAMED.test(value) ? value : undefined);
 
 /**
- * The page's search, what it does not know dropped, and `factory` where `from` is given too.
+ * The page's search, what it does not know dropped, and `namespace` where `from` is given too.
  * @param search The page's search, as the router parsed it.
  */
 export const filesSearch = (search: Record<string, unknown>) => {
   const { state, owner } = search;
-  const [from, factory, run] = [nameOf(search.from), nameOf(search.factory), nameOf(search.run)];
+  const [from, namespace, run] = [nameOf(search.from), nameOf(search.namespace), nameOf(search.run)];
   const known = PRODUCT_STATES.find((one) => one === state);
   return {
-    ...(from === undefined ? (factory === undefined ? {} : { factory }) : { from }),
+    ...(from === undefined ? (namespace === undefined ? {} : { namespace }) : { from }),
     ...(run === undefined ? {} : { run }),
     ...(known === undefined ? {} : { state: known }),
     ...(owner === 'removed' ? { owner } : {}),
@@ -57,14 +57,14 @@ export const filesSearch = (search: Record<string, unknown>) => {
  * What the api's list is asked for the page's search: a factory there is as the list's namespace, everything else as its selector.
  * @param search The page's search (`filesSearch`).
  */
-export const filesAsked = ({ factory, from, run, state, owner }: FilesSearch) => {
+export const filesAsked = ({ namespace, from, run, state, owner }: FilesSearch) => {
   const terms = [
     ['spec.factory', from],
     ['spec.run', run],
     ['status.state', state],
     ['status.owner', owner],
   ].flatMap(([field, value]) => (value === undefined ? [] : [`${field}=${value}`]));
-  return { namespace: factory ?? null, ...(terms.length === 0 ? {} : { fieldSelector: terms.join(',') }) } satisfies ProductsAsked;
+  return { namespace: namespace ?? null, ...(terms.length === 0 ? {} : { fieldSelector: terms.join(',') }) } satisfies ProductsAsked;
 };
 
 /**
@@ -103,7 +103,7 @@ export const factoryChoices = (live: readonly string[], files: readonly Pick<Pro
   });
   return [
     { id: ALL, label: 'All' },
-    ...[...new Set([...live, ...asked(search.factory)])].map(choice(false)),
+    ...[...new Set([...live, ...asked(search.namespace)])].map(choice(false)),
     ...[...gone].sort().map(choice(true)),
   ];
 };
@@ -112,9 +112,9 @@ export const factoryChoices = (live: readonly string[], files: readonly Pick<Pro
  * The choice of the Factory filter the page's search stands on.
  * @param search The page's search.
  */
-export const factoryChosen = ({ factory, from }: FilesSearch) => {
+export const factoryChosen = ({ namespace, from }: FilesSearch) => {
   if (from !== undefined) return choiceId({ name: from, deleted: true });
-  return factory === undefined ? ALL : choiceId({ name: factory, deleted: false });
+  return namespace === undefined ? ALL : choiceId({ name: namespace, deleted: false });
 };
 
 /**
@@ -123,7 +123,7 @@ export const factoryChosen = ({ factory, from }: FilesSearch) => {
  */
 export const factoryPicked = (id: string) => {
   const name = id.slice(id.indexOf(':') + 1);
-  return { factory: id.startsWith('factory:') ? name : undefined, from: id.startsWith('from:') ? name : undefined };
+  return { namespace: id.startsWith('factory:') ? name : undefined, from: id.startsWith('from:') ? name : undefined };
 };
 
 /**

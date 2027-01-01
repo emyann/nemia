@@ -20,7 +20,7 @@ import { FileFilters, type FilesMove } from './FileFilters';
 import { FileRow } from './FileRow';
 
 /** What takes every filter off. */
-const NO_FILTER: FilesMove = { factory: undefined, from: undefined, run: undefined, state: undefined, owner: undefined };
+const NO_FILTER: FilesMove = { namespace: undefined, from: undefined, run: undefined, state: undefined, owner: undefined };
 
 /** The shape of the list while it is first read. */
 const FilesReading = () => (
@@ -86,7 +86,7 @@ function Rows({
                 file={file}
                 onFactory={() => {
                   const { name, deleted } = factoryOf(file);
-                  onMove(deleted ? { from: name, factory: undefined } : { factory: name, from: undefined });
+                  onMove(deleted ? { from: name, namespace: undefined } : { namespace: name, from: undefined });
                 }}
                 onRemoved={onRemoved}
               />

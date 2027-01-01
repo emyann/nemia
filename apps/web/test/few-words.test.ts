@@ -39,8 +39,6 @@ const KEPT: Readonly<Record<string, string>> = {
     'the one warning a session near its memory limit gives: what happens past it, which no word of the figure says',
   'apps/web/src/components/factory/DeleteFactory.tsx#Its runs go, with their logs and transcripts, then its settings and secrets. Branches stay.':
     'the warning of a delete nothing takes back: what goes with the factory, and the one thing that does not',
-  'apps/web/src/components/factory/DeleteFactory.tsx#Kept: {} , listed in {} for whoever may read files there.':
-    'the approval asked it: where the files of a deleted factory are listed, and who may then read them',
   'apps/web/src/components/run/FilesFate.tsx#They stay, listed in default. Whoever may read files there may read these.':
     'the approval asked it before the press: where the files kept will be listed, and who may then read them',
 };

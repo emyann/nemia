@@ -19,7 +19,7 @@ const product = (state: Product['status']['state'], from?: string) =>
 
 describe('filesSearch', () => {
   test('keeps each filter it knows', () => {
-    const search = { factory: 'mill', run: 'r-1', state: 'lost', owner: 'removed' };
+    const search = { namespace: 'mill', run: 'r-1', state: 'lost', owner: 'removed' };
     assert.deepEqual(filesSearch({ ...search, other: 1 }), search);
   });
   test('REFUSED: a value outside its words, and a name that would write another term of the selector', () => {
@@ -34,15 +34,15 @@ describe('filesSearch', () => {
       assert.deepEqual(filesSearch(search), {}, JSON.stringify(search));
   });
   test('a deleted factory wins over one there is', () => {
-    assert.deepEqual(filesSearch({ factory: 'mill', from: 'mill' }), { from: 'mill' });
+    assert.deepEqual(filesSearch({ namespace: 'mill', from: 'mill' }), { from: 'mill' });
   });
 });
 
 test('filesAsked: a factory there is is the namespace, a deleted one of its name a term, and no filter no selector', () => {
   assert.deepEqual(filesAsked({}), { namespace: null });
-  assert.deepEqual(filesAsked({ factory: 'mill' }), { namespace: 'mill' });
+  assert.deepEqual(filesAsked({ namespace: 'mill' }), { namespace: 'mill' });
   assert.deepEqual(filesAsked({ from: 'mill' }), { namespace: null, fieldSelector: 'spec.factory=mill' });
-  assert.deepEqual(filesAsked({ factory: 'mill', run: 'r-1', state: 'kept', owner: 'removed' }), {
+  assert.deepEqual(filesAsked({ namespace: 'mill', run: 'r-1', state: 'kept', owner: 'removed' }), {
     namespace: 'mill',
     fieldSelector: 'spec.run=r-1,status.state=kept,status.owner=removed',
   });
@@ -55,10 +55,10 @@ describe('the Factory filter', () => {
     assert.deepEqual(labels, ['All', 'default', 'mill', 'mill (deleted)', 'yard (deleted)']);
   });
   test('stands on the choice the address asks for, which picks it back', () => {
-    for (const search of [{}, { factory: 'mill' }, { from: 'mill' }]) {
+    for (const search of [{}, { namespace: 'mill' }, { from: 'mill' }]) {
       const chosen = factoryChosen(search);
       assert.ok(factoryChoices(['mill'], [], search).some(({ id }) => id === chosen));
-      assert.deepEqual(factoryPicked(chosen), { factory: undefined, from: undefined, ...search });
+      assert.deepEqual(factoryPicked(chosen), { namespace: undefined, from: undefined, ...search });
     }
   });
 });

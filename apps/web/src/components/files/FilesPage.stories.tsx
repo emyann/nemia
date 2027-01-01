@@ -5,6 +5,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { holding } from 'ui/stories/held';
 import { grown, settled } from 'ui/stories/play';
+import { DEFAULT_NAMESPACE } from 'objects';
 import { factoriesQuery } from '@/lib/api/factories';
 import type { FilesSearch } from '@/lib/files';
 import { offering } from '../../../.storybook/fixtures/factories';
@@ -42,7 +43,7 @@ const meta: Meta<typeof Column> = {
   title: 'Pages/FilesPage',
   component: Column,
   tags: ['network'],
-  args: { width: 1200, asked: {} },
+  args: { width: 1152, asked: {} },
   parameters: { msw: productHandlers(held) },
   beforeEach: () => {
     held.files = [...PRODUCTS];
@@ -112,7 +113,7 @@ export const FirstRead: Story = {
 
 /** No file matches: the page says so, and Clear filters shows them all again. */
 export const Empty: Story = {
-  args: { asked: { factory: 'default', state: 'lost' } },
+  args: { asked: { namespace: DEFAULT_NAMESPACE, state: 'lost' } },
   play: async ({ canvasElement }) => {
     const clears = await within(canvasElement).findByRole('button', { name: 'Clear filters' });
     await userEvent.click(clears);

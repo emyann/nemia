@@ -30,8 +30,8 @@ export default {
    * The files of every run, over the api's own rows: SHAPED's `build` left a note, listed once the step's files are read, since nothing
    * sweeps here. The page shows it by its run and opens it in the viewer's sheet, its text read at its own address. The run is then deleted
    * with its files kept, as `nemia delete runs/<id> --products keep` leaves them: Origin's Deleted runs still finds the note, which opens
-   * as before, and Remove, asked twice, takes it off the list and out of the store. SHAPED is written for the visit, and it and every file it
-   * left are taken back.
+   * as before, and Remove, asked twice, takes it off the list and out of the store. SHAPED is written for the visit, and it and every
+   * file it left are taken back.
    */
   name: 'files',
   route: '/files',

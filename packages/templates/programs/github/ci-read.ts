@@ -16,11 +16,13 @@ import {
   nameOf,
   named,
   pending,
+  refusal,
   rerunDue,
   seenOf,
   toldOf,
   verdict,
 } from './ci-log.ts';
+import type { Reading } from '../../contracts/second-run.contract.ts';
 import type { Red } from './ci-write.ts';
 import { gh, hinted, jobsOf, parsed, read } from './gh.ts';
 import { attemptOfRun, jobIdOf, judgedRed, redJobsOf, runIdOf, toldSaid } from './rerun.ts';
@@ -106,31 +108,37 @@ export async function jobsFailing(cwd: string, entry: Entry) {
 }
 
 /**
- * What the log of the red job `job` says of why it failed (`failures`): read only where GitHub concluded it failed, since whose a job
- * timed out or started up wrong is is said by its conclusion alone; `unread` where it names no job or GitHub gives no log.
+ * What the log of the red job `job` says of why it failed: a line that failed it (`failures`), else the failed command's own count of its
+ * faults (`refusal`), whose lines are `quoted`. Read only where GitHub concluded it failed, since whose a job timed out or started up
+ * wrong is is said by its conclusion alone; `unread` where it names no job or GitHub gives no log.
  */
 async function readingOf(cwd: string, job: Entry) {
+  const unread: { reading: Reading; quoted: string[] } = { reading: 'unread', quoted: [] };
   const id = jobIdOf(job);
-  if (verdict(job) !== 'FAILURE' || !id) return 'unread';
+  if (verdict(job) !== 'FAILURE' || !id) return unread;
   const at = `repos/{owner}/{repo}/actions/jobs/${id}/logs`;
   const flagged = await read(cwd, 'api', at, '--allow-escape-sequences');
   const log = flagged.status === 0 && flagged.out.trim() ? flagged : await read(cwd, 'api', at);
-  if (log.status !== 0 || !log.out.trim()) return 'unread';
-  return failures(log.out).tests ? 'failing' : 'bare';
+  if (log.status !== 0 || !log.out.trim()) return unread;
+  if (failures(log.out).tests) return { ...unread, reading: 'failing' as const };
+  const quoted = refusal(log.out);
+  return { reading: quoted.length ? ('refused' as const) : ('bare' as const), quoted };
 }
 
 /**
  * Whether the red the context `check` judged, its entries `ours` among the commit's latest `entries`, is re-run once or reported now
- * (`rerunDue`), with the line that says why (`toldSaid`): each red job a re-run would bring back, the context's own last and at most
- * `JOBS` of them, told by its conclusion and its log (`toldOf`).
+ * (`rerunDue`), with the lines that say why (`toldSaid`): each red job a re-run would bring back, the context's own last and at most
+ * `JOBS` of them, told by its conclusion and its log (`toldOf`), with what its command said it refused.
  */
 async function secondOf(cwd: string, ours: readonly Entry[], entries: readonly Entry[], check: string) {
   const red = (await Promise.all(redJobsOf(ours, entries).map(async (entry) => await jobsFailing(cwd, entry)))).flat();
   const jobs = [...red.filter((job) => nameOf(job) !== check), ...red.filter((job) => nameOf(job) === check)].slice(0, JOBS);
-  const told = await Promise.all(jobs.map(async (job) => toldOf({ verdict: verdict(job), reading: await readingOf(cwd, job) })));
+  const readings = await Promise.all(jobs.map(async (job) => await readingOf(cwd, job)));
+  const told = jobs.map((job, i) => toldOf({ verdict: verdict(job), reading: readings[i]?.reading ?? 'unread' }));
   const all: Told[] = red.length > jobs.length || !jobs.length ? [...told, 'untold'] : told;
   const due = rerunDue(all);
-  return { due, line: toldSaid(jobs, all, due) };
+  const quoted = readings.map((read) => read.quoted);
+  return { due, line: toldSaid(jobs, all, due, quoted) };
 }
 
 /**
@@ -144,8 +152,8 @@ export async function firstAttempt(cwd: string, ours: readonly Entry[]) {
 }
 
 /**
- * Whose the red `ours` is, by GitHub's `run_attempt` and the jobs' logs: `change` where a red job's log names a line that failed it,
- * `rerun` where none does and a red run is on its first attempt, `again` otherwise.
+ * Whose the red `ours` is, by GitHub's `run_attempt` and the jobs' logs: `change` where a red job's log names a line that failed it or
+ * its command's count of its faults, `rerun` where none does and a red run is on its first attempt, `again` otherwise.
  */
 export async function redOf(cwd: string, ours: readonly Entry[], entries: readonly Entry[], check: string) {
   const second = await secondOf(cwd, ours, entries, check);

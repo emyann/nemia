@@ -5,8 +5,8 @@
  * read from GitHub, never carried: a run is re-run only while its `run_attempt` (`gh api repos/{owner}/{repo}/actions/runs/<id>`) is 1, so
  * a program started again never re-runs it a second time. The hook asks first whether the red is worth it: it reads the logs of the red
  * jobs a re-run would bring back (`redJobsOf`) and re-runs only where none is the change's (`rerunDue`, `ci-log.ts`), saying in a line
- * whose each was (`toldSaid`); the merge's red is re-run whichever jobs it names. An attempt that cannot be read, a re-run `gh` refuses,
- * or a red entry that is no Actions job means no re-run, said in a line.
+ * whose each was, with the faults a command counted itself under it (`toldSaid`); the merge's red is re-run whichever jobs it names. An
+ * attempt that cannot be read, a re-run `gh` refuses, or a red entry that is no Actions job means no re-run, said in a line.
  */
 import { type Check, type Second, type Told, PASSED, linkOf, nameOf, pending, seenOf, verdict } from './ci-log.ts';
 import { run } from '../landing/command.ts';
@@ -84,15 +84,22 @@ const WHOSE: Record<Told, string> = {
 };
 
 /**
- * The line that says why a red context was re-run or reported at once, naming each red job read and whose it was.
+ * What says why a red context was re-run or reported at once: a line naming each red job read and whose it was, then, under each job whose
+ * command counted its own faults, those it quotes.
  * @param jobs The red jobs whose logs were read, in the order read.
  * @param told Whose each of `jobs` was, in the same order, with one more `untold` where more jobs were red than were read.
  * @param due Whether the context is re-run or reported.
+ * @param quoted The lines quoted of each of `jobs`' logs, in the same order; none of a job that says nothing more.
  */
-export function toldSaid(jobs: readonly Check[], told: readonly Told[], due: Second) {
+export function toldSaid(jobs: readonly Check[], told: readonly Told[], due: Second, quoted: readonly (readonly string[])[]) {
   const each = jobs.map((job, i) => `${nameOf(job)} ${verdict(job).toLowerCase()} (${WHOSE[told[i] ?? 'untold']})`);
   const named = each.length ? each.join('; ') : 'no red job of an Actions run could be read';
-  return due === 'report'
-    ? "  not re-run, since a red job's log names a line that failed it, which a second run of the same commit would fail again: " + named
-    : `  a second run is due, since no red job's log names a line that failed it: ${named}`;
+  const line =
+    due === 'report'
+      ? "  not re-run, since a red job's log names a line that failed it, which a second run of the same commit would fail again: " + named
+      : `  a second run is due, since no red job's log names a line that failed it: ${named}`;
+  const faults = jobs.flatMap((job, i) =>
+    quoted[i]?.length ? [`  what ${nameOf(job)} refused:`, ...quoted[i].map((one) => `    ${one}`)] : [],
+  );
+  return [line, ...faults].join('\n');
 }

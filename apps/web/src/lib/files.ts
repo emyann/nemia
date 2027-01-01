@@ -37,7 +37,10 @@ const NAMED = /^[^\s,=!]+$/;
 /** `value` where it is a name the selector can hold. */
 const nameOf = (value: unknown) => (typeof value === 'string' && NAMED.test(value) ? value : undefined);
 
-/** Whether `text` can be a run's id: a name the api's selector can hold. */
+/**
+ * Whether `text` can be a run's id: a name the api's selector can hold.
+ * @param text What the person typed as a run's id.
+ */
 export const mayBeRun = (text: string) => nameOf(text) !== undefined;
 
 /**

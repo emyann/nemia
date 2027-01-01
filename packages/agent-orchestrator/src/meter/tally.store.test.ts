@@ -5,7 +5,7 @@
  * A file of its own, since `tick` reads every run of its store: its own at `ROOT`, given as `ENV`. `WF_VERIFY_REST=1` verifies the
  * informer's answers and the open flags against the records, and a difference throws (`verifyRest` in tick.verb.ts).
  */
-import { emptyRuns, listRuns, runText } from '../../testing.ts';
+import { emptyRuns, listRuns, passesPlanted, runText } from '../../testing.ts';
 import { recordIn } from '../record/record.store.ts';
 import { runKey } from '../runs/run-keys.ts';
 import { describe, test, vi, type TestContext } from 'vitest';
@@ -22,7 +22,7 @@ import { storeConfigLayer } from '../config/root.store.ts';
 import type { Env } from '../config/config.store.ts';
 import { lastPassCost, startRun, tickRun, runWith as runEngine, withProposalsPass } from '../runner.ts';
 import { EngineService } from '../runtime-client.ts';
-import { recentFile, recentPasses } from '../daemon/daemon.store.ts';
+import { recentPasses } from './passes.store.ts';
 import { metered, meteredPass, metering, within } from './tally.store.ts';
 import { Effect, Fiber, Metric } from 'effect';
 import { Invalid } from '../refusal/refusal.ts';
@@ -489,17 +489,17 @@ counts(
   'a pass keeps what it saw: the runs listed, the tasks, the sessions queued and at work; and the recent passes grow by it',
   async () => {
     emptyStore();
-    fs.rmSync(recentFile(ROOT), { force: true });
+    passesPlanted(ROOT, []);
     await started(2);
     const first = (await runWith(fake({ queued: ['t-q'], running: { claude: 1 } }), tickRun())).cost!;
     assert.deepEqual(
       { runs: first.runs, tasks: first.tasks, queued: first.queued, admitted: first.admitted },
       { runs: 2, tasks: 1, queued: 1, admitted: 1 },
     );
-    assert.equal(recentPasses(ROOT).length, 1);
+    assert.equal(Effect.runSync(recentPasses(ROOT)).length, 1);
     await started(1);
     await runWith(fake(), tickRun());
-    const kept = recentPasses(ROOT);
+    const kept = Effect.runSync(recentPasses(ROOT));
     assert.deepEqual(
       kept.map((p) => [p.runs, p.queued]),
       [

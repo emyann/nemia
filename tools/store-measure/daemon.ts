@@ -153,7 +153,7 @@ export type DaemonReport = {
     perSecond: IdleSecond[];
     reads: Totals;
     storeReadSeconds: number;
-    /** The passes the daemon recorded in the window (`tick-recent.json`), and all the window read by kind of path and by table. */
+    /** The passes the daemon recorded in the window (`passes`), and all the window read by kind of path and by table. */
     passes?: number;
     kinds?: ReadsByKind;
   } | null;
@@ -520,11 +520,14 @@ async function sessionsPhase(c: Child, open: readonly string[]) {
   c.append({ kind: 'sessions', ms: all ? performance.now() - began : null, spawned, wanted: open.length, ...(why ? { why } : {}) });
 }
 
-/** The passes the daemon of the store `wf` recorded since `began`, in ms since the epoch, by its own file of recent passes. */
+/** The passes the daemon of the store `wf` recorded since `began`, in ms since the epoch, by its own rows of the recent passes. */
 function passesSince(wf: string, began: number) {
-  const file = path.join(wf, 'tick-recent.json');
-  if (!fs.existsSync(file)) return 0;
-  return (JSON.parse(fs.readFileSync(file, 'utf8')) as { at: string }[]).filter((pass) => Date.parse(pass.at) >= began).length;
+  const db = new DatabaseSync(path.join(wf, 'db', 'state.db'), { readOnly: true });
+  try {
+    return Number(db.prepare('SELECT COUNT(*) AS n FROM passes WHERE at >= ?').get(new Date(began).toISOString())?.n);
+  } finally {
+    db.close();
+  }
 }
 
 /** The idle phase: `idle` seconds of nothing, each second's processor time, memory and reads written down, and the whole by kind. */

@@ -6,7 +6,7 @@
  * digest is missing), which the list says unjudged naming that digest. A run's own page refuses in those words, the cap on runs in flight
  * counts each, unjudged, as the tick counts them, and the one whose steps do not read can still be removed. A run whose steps were frozen
  * before the node kinds (an agent's keys naming `when` and `input`) is judged as any other: finished, it is no run in flight. A pass
- * has read where the runs' branches stand (`passStanding`), which the list reads off `standing.json`.
+ * has read where the runs' branches stand (`passStanding`), which the list reads off the store.
  *
  * At shipped defaults: the api's own engine over a store this file seeds, the harness's fake `claude` (test/harness.ts) first on PATH.
  */

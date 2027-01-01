@@ -67,7 +67,7 @@ import {
   type ProgramStanding,
 } from './program.ts';
 import { carriedDigest } from './carried.store.ts';
-import { programsKept, programsRecorded, programsWritten, type KeptProgram } from './record.store.ts';
+import { programsKept, programsWritten, type KeptProgram } from './record.store.ts';
 import {
   carriedPut,
   factoriesTold,
@@ -234,30 +234,6 @@ const heldOfView = (view: {
 /** A task of the engine's as a beat reads it (`FiledProgram`), with the factories it was told to leave and may still work for. */
 type HeldProgram = FiledProgram & { readonly leaving: readonly string[] };
 
-/**
- * The tasks the controller keeps, each with the factories it serves and leaves: the record's, a bare id of an older record read through the
- * token its task was filed with, which names its factory and its program.
- */
-const keptBefore = Effect.fnUntraced(function* (home: string) {
-  const door = yield* TokenDoor;
-  return yield* Effect.forEach(programsRecorded(home), (one) =>
-    typeof one !== 'string'
-      ? Effect.succeed(one)
-      : Effect.map(
-          door.tokens.of(one),
-          (token) =>
-            ({
-              id: one,
-              program: token?.agent ?? '',
-              shared: false,
-              generation: 1,
-              factories: token === null || token.factory === null ? [] : [token.factory],
-              leaving: [],
-            }) satisfies KeptProgram,
-        ),
-  );
-});
-
 /** When the task `state` settled, as near as the engine says: its last attempt's end, else that one's start, else its filing. */
 const settledAt = (state: ProgramHeld) => {
   const last = state.attempts.at(-1);
@@ -371,7 +347,7 @@ const sweptShared = Effect.fnUntraced(function* (e: Engine, home: string, kept: 
 export const programsBeat = Effect.fn('programsBeat')(function* (declared: readonly Declared[]) {
   const home = yield* StoreRoot;
   const e = yield* EngineService;
-  const before = yield* keptBefore(home);
+  const before = yield* programsKept(home);
   const awaits = yield* Effect.forEach(declared, (d) =>
     Effect.map(programAwaits(d), ({ said, setAt }) => ({ id: d.id, claim: d.claim, awaits: said.length > 0, setAt })),
   );
@@ -384,7 +360,7 @@ export const programsBeat = Effect.fn('programsBeat')(function* (declared: reado
   );
   const file = new Set(due.file.filter((id) => served.some((d) => d.id === id)));
   const kept = keptAfter(before, held, served);
-  yield* Effect.sync(() => programsWritten(home, kept));
+  yield* programsWritten(home, kept);
   for (const d of declared)
     if (d.apart !== undefined)
       yield* Effect.logWarning(`The program ${d.name} of ${d.factory} runs apart from the other factories': ${d.apart}`);
@@ -459,7 +435,7 @@ export const programStandAt = Effect.fn('programStandAt')(function* (e: Engine, 
  */
 export const standingOf = Effect.fn('standingOf')(function* (e: Engine, home: string, declared: readonly Declared[]) {
   const standing = new Map<string, ProgramStanding[]>();
-  const kept = programsKept(home);
+  const kept = yield* programsKept(home);
   for (const d of declared) {
     const { status } = yield* programStandAt(e, kept, d);
     const one = { name: d.name, writes: d.program.writes, phase: status.phase, message: status.message } satisfies ProgramStanding;

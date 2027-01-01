@@ -59,6 +59,9 @@ import { reconcileOnce } from './src/factory/applied/applied.verb.ts';
 import { EngineService, type Engine } from './src/runtime-client.ts';
 import { tokenDigest, tokenDoorAt, type StandingTokenFiled, type TokenFiled } from './src/token/token.store.ts';
 import { programsOnce } from './src/program/program.verb.ts';
+import { writeStanding } from './src/standing/standing.store.ts';
+import { recordRecentPass } from './src/meter/passes.store.ts';
+import type { RecentPass } from './src/meter/index.ts';
 import { indexSweep } from './src/definition-index/definition-index.store.ts';
 import { keyspaceAt, keyspaceFile, storeKeyspace, storeKeyspaceHeld, type Keyspace, type KeyTxn } from './src/keyspace/keyspace.store.ts';
 import { isDocTable, tableOfKey, type AccessTable, type TableName } from './src/keyspace/keyspace.ts';
@@ -963,6 +966,28 @@ export const emptyRuns = (root: string) => {
  * @param now The time of the sweep, in milliseconds.
  */
 export const compactedAt = (root: string, windowMs: number, now: number) => Effect.runSync(keyspaceNow(root).compact(windowMs, now));
+
+/**
+ * What the tick keeps of where the branches stood, as a pass at `at` that asked of none left it, or as no pass had run.
+ * @param root The store's root folder.
+ * @param at When that pass read them, an ISO time; absent for no pass.
+ */
+export const standingPlanted = (root: string, at?: string) => {
+  Effect.runSync(
+    keyspaceNow(root).within((tx) => Effect.andThen(tx.rows.run('DELETE FROM standing_places'), tx.rows.run('DELETE FROM standing_read'))),
+  );
+  if (at !== undefined) Effect.runSync(writeStanding(root, at, []));
+};
+
+/**
+ * The recent passes the store `root` keeps made `passes`, and no other.
+ * @param root The store's root folder.
+ * @param passes The passes, oldest first.
+ */
+export const passesPlanted = (root: string, passes: readonly RecentPass[]) => {
+  Effect.runSync(keyspaceNow(root).within((tx) => tx.rows.run('DELETE FROM passes')));
+  for (const pass of passes) Effect.runSync(recordRecentPass(root, pass));
+};
 
 /**
  * Every row of every table of the store `root`, by table (the migrations' record and the sweeps' heads left out): what a test reads

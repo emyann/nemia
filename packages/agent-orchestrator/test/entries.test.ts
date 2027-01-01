@@ -1130,6 +1130,8 @@ const PINNED: Record<string, string[]> = {
     'taskEntriesOf',
     'taskDocsOf',
     'taskJournalWritten',
+    'standingPlanted',
+    'passesPlanted',
     'taskJournalAppended',
     'taskForgotten',
     'taskIdsOf',

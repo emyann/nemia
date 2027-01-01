@@ -38,8 +38,8 @@ const StandingFormer = Schema.Struct({ heads: Tips, branches: BranchesStood }).p
 );
 
 /**
- * What `standing` answers (`Standing`), as `standing.json` keeps each answer (`standing.store.ts`): an answer a former nemia kept with
- * its `tips` as `heads` is read as `tips`, since the file outlives the rename.
+ * What `standing` answers (`Standing`), as the store keeps each answer (`standing.store.ts`): an answer a former nemia kept with
+ * its `tips` as `heads` is read as `tips`, since what was kept outlives the rename.
  */
 export const StandingSchema = Schema.Union([StandingNow, StandingFormer]) satisfies Schema.Schema<Standing>;
 

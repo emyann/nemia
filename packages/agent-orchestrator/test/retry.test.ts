@@ -465,7 +465,7 @@ const startedRun = async (workflowDir: string, labels?: readonly string[]) => {
 };
 
 /** One pass of the tick over the run `id`, on the stage's engine, the run read through the store as the daemon reads it: labels and all. */
-/** The daemon's sweep of where the store's repositories stand, written to `standing.json`, which `nemia decide` reads (`passStanding`). */
+/** The daemon's sweep of where the store's repositories stand, written to the store, which `nemia decide` reads (`passStanding`). */
 const standingPass = () => stage.runWith(stage.board().e, passStanding(listRuns(ROOT)));
 const tick = (id: string) => stage.runWith(stage.board().e, advanceRun(filesStore.runs.read(id)));
 

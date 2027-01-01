@@ -1,0 +1,6 @@
+gate:
+  role: file-approver
+  files:
+    paths: "${{ settings.acceptPaths }}"
+    changes: "modified removed"
+    added: "${{ settings.acceptAddedPaths }}"

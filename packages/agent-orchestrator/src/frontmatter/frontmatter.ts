@@ -13,7 +13,21 @@
  * the folder. `nemia frontmatter rewrite` still recognises it (`inFormerForm`), for a person's folder written before, and turns it into
  * YAML with every value the same, byte for byte. A block in neither form is refused, naming its line and the fix.
  */
-import { Document, isMap, isScalar, isSeq, LineCounter, parseDocument, Scalar, stringify, YAMLSeq, type Node, type Pair } from 'yaml';
+import {
+  CST,
+  Document,
+  isMap,
+  isScalar,
+  isSeq,
+  Lexer,
+  LineCounter,
+  parseDocument,
+  Scalar,
+  stringify,
+  YAMLSeq,
+  type Node,
+  type Pair,
+} from 'yaml';
 import type { NODE_KEY_FORM } from 'objects';
 import { firstPiece } from '../piece/piece.ts';
 import { LIST_KEYS, refuse, NODE_KEYS, splitFrontmatter, WorkflowError } from '../step/step.ts';
@@ -288,6 +302,27 @@ export function frontmatterValues(block: string) {
   const [error] = doc.errors;
   if (error !== undefined) throw error;
   return doc.toJS() as unknown;
+}
+
+/** The lexer's types of a scalar written: it gives a plain or block one's type first, then its text. */
+const SCALARS: ReadonlySet<string | null> = new Set(['scalar', 'single-quoted-scalar', 'double-quoted-scalar', 'alias']);
+
+/**
+ * The comments of a block, in order, each with how many scalars, keys included, are written before it: its place, which neither quotes
+ * nor indentation move. For a reader that compares two blocks, since no value read holds a comment.
+ * @param block The frontmatter's lines, or some of them.
+ */
+export function commentsPlaced(block: string) {
+  const comments: { text: string; after: number }[] = [];
+  let after = 0;
+  let inText = false;
+  for (const lexeme of new Lexer().lex(block)) {
+    const type: CST.TokenType | null = inText ? null : CST.tokenType(lexeme);
+    inText = type === 'scalar';
+    if (type === 'comment') comments.push({ text: lexeme, after });
+    else if (SCALARS.has(type)) after += 1;
+  }
+  return comments;
 }
 
 /**

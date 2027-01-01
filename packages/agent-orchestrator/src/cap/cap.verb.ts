@@ -162,6 +162,8 @@ export type PassRead = {
   standing: PassStanding;
   revisions: PassRevisions;
   tellings: Tellings;
+  /** Each task the runtime's last tick reported, by id: every one not settled, those of a step's earlier tries among them. */
+  reported: ReadonlyMap<string, TaskView>;
 };
 
 /**
@@ -174,6 +176,7 @@ export type PassRead = {
  * @param config The daemon's settings, whose `WF_MAX_RUNS` is the cap before a pass wrote one.
  * @param standing Where the pass read its repositories stand, which the runs others wait on are read off.
  * @param revisions What resolving each run's kinds reads, made for the pass.
+ * @param reported The views the runtime's last tick reported, every task not settled.
  * @param rest What the daemon keeps across passes of the runs at rest; left out, nothing is kept past the pass.
  */
 export const passRead = (
@@ -183,6 +186,7 @@ export const passRead = (
   config: Settings,
   standing: PassStanding,
   revisions: PassRevisions,
+  reported: readonly TaskView[],
   rest?: AtRest,
 ) => {
   const parents = passParents(rest, rest !== undefined && config.verifyRest);
@@ -200,5 +204,13 @@ export const passRead = (
       }),
     );
   });
-  return { runs, slots, parents, standing, revisions, tellings: tellingsOf() } satisfies PassRead;
+  return {
+    runs,
+    slots,
+    parents,
+    standing,
+    revisions,
+    tellings: tellingsOf(),
+    reported: new Map(reported.map((view) => [view.id, view])),
+  } satisfies PassRead;
 };

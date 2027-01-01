@@ -267,7 +267,7 @@ row(ONCE, "a pass reads each task's view once, and once more after a write of th
 
 row(ONCE, "the cap's slots are read once for the pass, however many claims ask", async () => {
   const { b } = await theStore();
-  const read = passRead(ROOT, b.e, files.runs.list(), settingsOf(ENV), NOTHING_READ, aPassRevisions());
+  const read = passRead(ROOT, b.e, files.runs.list(), settingsOf(ENV), NOTHING_READ, aPassRevisions(), []);
   b.lists.calls = 0;
   const first = await Effect.runPromise(read.slots);
   const second = await Effect.runPromise(read.slots);

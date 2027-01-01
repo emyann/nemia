@@ -1,13 +1,19 @@
 /**
  * A person's verbs a pass or `nemia cancel` asks of the engine for a task it read — stop it (`stopAsked`), close it (`closeHeld`), answer
- * it (`answerHeld`), close every task of a run that waits for a word (`closeWaitingTasks`) — each an Effect that succeeds with undefined
- * once asked, and with the engine's refusal in its words where it refused: the task moved since it was read, so a refusal is a note, not
- * a failure. A verb, reaching the runtime through the client (`runtime-client.ts`).
+ * it (`answerHeld`), close every task of a run that waits for a word (`closeWaitingTasks`), and the sweep of a pass, which closes those
+ * nobody is to answer (`closeHeldOpen`, over the pass's closer, `closerOf`) — each an Effect that succeeds once asked, and says the
+ * engine's refusal in its words where it refused: the task moved since it was read, so a refusal is a note, not a failure. A verb,
+ * reaching the runtime through the client (`runtime-client.ts`).
  */
-import { Cause, Effect, Exit } from 'effect';
+import { Cause, Clock, Effect, Exit } from 'effect';
 import { asked, type Engine, type TaskView } from '../runtime-client.ts';
 import type { Run } from '../record/record.ts';
 import { waitsForWord } from '../views/views-words.ts';
+import { holdsOpen } from '../gate/gate.ts';
+import { filedWithout } from '../omitted/omitted.ts';
+import { heldTaskAct, heldTasksOf, setAsideTold } from '../held-task/held-task.ts';
+import type { Closer } from './file.verb.ts';
+import type { RunRead } from './told.verb.ts';
 
 /**
  * Undefined once the engine's verb `verb`, `ask`, succeeds; the message of what it refused with (`asked`: an error whose `exitCode` is 2);
@@ -60,19 +66,93 @@ export const answerHeld = Effect.fn('answerHeld')(function* (
 });
 
 /**
- * Close each step's task held open that waits for a word, for a verb that ends what the run waits on — `nemia cancel`, `nemia
- * delete runs` — at once
- * rather than on the next pass. A close is no stop: nothing is running, and the engine settles the task as it signed. Only a step's current
- * task can wait: a try or a round filed as a task of its own closed the one before it. What the engine refuses is returned, worded, and a
- * cancelled run's next pass closes it again (the sweep in `advancePass`).
+ * The pass's closer (`Closer`), with the tasks waiting for a word as the pass read them (`waits`) and those it closed (`closed`).
+ */
+export type PassCloser = Closer & { waits: (taskId: string) => boolean; closed: Set<string> };
+
+/**
+ * One closer for the pass: every close it makes, the sweep's and the filings', counted in one `closed`. Whether a task waits is read off
+ * the run's own read, and, for one that read left out, an earlier try of a step with no budget, off what the runtime's tick reported: it
+ * reports every task not settled, so one it does not name waits for nothing, and no journal is read for it.
+ * @param e The engine the tasks are held on.
+ * @param views The views the pass read of the run's tasks.
+ * @param reported The views the runtime's last tick reported, by task id; left out, the run's own read is all there is.
+ */
+export const closerOf = (e: Engine, views: ReadonlyMap<string, TaskView>, reported: ReadonlyMap<string, TaskView> = new Map()) => {
+  const waits = (taskId: string) => waitsForWord(views.has(taskId) ? views : reported)(taskId);
+  const closed = new Set<string>();
+  const closeWaiting = Effect.fnUntraced(function* (name: string, taskId: string) {
+    const refused = yield* closeHeld(e, taskId);
+    if (!refused) closed.add(taskId);
+    return refused && `${name}: ${refused}`;
+  });
+  const awaitsWord = (taskId: string | null | undefined) => Boolean(taskId && waits(taskId) && !closed.has(taskId));
+  return { closeWaiting, awaitsWord, waits, closed } satisfies PassCloser as PassCloser;
+};
+
+/** What the sweep of a run's held tasks reads of the pass: the run's steps, and what says whether a person's word moves each. */
+type HeldRead = Pick<RunRead, 'steps' | 'phaseOf' | 'signedOff' | 'asked' | 'spendOf' | 'verdictOf'>;
+
+/** Each task of the run that waits for a word and is to be closed (`heldTaskAct`), by its step, and whether the step has left it behind. */
+const closesDue = (run: Run, r: HeldRead, closer: PassCloser) =>
+  r.steps.flatMap((step) => {
+    const record = run.steps[step.name];
+    const current = record?.taskId ?? null;
+    const wordAwaited = () =>
+      filedWithout(run, step.name) === undefined && holdsOpen(step, run, r.phaseOf, r.signedOff, r.asked, r.steps, r.spendOf, r.verdictOf);
+    return (record ? heldTasksOf(record) : [])
+      .filter((task) => closer.waits(task))
+      .map((task) => ({ step: step.name, task, behind: task !== current }))
+      .filter(({ task, behind }) => heldTaskAct({ task, current, waits: true, wordAwaited: !behind && wordAwaited() }) === 'close');
+  });
+
+/**
+ * Close each task a step filed held open that waits for a word nobody is to give (`heldTaskAct`): the step's own where no word is awaited
+ * (`holdsOpen`) or its follower was filed without it, and any its step has left behind, whatever moved the step on. Judged off the record
+ * and the tasks as they stand, so a task left behind before a restart, or by an older release, is closed as any other.
+ *
+ * One left behind is told on its try first (`EarlierTry.setAside`) and closed by the pass that reads the record saying so: a pass killed
+ * between the two leaves a task still waiting, which the next closes, and never one closed that the record says nothing of.
+ * @param run The run, whose record the tries are told on.
+ * @param r What the pass read of it.
+ * @param closer The pass's closer.
+ */
+export const closeHeldOpen = Effect.fn('closeHeldOpen')(function* (run: Run, r: HeldRead, closer: PassCloser) {
+  const notes: string[] = [];
+  const at = new Date(yield* Clock.currentTimeMillis).toISOString();
+  let told = false;
+  for (const { step, task, behind } of closesDue(run, r, closer)) {
+    const record = run.steps[step];
+    const tries = behind && record ? setAsideTold(record, task, at) : undefined;
+    if (record && tries) {
+      run.steps[step] = { ...record, tries };
+      told = true;
+      notes.push(`${step}: ${task} is set aside, never answered: its step went on without a word on it`);
+      continue;
+    }
+    const refused = yield* closer.closeWaiting(step, task);
+    if (refused) notes.push(refused);
+  }
+  return { notes, told };
+});
+
+/**
+ * Close each task of the run held open that waits for a word, for a verb that ends what the run waits on — `nemia cancel`, `nemia
+ * delete runs` — at once rather than on the next pass. A close is no stop: nothing is running, and the engine settles the task as it
+ * signed. A step's current task can wait, and so can one it left behind, until a pass closes it (`closeHeldOpen`): a merge moves a step
+ * past the loop on without closing its task. What the engine refuses is returned, worded, and a cancelled run's next pass closes it again.
+ * @param e The engine the tasks are held on.
+ * @param run The run called off or deleted.
+ * @param views The engine's views of the run's tasks, each earlier try's among them.
  */
 export const closeWaitingTasks = Effect.fn('closeWaitingTasks')(function* (e: Engine, run: Run, views: ReadonlyMap<string, TaskView>) {
   const waits = waitsForWord(views);
   const refused: string[] = [];
-  for (const [name, { taskId }] of Object.entries(run.steps)) {
-    if (!taskId || !waits(taskId)) continue;
-    const said = yield* closeHeld(e, taskId);
-    if (said) refused.push(`${name}: ${said}`);
+  for (const [name, record] of Object.entries(run.steps)) {
+    for (const task of heldTasksOf(record).filter(waits)) {
+      const said = yield* closeHeld(e, task);
+      if (said) refused.push(`${name}: ${said}`);
+    }
   }
   return refused;
 });

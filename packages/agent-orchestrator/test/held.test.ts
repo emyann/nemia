@@ -466,6 +466,59 @@ test('`nemia delete runs` of a run whose step waits for a word closes its task: 
   assert.equal((await stateOf(e, `${run.id}-plan`)).state.closed, true);
 });
 
+test("a step answered that signs off blocked again stays open: its one task is both the try behind and the step's own", async () => {
+  const { run, e, pass, sign } = await signedPlan({}, BLOCKED);
+  const plan = `${run.id}-plan`;
+  await runWith(e, retryRun(run.id, 'plan', { mode: 'continue', message: 'the --dry-run flag' }));
+  await pass(run.id);
+  await pass(run.id);
+  sign(plan, 2, { ...BLOCKED, needs: 'and its short form: -n?' });
+  for (let n = 0; n < 3; n++) await pass(run.id);
+  const { taskId, tries } = runRecord(ROOT, run.id).steps.plan;
+  assert.deepEqual([taskId, tries?.map((t) => t.taskId)], [plan, [plan]], 'the seed: one id, behind and current');
+  const view = await stateOf(e, plan);
+  assert.deepEqual([view.phase, view.state.closed], ['input-required', false], 'a live question, never closed');
+  assert.equal(tries?.[0].setAside, undefined, 'nor told as set aside');
+});
+
+/**
+ * A plan that signed off blocked and was left behind by a later try still at work, its task never closed: as a release that closed
+ * nothing left it, and as a merge leaves a step past its loop for a pass.
+ */
+const planBehind = async () => {
+  const h = await signedPlan({}, BLOCKED);
+  const first = `${h.run.id}-plan`;
+  const second = `${first}-try2`;
+  const record = runRecord(ROOT, h.run.id);
+  await Effect.runPromise(h.e.file({ id: second, brief: 'plan it', cwd: record.steps.plan.workspace!, holdOpen: true }));
+  rewriteRun(ROOT, {
+    ...record,
+    steps: { ...record.steps, plan: { ...record.steps.plan, taskId: second, tries: [{ taskId: first, cause: 'back' }] } },
+  });
+  await Effect.runPromise(h.e.tick());
+  return { ...h, first, second };
+};
+
+test('`nemia cancel` closes a task its step left behind, and stops the later try at work', async () => {
+  const { run, e, first, second } = await planBehind();
+  await runWith(e, cancelRun(run.id));
+  const behind = (await stateOf(e, first)).state;
+  assert.deepEqual([behind.closed, behind.stopRequested], [true, false]);
+  assert.equal((await stateOf(e, second)).state.stopRequested, true);
+});
+
+test('`nemia delete runs` once its sessions have ended closes a task its step left behind, and goes through once that settled', async () => {
+  const { run, e, sign, first, second } = await planBehind();
+  sign(second, 1, SIGNED);
+  await Effect.runPromise(e.tick());
+  plantMarker(ROOT, run.id, 'cancelled', `${new Date().toISOString()}\n`);
+  assert.equal((await runWith(e, forgetRun(run.id, { onceSettled: true }))).kind, 'refused', 'its sessions are still ending');
+  assert.equal((await stateOf(e, first)).state.closed, true);
+  await Effect.runPromise(e.tick());
+  const forgot = await runWith(e, forgetRun(run.id, { onceSettled: true }));
+  assert.equal(forgot.kind, 'forgotten', forgot.refusal);
+});
+
 test("REFUSED by the engine: a close it will not journal is said on the pass, in the engine's words, and asked again by the next", async () => {
   const { run, e, pass } = await signedPlan({}, BLOCKED);
   await runWith(e, retryRun(run.id, 'plan', { mode: 'fresh' }));

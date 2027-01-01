@@ -250,6 +250,7 @@ erDiagram
     string recheckedAt "optional"
     number budget "optional"
     object sentBack "optional"
+    object setAside "optional"
   }
   Round {
     StepName step FK

@@ -572,7 +572,10 @@ function sideLines(name: string, text: string | null) {
 function bothSaid({ both, ours, theirs }: Conflict) {
   if (both === undefined) return [];
   const [who, kept, text] = both.reworded === 'ours' ? ['your tree', 'the template', ours] : ['the template', 'your tree', theirs];
-  return sideLines(`both is available: ${who} reworded the base, which ${kept} kept; --both takes what ${kept} holds, with this in place of the base`, text);
+  return sideLines(
+    `both is available: ${who} reworded the base, which ${kept} kept; --both takes what ${kept} holds, with this in place of the base`,
+    text,
+  );
 }
 
 /** What files the upgrade a preview printed: its line, the plan's digest, and the settings it drops from the factory's file. */

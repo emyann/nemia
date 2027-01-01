@@ -45,7 +45,7 @@ function sideLines(name: string, text: string | null) {
 function bothSaid({ both, ours, theirs }: FactoryUpgradePlan['merge']['conflicts'][number]) {
   if (both === undefined) return [];
   const [who, kept, text] = both.reworded === 'ours' ? ['your tree', 'the template', ours] : ['the template', 'your tree', theirs];
-  return sideLines(`both is available: ${who} reworded the base, which ${kept} kept, and --both puts there`, text);
+  return sideLines(`both is available: ${who} reworded the base, which ${kept} kept; --both takes what ${kept} holds, with this in place of the base`, text);
 }
 
 /** What an add-on's move does, in a line: attached, detached, renamed, or moved from a version to another. */

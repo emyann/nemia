@@ -5,13 +5,20 @@ import { Body, Button, IconButton } from 'ui/ds';
 import { treeWordOf } from 'ui/facts/fileForms';
 import { FileName, Glyph } from 'ui/parts';
 import { productFileUrl } from '@/lib/api/products';
-import { factoryOf, factorySaid, fileActs } from '@/lib/files';
+import { cameFrom, factorySaid, fileActs } from '@/lib/files';
 import { viewOpened } from '@/lib/viewAddress';
 import { FileOrigin } from './FileOrigin';
 import { RemoveFile } from './RemoveFile';
 
 /** Each state of a file in a word. */
 export const STATE_WORDS = { kept: 'Kept', removed: 'Removed', lost: 'Lost' } as const satisfies Record<ProductState, string>;
+
+/** How each is drawn: a file that was lost is a failure. */
+const STATE_TONES = {
+  kept: 'text-on-surface-variant',
+  removed: 'text-on-surface-variant',
+  lost: 'text-failure',
+} as const satisfies Record<ProductState, string>;
 
 /**
  * One file of the list: its name, a link that opens it in the viewer's sheet where its bytes are there, over the folder it is in; the run
@@ -63,13 +70,13 @@ export function FileRow({ file, onFactory, onRemoved }: { file: Product; onFacto
       <div className="col-span-2 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 @4xl/files:contents">
         <span className="flex min-w-0">
           <Button variant="text" size="xsmall" data-file-factory onPress={onFactory} className="-ml-3 min-w-0 shrink">
-            <span className="truncate">{factorySaid(factoryOf(file))}</span>
+            <span className="truncate">{factorySaid(cameFrom(file))}</span>
           </Button>
         </span>
         <span data-file-size className="@4xl/files:text-right">
           {size === null ? '' : bytesWords(size)}
         </span>
-        <span data-file-state={state} className={state === 'lost' ? 'text-failure' : 'text-on-surface-variant'}>
+        <span data-file-state={state} className={STATE_TONES[state]}>
           {STATE_WORDS[state]}
         </span>
       </div>

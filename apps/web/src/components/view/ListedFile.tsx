@@ -9,7 +9,7 @@ import { fileKey } from 'ui/facts/fileKey';
 import { Body, Button } from 'ui/ds';
 import { productQuery, productFileUrl } from '@/lib/api/products';
 import { ReadRefusal } from '@/lib/api/read';
-import { factoryOf, factorySaid, fileFactsOf } from '@/lib/files';
+import { cameFrom, factorySaid, fileFactsOf } from '@/lib/files';
 import { factsOfFile, runFileOpens } from '@/lib/runFiles';
 import { FileOrigin } from '../files/FileOrigin';
 import { RemoveFile } from '../files/RemoveFile';
@@ -39,7 +39,7 @@ export function ListedFile({ name, onRemoved }: { name: string; onRemoved: () =>
         <Body size="medium" component="div" className="min-w-0">
           <FileOrigin file={product} />
           <Body size="small" component="span" colorRole="on-surface-variant" className="block wrap-anywhere">
-            {factorySaid(factoryOf(product))}
+            {factorySaid(cameFrom(product))}
           </Body>
         </Body>
         <div className="ml-auto flex gap-2">

@@ -1809,7 +1809,9 @@
           "packages/agent-orchestrator/contracts/product-removal.contract.ts",
           "packages/agent-orchestrator/src/store-files/products.ts",
           "packages/agent-orchestrator/src/store-files/product-removal.ts",
-          "packages/agent-orchestrator/src/store-files/products.store.ts"
+          "packages/agent-orchestrator/src/store-files/products.store.ts",
+          "apps/web/contracts/file-acts.contract.ts",
+          "apps/web/src/lib/files.ts"
         ],
         "move": "productWritten",
         "store": "packages/agent-orchestrator/src/store-files/products.store.ts",

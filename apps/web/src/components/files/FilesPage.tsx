@@ -14,7 +14,7 @@ import { Body, Button, Skeleton } from 'ui/ds';
 import { focusRing } from 'ui/ds/utils';
 import { Moving, MovingGroup, Reading, Refusal, useEmptied } from 'ui/parts';
 import { productsQuery } from '@/lib/api/products';
-import { factoryOf, filesAsked, type FilesSearch, totalsOf, totalsSaid } from '@/lib/files';
+import { cameFrom, filesAsked, type FilesSearch, totalsOf, totalsSaid } from '@/lib/files';
 import { readShown } from '@/lib/readShown';
 import { FileFilters, type FilesMove } from './FileFilters';
 import { FileRow } from './FileRow';
@@ -85,7 +85,7 @@ function Rows({
               <FileRow
                 file={file}
                 onFactory={() => {
-                  const { name, deleted } = factoryOf(file);
+                  const { name, deleted } = cameFrom(file);
                   onMove(deleted ? { from: name, namespace: undefined } : { namespace: name, from: undefined });
                 }}
                 onRemoved={onRemoved}

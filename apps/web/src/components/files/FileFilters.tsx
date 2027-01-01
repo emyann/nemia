@@ -91,7 +91,7 @@ export function FileFilters({
       </div>
       {more && (
         <Body size="small" component="p" colorRole="on-surface-variant" data-files-partial>
-          Factory offers a deleted one once its files are listed below.
+          Factory offers a deleted one once its files are listed.
         </Body>
       )}
     </div>

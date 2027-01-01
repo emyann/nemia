@@ -53,17 +53,13 @@ export const productQuery = (name: string) =>
     retry: false,
   });
 
-/**
- * Where the api serves the bytes of the file.
- * @param product The file, as the list has it.
- */
+/** Where the api serves the bytes of the file. */
 export const productFileUrl = ({ metadata: { name, namespace = DEFAULT_NAMESPACE } }: Pick<Product, 'metadata'>) =>
   `/api/namespaces/${encodeURIComponent(namespace)}/products/${encodeURIComponent(name)}/content`;
 
 /**
  * Removes the file's bytes for good. Answers it as it is after; rejects with the api's refusal in full: its run still in play (409), or a
  * caller who may not delete that run (403).
- * @param product The file, as the list has it.
  */
 export const removeProduct = ({ metadata: { name, namespace = DEFAULT_NAMESPACE } }: Pick<Product, 'metadata'>) =>
   call((c) => c.products.delete({ params: { namespace, name } }), write(Product, 'It may be removed. Read the list first.'));

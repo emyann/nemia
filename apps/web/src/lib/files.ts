@@ -53,10 +53,7 @@ export const filesSearch = (search: Record<string, unknown>) => {
   } satisfies FilesSearch as FilesSearch;
 };
 
-/**
- * What the api's list is asked for the page's search: a factory there is as the list's namespace, everything else as its selector.
- * @param search The page's search (`filesSearch`).
- */
+/** What the api's list is asked for the page's search: a factory there is as the list's namespace, everything else as its selector. */
 export const filesAsked = ({ namespace, from, run, state, owner }: FilesSearch) => {
   const terms = [
     ['spec.factory', from],
@@ -67,17 +64,11 @@ export const filesAsked = ({ namespace, from, run, state, owner }: FilesSearch) 
   return { namespace: namespace ?? null, ...(terms.length === 0 ? {} : { fieldSelector: terms.join(',') }) } satisfies ProductsAsked;
 };
 
-/**
- * The factory a file came from, and whether it was deleted since.
- * @param product The file, as the list has it.
- */
-export const factoryOf = ({ metadata, spec }: Pick<Product, 'metadata' | 'spec'>) =>
+/** The factory a file came from, and whether it was deleted since. */
+export const cameFrom = ({ metadata, spec }: Pick<Product, 'metadata' | 'spec'>) =>
   spec.factory === undefined ? { name: metadata.namespace ?? '', deleted: false } : { name: spec.factory, deleted: true };
 
-/**
- * A factory's name as the page says it.
- * @param factory The factory, and whether it was deleted.
- */
+/** A factory's name as the page says it. */
 export const factorySaid = ({ name, deleted }: { readonly name: string; readonly deleted: boolean }) =>
   deleted ? `${name} (deleted)` : name;
 
@@ -108,10 +99,7 @@ export const factoryChoices = (live: readonly string[], files: readonly Pick<Pro
   ];
 };
 
-/**
- * The choice of the Factory filter the page's search stands on.
- * @param search The page's search.
- */
+/** The choice of the Factory filter the page's search stands on. */
 export const factoryChosen = ({ namespace, from }: FilesSearch) => {
   if (from !== undefined) return choiceId({ name: from, deleted: true });
   return namespace === undefined ? ALL : choiceId({ name: namespace, deleted: false });
@@ -139,17 +127,11 @@ export const fileFactsOf = (product: Product) => {
     : { ...said, state, size }) satisfies FileFacts as FileFacts;
 };
 
-/**
- * What files come to in words: how many, the size of those kept, and how many are gone, where some are.
- * @param totals How many files there are, the bytes of those kept, and how many were removed or lost.
- */
+/** What files come to in words: how many, the size of those kept, and how many are gone, where some are. */
 export const totalsSaid = ({ count, size, gone }: { readonly count: number; readonly size: number; readonly gone: number }) =>
   [`${count} ${count === 1 ? 'file' : 'files'}`, bytesWords(size), ...(gone > 0 ? [`${gone} gone`] : [])].join(' · ');
 
-/**
- * What every file a list matches comes to, as `totalsSaid` takes it.
- * @param totals The list's totals, by state.
- */
+/** What every file a list matches comes to, as `totalsSaid` takes it. */
 export const totalsOf = ({ kept, removed, lost }: ProductTotals) => {
   const gone = removed.files + lost.files;
   return { count: kept.files + gone, size: kept.bytes, gone };

@@ -18,7 +18,7 @@ import {
 } from '../src/components/nav/nav.ts';
 
 describe("STORE_LINES and FACTORY_PLACES: the sidebar's store lines and an open factory's places, in their order", () => {
-  test('Home and Waiting above the factories, Library and Stats at the foot, each leading to its page', () => {
+  test('Home and Waiting above the factories, Library, Files and Stats at the foot, each leading to its page', () => {
     assert.deepEqual(
       STORE_LINES.top.map((line) => [line.label, line.href]),
       [
@@ -30,6 +30,7 @@ describe("STORE_LINES and FACTORY_PLACES: the sidebar's store lines and an open 
       STORE_LINES.foot.map((line) => [line.label, line.href]),
       [
         ['Library', '/templates'],
+        ['Files', '/files'],
         ['Stats', '/stats'],
       ],
     );
@@ -69,6 +70,7 @@ describe('seatOf: each page of the seat table at its level, under its destinatio
       ['/audit', 'account'],
       ['/library', 'library'],
       ['/library/x', 'library'],
+      ['/files', 'files'],
       ['/stats', 'stats'],
       ['/nemia', 'nemia'],
       ['/chat', 'chat'],
@@ -111,6 +113,7 @@ describe('seatOf: each page of the seat table at its level, under its destinatio
       '/workflowsx',
       '/libraryx',
       '/runsx',
+      '/filesx',
       '/statsx',
       '/settingsx',
       '/factories',
@@ -142,6 +145,7 @@ describe('storeLitOf and placeHref: what the sidebar lights, and where a place l
 
 test("pageNameOf: a page's head names its factory's place, a factory agent's page the agent, else the store's page itself, else nothing", () => {
   const rows: [string, string | undefined][] = [
+    ['/files', 'Files'],
     ['/factories/kit/runs/r-1', 'Runs'],
     ['/factories/kit', 'Runs'],
     ['/factories/kit/proposals', 'Proposals'],

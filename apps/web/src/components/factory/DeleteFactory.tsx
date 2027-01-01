@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FactoryDeletion, filesWords, productsFateOf } from 'objects';
-import { PendingButton, PendingLine } from '@/components/look';
+import { PendingButton, PendingLine, TextLink } from '@/components/look';
 import { Refusal } from 'ui/parts';
 import { Body, Button, Card, CardContent, Checkbox, GrowSurface, GrowTrigger, Title } from 'ui/ds';
 import { deleteFactory, factoryDeletionQuery, factoryStorageQuery, type Factory } from '@/lib/api/factories';
@@ -189,7 +189,7 @@ function DeleteCard({ name, deleting }: { name: string; deleting: boolean }) {
 }
 
 /** What a delete that is over kept and left, in its runs, its files and its transcripts. */
-function Over({ deletion: { name, runs, kept, keptIn, keptLine, transcripts } }: { deletion: FactoryDeletion }) {
+function Over({ deletion: { name, runs, kept, keptIn, transcripts } }: { deletion: FactoryDeletion }) {
   return (
     <div data-factory-deleted={name} className="flex min-w-0 flex-col gap-3">
       <Body component="p" size="medium">
@@ -197,10 +197,11 @@ function Over({ deletion: { name, runs, kept, keptIn, keptLine, transcripts } }:
       </Body>
       {keptIn !== undefined && (
         <Body component="p" size="medium" colorRole="on-surface-variant">
-          Kept: {filesWords({ count: kept.files, size: kept.bytes })}, listed in {keptIn} for whoever may read files there.
-          <Body component="span" size="small" className="block font-mono break-all">
-            {keptLine}
-          </Body>
+          Kept:{' '}
+          <TextLink to="/files" search={{ from: name }} data-files-kept>
+            {filesWords({ count: kept.files, size: kept.bytes })}
+          </TextLink>
+          , listed in {keptIn} for whoever may read files there.
         </Body>
       )}
       {transcripts.left > 0 && (

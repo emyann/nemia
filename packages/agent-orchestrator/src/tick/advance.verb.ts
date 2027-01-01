@@ -10,14 +10,13 @@ import { RunId } from '../record/record.model.ts';
 import type { Refusal } from '../refusal/refusal.ts';
 import fs from 'node:fs';
 import { Clock, Effect } from 'effect';
-import { asked, EngineService, denialText, over, type Engine, type TaskView } from '../runtime-client.ts';
+import { asked, EngineService, denialText, over, type Engine } from '../runtime-client.ts';
 import { wordFeed } from '../feed/word-feed.verb.ts';
 import type { StepSpec } from '../workflow.ts';
 import { folderPlace } from '../record/places.store.ts';
 import { tipBranches, tipsSeen } from '../branches/index.ts';
 import { inFlight, runAdmitted, slotNeed, slotWord, takesNoSlot, type RunSlot } from '../cap/cap.ts';
-import { holdsOpen } from '../gate/gate.ts';
-import { filedWithout, omittedBefore } from '../omitted/omitted.ts';
+import { omittedBefore } from '../omitted/omitted.ts';
 import { isRepositoryRun, unhandedOf, type Hold, type Run, type TaskPhase } from '../record/record.ts';
 import { waitsRead } from '../inbox/waited.verb.ts';
 import { gatesAsking } from '../step-asks/served.verb.ts';
@@ -48,7 +47,7 @@ import { stepChecks } from '../step/step.ts';
 import { everyTryOf, passParents, type Parents } from '../views/views.verb.ts';
 import { openJoins } from '../joined/index.ts';
 import { readJoins } from '../joined/joined.verb.ts';
-import { doneWith, waitsForWord } from '../views/views-words.ts';
+import { doneWith } from '../views/views-words.ts';
 import { gateBranches } from '../gate-files/gate-files.ts';
 import { lateNoes, readGateFiles } from '../gate-files/gate-files.verb.ts';
 import { workMerged } from '../gate-files/answers.verb.ts';
@@ -57,10 +56,10 @@ import { PlaceService, type Place } from '../place/place.store.ts';
 import { onceFacts, roundsGranted, settledOnce, timelineFacts, type StepFact } from '../meter/index.ts';
 import type { PassRead } from '../cap/cap.verb.ts';
 import { thawed } from '../runs/kept-runs.store.ts';
-import { fileChecks, fileReady, fileRounds, fileTries, type Closer, type Filing, type Heads } from './file.verb.ts';
+import { fileChecks, fileReady, fileRounds, fileTries, type Filing, type Heads } from './file.verb.ts';
 import { withStandings, type RunRead } from './told.verb.ts';
 import { readAndAdopt } from './run-adopt.verb.ts';
-import { closeHeld, stopAsked } from './held.verb.ts';
+import { closeHeldOpen, closerOf, stopAsked } from './held.verb.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { dropHold, holdOf, holdWait } from '../wait-point/wait-point.ts';
 import { WaitPoint } from '../wait-point/wait-point.store.ts';
@@ -160,7 +159,8 @@ const dueOf = (
  *   that names no run is never lifted here (`holdMessage`).
  * - closes each step's task held open that waits for a word nobody is to give (`holdsOpen`): an ungated step that signed off, a gate a
  *   person approved, a run called off. What waits on it is filed on this same pass, since the run reads it settled once it signed
- *   (`phaseOfView`); a close the engine refuses is a note, and asked again by the next pass.
+ *   (`phaseOfView`); a close the engine refuses is a note, and asked again by the next pass. A task its step has left behind, whatever
+ *   moved the step on, is closed too (`heldTaskAct`), once the record a pass before wrote says it was set aside (`closeHeldOpen`).
  * - files a run's roots only while it has nothing filed, once every run it waits on (`--after`) has succeeded or been released
  * (`runReady`), and while the
  *   cap on runs in flight leaves it a slot (`runAdmitted`); a run that has started never reads its parents again.
@@ -249,8 +249,8 @@ export const advancePass = Effect.fn('advancePass')(
     const { assessed, gateFiles } = yield* gatesRead(run, reads, yield* standingOf(pass), heads);
     const { ran, settled, marked, timed } = yield* marksOf(e, run, reads, assessed.status);
     const rows = yield* rowsDue(e, ran, { views: reads.views, steps, over: runOver(assessed.status), gatesTimedNow: marked.length > 0 });
-    const closer = closerOf(e, reads.views);
-    const closeNotes = yield* closeHeldOpen(ran, reads, closer);
+    const closer = closerOf(e, reads.views, pass?.reported);
+    const swept = yield* closeHeldOpen(ran, reads, closer);
     const admission = yield* admit(e, ran, slot, reads, assessed, parents);
     const wordOf = (name: string) => assessed.stepWords.get(name)?.status;
     const asking = yield* gatesAsking(ran, { steps, closeoutOf: reads.signedOff, wordOf }, parents).pipe(over(e));
@@ -267,7 +267,7 @@ export const advancePass = Effect.fn('advancePass')(
     const next = yield* followedDue(e, ran, reads, { took, assessed, admission, revisions, tellings: pass?.tellings });
 
     const notes: string[] = [...took.notes, ...askNotes, ...handed.collected, ...lacking.notes, ...asksJudged.notes, ...joins.notes];
-    notes.push(...gateFiles.notes, ...lift.notes, ...closeNotes, ...next.notes);
+    notes.push(...gateFiles.notes, ...lift.notes, ...swept.notes, ...next.notes);
     const f: Filing = {
       e: { ...e, file: (spec) => e.file(inParts(spec)) },
       run: ran,
@@ -292,7 +292,7 @@ export const advancePass = Effect.fn('advancePass')(
       noteOmissions(ran, steps, assessed) ||
       [filed, checked, tried, looped, adopted].some((names) => names.length > 0) ||
       [tips, heldFirst, handed.wrote, lacking.read, asksJudged.read, joins.wrote, gateFiles.wrote, marked.length, timed].some(Boolean) ||
-      Boolean(settled.marks.settlesCounted || next.told || late.length) ||
+      [settled.marks.settlesCounted, next.told, swept.told, late.length].some(Boolean) ||
       [ran.setup, ran.installs].some((now, i) => now !== before[i]);
     yield* pinsWritten(ran, next.pinned, wrote, {
       asks,
@@ -600,39 +600,6 @@ const liftHold = Effect.fnUntraced(function* (e: Engine, run: Run, parents: Pare
     ],
     lifted: at,
   };
-});
-
-/** The pass's closer (`Closer`), with the tasks waiting for a word as the pass read them (`waits`) and those it closed (`closed`). */
-type PassCloser = Closer & { waits: (taskId: string) => boolean; closed: Set<string> };
-
-/** One closer for the pass: every close it makes, the sweep's and the filings', counted in one `closed`. */
-function closerOf(e: Engine, views: ReadonlyMap<string, TaskView>) {
-  const waits = waitsForWord(views);
-  const closed = new Set<string>();
-  const closeWaiting = Effect.fnUntraced(function* (name: string, taskId: string) {
-    const refused = yield* closeHeld(e, taskId);
-    if (!refused) closed.add(taskId);
-    return refused && `${name}: ${refused}`;
-  });
-  const awaitsWord = (taskId: string | null | undefined) => Boolean(taskId && waits(taskId) && !closed.has(taskId));
-  return { closeWaiting, awaitsWord, waits, closed } satisfies PassCloser as PassCloser;
-}
-
-/**
- * Close each step's task held open that waits for a word nobody is to give (`holdsOpen`), or whose follower was filed without it: answers
- * with the engine's refusals, worded.
- */
-const closeHeldOpen = Effect.fnUntraced(function* (run: Run, r: RunRead, closer: PassCloser) {
-  const notes: string[] = [];
-  for (const step of r.steps) {
-    const taskId = run.steps[step.name]?.taskId;
-    if (!taskId || !closer.waits(taskId)) continue;
-    const settled = filedWithout(run, step.name) !== undefined;
-    if (!settled && holdsOpen(step, run, r.phaseOf, r.signedOff, r.asked, r.steps, r.spendOf, r.verdictOf)) continue;
-    const refused = yield* closer.closeWaiting(step.name, taskId);
-    if (refused) notes.push(refused);
-  }
-  return notes;
 });
 
 /**

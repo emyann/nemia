@@ -431,6 +431,7 @@ const filesAnsweredIn = (run: Run, name: string, n: number) => {
  * An earlier try is read on the turn of its task it was: a held task a person answered keeps each try they answered under its one id, and a
  * recheck replaces only the check, on the same task and turn, so it is no turn (as `turnsOf` counts them). Its status is `succeeded` for a
  * turn a person answered, which signed and ended `done` for it, the task's own word being the turn it is on now. What a person said to a
+ * A try set aside while it waited for a word (`EarlierTry.setAside`) is told so in place of the engine's word. What a person said to a
  * try, and how it was reached as `nemia get runs` words it — `answered`, when a person answered it — are read off the step's record as it
  * stood on that try, the tries behind it: `answerOf` reads a step's current try.
  * @param home The store's folder, which a file's absolute path is told by; nothing is read there.
@@ -481,7 +482,7 @@ export function triesOf(
     const word =
       t.taskId === null || turnAt(t, i) < (views.get(t.taskId)?.state.inputs?.length ?? 0) ? 'succeeded' : wordOf(views)(t.taskId);
     const { reason, on, via } = ENGINE_REASON[word];
-    return { phase: PHASE_OF[reason], reason, on: on ?? null, via: via ?? null, message: word };
+    return { phase: PHASE_OF[reason], reason, on: on ?? null, via: via ?? null, message: t.setAside?.message ?? word };
   };
   return [
     ...earlier.map(

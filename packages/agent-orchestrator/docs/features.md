@@ -4785,6 +4785,10 @@ next turn: the same task, the same id, in the session that signed.
   checking or `awaiting approval`. Anything else is closed (`e.close`) on the pass that reads it waiting, and what waits on it is filed
   on that same pass: an ungated step that signed, a gate approved, a check that refused, `denied`, `unsigned`, and every waiting task
   of a run cancelled or pruned. `wf cancel` and `wf rm` close a task that waits themselves, since nothing runs for them to stop.
+- **A task its step has left behind** is closed too (`heldTaskAct`, `contracts/held-task.contract.ts`), whatever moved the step on, judged
+  on each pass off the record and the tasks as they stand: the pass reads the earlier tries' tasks off what the runtime's tick
+  reported, never a journal each. The pass writes `setAside` on the try first and the next closes the task, so a kill between the
+  two loses nothing. `wf cancel` and `wf rm` close it as they close the current one.
 - **An answer is a turn** (`e.answer`). `wf retry --message` with `--continue` on a step whose task waits is written as any ask; the tick
   answers the task with the try's brief and what is left of the step's cap (the cap raised by `--budget`, less what it has spent), and
   writes the try on the record as it always did — `tries` gains the same task id with `then: 'nudge'`. Every other try — `--fresh`,

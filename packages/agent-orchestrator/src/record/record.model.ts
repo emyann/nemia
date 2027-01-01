@@ -100,6 +100,7 @@ export const Try = Schema.Struct({
   sentBack: Schema.optional(
     Schema.Struct({ actor: Schema.optional(Actor), message: Schema.optional(Schema.String), head: Schema.optional(Schema.String) }),
   ),
+  setAside: Schema.optional(Schema.Struct({ at: Schema.String, message: Schema.String })),
 }).annotate({ identifier: 'Try' });
 export type Try = typeof Try.Type;
 

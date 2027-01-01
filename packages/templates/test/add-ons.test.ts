@@ -21,10 +21,10 @@ const COPY = copyOf(SDLC);
 const OTHERS = NAMES.filter((name) => name !== 'github' && name !== 'local-landing');
 const ATTACHED = OTHERS.map((name) => copyOf(path.join(ADD_ONS, name)));
 const attach = ATTACHED.map((dir) => ['--add-on', dir]);
-const SETS = ['acceptPaths=docs/** *.lock', 'acceptAdded=true'];
+const SETS = ['acceptPaths=docs/** *.lock', 'acceptAddedPaths=docs/pages/**'];
 const SET = SETS.flatMap((one) => ['--set', one]);
 /** What the gate asks about under those settings. */
-const GATED = { paths: ['docs/**', '*.lock'], changes: ['modified', 'removed', 'added'] };
+const GATED = { paths: ['docs/**', '*.lock'], changes: ['modified', 'removed'], added: ['docs/pages/**'] };
 const TREES = await rendered([
   { name: 'plain', template: COPY },
   { name: 'both', template: COPY, upgrades: attach.map((words, i) => (i === 0 ? [...words, ...SET] : words)) },

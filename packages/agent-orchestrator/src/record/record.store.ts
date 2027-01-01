@@ -86,6 +86,7 @@ const FilesAnswerSchema = Schema.Struct({
   ),
   message: Schema.optionalKey(Schema.String),
   actor: Schema.optionalKey(Actor),
+  refused: Schema.optionalKey(Schema.String),
 });
 
 /** What a no at a gate of files keeps of it, as the ask that sends the work back holds it. */
@@ -120,6 +121,10 @@ const StepRecordSchema = Kept({
       base: Schema.String,
       head: Schema.String,
       owed: Schema.Array(Kept({ path: Schema.String, content: Schema.NullOr(Schema.String), change: Schema.Literals(GATE_FILE_CHANGES) })),
+      unasked: Schema.optional(
+        Schema.Array(Kept({ path: Schema.String, content: Schema.NullOr(Schema.String), change: Schema.Literals(GATE_FILE_CHANGES) })),
+      ),
+      unaskedMore: Schema.optional(Schema.Finite),
     }),
   ),
   gateFilesUnread: Schema.optional(Kept({ taskId: Schema.String, message: Schema.String })),

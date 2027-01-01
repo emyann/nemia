@@ -101,6 +101,13 @@ renames: program watch → beacon
 rewrites: rolebindings/lights/rolebinding.yaml
 ```
 
+A setting that gave way to another is followed too, with its new value and what changes for you:
+
+```text
+renames: setting acceptAdded → acceptAddedPaths = assets/**
+  A file added under acceptPaths and not under acceptAddedPaths is now shown as not accepted, …
+```
+
 ## Detach it
 
 ```bash

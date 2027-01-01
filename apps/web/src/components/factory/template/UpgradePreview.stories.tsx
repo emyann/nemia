@@ -94,6 +94,7 @@ const RENAMED = upgradePlan({
         { from: 'watch', to: 'beacon' },
         { from: 'land', to: 'beacon' },
       ],
+      settings: [{ from: 'bright', to: 'glow', value: 'docs/**', says: 'A page added elsewhere is now shown as not accepted.' }],
     },
   ],
   rewrites: [
@@ -110,6 +111,8 @@ export const Renamed: Story = {
     const said = canvasElement.querySelector('[data-plan-section="addons"]')?.textContent;
     await expect(said).toContain('Rename lantern 1.0.0 → beacon 2.0.0');
     await expect(said).toContain('Rename program watch → beacon');
+    await expect(said).toContain('Setting bright → glow: docs/**');
+    await expect(said).toContain('shown as not accepted');
     const files = canvasElement.querySelector('[data-plan-section="rewrites"]');
     await expect(files?.textContent).toContain('rolebindings/lights/rolebinding.yaml');
     await expect((files?.scrollWidth ?? 0) <= (files?.clientWidth ?? 0)).toBe(true);

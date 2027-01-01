@@ -592,7 +592,7 @@ export type StepRecord = {
    * The files the step's gate still asks a yes for, as a pass last read them off the run's branch (`readGateFiles`): the task and the
    * commit they were read for, and what the gate asked then (`asked`). Read again once any of the three is another. Gone with the try.
    */
-  gateFiles?: GateFilesRead & { readonly asked: string };
+  gateFiles?: GateFilesRead & { readonly asked: string; readonly unaskedMore?: number };
   /** Why the run's place did not say what the branch changed, for the task the step is on: the gate holds until it does. */
   gateFilesUnread?: { taskId: string; message: string };
   /** The files a person accepted at the step's gate, each at its content: kept for the run, whatever try the step is on. */
@@ -925,15 +925,15 @@ export type SpentRows = {
 
 /**
  * What a pass's settle writes (`runs.settle`): whether the record is written back (`write`), and the asks it read — the tries and rounds
- * asked for, and those it found void (`voided`, an ask `nemia pause --now` wrote) — each it answers set aside with the record, in one
- * transaction.
+ * asked for, and those it found void (`voided`: an ask `nemia pause --now` wrote, a no at a gate the run went on past) — each it answers
+ * set aside with the record, in one transaction.
  */
 export type Spent = {
   readonly rows?: SpentRows;
   readonly write: boolean;
   readonly asks: readonly RetryAsk[];
   readonly rounds: readonly RoundAsk[];
-  readonly voided?: readonly RetryAsk[];
+  readonly voided?: readonly (RetryAsk | RoundAsk)[];
 };
 
 /** What was left beside a run's worktrees and is kept with its files: how many entries, and the folder that holds them. */

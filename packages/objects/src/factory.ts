@@ -113,6 +113,22 @@ const AddOnMove = Schema.Struct({
       }),
     ).annotate({ description: 'Its programs the version wanted renamed; absent where it renamed none.' }),
   ),
+  settings: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        from: Schema.String.annotate({ description: 'The setting the factory holds that gave way.' }),
+        to: Schema.String.annotate({ description: 'The setting that takes its place.' }),
+        value: Schema.optionalKey(
+          Schema.Union([Schema.String, Schema.Finite, Schema.Boolean]).annotate({
+            description: 'The value carried to the new setting; absent where it is left as it is held, or at its default.',
+          }),
+        ),
+        says: Schema.optionalKey(
+          Schema.String.annotate({ description: 'What the add-on says of the change, in a sentence; absent where nothing.' }),
+        ),
+      }),
+    ).annotate({ description: 'The settings the factory holds that gave way to others; absent where none did.' }),
+  ),
   as: Schema.optionalKey(
     Schema.String.annotate({
       description: "The name its workflow takes in the factory, where it is not the block's own; absent otherwise.",

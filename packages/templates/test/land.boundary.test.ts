@@ -847,7 +847,7 @@ function blendable(w: World) {
 /** What the stub `gh` answers for `r-1`'s pull request, green, at `head`. */
 const green = (head: string) => [BASE_RULE, ...VIEWS, { when: 'pr list', out: JSON.stringify([listed('r-1', head)]) }];
 
-test('a green head with a file still to be accepted is not merged and holds no slot, so the next run takes its turn; once accepted it is merged', () => {
+test('a green head with a file still to be accepted is not merged and holds no slot, so the next run takes its turn; once accepted it is merged, with a file only shown', () => {
   const w = world('held', ['r-1', 'r-2']);
   const tip = tipOf(w, 'r-1');
   const rules = [
@@ -878,7 +878,8 @@ test('a green head with a file still to be accepted is not merged and holds no s
     'served as waiting on files, it holds no slot either',
   );
 
-  const yes = pass([run(w, 'r-1', '00', waiting, true, asks(tip, { 'other.txt': true }))], rules);
+  const shown = { ...asks(tip, { 'other.txt': true }), unasked: [{ path: 'new.txt' }] };
+  const yes = pass([run(w, 'r-1', '00', waiting, true, shown)], rules);
   assert.deepEqual(stateOf(only(yes)), ['landed', 'True', 'Merged']);
   assert.equal(asked(yes.calls, 'pr', 'merge').length, 1);
 });

@@ -7,10 +7,10 @@ import type { StepView } from './runView';
 import { useMayAnswer } from './useMayAnswer';
 
 /**
- * The files the gate of `step` asks about, null where it lists none and says nothing of why, with what the person said of them so far:
- * how many are left, whether one is declined, what the press does of them, what it sends, and whether the viewer may answer the gate at
- * all (`useMayAnswer`). An answer belongs to a file at the content it was seen at: once the branch moves the file, it is left again. A
- * file whose words are being written is left too, so no press sends the gate past them.
+ * The files the gate of `step` asks about and those it shows as not accepted, null where it lists none and says nothing of why, with what
+ * the person said of them so far: how many asked about are left, whether one is declined, what the press does of them, what it sends, and
+ * whether the viewer may answer the gate at all (`useMayAnswer`). An answer belongs to a file at the content it was seen at: once the
+ * branch moves the file, it is left again. A file whose words are being written is left too, so no press sends the gate past them.
  * @param step The gated step.
  */
 export function useFileAnswers(step: StepView) {
@@ -19,15 +19,17 @@ export function useFileAnswers(step: StepView) {
   const may = useMayAnswer(step);
   const files = step.gate?.files;
   const items = files?.items ?? [];
+  const unasked = files?.unasked ?? [];
+  const sent = filesSent(items, unasked, drafts);
   return {
-    files: files !== undefined && (items.length > 0 || files.message !== null) ? files : null,
+    files: files !== undefined && (items.length + unasked.length > 0 || files.message !== null) ? files : null,
     answers,
     setAnswers,
     may,
-    writing: items.filter((one) => draftOf(one, answers.writing)?.words.trim()).map((one) => one.path),
+    writing: [...items, ...unasked].filter((one) => draftOf(one, answers.writing)?.words.trim()).map((one) => one.path),
     left: filesLeft(items, drafts).length,
-    press: filesPress(items, drafts),
-    declined: filesSent(items, drafts).some((one) => one.words !== ''),
-    body: items.length > 0 ? { files: filesBody(filesSent(items, drafts)) } : {},
+    press: filesPress(items, unasked, drafts),
+    declined: sent.some((one) => one.words !== ''),
+    body: sent.length > 0 ? { files: filesBody(sent) } : {},
   };
 }

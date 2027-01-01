@@ -807,13 +807,25 @@ function approveCommand(run: Run, step: StepSpec, said: Closeout | undefined, li
   return `nemia approve ${run.id} ${step.name} ${answersOr(step, said, '[--message "<words>"]')}${budgets}${accepts}${declines}`;
 }
 
-/** The files a gate asks a yes for, a line each with how the branch changed it, and how one is declined; or why they are not read. */
+/**
+ * The files a gate asks a yes for, a line each with how the branch changed it, then those it shows as not accepted, and how one is
+ * declined; or why they are not read.
+ */
 function fileLines(run: Run, step: StepSpec) {
   const files = gateFilesServed(run, step, undefined);
   if (files === undefined) return '';
   if (files.message !== null) return `\n  files: ${files.message}`;
-  const listed = files.items.map((f) => `    ${f.change}  ${f.path}`).join('\n');
-  return `\n  files its branch changed, each a yes unless you decline it (nemia approve ${run.id} ${step.name} --decline-file <path>="<what is wrong>"), which sends the work back:\n${listed}`;
+  const { items, unasked = [], unaskedMore } = files;
+  const decline = `nemia approve ${run.id} ${step.name} --decline-file <path>="<what is wrong>"`;
+  const listed = (them: typeof unasked) => them.map((f) => `    ${f.change}  ${f.path}`);
+  const lines = [
+    `  files its branch changed, each a yes unless you decline it (${decline}), which sends the work back:`,
+    ...listed(items),
+    ...(unasked.length ? ['  not accepted, and not asked about: each goes on as it is unless you decline it the same way:'] : []),
+    ...listed(unasked),
+    ...(unaskedMore === undefined ? [] : [`    and ${unaskedMore} more`]),
+  ];
+  return `\n${lines.join('\n')}`;
 }
 
 /** The changes a gate lists, a line each: the `--decline` that says no to it and what it does, each a yes unless declined. */

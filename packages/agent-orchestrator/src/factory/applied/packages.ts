@@ -8,6 +8,7 @@ import { frontmatterValues, withValuesAt } from '../../frontmatter/frontmatter.t
 import { isMap } from '../../template/index.ts';
 import type { FactoryAddOn, PackageFrom } from '../factory.ts';
 import { addOnHeld, heldBefore, renamesDue, type AddOnRenamed } from '../upgrade/index.ts';
+import { settingFollowed, type Settings } from './settings.ts';
 
 /** The lock file's place in a factory's tree and base. */
 export const LOCK_FILE = 'nemia.lock.yaml';
@@ -43,8 +44,18 @@ export const sameAccepts = (a: readonly string[] = [], b: readonly string[] = []
   a.length === b.length && [...a].sort().join('\n') === [...b].sort().join('\n');
 
 /**
+ * A setting a factory held that gave way to another: the value carried to the new one, absent where that is left as it is held or at its
+ * default, and what the add-on says of it, where it says anything.
+ */
+export type SettingMoved = { from: string; to: string; value?: Settings[string]; says?: string };
+
+/** The settings that gave way, each under the add-on that declares it. */
+export type SettingsGaveWay = readonly { readonly addOn: string; readonly setting: SettingMoved }[];
+
+/**
  * An add-on attached (`to` alone), detached (`from` alone) or moved from a version to another, by name, with the name it had where it was
- * renamed (`was`) and each of its programs that was; one taken from a catalog with the trust label the person gave that catalog.
+ * renamed (`was`), each of its programs that was, and each setting the factory held that gave way to another; one taken from a catalog with
+ * the trust label the person gave that catalog.
  */
 export type AddOnMove = {
   name: string;
@@ -52,6 +63,7 @@ export type AddOnMove = {
   from?: string;
   to?: string;
   programs?: readonly { from: string; to: string }[];
+  settings?: readonly SettingMoved[];
   as?: string;
   trust?: CatalogTrust;
   when?: string;
@@ -60,15 +72,17 @@ export type AddOnMove = {
 /** How a move says an add-on: its version, and its commit where it is a catalog's. */
 const saidAt = (one: FactoryAddOn) => (one.from === undefined ? one.version : `${one.version} at ${one.from.commit.slice(0, 7)}`);
 
-/** The move from the add-on `before` to `one`, with the name and the programs `renames` say changed. */
-function moveOf(before: FactoryAddOn, one: FactoryAddOn, renames: readonly AddOnRenamed[]) {
+/** The move from the add-on `before` to `one`, with the name and the programs `renames` say changed, and its settings of `gaveWay`. */
+function moveOf(before: FactoryAddOn, one: FactoryAddOn, renames: readonly AddOnRenamed[], gaveWay: SettingsGaveWay) {
   const programs = renamesDue([addOnHeld(before)], renames).map(({ from, to }) => ({ from, to }));
+  const settings = gaveWay.filter(({ addOn }) => addOn === one.name).map(({ setting }) => setting);
   return {
     name: one.name,
     ...(before.name === one.name ? {} : { was: before.name }),
     from: saidAt(before),
     to: saidAt(one),
     ...(programs.length ? { programs } : {}),
+    ...(settings.length ? { settings } : {}),
   } satisfies AddOnMove;
 }
 
@@ -78,8 +92,14 @@ function moveOf(before: FactoryAddOn, one: FactoryAddOn, renames: readonly AddOn
  * @param was The add-ons the factory has; undefined for none.
  * @param now The add-ons it is to have; undefined for none.
  * @param renames What each of `now` declares it renamed.
+ * @param gaveWay The settings the factory held that gave way, as the render followed them.
  */
-export function addOnMoves(was: readonly FactoryAddOn[] = [], now: readonly FactoryAddOn[] = [], renames: readonly AddOnRenamed[] = []) {
+export function addOnMoves(
+  was: readonly FactoryAddOn[] = [],
+  now: readonly FactoryAddOn[] = [],
+  renames: readonly AddOnRenamed[] = [],
+  gaveWay: SettingsGaveWay = [],
+) {
   const wanted = new Set(now.map((one) => one.name));
   const left = was.filter((one) => !wanted.has(one.name));
   const beforeOf = (one: FactoryAddOn) => {
@@ -100,6 +120,7 @@ export function addOnMoves(was: readonly FactoryAddOn[] = [], now: readonly Fact
           before,
           one,
           renames.filter((other) => other.name === one.name),
+          gaveWay,
         ),
         ...named,
       },
@@ -156,6 +177,35 @@ export function lockedDigestIn(text: string | undefined) {
 export function renamesSince(base: readonly { readonly path: string; readonly bytes: Buffer }[], now: readonly AddOnRenamed[]) {
   const text = now.length ? base.find((entry) => entry.path === LOCK_FILE)?.bytes.toString('utf8') : undefined;
   return text === undefined ? [] : renamesDue(lockedAddOnsIn(text).map(addOnHeld), now);
+}
+
+/**
+ * The settings a factory holds once each that gave way to another since the add-ons it has is followed (`settingFollowed`): the old one
+ * no longer held, and the new one at the value it carries; and those followed, for the plan to say.
+ * @param settings The factory's settings.
+ * @param was The add-ons the factory has; undefined for none.
+ * @param now What each add-on of the render declares it renamed.
+ */
+export function settingsFollowed(settings: Settings, was: readonly FactoryAddOn[] = [], now: readonly AddOnRenamed[]) {
+  const held = new Map(Object.entries(settings));
+  const gaveWay: SettingsGaveWay[number][] = [];
+  const valueAt = (key: string | null) => (key === null ? null : (held.get(key) ?? null));
+  const due = now.flatMap((one) => {
+    const before = heldBefore(was.map(addOnHeld), one);
+    return before === undefined ? [] : one.renames.settings.map((rename) => ({ addOn: one.name, major: before.major, rename }));
+  });
+  for (const { addOn, major, rename } of due) {
+    const { from, to, says } = rename;
+    const { followed, gives } = settingFollowed({ from: valueAt(from), to: valueAt(to), valueOf: valueAt(rename.valueOf) }, major, rename);
+    if (!followed) continue;
+    held.delete(from);
+    if (gives !== null) held.set(to, gives);
+    gaveWay.push({
+      addOn,
+      setting: { from, to, ...(gives === null ? {} : { value: gives }), ...(says === undefined ? {} : { says }) },
+    });
+  }
+  return { settings: Object.fromEntries(held) satisfies Settings, gaveWay };
 }
 
 /** The name and version of each add-on the lock file `text` names; none where it does not read as one. */

@@ -12,6 +12,19 @@ nemia factory upgrade myapp --to <version> --dry-run
 
 A version that isn't listed asks nothing special.
 
+## Upgrading accept-files to 2.0.0
+
+Version 2.0.0 of the add-on accept-files replaces the setting `acceptAdded` with `acceptAddedPaths`, which names the added files to ask
+about. The upgrade writes it for you: if `acceptAdded` was `true`, `acceptAddedPaths` takes the value of `acceptPaths`, and you're asked
+about the same files as before.
+
+Every other file a run adds under `acceptPaths` is now [shown as not accepted](/docs/gates/#files-a-gate-only-shows), and lands unless you
+decline it. A gate on files of your own shows its other changed files the same way, with no upgrade of its own.
+
+```bash
+nemia factory upgrade myapp --add-on accept-files --dry-run
+```
+
 ## Upgrading to 22.2.0
 
 In version 22.2.0, the review in build and quick sends work back [only for a serious finding](/docs/sdlc/#its-workflows). Minor findings no longer

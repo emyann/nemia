@@ -290,7 +290,8 @@ const runToApprove = Effect.fnUntraced(function* (id: string) {
  *
  * At a gate that asks a yes for files (`gate: { files }`) the approval carries each file it accepts at its content: every one listed where
  * `files` names none; and the answer whole (`filesAnswer`), for what was accepted to be seen after. Refused while the files are not read,
- * or for an answer `fileAnswersRefused` refuses. A file declined is no approval: it sends the work back (`declineAtGate`).
+ * or for an answer `fileAnswersRefused` refuses, a yes to a file the gate only shows among them. A file declined is no approval: it sends
+ * the work back (`declineAtGate`).
  *
  * Where the step asks waits that are open (`x-shape: asks`), the approval puts a hold on the run until they are met, in its own
  * transaction (`holdFor`), so no pass falls between the two and a crash leaves both or neither; an ask never refuses the approval.

@@ -24,6 +24,7 @@ import { acceptanceOf } from '../status/status.ts';
 import { approvalOf } from '../wait-point/wait-point.ts';
 import { tryOf, type Run } from '../record/record.ts';
 import { declineAtGate, filesSaid, sentBackAsk, type FileSaid } from '../gate-files/answers.verb.ts';
+import { filesReadOf } from '../gate-files/gate-files.ts';
 import { dollarsOf } from '../keys/index.ts';
 import { budgetArgs, type StepBudget } from '../budget/budget.ts';
 
@@ -313,6 +314,13 @@ const workSentBack = Effect.fnUntraced(function* (input: ApproveInput, gated: st
   return { step: gated, try: tryOf(run, gated), at, message, file, ...by, loop: false, caps: [], sentBack: to, ...left };
 });
 
+/** How many files the gate of `gated` showed and did not ask about, which its approval accepts none of; nothing where there is none. */
+const notAcceptedOf = (run: Run, gated: string) => {
+  const read = filesReadOf(run.steps[gated]);
+  const notAccepted = (read?.unasked?.length ?? 0) + (read?.unaskedMore ?? 0);
+  return notAccepted === 0 ? {} : { notAccepted };
+};
+
 /** A step approved at its gate (`approveRun`), with the words, answers, caps, changes and files given; and what the next tick files. */
 const stepApproved = Effect.fnUntraced(function* (input: ApproveInput, gated: string, yeses: Parameters<typeof approveRun>[6]) {
   const { runId, caller, message: words } = input;
@@ -365,6 +373,7 @@ const stepApproved = Effect.fnUntraced(function* (input: ApproveInput, gated: st
     hold: hold === null ? null : { runs: [...hold.until], cards: [...(hold.cards ?? [])] },
     ...(approval.declined?.length ? { declined: approval.declined } : {}),
     ...(approval.accepted?.length ? { accepted: approval.accepted } : {}),
+    ...notAcceptedOf(after, gated),
   };
 });
 
@@ -390,6 +399,7 @@ export const APPROVE: Served<
     stray?: true;
     sentBack?: { step: string; try: number };
     unanswered?: readonly string[];
+    notAccepted?: number;
   },
   ApproveInput
 > = {

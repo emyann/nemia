@@ -742,9 +742,33 @@ export const GateChanges = Schema.Array(
   }),
 );
 
+/** A file a gate asks about or shows: how the branch changed it, where it is read before and after, and what a step said of it. */
+const GateFileFields = {
+  path: Schema.String.annotate({ description: "The file's path from the root of the repository." }),
+  change: Schema.Literals(GATE_FILE_CHANGES).annotate({ description: 'How the branch changed the file.' }),
+  content: NullString.annotate({
+    description: "What names the file's content on the branch, the same for the same content; null for a removed file.",
+  }),
+  kind: Schema.Literals(ARTIFACT_KINDS).annotate({
+    description: 'How a client shows the file, by its extension: image, text or other.',
+  }),
+  before: NullString.annotate({
+    description: 'The address the file is read at as it was on the base (steps.gateFile); null for an added file.',
+  }),
+  after: NullString.annotate({
+    description: 'The address the file is read at as it is on the branch (steps.gateFile); null for a removed file.',
+  }),
+  says: Schema.optionalKey(
+    Schema.String.annotate({
+      description: 'What a step up to the gate said of the file, in a sentence, the last said; absent where none said any.',
+    }),
+  ),
+};
+
 /**
  * The files a gate asks a yes for (`gateFilesServed`, gate-files.ts), read from the run's branch against its base: each still to be
- * accepted, or accepted by the approval that stands. A file accepted before, at the content it has, is not listed, and is in `kept`.
+ * accepted, or accepted by the approval that stands; and apart from them those it only shows as not accepted (`unasked`). A file accepted
+ * before, at the content it has, is not listed, and is in `kept`.
  */
 export const GateFiles = Schema.Struct({
   base: NullString.annotate({ description: 'The commit of the base branch the files are compared with; null while they are not read.' }),
@@ -754,28 +778,25 @@ export const GateFiles = Schema.Struct({
   }),
   items: Schema.Array(
     Schema.Struct({
-      path: Schema.String.annotate({ description: "The file's path from the root of the repository." }),
-      change: Schema.Literals(GATE_FILE_CHANGES).annotate({ description: 'How the branch changed the file.' }),
-      content: NullString.annotate({
-        description: "What names the file's content on the branch, the same for the same content; null for a removed file.",
-      }),
-      kind: Schema.Literals(ARTIFACT_KINDS).annotate({
-        description: 'How a client shows the file, by its extension: image, text or other.',
-      }),
-      before: NullString.annotate({
-        description: 'The address the file is read at as it was on the base (steps.gateFile); null for an added file.',
-      }),
-      after: NullString.annotate({
-        description: 'The address the file is read at as it is on the branch (steps.gateFile); null for a removed file.',
-      }),
+      ...GateFileFields,
       accepted: Schema.Boolean.annotate({ description: 'Whether the approval that stands accepted the file at this content.' }),
-      says: Schema.optionalKey(
-        Schema.String.annotate({
-          description: 'What a step up to the gate said of the file, in a sentence, the last said; absent where none said any.',
-        }),
-      ),
     }),
   ).annotate({ description: 'The files the gate lists; empty where none is still to be accepted.' }),
+  unasked: Schema.optionalKey(
+    Schema.Array(Schema.Struct(GateFileFields)).annotate({
+      description:
+        'The files the branch changed under the paths of the gate that it does not ask about and nobody accepted, which land as they are: each may be declined, never accepted, and is asked about once it was. At most a hundred; absent where there is none.',
+    }),
+  ),
+  declineWith: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        "The command that declines one of them, the file's path and what is wrong with it to write where it says so; absent where there is none.",
+    }),
+  ),
+  unaskedMore: Schema.optionalKey(
+    Schema.Finite.annotate({ description: 'How many more such files there are past the hundred listed; absent where all are listed.' }),
+  ),
   kept: Schema.optionalKey(
     Schema.Array(
       Schema.Struct({

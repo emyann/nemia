@@ -79,8 +79,8 @@ To ask for a yes on each file the run changed, name the files. The `accept-files
 packages/templates/add-ons/accept-files/steps/accept-files.md
 ```
 
-`paths` are globs from the root of the repository, and `changes` is any of `modified`, `removed` and `added`. Nemia reads the list from
-the run's branch. If the branch changed no such file, the run goes on without stopping.
+`paths` are globs from the root of the repository, and `changes` is any of `modified`, `removed` and `added`. `added` is optional: globs
+under which an added file needs a yes, whatever `changes` says. Nemia reads the list from the run's branch. If the branch changed no such file, the run goes on without stopping.
 
 - `nemia decide <run>` lists the files.
 - `nemia approve <run> <step>` accepts them all.
@@ -89,6 +89,24 @@ the run's branch. If the branch changed no such file, the run goes on without st
 
 An accepted file is asked about again only if its content changes. You can add `role` beside `files` to choose who answers. The gate goes
 on a step outside a loop.
+
+### Files a gate only shows
+
+A run can change a file under `paths` that the gate doesn't ask about, such as an added file when `changes` leaves out `added`. Nemia
+shows each one as **Unaccepted**: at the gate, on the run's page, and in `nemia decide`. This holds for every gate on files, your own
+included.
+
+Do nothing, and the file lands, still marked as not accepted. To stop one, decline it with your words, even if the gate never stopped
+the run:
+
+```bash
+nemia approve <run> <step> --decline-file "<path>=<what is wrong>"
+```
+
+The work goes back. From then on the gate asks about that file, until someone accepts it. You can decline until the run's work lands or the next step is done; after
+that, Nemia refuses and says so.
+
+A run keeps the first 100 such files, and counts the rest. Only a file it keeps can be declined by name.
 
 A gate stops the run, not a merge made another way: read [its two limits](/docs/workflow-files/#a-gate-on-files) before you rely on it.
 

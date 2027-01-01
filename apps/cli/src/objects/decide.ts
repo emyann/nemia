@@ -147,16 +147,37 @@ const changeLines = (d: Decidable, runId: string) =>
     ]),
   ]);
 
-/** The files the gate of each step waiting on you asks a yes for, each by its change and path, or why they are not read. */
-const gateFileLines = (d: Decidable, runId: string) =>
-  (d.gateFiles ?? []).flatMap(({ step, files }) =>
-    files.message !== null
-      ? [`${step} asks about files: ${files.message}`]
-      : [
-          `${step} asks a yes for each file (decline one: nemia approve ${runId} ${step} --decline-file <path>="<what is wrong>"):`,
-          ...files.items.map((f) => `  ${f.change}  ${f.path}${f.accepted ? '  (accepted)' : ''}`),
-        ],
-  );
+/** The start of the id of a content, which the git place names `<mode>:<id>`. */
+const contentId = (content: string) => content.slice(content.indexOf(':') + 1).slice(0, 12);
+
+/** One file of a gate as its line says it: its change, its path, and the start of its content's id, none for a file removed. */
+const gateFileLine = ({ change, path, content }: { change: string; path: string; content: string | null }) =>
+  `  ${change}  ${path}${content === null ? '' : `  ${contentId(content)}`}`;
+
+/** The files a gate shows and asks nothing about, under a line of their own that says how one is declined; none where it shows none. */
+const unaskedLines = ({ step, files }: NonNullable<Decidable['gateFiles']>[number], runId: string) => {
+  const shown = files.unasked ?? [];
+  if (!shown.length) return [];
+  return [
+    `${step} does not ask about these, and they land not accepted (decline one: nemia approve ${runId} ${step} --decline-file <path>="<what is wrong>"):`,
+    ...shown.map(gateFileLine),
+    ...(files.unaskedMore ? [`  and ${files.unaskedMore} more`] : []),
+  ];
+};
+
+/** The files each gate asks a yes for, where it waits on you, then those it only shows, or why they are not read. */
+const gateFileLines = (d: { readonly gateFiles?: Decidable['gateFiles'] }, runId: string) =>
+  (d.gateFiles ?? []).flatMap((gate) => {
+    const { step, files } = gate;
+    if (files.message !== null) return [`${step} asks about files: ${files.message}`];
+    return [
+      ...(files.items.length
+        ? [`${step} asks a yes for each file (decline one: nemia approve ${runId} ${step} --decline-file <path>="<what is wrong>"):`]
+        : []),
+      ...files.items.map((f) => `${gateFileLine(f)}${f.accepted ? '  (accepted)' : ''}`),
+      ...unaskedLines(gate, runId),
+    ];
+  });
 
 /** What stops a step or a run, as a decision says it: the words it is told under, and its blocker. */
 type Stop = { readonly of: string; readonly blocker: Blocker };
@@ -233,11 +254,14 @@ export function decisionLines(runId: string, decision: RunDecision) {
     ]);
   if ('holding' in decision)
     return stopped([decision.holding.word, ...said(decision.holding.message), ...liftLines(runId, decision.holding)]);
-  if ('running' in decision)
+  if ('running' in decision) {
+    const shown = gateFileLines(decision, runId);
     return body([
       ...(decision.held ? [`held at the cap on runs in flight: ${decision.held.inFlight} in flight of ${decision.held.cap}`] : []),
       'still running — nothing to decide yet',
+      ...(shown.length ? ['', ...shown] : []),
     ]);
+  }
   if ('nothing' in decision) return body([decision.nothing]);
   const d = decision;
   const stops = stopsOf(d);

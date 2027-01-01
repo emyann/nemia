@@ -2922,7 +2922,9 @@ spec:
   while the other lists it.
 
 - **`upgrade.renames`** says what its versions renamed, each entry the major it was made in (`version`, an `x.0.0`), the name the add-on had
-  (`addOn`) and each program's old name with the one this version has (`programs`; two may become one). `checkAddOn` refuses an entry that
+  (`addOn`) and each program's old name with the one this version has (`programs`; two may become one), and each setting that gave way to another
+  (`settings`: `from`, the value that counted `whenValue`, `to`, the setting `valueOf` whose value it takes, and what `says` it changes; `settingFollowed`, proved by
+  `contracts/add-on-renames.contract.ts`). `checkAddOn` refuses an entry that
   cannot stand (`src/template/add-on-renames.ts`). An upgrade follows it (`src/factory/upgrade/renamed.ts`): a builtin add-on that is gone
   and that another declares it was stands `Renamed`, offered as a move by its new source; the new one takes the old one's place in the list;
   and the programs renamed since the base's lock file are written under their new names in the bindings and `factory.json` of the base and the
@@ -3701,6 +3703,13 @@ what a gate needs — a closeout to read, and a run that files nothing until it 
   the place does not answer, the gate holds and says why, and no answer is taken until it does. Which files are owed, which answers stand
   and whether an approval still covers the branch are proved by `contracts/gate-files.contract.ts`. `--gate <step>` at a start asks for the
   closeout too, so it always stops.
+  - *What it only shows.* `added`, optional, names globs under which an added file is asked about whatever `changes` says. Every other file the
+    branch changed under `paths`, neither asked about nor accepted, is served as `gate.files.unasked`, apart from `items`, whether the gate held
+    anything or not: for any gate of files, a team's own included. The record keeps the first 100 of a reading, and `unaskedMore` counts the
+    rest, which no answer can name. One is declined with words, never accepted, while the gate waits or, where it held nothing, until the
+    run's work is on its base or the step after the gate is done: a no later than that is refused, as merged only where a
+    branch that holds the gate's files is (`landingBranches`). `nemia decide` lists them on a run still running too, while a no is taken. A file once declined is asked about
+    like any other until it is accepted. An approval says how many go on not accepted (`notAccepted`).
   - *Seen before and after.* The run's `gate.files` gives each file's `before` and `after`, the addresses it is read at on the base and on
     the branch, at the two commits the list was read at (`GATE_FILE`). An address from before the branch moved is refused, but for a file
     an answer names, read at the two commits that answer was given at.
@@ -3728,8 +3737,8 @@ what a gate needs — a closeout to read, and a run that files nothing until it 
   - *What a landing checks.* The gate holds the run, **not a merge already under way**. sdlc's landing merges only a head each gate of files
     before it has read (`head`, on the gate as it is served) with every item accepted, and takes in first a base that changed an accepted
     file (`items` and `kept`, `packages/templates/programs/landing/accepted.ts`). Another landing must check the same, or it can merge a file
-    changed between two passes. **A rename is a removal and an addition**: with `added`
-    left out, the new path is not asked about, and lands unasked.
+    changed between two passes. **A rename is a removal and an addition**: where no
+    added file is asked about there, the new path is only shown as not accepted, and lands unless a person declines it.
   - *Where it may stand.* On a `step` or a `command` node that works on the run's branch, outside every loop; a `command` node needs a loop
     before it to send work back to. Anything else is refused as the workflow is read (`validateGateFiles`).
 - **What it holds, on every pass.** A gated step that signs off — verified by its check first, where it has one — reads `awaiting

@@ -219,3 +219,6 @@ export const EVERY_CHANGE = [
   ...(shaped.changes as unknown as ViewChanges),
   WIDENING,
 ] as unknown as ViewChanges;
+
+/** The command that declines a file a gate only shows, as the api serves it (`gate.files.declineWith`). */
+export const DECLINE_WITH = 'nemia approve r-1 implement --decline-file "<path>=<what is wrong>"';

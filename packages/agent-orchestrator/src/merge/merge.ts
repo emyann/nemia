@@ -296,7 +296,7 @@ export function mergeAsk(
   at: string,
   said: MergeSaid = {},
 ) {
-  const open = mergeOpen(steps, run, name, reads, asks);
+  const open = mergeOpen(steps, run, name, reads, asks, said.files);
   if ('refusal' in open) return open;
   const { looping, into, branch, onto } = open;
   const no = (refusal: string) => ({ refusal, cause: 'NotWaiting', field: `steps[${looping.name}]` }) as const;
@@ -336,7 +336,14 @@ export function mergeAsk(
  * The loop whose work a merge would send back, its target and the target's branch, once nothing of the run and its loop refuses it, or why
  * something does: every refusal of `mergeAsk` but the trial merge's, so it asks the place nothing.
  */
-function mergeOpen(steps: readonly StepSpec[], run: Run, name: string | undefined, reads: MergeReads, asks: readonly RoundAsk[]) {
+function mergeOpen(
+  steps: readonly StepSpec[],
+  run: Run,
+  name: string | undefined,
+  reads: MergeReads,
+  asks: readonly RoundAsk[],
+  files?: FilesSentBack,
+) {
   let target = name;
   const no = (refusal: string, cause: MergeCause = 'NotWaiting') =>
     ({ refusal, cause, ...(cause === 'NotWaiting' && target !== undefined ? { field: `steps[${target}]` } : {}) }) as const;
@@ -356,7 +363,7 @@ function mergeOpen(steps: readonly StepSpec[], run: Run, name: string | undefine
   target = looping.name;
   const merging = mergePending(run, looping, asks) !== undefined;
   const refused =
-    askedRefusal(run, looping, asks) ?? loopRefusal(steps, run, looping, reads) ?? followerRefusal(steps, run, looping, reads);
+    askedRefusal(run, looping, asks) ?? loopRefusal(steps, run, looping, reads) ?? followerRefusal(steps, run, looping, reads, files);
   if (refused) return no(refused, merging ? 'Raced' : 'NotWaiting');
   const into = looping.loop;
   if (into === undefined) return no(`${looping.name} closes no loop, so there is no step to merge into. See it: nemia get runs ${run.id}.`);
@@ -421,9 +428,11 @@ function loopRefusal(steps: readonly StepSpec[], run: Run, looping: StepSpec, re
 }
 
 /** Why a step past the loop holds a merge off: it is at work, so a merge would move it behind while it runs. */
-function followerRefusal(steps: readonly StepSpec[], run: Run, looping: StepSpec, reads: MergeReads) {
+function followerRefusal(steps: readonly StepSpec[], run: Run, looping: StepSpec, reads: MergeReads, files?: FilesSentBack) {
   const going = followersOf(steps, run, looping, reads.workingOf).find((f) => f.act === 'holds')?.step;
   if (!going) return undefined;
+  if (files !== undefined)
+    return `${going.name}, after the gate of ${files.gate}, is ${reads.standingOf(going).status}, so the work cannot go back under it. File what is wrong as new work, or cancel the run so that nothing is merged.`;
   return `${going.name} waits on ${looping.name} and is ${reads.standingOf(going).status}, so a merge would move it behind while it runs. Wait for it to end, then: nemia refresh ${run.id} ${looping.name} --base.`;
 }
 

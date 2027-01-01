@@ -223,10 +223,10 @@ export const approveRefusal = (args: Args): string | null => {
 };
 
 /**
- * A `--decline-file` as typed, read as the path of a listed file and the words after its `=`: the longest listed path it starts with, since
- * a path may hold `=`; else cut at the first.
+ * A `--decline-file` as typed, read as the path of a file the gate lists or shows, and the words after its `=`: the longest listed path it
+ * starts with, since a path may hold `=`; else cut at the first.
  * @param typed What was typed.
- * @param listed The paths the gate lists.
+ * @param listed The paths the gate lists or shows.
  */
 export function declineTyped(typed: string, listed: readonly string[]) {
   const [named] = listed.filter((p) => typed === p || typed.startsWith(`${p}=`)).sort((a, b) => b.length - a.length);
@@ -278,6 +278,8 @@ export const APPROVE_WORDS = {
     'once for each, the words of --message where it has none. Any no',
     'approves nothing: the work goes back to the step that made it, and the',
     'files you accepted are not asked again until their content changes.',
+    'It may name a file the gate shows as not accepted, too, and does so',
+    'even where the gate held nothing, until the step after it is done.',
     'A step may ask you to wait on other work: approving it while a wait is',
     'open holds the run until that work succeeds, as nemia hold --until',
     'does; the changes you accepted are filed at once. nemia hold <runId>',

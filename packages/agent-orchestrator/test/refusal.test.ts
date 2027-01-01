@@ -301,10 +301,13 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  *
  * `agent-orchestrator/run` is one more for `feed/stray-line.ts`, the feed's line of the files no run names, which the feed's face gives:
  * pure, importing the feed's own two files.
+ *
+ * It is three more in each for a large view judged in time in proportion to it: `view/circling.ts`, the nodes that hold one another,
+ * `view/few.ts`, the few names a refusal says, and `view/size.ts`, how large a view may be: all pure, importing nothing but types.
  */
 const PINNED_MODULES: Record<string, { all: number; effect: number }> = {
-  'agent-orchestrator/run': { all: 402, effect: 15 },
-  'agent-orchestrator/workflow': { all: 311, effect: 15 },
+  'agent-orchestrator/run': { all: 405, effect: 15 },
+  'agent-orchestrator/workflow': { all: 314, effect: 15 },
 };
 
 const isEffectModule = (url: string) => url.includes('/node_modules/effect/');

@@ -4,14 +4,18 @@
  * catalog says of each part's props.
  */
 import type {
+  BoundPath,
   DeclaredField,
+  KnownNames,
   NodeRefusals,
   RootRefusals,
   ViewRefusalReason,
+  ViewUse,
   WrittenNode,
   WrittenView,
 } from '../../contracts/view-refusals.contract.ts';
 import type { OutputOwner } from '../step/step.ts';
+import { namesSaid, quoted } from './few.ts';
 
 /** Every part the catalog names, as objects' `VIEW_PARTS` lists them (view.ts holds the catalog, and a test holds the two equal). */
 const PARTS = [
@@ -64,45 +68,44 @@ const DECLARE = {
     "Correct the name, or declare the field in the agent's `output:`. An agent's view reads its agent's own fields: a view of a field a step adds is written on that step.",
 } satisfies Record<OutputOwner['by'], string>;
 
-/** The key of the node that draws a field. */
-const keyOf = (name: string) => 'field:' + name;
+/** What the key of a node that draws a field starts with, before the field's name. */
+const FIELD = 'field:';
 
 /** Whether `key` draws a field. */
-const drawsField = (key: string) => key.startsWith('field:');
+const drawsField = (key: string) => key.startsWith(FIELD);
 
 /** Whether `key` draws a declared field. */
-const declaredKey = (fields: readonly DeclaredField[], key: string) => drawsField(key) && fields.some((field) => keyOf(field.name) === key);
+const declaredKey = (known: KnownNames, key: string) => drawsField(key) && known.fields.has(key.slice(FIELD.length));
 
-/** Whether a `$state` path reads a declared field, or a value under one. */
-const declaredPath = (fields: readonly DeclaredField[], path: string) =>
-  fields.some((field) => path === '/output/' + field.name || path.startsWith('/output/' + field.name + '/'));
+/** Whether a bound path reads a declared field, or a value under one. */
+const declaredPath = (known: KnownNames, bound: BoundPath) => bound.field !== null && known.fields.has(bound.field);
 
 /** Whether `key` draws a declared field that a person answers at a gate. */
-const answeredKey = (fields: readonly DeclaredField[], key: string) => fields.some((field) => field.answered && keyOf(field.name) === key);
+const answeredKey = (known: KnownNames, key: string) => drawsField(key) && known.fields.get(key.slice(FIELD.length))?.answered === true;
 
-/** Whether the view has a node keyed `key`. */
-const hasNode = (view: WrittenView, key: string) => view.nodes.some((node) => node.key === key);
+/** Whether `child` names a node of the view or a declared field. */
+const knownChild = (known: KnownNames, child: string) => known.nodes.has(child) || declaredKey(known, child);
 
 /**
  * The refusals a node earns by the list it counts or cuts, and by a part that shows its field in part or not at all.
  */
-const listRefusals = (view: WrittenView, fields: readonly DeclaredField[], node: WrittenNode) => [
-  ...(node.listed.every((path) => !fields.some((field) => !field.list && path === '/output/' + field.name))
+const listRefusals = (use: ViewUse, known: KnownNames, node: WrittenNode) => [
+  ...(node.listed.every((name) => known.fields.get(name)?.list !== false)
     ? []
     : [
         {
           key: node.key,
           reason: 'ListUnknown' as const,
-          message: `node \`${node.key}\` counts or cuts a field that holds no list: bind \`items\` to a field whose schema is an \`array\`, or place the field by name (a child \`field:<name>\`).`,
+          message: `node ${quoted(node.key)} counts or cuts a field that holds no list: bind \`items\` to a field whose schema is an \`array\`, or place the field by name (a child \`field:<name>\`).`,
         },
       ]),
-  ...(view.use !== 'closeout' || !drawsField(node.key) || !PARTIAL.includes(node.type)
+  ...(use !== 'closeout' || !drawsField(node.key) || !PARTIAL.includes(node.type)
     ? []
     : [
         {
           key: node.key,
           reason: 'PartPartial' as const,
-          message: `node \`${node.key}\` draws its field by a \`${node.type}\`, which shows only some of it, and a closeout's view shows each field whole: give the node a key of its own, and the field is drawn beside it.`,
+          message: `node ${quoted(node.key)} draws its field by a \`${node.type}\`, which shows only some of it, and a closeout's view shows each field whole: give the node a key of its own, and the field is drawn beside it.`,
         },
       ]),
   ...(!drawsField(node.key) || !FIELDLESS.includes(node.type)
@@ -111,28 +114,28 @@ const listRefusals = (view: WrittenView, fields: readonly DeclaredField[], node:
         {
           key: node.key,
           reason: 'PartFieldless' as const,
-          message: `node \`${node.key}\` draws its field by \`${node.type}\`, which shows files and nothing of a field: give the node a key of its own, and place the field by name (a child \`${node.key}\`).`,
+          message: `node ${quoted(node.key)} draws its field by \`${node.type}\`, which shows files and nothing of a field: give the node a key of its own, and place the field by name (a child ${quoted(node.key)}).`,
         },
       ]),
 ];
 
 /** The refusals a node earns by what a gate alone asks: a field a person answers there, written out, and the files it asks a yes for. */
-const gateRefusals = (view: WrittenView, fields: readonly DeclaredField[], node: WrittenNode) => [
-  ...(answeredKey(fields, node.key)
+const gateRefusals = (use: ViewUse, known: KnownNames, node: WrittenNode) => [
+  ...(answeredKey(known, node.key)
     ? [
         {
           key: node.key,
           reason: 'FieldAnswered' as const,
-          message: `node \`${node.key}\` writes out a field a person answers at a gate, which Nemia draws itself: delete the node, and keep the field placed by name (a child \`${node.key}\`).`,
+          message: `node ${quoted(node.key)} writes out a field a person answers at a gate, which Nemia draws itself: delete the node, and keep the field placed by name (a child ${quoted(node.key)}).`,
         },
       ]
     : []),
-  ...(view.use === 'closeout' && node.type === GATES
+  ...(use === 'closeout' && node.type === GATES
     ? [
         {
           key: node.key,
           reason: 'GateAlone' as const,
-          message: `node \`${node.key}\` is a \`${GATES}\`, the files a gate asks a yes for, and this view is of the closeout: move the node to the view \`gateView:\` names, or delete it.`,
+          message: `node ${quoted(node.key)} is a \`${GATES}\`, the files a gate asks a yes for, and this view is of the closeout: move the node to the view \`gateView:\` names, or delete it.`,
         },
       ]
     : []),
@@ -140,23 +143,18 @@ const gateRefusals = (view: WrittenView, fields: readonly DeclaredField[], node:
 
 /**
  * The refusals one node earns. One of a name the output does not declare says what is wrong alone: `viewRefusals` adds its fix.
- * @param view The view the node is of.
- * @param fields The fields of the step's joined output, in the schema's order.
+ * @param use What the view the node is of is drawn for.
+ * @param known The view's nodes and the declared fields, each found by its name.
  * @param node The node.
  */
-export const nodeRefusals: NodeRefusals = (view, fields, node) => [
-  ...(node.children.every((child) => hasNode(view, child) || declaredKey(fields, child))
+export const nodeRefusals: NodeRefusals = (use, known, node) => [
+  ...(node.children.every((child) => knownChild(known, child))
     ? []
     : [
         {
           key: node.key,
           reason: 'ChildUnknown' as const,
-          message: `node \`${node.key}\` lists ${node.children
-            .filter((child) => !(hasNode(view, child) || declaredKey(fields, child)))
-            .map((child) => `\`${child}\``)
-            .join(
-              ', ',
-            )}, no node of the view and no declared field: a child is a node of the view or \`field:<name>\` of a declared field.`,
+          message: `node ${quoted(node.key)} lists ${namesSaid(node.children.filter((child) => !knownChild(known, child)))}, no node of the view and no declared field: a child is a node of the view or \`field:<name>\` of a declared field.`,
         },
       ]),
   ...(PARTS.includes(node.type)
@@ -165,7 +163,7 @@ export const nodeRefusals: NodeRefusals = (view, fields, node) => [
         {
           key: node.key,
           reason: 'PartUnknown' as const,
-          message: `node \`${node.key}\` is of part \`${node.type}\`, which the catalog does not name: use one of ${PARTS.map((part) => `\`${part}\``).join(', ')}.`,
+          message: `node ${quoted(node.key)} is of part ${quoted(node.type)}, which the catalog does not name: use one of ${PARTS.map((part) => `\`${part}\``).join(', ')}.`,
         },
       ]),
   ...(SHAPED.includes(node.type)
@@ -173,7 +171,7 @@ export const nodeRefusals: NodeRefusals = (view, fields, node) => [
         {
           key: node.key,
           reason: 'PartShaped' as const,
-          message: `node \`${node.key}\` writes out a \`${node.type}\`, which Nemia draws itself from what the step's machinery read: place the field by name (a child \`field:<name>\`) and delete the node.`,
+          message: `node ${quoted(node.key)} writes out a \`${node.type}\`, which Nemia draws itself from what the step's machinery read: place the field by name (a child \`field:<name>\`) and delete the node.`,
         },
       ]
     : []),
@@ -183,7 +181,7 @@ export const nodeRefusals: NodeRefusals = (view, fields, node) => [
         {
           key: node.key,
           reason: 'Childless' as const,
-          message: `node \`${node.key}\` is a \`${node.type}\` and holds no other node: move its children into a \`Stack\` or a \`Group\`.`,
+          message: `node ${quoted(node.key)} is a \`${node.type}\` and holds no other node: move its children into a \`Stack\` or a \`Group\`.`,
         },
       ]),
   ...(node.acts
@@ -191,34 +189,34 @@ export const nodeRefusals: NodeRefusals = (view, fields, node) => [
         {
           key: node.key,
           reason: 'Acts' as const,
-          message: `node \`${node.key}\` acts or watches (\`on\`, \`watch\`): a view is read-only, so delete them.`,
+          message: `node ${quoted(node.key)} acts or watches (\`on\`, \`watch\`): a view is read-only, so delete them.`,
         },
       ]
     : []),
-  ...(!drawsField(node.key) || declaredKey(fields, node.key)
+  ...(!drawsField(node.key) || declaredKey(known, node.key)
     ? []
     : [
         {
           key: node.key,
           reason: 'FieldUnknown' as const,
-          message: `node \`${node.key}\` draws a field that is not declared.`,
+          message: `node ${quoted(node.key)} draws a field that is not declared.`,
         },
       ]),
-  ...(node.bound.every((path) => declaredPath(fields, path))
+  ...(node.bound.every((bound) => declaredPath(known, bound))
     ? []
     : [
         {
           key: node.key,
           reason: 'StateUnknown' as const,
-          message: `node \`${node.key}\` binds ${node.bound
-            .filter((path) => !declaredPath(fields, path))
-            .map((path) => `\`${path}\``)
-            .join(', ')}, a \`$state\` path under no declared field: a path is \`/output/<field>\` of a declared field.`,
+          message: `node ${quoted(node.key)} binds ${namesSaid(node.bound.filter((bound) => !declaredPath(known, bound)).map(({ path }) => path))}, a \`$state\` path under no declared field: a path is \`/output/<field>\` of a declared field.`,
         },
       ]),
-  ...listRefusals(view, fields, node),
-  ...gateRefusals(view, fields, node),
+  ...listRefusals(use, known, node),
+  ...gateRefusals(use, known, node),
 ];
+
+/** Whether the view has a node keyed `key`. */
+const hasNode = (view: WrittenView, key: string) => view.nodes.some((node) => node.key === key);
 
 /**
  * The refusals of the view as a whole: no root, or a root that holds no fields.
@@ -231,7 +229,7 @@ export const rootRefusals: RootRefusals = (view) => [
         {
           key: null,
           reason: 'RootMissing' as const,
-          message: `the view's root \`${view.root}\` names no node: set \`root\` to the key of a node of \`elements\`.`,
+          message: `the view's root ${quoted(view.root)} names no node: set \`root\` to the key of a node of \`elements\`.`,
         },
       ]),
   ...view.nodes
@@ -239,7 +237,7 @@ export const rootRefusals: RootRefusals = (view) => [
     .map(() => ({
       key: null,
       reason: 'RootNotHolder' as const,
-      message: `the view's root \`${view.root}\` is no \`Stack\` or \`Group\`, or draws a field: make it a \`Stack\` with a key of its own, holding the rest.`,
+      message: `the view's root ${quoted(view.root)} is no \`Stack\` or \`Group\`, or draws a field: make it a \`Stack\` with a key of its own, holding the rest.`,
     })),
 ];
 
@@ -250,9 +248,15 @@ export const rootRefusals: RootRefusals = (view) => [
  * @param fields The fields of the step's joined output, in the schema's order.
  * @param owner Whose output the view is judged with: a step's, or an agent's alone.
  */
-export const viewRefusals = (view: WrittenView, fields: readonly DeclaredField[], owner: OutputOwner['by']) => [
-  ...rootRefusals(view),
-  ...view.nodes
-    .flatMap((node) => nodeRefusals(view, fields, node))
-    .map((refusal) => (UNDECLARED.includes(refusal.reason) ? { ...refusal, message: `${refusal.message} ${DECLARE[owner]}` } : refusal)),
-];
+export const viewRefusals = (view: WrittenView, fields: readonly DeclaredField[], owner: OutputOwner['by']) => {
+  const known = {
+    nodes: new Set(view.nodes.map(({ key }) => key)),
+    fields: new Map(fields.map((field) => [field.name, field] as const)),
+  } satisfies KnownNames;
+  return [
+    ...rootRefusals(view),
+    ...view.nodes
+      .flatMap((node) => nodeRefusals(view.use, known, node))
+      .map((refusal) => (UNDECLARED.includes(refusal.reason) ? { ...refusal, message: `${refusal.message} ${DECLARE[owner]}` } : refusal)),
+  ];
+};

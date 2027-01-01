@@ -13,7 +13,10 @@ import type { FieldShape, ViewElement, ViewPart, ViewPartProps } from 'objects';
 import { z } from 'zod';
 import { WorkflowError, type FileCause, type OutputOwner, type StepOutput, type StepView } from '../step/step.ts';
 import type { ViewUse } from '../../contracts/view-refusals.contract.ts';
+import { circling } from './circling.ts';
+import { namesSaid, quoted } from './few.ts';
 import { SHAPED, viewRefusals } from './refusals.ts';
+import { nestsPast } from './size.ts';
 
 /** What a view is, to json-render: a flat map of elements under a root, each a part of the catalog with its props and children. */
 const VIEW_SCHEMA = defineSchema((s) => ({
@@ -123,14 +126,23 @@ const CATALOG = defineCatalog(VIEW_SCHEMA, {
 const pathOf = (value: unknown) =>
   isRecord(value) && Object.keys(value).length === 1 && typeof value.$state === 'string' ? value.$state : undefined;
 
+/**
+ * The most levels of lists and objects a prop may nest, so that a deeper one is refused in words, never by the end of the stack. It is
+ * asked of a view read from disk too, so it is no less than any view was ever read with: walking one by `JSON.stringify` ended the stack
+ * past 2,708. It is no more than that needs, since the reader of a run's frozen steps ends the stack past about 2,710 (`steps.store.ts`).
+ */
+const PROP_LEVELS = 2750;
+
 /** Whether `value` holds a key json-render reads as an expression (`$state`, `$cond`, `$template`, …), at any depth. */
 const expressed = (value: unknown) => {
-  let found = false;
-  JSON.stringify(value, (key, inner: unknown) => {
-    if (key.startsWith('$')) found = true;
-    return inner;
-  });
-  return found;
+  const left = [value];
+  while (left.length > 0) {
+    const one = left.pop();
+    if (typeof one !== 'object' || one === null) continue;
+    if (isRecord(one) && Object.keys(one).some((key) => key.startsWith('$'))) return true;
+    for (const inner of Object.values(one)) left.push(inner);
+  }
+  return false;
 };
 
 /** Whether `value` is an object with keys: not null, not a list. */
@@ -143,20 +155,39 @@ const NODE_KEYS: readonly string[] = ['type', 'props', 'children', 'on', 'watch'
 const shapeFaults = (element: unknown) => {
   if (!isRecord(element)) return ['is no object: write its `type`, its `props` and its `children`, or delete it.'];
   const { type, props, children } = element;
+  const unknown = Object.keys(element).filter((key) => !NODE_KEYS.includes(key));
   return [
     ...(typeof type === 'string' ? [] : ['has no `type`: name a part of the catalog.']),
     ...(isRecord(props) ? [] : ['has no `props` object: write the props its part takes, `{}` for none.']),
     ...(Array.isArray(children) && children.every((child) => typeof child === 'string')
       ? []
       : ['has no `children` list of keys: write the keys of the nodes it holds, `[]` for none.']),
-    ...Object.keys(element)
-      .filter((key) => !NODE_KEYS.includes(key))
-      .map((key) => `has a key \`${key}\`, and a node has \`type\`, \`props\` and \`children\` alone, so that none is hidden: delete it.`),
+    ...(unknown.length === 0
+      ? []
+      : [
+          `is given ${namesSaid(unknown)}, and a node has \`type\`, \`props\` and \`children\` alone, so that none is hidden: delete what is not one of them.`,
+        ]),
   ];
 };
 
 /** The parts that count a list or cut it, which bind it to `items`. */
 const COUNTING = ['Count', 'First'];
+
+/**
+ * What a `$state` path binds: the field of the output it reads, its name unescaped as a JSON Pointer's, null for a path not under
+ * `/output/`; and whether it reads the field whole, not a value under it.
+ */
+const boundOf = (path: string) => {
+  const [before, output, token, ...under] = path.split('/');
+  const field = before === '' && output === 'output' && token !== undefined ? token.replaceAll('~1', '/').replaceAll('~0', '~') : null;
+  return { path, field, whole: under.length === 0 };
+};
+
+/** The field the list a node reads is bound to whole, by its `items`; null where it is bound to none. */
+const listOf = (props: Record<string, unknown>) => {
+  const { field, whole } = boundOf(pathOf(props.items) ?? '');
+  return whole ? field : null;
+};
 
 /** One node of a view's file as the refusals' contract reads it, of an element whose shape is a node's (`shapeFaults`). */
 const writtenNodeOf = (key: string, element: unknown) => {
@@ -166,45 +197,49 @@ const writtenNodeOf = (key: string, element: unknown) => {
     type: node.type,
     children: node.children,
     acts: node.on !== undefined || node.watch !== undefined,
-    bound: Object.values(node.props).flatMap((value) => pathOf(value) ?? []),
-    listed: COUNTING.includes(node.type) ? [pathOf(node.props.items) ?? []].flat() : [],
+    bound: Object.values(node.props).flatMap((value) => {
+      const path = pathOf(value);
+      return path === undefined ? [] : [boundOf(path)];
+    }),
+    listed: COUNTING.includes(node.type) ? [listOf(node.props) ?? []].flat() : [],
     props: node.props,
   };
 };
 
-/** The keys of the nodes that hold themselves, through their children, or that hold one that does: such a view has no end to draw. */
-const circling = (nodes: readonly { key: string; children: readonly string[] }[]) => {
-  let left = nodes;
-  for (;;) {
-    const keys = new Set(left.map((node) => node.key));
-    const next = left.filter((node) => node.children.some((child) => keys.has(child)));
-    if (next.length === left.length) return left.map((node) => node.key);
-    left = next;
-  }
+/** The props the part `type` takes, each with the zod it is held to, or undefined for a part the catalog does not name. */
+const taking = (type: string) =>
+  Object.hasOwn(PROPS, type) ? (PROPS as Record<string, z.ZodObject<z.ZodRawShape>>)[type]?.shape : undefined;
+
+/** What is wrong with the value `value` of a prop `node` takes and the fix, said after the node's name; undefined for one it takes. */
+const valueFault = (node: ReturnType<typeof writtenNodeOf>, prop: string, value: unknown, taken: z.ZodType) => {
+  if (pathOf(value) !== undefined) return undefined;
+  if (nestsPast(value, PROP_LEVELS))
+    return `gives \`${prop}\` a value that nests more than ${PROP_LEVELS} levels of lists and objects: nest it less.`;
+  if (expressed(value))
+    return `computes \`${prop}\` by an expression: bind it with \`{ "$state": "/output/<field>" }\` alone, or write its value.`;
+  return taken.safeParse(value).success
+    ? undefined
+    : `gives \`${prop}\` a value a \`${node.type}\` does not take: write one the catalog says, or bind it with \`{ "$state": "/output/<field>" }\`.`;
 };
 
 /** What is wrong with a node's props and the fix, each said after the node's name: one missing, unknown, computed or of the wrong type. */
 const propFaults = (node: ReturnType<typeof writtenNodeOf>) => {
-  const shape = (PROPS as Record<string, z.ZodObject<z.ZodRawShape> | undefined>)[node.type]?.shape;
+  const shape = taking(node.type);
   if (shape === undefined) return [];
-  const takes = Object.keys(shape)
-    .map((k) => `\`${k}\``)
-    .join(', ');
-  const missing = Object.entries(shape)
-    .filter(([prop, taken]) => !Object.hasOwn(node.props, prop) && !(taken as z.ZodType).safeParse(undefined).success)
-    .map(([prop]) => `is a \`${node.type}\` with no \`${prop}\`, which the part needs: write it.`);
-  const written = Object.entries(node.props).flatMap(([prop, value]) => {
-    const taken = shape[prop] as z.ZodType | undefined;
-    if (taken === undefined) return [`gives \`${prop}\`, which a \`${node.type}\` does not take (it takes ${takes || 'none'}): delete it.`];
-    if (pathOf(value) !== undefined) return [];
-    if (expressed(value))
-      return [`computes \`${prop}\` by an expression: bind it with \`{ "$state": "/output/<field>" }\` alone, or write its value.`];
-    if (taken.safeParse(value).success) return [];
-    return [
-      `gives \`${prop}\` a value a \`${node.type}\` does not take: write one the catalog says, or bind it with \`{ "$state": "/output/<field>" }\`.`,
-    ];
-  });
-  return [...missing, ...written];
+  const unknown = Object.keys(node.props).filter((prop) => !Object.hasOwn(shape, prop));
+  const taken = Object.entries(shape) as [string, z.ZodType][];
+  const takes = taken.map(([prop]) => `\`${prop}\``).join(', ');
+  return [
+    ...taken.flatMap(([prop, zod]) => {
+      if (Object.hasOwn(node.props, prop)) return valueFault(node, prop, node.props[prop], zod) ?? [];
+      return zod.safeParse(undefined).success ? [] : [`is a \`${node.type}\` with no \`${prop}\`, which the part needs: write it.`];
+    }),
+    ...(unknown.length === 0
+      ? []
+      : [
+          `gives ${namesSaid(unknown)}, which a \`${node.type}\` does not take (it takes ${takes || 'none'}): delete what it does not take.`,
+        ]),
+  ];
 };
 
 /** The key that names the view of each use. */
@@ -242,42 +277,57 @@ const itemKeysIn = (schema: unknown) => [
   ),
 ];
 
-/** The most declared keys a refusal writes out: a list may declare thousands, and a node may name as many it does not. */
-const KEYS_SAID = 20;
-
-/** `keys` in words, the first `KEYS_SAID` and how many more there are. */
-const keysSaid = (keys: readonly string[]) => {
-  const said = keys
-    .slice(0, KEYS_SAID)
-    .map((key) => `\`${key}\``)
-    .join(', ');
-  return keys.length > KEYS_SAID ? `${said} and ${keys.length - KEYS_SAID} more` : said;
+/** The keys the list of each field declares for its items (`itemKeysIn`), read from the schema once a field, when a node first asks. */
+const itemKeysOf = (properties: StepOutput['schema']['properties']) => {
+  const read = new Map<string, { keys: ReadonlySet<string>; said: string }>();
+  return (field: string) => {
+    const before = read.get(field);
+    if (before !== undefined) return before;
+    const keys = itemKeysIn(Object.hasOwn(properties, field) ? properties[field] : undefined);
+    const now = { keys: new Set(keys), said: namesSaid(keys) };
+    read.set(field, now);
+    return now;
+  };
 };
 
 /**
- * What is wrong with the keys a node of `Items` names and tags its items by, and the fix, each said after the node's name: one the items'
+ * What is wrong with the keys a node of `Items` names and tags its items by, and the fix, said after the node's name: those the items'
  * schema does not declare. None where the node is of another part, or the list it is bound to declares no keys.
  */
-const keyFaults = (node: ReturnType<typeof writtenNodeOf>, properties: StepOutput['schema']['properties']) => {
-  if (node.type !== 'Items') return [];
-  const [, output, token, ...under] = (pathOf(node.props.items) ?? '').split('/');
-  if (output !== 'output' || token === undefined || under.length > 0) return [];
-  const field = token.replaceAll('~1', '/').replaceAll('~0', '~');
-  const declared = itemKeysIn(properties[field]);
-  if (declared.length === 0) return [];
+const keyFaults = (node: ReturnType<typeof writtenNodeOf>, declaredOf: ReturnType<typeof itemKeysOf>) => {
+  const field = node.type === 'Items' ? listOf(node.props) : null;
+  if (field === null) return [];
+  const { keys, said } = declaredOf(field);
   const { name, tag } = node.props;
-  const among = keysSaid(declared);
-  return [...new Set([...(Array.isArray(name) ? (name as unknown[]) : []), tag])]
+  const unknown = [...new Set([...(Array.isArray(name) ? (name as unknown[]) : []), tag])]
     .filter((key) => typeof key === 'string')
-    .filter((key) => !declared.includes(key))
-    .map((key) => `names or tags its items by \`${key}\`, which the items of \`${field}\` do not declare: write one of ${among}.`);
+    .filter((key) => !keys.has(key));
+  return keys.size === 0 || unknown.length === 0
+    ? []
+    : [`names or tags its items by ${namesSaid(unknown)}, which the items of ${quoted(field)} do not declare: write one of ${said}.`];
 };
+
+/**
+ * The most faults of one view that are said, the rest counted: each is at most 1,200 characters, since it says few names and the start of
+ * each (few.ts), so what is refused of a view is under 30,000 in all, however large the view, and whether it was sent or read from disk.
+ */
+export const FAULTS_MOST = 20;
+
+/** The first `FAULTS_MOST` of `faults`, and a last that says how many more there are. */
+const faultsSaid = (faults: { node: string | null; message: string }[]) =>
+  faults.length <= FAULTS_MOST
+    ? faults
+    : [
+        ...faults.slice(0, FAULTS_MOST),
+        { node: null, message: `and ${faults.length - FAULTS_MOST} more faults: mend those said, and check the view again.` },
+      ];
 
 /**
  * What is wrong with `spec` as a view of a step's output, each with the key of its node, null for the view as a whole, and the fix: first
  * each element that has not a node's shape, then Nemia's own rules (`viewRefusals`), a node that holds itself, and what the catalog says of
  * each prop (json-render's side, held in zod): a prop is a literal or one `$state` path, so every field a view reads is known here, and
- * each key a node of `Items` names is one its list declares. None for a view of the output. A bound prop's value is read at serving.
+ * each key a node of `Items` names is one its list declares. At most `FAULTS_MOST`, then how many more.
+ * None for a view of the output. A bound prop's value is read at serving.
  * @param spec The view, an object with a root and its elements.
  * @param output The step's joined output: the schema of each field the view places, and its shapes.
  * @param use What the view is drawn for: the closeout read whole, or its gate, which decides two of the rules.
@@ -286,9 +336,9 @@ const keyFaults = (node: ReturnType<typeof writtenNodeOf>, properties: StepOutpu
 export function viewFaults(spec: StepView['spec'], output: Pick<StepOutput, 'schema' | 'shapes'>, use: ViewUse, owner: OutputOwner['by']) {
   const elements = Object.entries(spec.elements);
   const shapeless = elements.flatMap(([node, element]) =>
-    shapeFaults(element).map((fault) => ({ node, message: `node \`${node}\` ${fault}` })),
+    shapeFaults(element).map((fault) => ({ node, message: `node ${quoted(node)} ${fault}` })),
   );
-  if (shapeless.length > 0) return shapeless;
+  if (shapeless.length > 0) return faultsSaid(shapeless);
   const nodes = elements.map(([node, element]) => writtenNodeOf(node, element));
   const fields = Object.entries(output.schema.properties).map(([name, schema]) => {
     const shape = output.shapes?.[name];
@@ -296,23 +346,24 @@ export function viewFaults(spec: StepView['spec'], output: Pick<StepOutput, 'sch
   });
   const circle = circling(nodes);
   const [first] = circle;
-  return [
+  const declaredOf = itemKeysOf(output.schema.properties);
+  return faultsSaid([
     ...viewRefusals({ use, root: spec.root, nodes }, fields, owner).map(({ key, message }) => ({ node: key, message })),
     ...(first === undefined
       ? []
       : [
           {
             node: first,
-            message: `nodes ${circle.map((node) => `\`${node}\``).join(', ')} hold one another in a circle: take one out of the other's \`children\`.`,
+            message: `nodes ${namesSaid(circle)} hold one another in a circle: take one out of the other's \`children\`.`,
           },
         ]),
     ...nodes.flatMap((node) =>
-      [...propFaults(node), ...keyFaults(node, output.schema.properties)].map((fault) => ({
+      [...propFaults(node), ...keyFaults(node, declaredOf)].map((fault) => ({
         node: node.key,
-        message: `node \`${node.key}\` ${fault}`,
+        message: `node ${quoted(node.key)} ${fault}`,
       })),
     ),
-  ];
+  ]);
 }
 
 /**

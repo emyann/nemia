@@ -60,6 +60,8 @@ import { nemiaWritesAt } from '../audit/ledger.store.ts';
 import { knownIn, NO_KNOWN, type Known } from '../folder/known.store.ts';
 import { placesAroundAt, removeWorkflowAt, writeWorkflowAt, type WorkflowRemoved, type WorkflowWritten } from '../folder/write.store.ts';
 import { isStepText, type StepText } from '../step/step.ts';
+import { frontmatterKey } from '../former/former.ts';
+import { sentViewRefusal } from '../view/index.ts';
 import { AgentDoor, agentDoorOver, agentFiles, type AgentDoorShape } from '../agents/agent-door.store.ts';
 import { SkillDoor, skillDoorOver, skillFiles, type SkillDoorShape } from '../skills/skill-door.store.ts';
 
@@ -92,8 +94,9 @@ type WorkflowSaved = WorkflowWritten & { readonly version: string };
  * its agents and skills (`around`): `places`, or where the layer says a run of it would look; a workflow's steps, loaded as a start loads
  * them, against the agents and skills the door `found` and its hires `fills`; what is at a folder now and its version (`WorkflowThere`),
  * its version counting what the door `gathered` of the agents and skills its files name (`named`); a workflow written from a draft against
- * those `found` and its hires `fills`, and removed whole (`users` the sentences of what still needs it); and the lines naming each former
- * spelling its files still hold, with the fix (`formerKeyLines`).
+ * those `found` and its hires `fills`; the text of the file `file` directly in a folder (`text`), undefined where there is none; a
+ * workflow removed whole (`users` the sentences of what still needs it); and the lines naming each former spelling its files still hold,
+ * with the fix (`formerKeyLines`).
  */
 export type WorkflowLayer = {
   readonly workflows: {
@@ -102,6 +105,7 @@ export type WorkflowLayer = {
     readonly read: (dir: string, found: Found, fills?: Fills) => Step[];
     readonly named: (dir: string) => { readonly agents: readonly string[]; readonly added: readonly string[] };
     readonly there: (dir: string, gathered: VersionGathered) => WorkflowThere;
+    readonly text: (dir: string, file: string) => string | undefined;
     readonly write: (
       dir: string,
       draft: WorkflowDraft,
@@ -120,11 +124,11 @@ type Methods = DoorOf<WorkflowLayer, WorkflowDir>['workflows'];
  * The Workflow door's shape: each method of `WorkflowLayer` answering an Effect, a workflow's folder taken as `WorkflowDir`; but `list`,
  * which takes a holder's plain path, a read, whose agents and skills are found in `places`, and a write and a removal, each given the
  * version the folder was read at (none for a new one), a write judged with the hires `fills` of the factory it is written for, as a read
- * is, and `there`, whose version counts the agents and skills found through the doors in `places`. The layer's `around` and `named` are
- * the door's own to ask.
+ * is, and `there`, whose version counts the agents and skills found through the doors in `places`. The layer's `around`, `named` and
+ * `text` are the door's own to ask.
  */
 export type WorkflowDoorShape = {
-  readonly workflows: Omit<Methods, 'list' | 'around' | 'named' | 'read' | 'there' | 'write' | 'remove'> & {
+  readonly workflows: Omit<Methods, 'list' | 'around' | 'named' | 'text' | 'read' | 'there' | 'write' | 'remove'> & {
     readonly list: (holder: string) => Effect.Effect<readonly string[], Refusal>;
     readonly there: (dir: WorkflowDir, places?: Places) => Effect.Effect<WorkflowThere, Refusal>;
     readonly read: (dir: WorkflowDir, places?: Places, fills?: Fills) => Effect.Effect<Step[], Refusal>;
@@ -202,6 +206,34 @@ const carriedChecked = (files: readonly CarriedFile[] = []) => {
   }
   return Effect.void;
 };
+
+/** Each view a step of `draft` names that the draft carries, once, with the first step and key that name it. */
+const viewsCarried = (draft: WorkflowDraft) => {
+  const files = new Map((draft.files ?? []).map((file) => [file.path, file] as const));
+  const named = draft.steps.flatMap((step) =>
+    (['view', 'gateView'] as const).flatMap((key) => {
+      const line = isStepText(step) ? frontmatterKey(step.text, key) : step[key];
+      const file = line == null ? undefined : files.get(path.normalize(line));
+      return file === undefined ? [] : [{ step: step.name, key, file }];
+    }),
+  );
+  const first = new Map<CarriedFile, (typeof named)[number]>();
+  for (const one of named) if (!first.has(one.file)) first.set(one.file, one);
+  return [...first.values()];
+};
+
+/** `draft`, refused where a view it carries is past the size a save takes (`sentViewRefusal`) and is not the one `held` at its name. */
+const viewsSized = Effect.fnUntraced(function* (draft: WorkflowDraft, held: (file: string) => Effect.Effect<string | undefined, Refusal>) {
+  const causes: FileCause[] = [];
+  for (const { step, key, file } of viewsCarried(draft)) {
+    if (sentViewRefusal(file.text, undefined) === undefined) continue;
+    const why = sentViewRefusal(file.text, yield* held(file.path));
+    if (why !== undefined)
+      causes.push({ reason: 'FieldValueInvalid', field: stepField(step, key), message: `${step}: \`${key}: ${file.path}\` ${why}` });
+  }
+  const [first, ...rest] = causes;
+  if (first !== undefined) return yield* Effect.fail(new WorkflowError([first, ...rest]));
+});
 
 /**
  * The page a draft writes, refused `Invalid` where it says no one-line description (`workflowPageRefusal`), in words that name the fix; a
@@ -339,6 +371,7 @@ export function workflowDoorOver(layer: WorkflowLayer, defs?: WorkflowDefs) {
           yield* pageChecked(dir, draft.page);
           yield* carriedChecked(draft.files);
           yield* judged(dir, 'write', version, places);
+          yield* viewsSized(draft, (file) => door.text(dir, file));
           const found = yield* foundIn(dir, yield* door.around(dir, places));
           const written = yield* door.write(dir, draft, found, places, fills);
           if (draft.dryRun === true) return { ...written, version: version ?? '' };
@@ -377,6 +410,10 @@ function workflowFiles(home: string) {
       around,
       read: (dir, found, fills) => loadWorkflowsWith(dir, found, fills, listedModels(home)),
       named: (dir) => versionNamed(dir),
+      text: (dir, file) => {
+        const at = path.join(dir, file);
+        return fs.statSync(at, { throwIfNoEntry: false })?.isFile() === true ? fs.readFileSync(at, 'utf8') : undefined;
+      },
       there: (dir, gathered) => {
         const stat = fs.lstatSync(dir, { throwIfNoEntry: false });
         if (stat === undefined) return { kind: 'none' };

@@ -22,17 +22,23 @@
 import { type Implementation, spec } from '@emyann/tsverify';
 
 /**
+ * A `$state` path a prop binds, and the field of the output it reads, its name unescaped from the path (a JSON Pointer writes `~` and `/`
+ * as `~0` and `~1`): null for a path that is not under `/output/`.
+ */
+export type BoundPath = { readonly path: string; readonly field: string | null };
+
+/**
  * A node of a view as an author wrote it, read from its file: its key, a part's name, its children, whether it acts or watches (an `on`
- * or a `watch`), the `$state` paths its props bind at their top level (`bound`), and those of them a part that counts or cuts a list
- * reads its list from (`listed`). The loader reads the file's record and props into this, since the verifier reads lists and no record
- * it iterates.
+ * or a `watch`), the `$state` paths its props bind at their top level (`bound`), and the fields a part that counts or cuts a list binds
+ * whole as that list (`listed`; a path to a value under a field is none). The loader reads the file's record and props into this, since the
+ * verifier reads lists and no record it iterates.
  */
 export type WrittenNode = {
   readonly key: string;
   readonly type: string;
   readonly children: readonly string[];
   readonly acts: boolean;
-  readonly bound: readonly string[];
+  readonly bound: readonly BoundPath[];
   readonly listed: readonly string[];
 };
 
@@ -47,6 +53,12 @@ export type WrittenView = { readonly use: ViewUse; readonly root: string; readon
  * its shape is one of questions, budgets, changes or asks.
  */
 export type DeclaredField = { readonly name: string; readonly list: boolean; readonly answered: boolean };
+
+/**
+ * What a node's names are looked up in, made once for a view: the keys of its nodes, and the declared fields by name. A look-up takes the
+ * same time however many there are, so a view is judged in time in proportion to its length.
+ */
+export type KnownNames = { readonly nodes: ReadonlySet<string>; readonly fields: ReadonlyMap<string, DeclaredField> };
 
 /**
  * Why a view is refused: its root names no node; its root is no stack or group, or draws a field; a child names neither a node nor a
@@ -116,25 +128,32 @@ const GATES = 'ChangedFiles';
 /** The parts that draw no field: the files the step handed on and those its gate asks a yes for, which its output does not hold. */
 const FIELDLESS = ['Files', GATES];
 
-/** The key of the node that draws a field, as objects' `fieldKey` writes it. */
-const keyOf = (name: string) => 'field:' + name;
+/** What the key of a node that draws a field starts with, before the field's name, as objects' `fieldKey` writes it. */
+const FIELD = 'field:';
 
 /** Whether `key` draws a field (`field:<name>`). */
-const drawsField = (key: string) => key.startsWith('field:');
+const drawsField = (key: string) => key.startsWith(FIELD);
 
 /** Whether `key` draws a declared field. */
-const declaredKey = (fields: readonly DeclaredField[], key: string) => fields.some((field) => keyOf(field.name) === key);
+const declaredKey = (known: KnownNames, key: string) => drawsField(key) && known.fields.has(key.slice(FIELD.length));
 
-/** Whether a `$state` path reads a declared field, or a value under one: `/output/<name>` or `/output/<name>/…`. */
-const declaredPath = (fields: readonly DeclaredField[], path: string) =>
-  fields.some((field) => path === '/output/' + field.name || path.startsWith('/output/' + field.name + '/'));
+/** Whether a bound path reads a declared field, or a value under one. */
+const declaredPath = (known: KnownNames, bound: BoundPath) => bound.field !== null && known.fields.has(bound.field);
 
 /** Whether `key` draws a declared field that a person answers at a gate. */
-const answeredKey = (fields: readonly DeclaredField[], key: string) => fields.some((field) => field.answered && keyOf(field.name) === key);
+const answeredKey = (known: KnownNames, key: string) => drawsField(key) && known.fields.get(key.slice(FIELD.length))?.answered === true;
 
-/** Whether every list `node` counts or cuts is one: no path of them is that of a declared field which holds none. */
-const listsHeld = (fields: readonly DeclaredField[], node: WrittenNode) =>
-  node.listed.every((path) => !fields.some((field) => !field.list && path === '/output/' + field.name));
+/** Whether every list `node` counts or cuts is one: none of them is a declared field which holds none. */
+const listsHeld = (known: KnownNames, node: WrittenNode) => node.listed.every((name) => known.fields.get(name)?.list !== false);
+
+/** Whether `child` names a node of the view or a declared field. */
+const knownChild = (known: KnownNames, child: string) => known.nodes.has(child) || declaredKey(known, child);
+
+/** The names of a view and its fields, for the laws over a whole view. */
+const namesOf = (view: WrittenView, fields: readonly DeclaredField[]) => ({
+  nodes: new Set(view.nodes.map((node) => node.key)),
+  fields: new Map(fields.map((field) => [field.name, field] as const)),
+});
 
 /** Whether the view has a node keyed `key`. */
 const hasNode = (view: WrittenView, key: string) => view.nodes.some((node) => node.key === key);
@@ -147,27 +166,27 @@ const has = (refusals: readonly ViewRefusal[], key: string | null, reason: ViewR
   refusals.some((refusal) => refusal.key === key && refusal.reason === reason);
 
 /** Whether a node is one no rule refuses. */
-const sound = (view: WrittenView, fields: readonly DeclaredField[], node: WrittenNode) =>
-  node.children.every((child) => hasNode(view, child) || declaredKey(fields, child)) &&
+const sound = (use: ViewUse, known: KnownNames, node: WrittenNode) =>
+  node.children.every((child) => knownChild(known, child)) &&
   PARTS.includes(node.type) &&
   !SHAPED.includes(node.type) &&
   (node.children.length === 0 || HOLDERS.includes(node.type)) &&
   !node.acts &&
-  (!drawsField(node.key) || declaredKey(fields, node.key)) &&
-  node.bound.every((path) => declaredPath(fields, path)) &&
-  listsHeld(fields, node) &&
-  (view.use !== 'closeout' || !drawsField(node.key) || !PARTIAL.includes(node.type)) &&
+  (!drawsField(node.key) || declaredKey(known, node.key)) &&
+  node.bound.every((path) => declaredPath(known, path)) &&
+  listsHeld(known, node) &&
+  (use !== 'closeout' || !drawsField(node.key) || !PARTIAL.includes(node.type)) &&
   (!drawsField(node.key) || !FIELDLESS.includes(node.type)) &&
-  !answeredKey(fields, node.key) &&
-  (view.use !== 'closeout' || node.type !== GATES);
+  !answeredKey(known, node.key) &&
+  (use !== 'closeout' || node.type !== GATES);
 
 /** The refusals one node earns, whatever the rest of the view holds. */
-const nodeRefusalsSpec = spec<(view: WrittenView, fields: readonly DeclaredField[], node: WrittenNode) => ViewRefusal[]>({
+const nodeRefusalsSpec = spec<(use: ViewUse, known: KnownNames, node: WrittenNode) => ViewRefusal[]>({
   ensures: {
     childUnknown: {
       description: 'A node with a child that names neither a node of the view nor a declared field is refused',
-      condition: ({ input: [view, fields, node], output }) =>
-        node.children.every((child) => hasNode(view, child) || declaredKey(fields, child)) || has(output, node.key, 'ChildUnknown'),
+      condition: ({ input: [, known, node], output }) =>
+        node.children.every((child) => knownChild(known, child)) || has(output, node.key, 'ChildUnknown'),
     },
     partUnknown: {
       description: 'A node of a part the catalog does not name is refused',
@@ -188,23 +207,23 @@ const nodeRefusalsSpec = spec<(view: WrittenView, fields: readonly DeclaredField
     },
     fieldUnknown: {
       description: 'A node keyed to draw a field the step does not declare is refused',
-      condition: ({ input: [, fields, node], output }) =>
-        !drawsField(node.key) || declaredKey(fields, node.key) || has(output, node.key, 'FieldUnknown'),
+      condition: ({ input: [, known, node], output }) =>
+        !drawsField(node.key) || declaredKey(known, node.key) || has(output, node.key, 'FieldUnknown'),
     },
     stateUnknown: {
       description: 'A node whose props bind a path under no declared field is refused',
-      condition: ({ input: [, fields, node], output }) =>
-        node.bound.every((path) => declaredPath(fields, path)) || has(output, node.key, 'StateUnknown'),
+      condition: ({ input: [, known, node], output }) =>
+        node.bound.every((path) => declaredPath(known, path)) || has(output, node.key, 'StateUnknown'),
     },
     listUnknown: {
       description: 'A node that counts or cuts the list of a declared field that holds no list is refused',
-      condition: ({ input: [, fields, node], output }) => listsHeld(fields, node) || has(output, node.key, 'ListUnknown'),
+      condition: ({ input: [, known, node], output }) => listsHeld(known, node) || has(output, node.key, 'ListUnknown'),
     },
     partPartial: {
       description:
         "In a closeout's view, a node keyed to draw a field by a part that shows only some of it is refused: it would hide the rest",
-      condition: ({ input: [view, , node], output }) =>
-        view.use !== 'closeout' || !drawsField(node.key) || !PARTIAL.includes(node.type) || has(output, node.key, 'PartPartial'),
+      condition: ({ input: [use, , node], output }) =>
+        use !== 'closeout' || !drawsField(node.key) || !PARTIAL.includes(node.type) || has(output, node.key, 'PartPartial'),
     },
     partFieldless: {
       description: 'In either view, a node keyed to draw a field by a part of files is refused: it shows nothing of the field',
@@ -214,16 +233,15 @@ const nodeRefusalsSpec = spec<(view: WrittenView, fields: readonly DeclaredField
     fieldAnswered: {
       description:
         'In either view, a node keyed to draw a field a gate answers is refused: the author places it by name, and Nemia draws it',
-      condition: ({ input: [, fields, node], output }) => !answeredKey(fields, node.key) || has(output, node.key, 'FieldAnswered'),
+      condition: ({ input: [, known, node], output }) => !answeredKey(known, node.key) || has(output, node.key, 'FieldAnswered'),
     },
     gateAlone: {
       description: "In a closeout's view, a node of the files a gate asks a yes for is refused: only its gate asks about them",
-      condition: ({ input: [view, , node], output }) =>
-        view.use !== 'closeout' || node.type !== GATES || has(output, node.key, 'GateAlone'),
+      condition: ({ input: [use, , node], output }) => use !== 'closeout' || node.type !== GATES || has(output, node.key, 'GateAlone'),
     },
     soundAccepted: {
       description: 'A node no rule refuses is refused for nothing',
-      condition: ({ input: [view, fields, node], output }) => !sound(view, fields, node) || output.length === 0,
+      condition: ({ input: [use, known, node], output }) => !sound(use, known, node) || output.length === 0,
     },
     namesItsNode: {
       description: 'A refusal about a node names that node',
@@ -282,8 +300,7 @@ export const viewRefusalsTestedSpec = spec<(view: WrittenView, fields: readonly 
       description: 'A node with a child that names neither a node of the view nor a declared field is refused',
       condition: ({ input: [view, fields], output }) =>
         view.nodes.every(
-          (node) =>
-            node.children.every((child) => hasNode(view, child) || declaredKey(fields, child)) || has(output, node.key, 'ChildUnknown'),
+          (node) => node.children.every((child) => knownChild(namesOf(view, fields), child)) || has(output, node.key, 'ChildUnknown'),
         ),
     },
     partUnknown: {
@@ -308,17 +325,21 @@ export const viewRefusalsTestedSpec = spec<(view: WrittenView, fields: readonly 
     fieldUnknown: {
       description: 'A node keyed to draw a field the step does not declare is refused',
       condition: ({ input: [view, fields], output }) =>
-        view.nodes.every((node) => !drawsField(node.key) || declaredKey(fields, node.key) || has(output, node.key, 'FieldUnknown')),
+        view.nodes.every(
+          (node) => !drawsField(node.key) || declaredKey(namesOf(view, fields), node.key) || has(output, node.key, 'FieldUnknown'),
+        ),
     },
     stateUnknown: {
       description: 'A node whose props bind a path under no declared field is refused',
       condition: ({ input: [view, fields], output }) =>
-        view.nodes.every((node) => node.bound.every((path) => declaredPath(fields, path)) || has(output, node.key, 'StateUnknown')),
+        view.nodes.every(
+          (node) => node.bound.every((path) => declaredPath(namesOf(view, fields), path)) || has(output, node.key, 'StateUnknown'),
+        ),
     },
     listUnknown: {
       description: 'A node that counts or cuts the list of a declared field that holds no list is refused',
       condition: ({ input: [view, fields], output }) =>
-        view.nodes.every((node) => listsHeld(fields, node) || has(output, node.key, 'ListUnknown')),
+        view.nodes.every((node) => listsHeld(namesOf(view, fields), node) || has(output, node.key, 'ListUnknown')),
     },
     partPartial: {
       description:
@@ -336,7 +357,7 @@ export const viewRefusalsTestedSpec = spec<(view: WrittenView, fields: readonly 
       description:
         'In either view, a node keyed to draw a field a gate answers is refused: the author places it by name, and Nemia draws it',
       condition: ({ input: [view, fields], output }) =>
-        view.nodes.every((node) => !answeredKey(fields, node.key) || has(output, node.key, 'FieldAnswered')),
+        view.nodes.every((node) => !answeredKey(namesOf(view, fields), node.key) || has(output, node.key, 'FieldAnswered')),
     },
     gateAlone: {
       description: "In a closeout's view, a node of the files a gate asks a yes for is refused: only its gate asks about them",
@@ -349,7 +370,7 @@ export const viewRefusalsTestedSpec = spec<(view: WrittenView, fields: readonly 
         !(
           nodesAt(view, view.root).some((root) => HOLDERS.includes(root.type)) &&
           !drawsField(view.root) &&
-          view.nodes.every((node) => sound(view, fields, node))
+          view.nodes.every((node) => sound(view.use, namesOf(view, fields), node))
         ) || output.length === 0,
     },
     refusedOnlyForCause: {

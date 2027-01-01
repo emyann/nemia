@@ -45,7 +45,8 @@ A workflow of a template is the folder a factory holds: `WORKFLOW.md` (its descr
   branch writes is cut again at its landing, from the base as it is then, the programs built again first (`released.ts cut`, which the factory's `landingRefresh`
   names; `landedVersion`, proved by `contracts/version.contract.ts`), so the second of two such runs takes the next version on its own.
   `contracts/second-run.contract.ts` proves `ci-log.ts`'s `toldOf` and `rerunDue`, whether the program `github` re-runs a red CI context
-  once or reports it at once; `ci-log.ts` and `ci-write.ts` take their types by a whole `import type`, which the build erases from the bundle.
+  once or reports it at once: a red job is the change's where its log names a line that failed it (`failures`), or where the command that
+  failed counted its own faults (`refusal`: `<tool>: 3 faults`, `Found 2 errors`, a shape and never a list of tools); `ci-log.ts` and `ci-write.ts` take their types by a whole `import type`, which the build erases from the bundle.
 
 ## Traps
 

@@ -28,9 +28,10 @@ export type Pull = 'none' | 'open' | 'conflicting' | 'merged';
 export type Ci = 'passed' | 'failed' | 'pending' | 'absent' | 'superseded' | 'undeclared';
 
 /**
- * A red context as GitHub and its logs say it, read only where `Ci` is `failed`: `change`, a red job's log names a line that failed it
- * (`rerunDue`, `contracts/second-run.contract.ts`), which a second run would fail again; `rerun`, none is the change's and the red run
- * is on its first attempt (`run_attempt` 1); `again`, it was re-run once already (`run_attempt` above 1) and is red still.
+ * A red context as GitHub and its logs say it, read only where `Ci` is `failed`: `change`, a red job's log names a line that failed it or
+ * counts its command's faults (`rerunDue`, `contracts/second-run.contract.ts`), which a second run would fail again; `rerun`, none is the
+ * change's and the red run is on its first attempt (`run_attempt` 1); `again`, it was re-run once already (`run_attempt` above 1) and is
+ * red still.
  */
 export type Red = 'change' | 'rerun' | 'again';
 

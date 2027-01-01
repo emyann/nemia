@@ -1,0 +1,45 @@
+2027-01-01T00:47:15.7802301Z ##[group]Run npm run design-system -- --out .design-system
+2027-01-01T00:47:15.7803140Z [36;1mnpm run design-system -- --out .design-system[0m
+2027-01-01T00:47:15.7864617Z shell: /usr/bin/bash -e {0}
+2027-01-01T00:47:15.7865322Z env:
+2027-01-01T00:47:15.7870686Z   GITHUB_TOKEN: ***
+2027-01-01T00:47:15.7871140Z ##[endgroup]
+2027-01-01T00:47:16.0843407Z 
+2027-01-01T00:47:16.0844101Z > nemia@1.124.0 design-system
+2027-01-01T00:47:16.0845191Z > npm run produce --workspace design-system -- --out .design-system
+2027-01-01T00:47:16.0845731Z 
+2027-01-01T00:47:16.3351594Z 
+2027-01-01T00:47:16.3352416Z > design-system@1.0.0 produce
+2027-01-01T00:47:16.3353201Z > node src/produce.ts --out .design-system
+2027-01-01T00:47:16.3353647Z 
+2027-01-01T01:00:53.6249743Z design-system: 154 s to build the parts and the cards' pages, 660 s to draw the cards in 987 pages, 2 s to check the faces and the icons
+2027-01-01T01:00:53.6402815Z design-system: 367 board cards, 65 kit cards and the cover; bundle.js 5824890 bytes, 466566 left under its cap (7.4%); grounds {"dark":["rgb(14, 15, 16)"],"light":["rgb(250, 249, 250)"]}
+2027-01-01T01:00:53.6906346Z design-system: RemoveFile Cleared: its parameters name MSW handlers and it carries no tag: tag it 'network' (or 'overlay')
+2027-01-01T01:00:53.6908806Z design-system: 1 faults: the build is not one to publish
+2027-01-01T01:00:53.6910890Z design-system: against the last build in tools/design-system/.design-system: 884 added, 0 changed, 0 removed
+2027-01-01T01:00:53.6918489Z   added README.md
+2027-01-01T01:00:53.6919334Z   added components/AccessCard/README.md
+2027-01-01T01:00:53.6920203Z   added components/AccessCard/preview.html
+2027-01-01T01:00:53.7361702Z   added fonts/noto-sans-math-latin-400-normal.woff2
+2027-01-01T01:00:53.7362276Z   added fonts/noto-sans-symbols-2-symbols-400-normal.woff2
+2027-01-01T01:00:53.7362759Z   added tokens.json
+2027-01-01T01:00:53.7749062Z npm error Lifecycle script `produce` failed with error:
+2027-01-01T01:00:53.7749839Z npm error code 1
+2027-01-01T01:00:53.7750652Z npm error path <repo>/tools/design-system
+2027-01-01T01:00:53.7751592Z npm error workspace design-system@1.0.0
+2027-01-01T01:00:53.7752601Z npm error location <repo>/tools/design-system
+2027-01-01T01:00:53.7753446Z npm error command failed
+2027-01-01T01:00:53.7754658Z npm error command sh -c node src/produce.ts --out .design-system
+2027-01-01T01:00:53.7946905Z ##[error]Process completed with exit code 1.
+2027-01-01T01:00:53.8026182Z ##[group]Run actions/upload-artifact@v7
+2027-01-01T01:00:53.8026551Z with:
+2027-01-01T01:00:53.8026808Z   name: design-system-shots
+2027-01-01T01:00:53.8027106Z   path: .design-system/shots
+2027-01-01T01:00:53.8027407Z   include-hidden-files: true
+2027-01-01T01:00:53.8027711Z   if-no-files-found: ignore
+2027-01-01T01:00:53.8027996Z   compression-level: 6
+2027-01-01T01:00:53.8028264Z   overwrite: false
+2027-01-01T01:00:53.8028513Z   archive: true
+2027-01-01T01:00:53.8028754Z ##[endgroup]
+2027-01-01T01:00:53.9554296Z No files were found with the provided path: .design-system/shots. No artifacts will be uploaded.
+2027-01-01T01:00:53.9732932Z Post job cleanup.

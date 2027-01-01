@@ -20,7 +20,7 @@
     "digest": "sha256:70c22c0154ad57bc27296ef0756e25f2203585bf7a449fd0e3e49c8c126c6206"
   },
   "add-ons/github": {
-    "version": "4.4.1",
-    "digest": "sha256:ca32cca48c9df3a6127fb8ba877a544c6077628eae1dca493772ac2c2b3a9873"
+    "version": "4.4.2",
+    "digest": "sha256:a5e0ff3a446dd8966a047d9c1dfd2f9f9e15a2b7216e62b5b7e9d20b5a4a0465"
   }
 }

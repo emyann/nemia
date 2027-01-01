@@ -1,7 +1,8 @@
 /**
  * How a CI job reads: the lines of a failing one's log that say whose it is, and how a check of a commit reads (its name, whether it is
  * over, its verdict, the latest run of each, and the jobs that did not pass as a refusal
- * lists them), with what is said of a red at the merge. It also decides whose a red job is and whether a red context is worth a second run
+ * lists them), with what is said of a red at the merge. A job no line failed is still the change's where the command that failed
+ * counted its own faults (`refusal`). It also decides whose a red job is and whether a red context is worth a second run
  * before the step hears of it (`toldOf`, `rerunDue`, proved by `contracts/second-run.contract.ts`). Pure.
  */
 import type { RerunDue, Second, Told, ToldOf } from '../../contracts/second-run.contract.ts';
@@ -221,6 +222,54 @@ export function failures(log: string) {
   return { lines: before.filter((line) => line.trim() && !postJob(line)).slice(-TAIL_LINES), tests: false };
 }
 
+/** What opens a runner's line for a step that failed, and the whole line where the step's command ended by itself and was not cut off. */
+const ERRED = '##[error]';
+const EXITED = /^##\[error\]Process completed with exit code \d+\.?$/;
+
+/** The line a runner opens a step's log with, its command under it, and the line that closes that heading. */
+const [OPENS, OPENED] = ['##[group]Run ', '##[endgroup]'];
+
+/**
+ * A command's own count of what it refused, a count above zero and the word for what it counts: `<tool>: 24 faults: …`, `Found 3 errors`,
+ * `3 errors, 1 warning`. The count ends what is said there, so one of what was mended (`2 problems fixed`) is none. The name it says its
+ * lines under, where it has one, and the count.
+ */
+const COUNTED =
+  /^\s*([\w@./-]+: )?(?:found )?([1-9]\d*) (?:fault|error|problem|failure|violation)s?(?: found| generated)?(?=$|[:.]| \(| in |,? (?:and )?\d)/i;
+
+/** Where the last line of `lines` that `is` holds of stands; -1 where it holds of none. */
+const lastOf = (lines: readonly string[], is: (line: string) => boolean) => lines.map(is).lastIndexOf(true);
+
+/** The most faults `refusal` quotes of one job, beside the count, and the most characters it keeps of a line. */
+const FAULTS = 4;
+const LINE_CHARS = 240;
+
+/**
+ * What the command that failed a job says it refused, where it counted its faults itself: the first `FAULTS` of them, then its count
+ * (`COUNTED`), each cut at `LINE_CHARS`. This is what tells such a job from one the machine failed, whatever the tool: a command that got
+ * as far as counting what is wrong with the work judged the work, where an install, a network step or a runner lost ends with no count.
+ * Read only in the last step that failed, and only where its command ended by itself (`EXITED`), so a step cut off at its time limit, and
+ * a count printed by an earlier step, one the job went on from included, say nothing. A line is quoted whole, with the file and the line
+ * it names. A count of `n` is of the `n` lines before it said under the same name, or of the `n` lines before it where the command
+ * names itself on none. Empty where there is no such count.
+ * @param log The job's log, as GitHub serves it.
+ */
+export function refusal(log: string) {
+  const all = log.split('\n').map((line) => unstamped(line).trimEnd());
+  const exit = lastOf(all, (line) => line.startsWith(ERRED));
+  if (!EXITED.test(all[exit] ?? '')) return [];
+  const step = all.slice(0, exit);
+  const ran = step.slice(lastOf(step, (line) => line.startsWith(OPENS)) + 1);
+  const said = ran.slice(ran.indexOf(OPENED) + 1).filter((line) => line.trim());
+  const at = lastOf(said, (line) => COUNTED.test(bare(line)));
+  const [count, name = '', faults] = COUNTED.exec(bare(said[at] ?? '')) ?? [];
+  if (count === undefined) return [];
+  const counted = said.slice(0, at).filter((line) => bare(line).trimStart().startsWith(name));
+  return [...counted.slice(-Number(faults)).slice(0, FAULTS), said[at] ?? ''].map((line) =>
+    line.length > LINE_CHARS ? `${line.slice(0, LINE_CHARS)}…` : line,
+  );
+}
+
 /**
  * A check of a commit, a check run or a status context, as either script reads one: each field absent where GitHub gives none.
  * `startedAt` is when a check run started; Go's zero time (`0001-01-01T00:00:00Z`) for one still queued.
@@ -347,7 +396,7 @@ export function reddened(l: Landing, sha: string, entries: readonly Check[], non
  */
 export const toldOf: ToldOf = (job) => {
   if (job.verdict !== 'FAILURE') return 'machine';
-  if (job.reading === 'failing') return 'change';
+  if (job.reading === 'failing' || job.reading === 'refused') return 'change';
   return job.reading === 'unread' ? 'untold' : 'machine';
 };
 

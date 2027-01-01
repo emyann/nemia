@@ -3,12 +3,13 @@
  * says the page that failed as `<tool>: FAILED — <subject>: <why>`, from each worker and again from the runner, gives that page once, with
  * the line saying what it looked like, rather than npm's tail; and on Vitest's logs, a test it says failed is given once, with its error,
  * its diff and the frame under it, a story whose picture differs and a file that failed whole too, at most 40 lines of a job; and on a
- * contracts job, a contract tsverify did not prove is given once, with its file and tsverify's words under it, and not the tail. And
- * `declaresCi`, whether a tree declares any CI the round's check and the landing can wait on.
+ * contracts job, a contract tsverify did not prove is given once, with its file and tsverify's words under it, and not the tail;
+ * `refusal`, what a command that failed a job says it refused, where it counted its faults itself; and `declaresCi`, whether a tree
+ * declares any CI the round's check and the landing can wait on.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { failures } from '../programs/github/ci-log.ts';
+import { failures, refusal } from '../programs/github/ci-log.ts';
 import { declaresCi } from '../add-ons/github/carried/declares-ci.ts';
 
 describe('a tree declares CI where a workflow file sits directly under .github/workflows/', () => {
@@ -271,4 +272,60 @@ test('a contract whose laws all hold, marked ✓, fails the job where an obligat
       lines.some((line) => line.includes(told)),
       `${told}:\n${lines.join('\n')}`,
     );
+});
+
+describe("a command's own count of its faults is quoted with the faults it counts, in the step that failed alone", () => {
+  const EXIT = '##[error]Process completed with exit code 1.';
+  const step = (...said: string[]) => ['##[group]Run npm run build', 'npm run build', '##[endgroup]', ...said];
+  const many = Array.from({ length: 6 }, (_, i) => `kit: part ${i}: no colour`);
+  const rows: Record<string, { log: string[]; quoted: string[] }> = {
+    'the faults under its name, and no line before or after them': {
+      log: [...step('kit: 12 parts read', 'kit: a: no colour', 'done', 'kit: 1 fault', 'kit: 3 files written', 'npm error code 1'), EXIT],
+      quoted: ['kit: a: no colour', 'kit: 1 fault'],
+    },
+    'the first four of many, then the count': {
+      log: [...step(...many, 'kit: 6 faults'), EXIT],
+      quoted: [...many.slice(0, 4), 'kit: 6 faults'],
+    },
+    'a command that names itself on no line': {
+      log: [...step('a.css', '  1:2  no colour', 'Found 1 error'), EXIT],
+      quoted: ['  1:2  no colour', 'Found 1 error'],
+    },
+    'a fault with the file and the line it is at': {
+      log: [...step('src/a.py:3: error: bad type', 'src/a.css:1:2: no colour', 'Found 2 errors in 2 files (checked 9 source files)'), EXIT],
+      quoted: ['src/a.py:3: error: bad type', 'src/a.css:1:2: no colour', 'Found 2 errors in 2 files (checked 9 source files)'],
+    },
+    'a count beside one of warnings': {
+      log: [...step('no colour', '1 error, 2 warnings'), EXIT],
+      quoted: ['no colour', '1 error, 2 warnings'],
+    },
+    'a line cut where it is long': {
+      log: [...step(`kit: ${'x'.repeat(400)}`, 'kit: 1 error'), EXIT],
+      quoted: [`kit: ${'x'.repeat(235)}…`, 'kit: 1 error'],
+    },
+    'none of a count of zero': { log: [...step('kit: 0 errors', 'npm error network timeout'), EXIT], quoted: [] },
+    'none of an install the network failed': { log: [...step('npm error code ECONNRESET', 'npm error network aborted'), EXIT], quoted: [] },
+    'none of a count an earlier step printed': {
+      log: [...step('kit: 2 errors'), ...step('curl: (6) Could not resolve host'), EXIT],
+      quoted: [],
+    },
+    'none of a count of what was mended, before the network failed': {
+      log: [...step('kit: 2 problems fixed', 'kit: 1 error found and fixed', 'npm error code ECONNRESET'), EXIT],
+      quoted: [],
+    },
+    'none of a step the job went on from, where a later one was cut off': {
+      log: [...step('kit: a: no colour', 'kit: 1 error'), EXIT, ...step(), "##[error]The action 'Run x' has timed out after 30 minutes."],
+      quoted: [],
+    },
+    'none of a step the job went on from, where a later action failed': {
+      log: [...step('kit: a: no colour', 'kit: 1 error'), EXIT, '##[group]Run an/action@v1', '##[endgroup]', '##[error]Unable to reach it'],
+      quoted: [],
+    },
+    'none of a step cut off at its time limit': {
+      log: [...step('kit: a: no colour', 'kit: 1 error'), "##[error]The action 'Run npm run build' has timed out after 30 minutes."],
+      quoted: [],
+    },
+  };
+  for (const [name, { log, quoted }] of Object.entries(rows))
+    test(name, () => assert.deepEqual(refusal(log.map((line) => `2027-01-01T00:00:00.0000000Z ${line}`).join('\n')), quoted));
 });

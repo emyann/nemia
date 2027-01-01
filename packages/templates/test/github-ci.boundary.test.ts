@@ -101,6 +101,41 @@ test('a red whose log names a failing line writes False, naming the head, the jo
   assert.equal(asked(r.calls, 'run rerun').length, 0, 'a red the change made is never re-run');
 });
 
+/**
+ * The failed step of two red jobs as GitHub serves its log, which no test failed: the command's faults, its count of them, the list it
+ * goes on printing (cut to its first and last three files) and npm's own lines, the runner's folder written `<repo>`
+ * (Actions jobs 164316898900 and 164392002955).
+ */
+const COUNTED = [
+  {
+    log: 'ci-job-one-fault.txt',
+    quotes: ['RemoveFile Cleared: its parameters name MSW handlers', '1 faults: the build is not one to publish'],
+  },
+  { log: 'ci-job-many-faults.txt', quotes: ['AgentForm Yours: its parameters name', '24 faults: the build is not one to publish'] },
+];
+
+for (const { log, quotes } of COUNTED)
+  test(`a red whose command counted its own faults (${log}) writes False on its first attempt, quoting them, and is not re-run`, () => {
+    const { repo, head } = placed();
+    const job = { ...RED, name: 'a build', detailsUrl: CI_URL.replace('5678', '5679') };
+    const r = pass(runOf(implement(repo)), [
+      { when: 'pr list', out: pull(head, [RED, job]) },
+      { when: 'actions/jobs/5679/logs', out: fs.readFileSync(path.join(import.meta.dirname, 'fixtures', log), 'utf8') },
+      { when: 'actions/jobs/5678/logs', out: 'a build: failure\n##[error]Process completed with exit code 1.' },
+      { when: 'actions/jobs/5679', out: JSON.stringify({ run_attempt: 1 }) },
+      { when: 'actions/jobs/5678', out: JSON.stringify({ run_attempt: 1 }) },
+      { when: 'actions/runs/1234', out: JSON.stringify({ run_attempt: 1 }) },
+    ]);
+    assert.equal(asked(r.calls, 'run rerun').length, 0, r.err);
+    assert.deepEqual(
+      r.written.map((w) => [w.status, w.unblock, w.reason]),
+      [['False', 'retry', 'Failed']],
+    );
+    const said = r.written[0]?.message ?? '';
+    for (const quote of quotes) assert.ok(said.includes(quote), said);
+    for (const noise of ['added ', 'npm error', '2027-01-01T']) assert.ok(!said.includes(noise), said);
+  });
+
 test('two runs of the context at one head, on `opened` and then on `labeled`: the newer alone is read, passed or not over yet', () => {
   const { repo, head } = placed();
   const older = { ...RED, workflowName: 'CI', startedAt: '2026-01-01T10:00:00Z' };

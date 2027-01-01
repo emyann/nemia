@@ -54,18 +54,13 @@ inline, `case` and block forms as a setting. A step says `place: ${{ case(factor
 there is one and in a folder of its own where there is none, so a factory with no repository starts such a workflow (a start of one whose steps work on a
 repository is still refused there, naming the volume to add).
 
-## Following it: `nemia watch` and `ae watch`
+## Following it: `nemia watch`
 
-Two feeds, one a layer. The engine's says what happened to its tasks — filed, started, ended,
-settled — and a run's task ids carry the run and the step, so its output already names the work:
-
-```bash
-AE_ROOT="$HOME/.agent-workflows/engine" ae watch
-```
-
-What this package decides on top of that — a step at its gate, one signed off blocked, a loop out
-of rounds, a run waiting on another or for a run slot, a run done — the engine cannot say. That is
-`nemia watch`, which reads once and ends with `--once`:
+What this package decides — a step at its gate, one signed off blocked, a loop out of rounds, a run
+waiting on another or for a run slot, a run done — is followed with `nemia watch`, which reads once and
+ends with `--once`. What goes on under it is read a run or a step at a time: `nemia get runs <run>` says
+where each step stands, `nemia logs <run> <step>` what a step printed, and `nemia daemon log` what the
+daemon did.
 
 ```bash
 nemia watch --once        # every line so far, then  cursor: <n>
@@ -1768,7 +1763,7 @@ filed, it fills in the rest:
   `check` harness under `<run>-install.<folder>.<n>`, writes its folder and a cache of the run's own
   (`runs/<run>/cache`; a clone's is `caches/<clone>`), reaches the registry, and has no sign-in and an empty
   home. The pass that files it goes on: what waits on the folder is left out, the run's page says the packages
-  are being installed and names `ae logs <task>`, and a later pass reads the end, tells it once and files the
+  are being installed and names the task, and a later pass reads the end, tells it once and files the
   step (`installMove`, proved by `contracts/install-move.contract.ts`). `Run.installs` holds the last one of
   each folder. It asks `2560Mi` of the machine's memory
   (`installMemoryRequest`), above the 2296Mi an `npm ci` of a repository of several workspaces was measured at; or what a session asks by
@@ -1993,7 +1988,7 @@ nothing that waits on the step ever runs. A step with no `check:` has nothing ru
   to read (`checks/<task>.closeout.json`), and `WF_LABELS`: the run's labels as a JSON object of strings, `{}` where it has
   none, as Kubernetes' Downward API gives a container its Pod's labels; every session of the run's steps is told `WF_LABELS`
   too, beside `WF_STEP_FILES`, read when the session is filed (`RUN_LABELS`, `src/filed/filed.ts`). Its stdout and its stderr are the runtime's, each kept whole beside its
-  attempt and read through the engine's `output` (`ae output <task> stdout`), since the engine's log of a task keeps
+  attempt and read through the engine's `output` (`nemia check-output <run> <step>`), since the engine's log of a task keeps
   only its last 8,000 characters.
 - **The command reads its workflow's own files as the run took them**, in `WF_WORKFLOW_FILES`: the absolute path of the
   run's copy of its workflow folder (`frozen/<hex>/` in the store, every file at its path from the folder, none
@@ -6195,7 +6190,7 @@ for the same reason, and so does the `wf` command.
 | `feed` table (`db/state.db`) | what the tick judged of each run and each step, a line each time it changed, and a line each time a daemon takes the store, one for each pause of the store put and lifted, the daemon's to append (`src/feed/feed.ts`, `src/feed/feed.store.ts`): what `nemia watch` reads and follows, and nothing decides on |
 | `worktrees/<id>/run/` (`worktrees/<id>/<step>/` for a fork) | the run's line of work, or a fork's |
 | `checks/` | each check's stderr |
-| `engine/` | the engine's bodies and the harnesses' records; its tasks and their feed are rows of `db/state.db` (`src/task-events/`), which `ae watch` does not read |
+| `engine/` | the engine's bodies and the harnesses' records; its tasks and their feed are rows of `db/state.db` (`src/task-events/`), which `ae` does not read |
 | `workflows/` | your workflows, beside the repository's, as the board lists them |
 
 `assess()` is pure and has no idea the runtime exists — the same split as the runtime's `decide`, one layer up. Every

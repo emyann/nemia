@@ -173,7 +173,7 @@ const installStep = Effect.fnUntraced(function* (f: Installing, name: string, fo
   if (move === 'file' && wanted) {
     if (yield* fileInstall(f, name, folder, at.id, wanted)) {
       recorded(f.run, folder, { task: at.id, filed: at.filed + 1, told: false, because: wanted.because });
-      f.notes.push(`${name}: node_modules: npm ${wanted.args[0]} started in ${folder}, and the step waits for it: ae logs ${at.id}`);
+      f.notes.push(`${name}: node_modules: npm ${wanted.args[0]} started in ${folder} as the task ${at.id}, and the step waits for it`);
     }
     return { came: 'waiting' } satisfies Installed;
   }

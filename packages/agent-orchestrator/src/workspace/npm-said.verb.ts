@@ -22,5 +22,5 @@ export const npmSaid = Effect.fnUntraced(function* (e: Engine, id: string) {
   const said = lastLines(stderr?.trim() ? stderr : (stdout ?? ''), 10).trim();
   if (said) return said;
   const attempt = (yield* asked('view', e.view(id))).state.attempts.at(-1);
-  return `npm ended with no word (${attempt?.reason ?? 'it never started'}): ae logs ${id}`;
+  return `npm ended with no word (${attempt?.reason ?? 'it never started'})`;
 });

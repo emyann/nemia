@@ -100,7 +100,7 @@ export function copyOf(from: string, edit: Record<string, (text: string) => stri
 export type Applied = { name: string; template: string; sets?: string[]; github?: boolean; upgrades?: readonly (readonly string[])[] };
 
 /** The digest of the plan the upgrade `words` of `name` previews. */
-const planOf = async (env: NodeJS.ProcessEnv, name: string, words: readonly string[]) => {
+export const planOf = async (env: NodeJS.ProcessEnv, name: string, words: readonly string[]) => {
   const plan = await handled(env, FACTORY_UPGRADE, [name, ...words, '--dry-run']);
   if (!('next' in plan)) throw new Error(`nemia factory upgrade ${name} --dry-run answered no plan`);
   return (plan.next as { digest: string }).digest;

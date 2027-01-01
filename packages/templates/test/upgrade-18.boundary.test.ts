@@ -1,7 +1,7 @@
 /**
  * A factory of sdlc 17 upgraded onto sdlc as it ships, past 18, where each landing became an add-on: one that held `github=true` gets
  * the add-on github and one that held `github=false`, or never set it, local-landing, each with the landing settings it set carried over,
- * the one program its add-on brings, and `github` said removed, as `storeRoot` is, which sdlc 20 took away.
+ * the one program its add-on brings, and `github` said removed, as is each setting a later sdlc took away.
  * What each program does is `land.boundary.test.ts` and `programs.boundary.test.ts`, and the declaration read at an upgrade is the
  * orchestrator's (`declared.test.ts`). sdlc 17 is read from git's history (`history.ts`).
  */
@@ -27,7 +27,7 @@ const TREES = await rendered([
     github: true,
     upgrades: [TO_NOW],
   },
-  { name: 'dry', template: copyOf(OLD), sets: ['github=true', 'storeRoot=//srv/nemia-store'] },
+  { name: 'dry', template: copyOf(OLD), sets: ['github=true', 'storeRoot=//srv/nemia-store', 'radiusLessons=docs/'] },
   { name: 'off', template: copyOf(OLD), sets: ['github=false', 'localCheck=true'], upgrades: [TO_NOW] },
   { name: 'unset', template: copyOf(OLD), sets: ['localCheck=true'], upgrades: [TO_NOW] },
 ]);
@@ -68,14 +68,25 @@ test('a factory that held github=false, or never set it, is upgraded onto local-
   }
 });
 
-test('the plan of the upgrade says github and storeRoot removed, and neither drops one silently nor keeps it', async () => {
+const GONE = ['github', 'radiusAgentFacing', 'radiusCheckAffecting', 'radiusLessons', 'storeRoot'];
+
+test('the plan of the upgrade says each setting this sdlc took away removed, one the factory set itself too, and drops none silently', async () => {
   const at = TREES.dry ?? assert.fail('dry');
   const plan = (await handled(storeEnv(path.dirname(at.store)), FACTORY_UPGRADE, ['dry', ...TO_NOW, '--dry-run'])) as {
     next: { removed?: readonly string[]; dropped: readonly string[] };
   };
-  assert.deepEqual(plan.next.removed, ['github', 'storeRoot']);
+  assert.deepEqual(plan.next.removed, GONE);
   assert.deepEqual(
-    plan.next.dropped.filter((name) => name === 'github' || name === 'storeRoot'),
+    plan.next.dropped.filter((name) => GONE.includes(name)),
     [],
+  );
+});
+
+test('REFUSED: a --set of a setting this sdlc took away, told it is gone', async () => {
+  const at = TREES.dry ?? assert.fail('dry');
+  await assert.rejects(
+    handled(storeEnv(path.dirname(at.store)), FACTORY_UPGRADE, ['dry', ...TO_NOW, '--set', 'radiusLessons=docs/', '--dry-run']),
+    (refused: { _tag?: string; message: string }) =>
+      refused._tag === 'Invalid' && refused.message.includes('radiusLessons') && refused.message.includes('is gone'),
   );
 });

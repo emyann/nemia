@@ -79,7 +79,7 @@ test('sdlc lists github for a factory cloned from github.com and local-landing f
       { name: 'github', whenSetting: { github: true } },
       { name: 'local-landing', whenSetting: { github: false } },
     ],
-    removedSettings: ['github', 'storeRoot'],
+    removedSettings: ['github', 'storeRoot', 'radiusAgentFacing', 'radiusCheckAffecting', 'radiusLessons'],
     removedOutputs: ['build/implement.pullRequest', 'quick/implement.pullRequest'],
     countsOnWall: true,
   });

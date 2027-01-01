@@ -1251,13 +1251,9 @@ describe("build's and quick's review notes say what a gate at the review is, and
       });
 });
 
-test("sdlc's wiring names quick for a first card, and the radius its settings default to", () => {
+test("sdlc's wiring names quick for a first card", () => {
   const wiring = JSON.parse(fs.readFileSync(path.join(treeOf('plain'), 'factory.json'), 'utf8')) as {
     firstWorkflow?: string;
-    radius?: { agentFacing: string[]; checkAffecting: string[]; lessons: string[] };
   };
   assert.equal(wiring.firstWorkflow, 'quick');
-  assert.ok(wiring.radius?.agentFacing.includes('**/CLAUDE.md'), JSON.stringify(wiring.radius));
-  assert.ok(wiring.radius?.checkAffecting.includes('**/package.json'), JSON.stringify(wiring.radius));
-  assert.ok(wiring.radius?.lessons.includes('docs/'), JSON.stringify(wiring.radius));
 });

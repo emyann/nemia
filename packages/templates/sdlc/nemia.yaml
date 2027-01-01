@@ -4,7 +4,7 @@ metadata:
   name: sdlc
   description: "For building software on a repository, each change reviewed before it lands. Five workflows: front-door routes a raw card in the sprint and ready to work (sdlc's own labels, sdlc/stage=sprint and sdlc/state=ready-to-work) to the workflow it needs, intake turns an idea into an intent with the person, build takes an intent through a written spec, the code and its review to the base branch, quick builds a change its card settles with no spec, and research gathers evidence on a question and recommends a decision, changing no code. Nemia's own stats-review workflow is on every factory's list beside them. Six agents fill their steps: a product engineer, an architect, a lead engineer, a code reviewer, a researcher, and an usher, who only routes cards, on a small model. A person decides at intake's end, on build's spec and on research's report, and the front door asks only where it cannot tell; build and quick each land once their review passes, by the landing add-on the factory has (github or local-landing) and with no session. To approve before a landing, gate the review: start the run with --gate review."
 spec:
-  version: 22.3.0
+  version: 23.0.0
   rules:
     path: RULES.md
   settings:
@@ -23,21 +23,6 @@ spec:
       description: "The label keys every card of the factory carries, apart by spaces, so area work names area and work. A card filed, written whole or labelled without one is filed all the same and answers a warning that names each missing key, the values labelValues lists for it and the command that sets it: nothing is refused. A key no label can take, such as a reserved one, is refused when the factory is applied. Empty (the default) requires none."
       default: ""
       group: Labels
-    radiusAgentFacing:
-      type: string
-      description: "The files a branch changes that its agents read as instructions, globs apart by spaces: nemia decide lists a changed one as agent-facing, since a change to it changes every step after it. A folder is written with a trailing /. Empty names none."
-      default: "**/CLAUDE.md **/AGENTS.md **/.claude/ **/.codex/ **/.mcp.json **/README.md"
-      group: Review
-    radiusCheckAffecting:
-      type: string
-      description: "The files a branch changes that decide what its checks mean, globs apart by spaces: nemia decide lists a changed one as check-affecting and shows its whole diff, since a change could edit one to make its check pass. Name the repository's check scripts, its dependencies, its compiler and lint settings and its tests. A folder is written with a trailing /. Empty names none."
-      default: "**/package.json **/package-lock.json **/tsconfig*.json **/*.test.* **/test/"
-      group: Review
-    radiusLessons:
-      type: string
-      description: "The files where the next agent reads what this one learned, globs apart by spaces: nemia decide's lesson line counts a changed one. A folder is written with a trailing /. Empty names none, and the lesson line says nothing was written."
-      default: "**/CLAUDE.md **/AGENTS.md docs/"
-      group: Review
     areas:
       type: string
       description: The areas a card's title and its area= label name, in the words RULES.md writes them in.
@@ -45,10 +30,6 @@ spec:
       group: Labels
   labelValues: "${{ settings.labelValues }}"
   requiredLabels: "${{ settings.requiredLabels }}"
-  radius:
-    agentFacing: "${{ settings.radiusAgentFacing }}"
-    checkAffecting: "${{ settings.radiusCheckAffecting }}"
-    lessons: "${{ settings.radiusLessons }}"
   addOns:
     - { name: github, whenOrigin: github.com }
     - { name: local-landing, unlessOrigin: github.com }
@@ -56,7 +37,7 @@ spec:
     addOns:
       - { name: github, whenSetting: { github: true } }
       - { name: local-landing, whenSetting: { github: false } }
-    removedSettings: [github, storeRoot]
+    removedSettings: [github, storeRoot, radiusAgentFacing, radiusCheckAffecting, radiusLessons]
     removedOutputs: [build/implement.pullRequest, quick/implement.pullRequest]
     countsOnWall: true
   firstWorkflow: quick

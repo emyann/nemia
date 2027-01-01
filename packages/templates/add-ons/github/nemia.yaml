@@ -4,8 +4,8 @@ metadata:
   name: github
   description: Lands each change of build and quick on GitHub. One program, github, pushes the implement step's branch and opens its pull request with gh's sign-in on the host, writes what CI judged of it, and merges it, with no session.
 spec:
-  version: 4.4.2
-  needs: { nemia: ">=1.124.0", template: { name: sdlc, version: ">=22 <23" } }
+  version: 4.5.0
+  needs: { nemia: ">=1.124.0", template: { name: sdlc, version: ">=22 <24" } }
   settings:
     ciCheck:
       type: string

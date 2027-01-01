@@ -48,9 +48,9 @@
 2027-01-01T04:34:36.0132103Z   added tokens.json
 2027-01-01T04:34:36.0142280Z npm error Lifecycle script `produce` failed with error:
 2027-01-01T04:34:36.0143219Z npm error code 1
-2027-01-01T04:34:36.0143904Z npm error path /home/runner/work/nemia/nemia/tools/design-system
+2027-01-01T04:34:36.0143904Z npm error path <repo>/tools/design-system
 2027-01-01T04:34:36.0144768Z npm error workspace design-system@1.0.0
-2027-01-01T04:34:36.0145666Z npm error location /home/runner/work/nemia/nemia/tools/design-system
+2027-01-01T04:34:36.0145666Z npm error location <repo>/tools/design-system
 2027-01-01T04:34:36.0146992Z npm error command failed
 2027-01-01T04:34:36.0147661Z npm error command sh -c node src/produce.ts --out .design-system
 2027-01-01T04:34:36.0280548Z ##[error]Process completed with exit code 1.

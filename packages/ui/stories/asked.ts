@@ -218,6 +218,14 @@ export const EVERY_CHANGE = [
   },
   ...(shaped.changes as unknown as ViewChanges),
   WIDENING,
+  {
+    ...WIDENING,
+    name: 'drop-the-charts',
+    title: 'Remove the skill charts',
+    widenedBy: [],
+    warnings: ['agent planner still names charts, and is given the skill of that name found elsewhere.'],
+    objects: [{ kind: 'Skill', name: 'charts', verb: 'delete', access: 'narrows', fields: [] }],
+  },
 ] as unknown as ViewChanges;
 
 /** The command that declines a file a gate only shows, as the api serves it (`gate.files.declineWith`). */

@@ -37,25 +37,32 @@ function Lines({ lines }: { lines: readonly string[] }) {
 }
 
 /**
- * What a change widens by, then what its approver should know of it, one line each; nothing where neither is said.
+ * What a change widens by, one line each; nothing where it does not.
  * @param props.change The change.
- * @param props.className Where the lists stand, beside their siblings.
+ * @param props.className Where the list stands, beside its siblings.
  */
-function ChangeSaid({ change, className }: { change: ProposalChange; className: string }) {
-  const { widenedBy = [], warnings = [] } = change;
+function ChangeWidens({ change, className }: { change: ProposalChange; className: string }) {
+  const { widenedBy = [] } = change;
+  if (widenedBy.length === 0) return null;
   return (
-    <>
-      {widenedBy.length > 0 && (
-        <ul data-proposal-widened-by className={`flex flex-col gap-0.5 ${className}`}>
-          <Lines lines={widenedBy} />
-        </ul>
-      )}
-      {warnings.length > 0 && (
-        <ul data-proposal-warnings className={`flex flex-col gap-0.5 ${className}`}>
-          <Lines lines={warnings} />
-        </ul>
-      )}
-    </>
+    <ul data-proposal-widened-by className={`flex flex-col gap-0.5 ${className}`}>
+      <Lines lines={widenedBy} />
+    </ul>
+  );
+}
+
+/**
+ * What a change's approver should know of it, one line each; nothing where nothing is said. Never under a closed fold.
+ * @param props.change The change.
+ * @param props.className Where the list stands, beside its siblings.
+ */
+function ChangeWarnings({ change, className }: { change: ProposalChange; className: string }) {
+  const { warnings = [] } = change;
+  if (warnings.length === 0) return null;
+  return (
+    <ul data-proposal-warnings className={`flex flex-col gap-0.5 ${className}`}>
+      <Lines lines={warnings} />
+    </ul>
   );
 }
 
@@ -84,7 +91,8 @@ export function ChangesContents({ proposal, entries }: { proposal: Proposal; ent
             {entry.change.access === 'widens' && <WidensMark hue={widensHue(proposal.status.phase)} />}
             <DiffCount added={entry.lines.added} removed={entry.lines.removed} />
           </a>
-          <ChangeSaid change={entry.change} className="pl-6" />
+          <ChangeWidens change={entry.change} className="pl-6" />
+          <ChangeWarnings change={entry.change} className="pl-6" />
           {entry.fields.length > 0 && (
             <ul className="flex flex-col gap-0.5 pl-6">
               {entry.fields.map((field, at) => {
@@ -114,7 +122,8 @@ export function ChangesContents({ proposal, entries }: { proposal: Proposal; ent
 
 /**
  * The folds of the narrow page and the chat: one a object of `entries`, its kind's glyph, name, WIDENS and counts on its row, and under
- * it each field with its counts, a list of tools as the set rows it changes. One that widens access stands open while the proposal waits.
+ * it each field with its counts, a list of tools as the set rows it changes; what to know of it stands outside its fold,
+ * always seen. One that widens access stands open while the proposal waits.
  * @param props.proposal The proposal, whose phase colours WIDENS and opens a widening fold.
  * @param props.entries Its changes, as `useProposalFields` read them.
  */
@@ -131,59 +140,62 @@ export function ChangesFolded({
   return (
     <div data-proposal-folds className="flex flex-col divide-y divide-outline-variant border-y border-outline-variant">
       {entries.map((entry) => (
-        <Disclosure key={diffId(entry.change)} defaultExpanded={foldedOpen({ form, phase, access: entry.change.access })}>
-          <DisclosureTrigger
-            className="min-h-10 gap-2 px-1"
-            trailing={
-              <span className="flex items-center gap-2">
-                {entry.change.access === 'widens' && <WidensMark hue={widensHue(phase)} />}
-                <DiffCount added={entry.lines.added} removed={entry.lines.removed} />
-              </span>
-            }
-          >
-            <span className="flex min-w-0 items-center gap-2">
-              {entry.object && (
-                <span className="inline-flex shrink-0 text-on-surface-variant">
-                  <Glyph name={KIND_GLYPH[entry.object.kind]} size={15} />
+        <div key={diffId(entry.change)} className="min-w-0">
+          <Disclosure defaultExpanded={foldedOpen({ form, phase, access: entry.change.access })}>
+            <DisclosureTrigger
+              className="min-h-10 gap-2 px-1"
+              trailing={
+                <span className="flex items-center gap-2">
+                  {entry.change.access === 'widens' && <WidensMark hue={widensHue(phase)} />}
+                  <DiffCount added={entry.lines.added} removed={entry.lines.removed} />
                 </span>
-              )}
-              <Body size="medium" component="span" className="min-w-0 font-mono break-all">
-                {entry.change.name}
-              </Body>
-            </span>
-          </DisclosureTrigger>
-          <DisclosurePanel isUnstyled>
-            {form === 'page' && (
-              <a
-                href={`#${diffId(entry.change)}`}
-                onClick={jumpTo(diffId(entry.change))}
-                data-proposal-to-diff
-                className="mb-1 ml-7 inline-block underline underline-offset-2"
-              >
-                <Body size="small" component="span">
-                  Go to its diff
+              }
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                {entry.object && (
+                  <span className="inline-flex shrink-0 text-on-surface-variant">
+                    <Glyph name={KIND_GLYPH[entry.object.kind]} size={15} />
+                  </span>
+                )}
+                <Body size="medium" component="span" className="min-w-0 font-mono break-all">
+                  {entry.change.name}
                 </Body>
-              </a>
-            )}
-            <ChangeSaid change={entry.change} className="mb-1 pl-7" />
-            <ul className="flex flex-col gap-1 pb-2 pl-7">
-              {entry.fields.map((field) => {
-                const counts = fieldLines(field);
-                return (
-                  <li key={field.path} className="flex flex-col gap-1">
-                    <span className="flex items-baseline justify-between gap-2">
-                      <Body size="small" component="span" className="min-w-0 break-all">
-                        {field.path}
-                      </Body>
-                      <DiffCount added={counts.added} removed={counts.removed} />
-                    </span>
-                    {field.set && <DiffLines rows={field.set.rows} numbered={false} />}
-                  </li>
-                );
-              })}
-            </ul>
-          </DisclosurePanel>
-        </Disclosure>
+              </span>
+            </DisclosureTrigger>
+            <DisclosurePanel isUnstyled>
+              {form === 'page' && (
+                <a
+                  href={`#${diffId(entry.change)}`}
+                  onClick={jumpTo(diffId(entry.change))}
+                  data-proposal-to-diff
+                  className="mb-1 ml-7 inline-block underline underline-offset-2"
+                >
+                  <Body size="small" component="span">
+                    Go to its diff
+                  </Body>
+                </a>
+              )}
+              <ChangeWidens change={entry.change} className="mb-1 pl-7" />
+              <ul className="flex flex-col gap-1 pb-2 pl-7">
+                {entry.fields.map((field) => {
+                  const counts = fieldLines(field);
+                  return (
+                    <li key={field.path} className="flex flex-col gap-1">
+                      <span className="flex items-baseline justify-between gap-2">
+                        <Body size="small" component="span" className="min-w-0 break-all">
+                          {field.path}
+                        </Body>
+                        <DiffCount added={counts.added} removed={counts.removed} />
+                      </span>
+                      {field.set && <DiffLines rows={field.set.rows} numbered={false} />}
+                    </li>
+                  );
+                })}
+              </ul>
+            </DisclosurePanel>
+          </Disclosure>
+          <ChangeWarnings change={entry.change} className="pb-2 pl-7" />
+        </div>
       ))}
     </div>
   );

@@ -44,5 +44,8 @@ export const HomeChangedNarrow: Story = {
     await expect(canvasElement.textContent).toContain('Bash(rm *)');
     const column = canvasElement.querySelector('[data-column]');
     await expect(column?.scrollWidth).toBe(column?.clientWidth);
+    const said = [...canvasElement.querySelectorAll('[data-proposal-folds] [data-proposal-warnings]')];
+    await expect(said).toHaveLength(2);
+    for (const list of said) await expect(list).toBeVisible();
   },
 };

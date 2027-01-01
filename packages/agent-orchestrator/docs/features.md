@@ -554,7 +554,8 @@ what the result branch touched, the lesson line, and the whole diff of the check
 each step's check it prints what the step's session consumed. `src/branches/branches.ts` and `src/status/status.ts` are the pure part. `touchedBy` and
 `sensitiveDiff` in `src/branches/branches.store.ts` ask git, and `consumption` in `src/views/views.verb.ts` the engine. `decide` returns `used` off the
 views it already read, so the screen still reads each task once (each view is a harness observe, plan §4b). The README section *What the
-screen puts in front of you* is the account.
+screen puts in front of you* is the account. (Since superseded: the lesson line and the agent-facing and check-affecting lists are
+gone, and `--sensitive` alone prints files in full.)
 
 - `radius` reads `git diff --numstat <base>...<branch>`: a rename in its brace or plain form, a binary file's
   `-` counts as no lines, and a quoted path as its name. It refuses a line it cannot read, and the screen says
@@ -1105,6 +1106,8 @@ What was built:
   still counts once. Its group is the outermost directory a glob names. It counts as a lesson only in that package's own
   `docs/`, since `packages/**/docs/` would also take a `docs/` in a package's source, or one directly under `packages/`.
 - `wf decide --help` says both, under the lists.
+
+Since superseded: the lesson lists and the `workspaces` line are gone with `deepWorkspaces`; the grouping stays.
 
 What was measured:
 

@@ -13,7 +13,8 @@ import { CutTag, Moving, MovingGroup, Refusal, useEmptied } from 'ui/parts';
 import { CutPress, PendingLine, ReadTrouble } from '@/components/look';
 import { secretsQuery } from '@/lib/api/secrets';
 import { CHIP } from '@/lib/classes';
-import { NEW_KEY, SecretBox, SetSecret, useSecretChange, type SecretKeyAsked } from './SetSecret';
+import { FormBox } from './FormBox';
+import { NEW_KEY, SetSecret, useSecretChange, type SecretKeyAsked } from './SetSecret';
 
 /** What a person asks to remove: a Secret, or one key of it, and what names what goes. */
 type Removal = { readonly name: string; readonly key?: string; readonly users: readonly string[] };
@@ -141,7 +142,7 @@ function RemoveSecret({ factory, asked, isOpen, onClose }: { factory: string; as
   const { change, close } = useSecretChange(factory, onClose);
   const { name, key, users } = asked;
   return (
-    <SecretBox title={`Remove ${key === undefined ? name : `${name}/${key}`}?`} isOpen={isOpen} onClose={close}>
+    <FormBox title={`Remove ${key === undefined ? name : `${name}/${key}`}?`} isOpen={isOpen} onClose={close}>
       <Body size="medium" data-secret-users className="min-w-0 wrap-anywhere">
         {users.length === 0 ? 'Nothing uses it.' : `Used by ${users.join(', ')}. What starts next waits for it.`}
       </Body>
@@ -157,7 +158,7 @@ function RemoveSecret({ factory, asked, isOpen, onClose }: { factory: string; as
           Remove
         </CutPress>
       </div>
-    </SecretBox>
+    </FormBox>
   );
 }
 

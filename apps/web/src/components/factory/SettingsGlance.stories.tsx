@@ -1,18 +1,28 @@
+import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { SettingsGlance } from './SettingsGlance';
-import { programs, settingsFactory, STORAGE } from '../../../.storybook/fixtures/settings';
+import { FACTORY, seeded } from '../../../.storybook/fixtures/proposals';
+import { mayRetain, programs, settingsFactory, STORAGE } from '../../../.storybook/fixtures/settings';
+
+/** The status line, `width` pixels wide, for a person who `may` set how long folders are kept, or may not. */
+const glance = (args: Parameters<typeof SettingsGlance>[0], width: number, may: 'yes' | 'no' = 'yes') => (
+  <QueryClientProvider client={seeded([mayRetain(FACTORY, may)])}>
+    <div className="@container/page" style={{ width }}>
+      <SettingsGlance {...args} />
+    </div>
+  </QueryClientProvider>
+);
+
+/** The press that changes how long folders are kept. */
+const CHANGE = { name: 'Change how long folders are kept' };
 
 /** The status line under a factory's name: Template, Programs, Nemia and Access, each a label over its value. */
 const meta: Meta<typeof SettingsGlance> = {
   title: 'Factory/SettingsGlance',
   component: SettingsGlance,
   args: { factory: settingsFactory(), programs: programs(false), nemiaOn: true, storage: undefined },
-  render: (args) => (
-    <div className="@container/page" style={{ width: 720 }}>
-      <SettingsGlance {...args} />
-    </div>
-  ),
+  render: (args) => glance(args, 720),
 };
 export default meta;
 
@@ -63,22 +73,30 @@ export const Disk: Story = {
       'Folders after failure 10 days · set by factory',
       'Transcripts never go · set by factory',
     ]);
+    await expect(within(canvasElement).getByRole('button', CHANGE)).toBeVisible();
     const runs = within(within(canvasElement).getByRole('list', { name: 'Largest runs' })).getAllByRole('link');
     await expect(runs.map((run) => run.getAttribute('href'))).toEqual(STORAGE.largest.map(({ run }) => `/runs/${run}`));
+  },
+};
+
+/** For a person the roles do not let change them, the days stand with no press. */
+export const DiskReadOnly: Story = {
+  args: { storage: STORAGE },
+  render: (args) => glance(args, 720, 'no'),
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('list', { name: 'Kept' })).toBeVisible();
+    await expect(within(canvasElement).queryByRole('button')).toBeNull();
   },
 };
 
 /** The same in a narrow column: the sums wrap, each run keeps one line with its size, and nothing scrolls sideways. */
 export const DiskNarrow: Story = {
   args: { storage: STORAGE },
-  render: (args) => (
-    <div className="@container/page" style={{ width: 328 }}>
-      <SettingsGlance {...args} />
-    </div>
-  ),
+  render: (args) => glance(args, 328),
   play: async ({ canvasElement }) => {
     const box = canvasElement.querySelector<HTMLElement>('[data-glance-disk]')!;
     await expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth);
+    await expect(within(box).getByRole('button', CHANGE)).toBeVisible();
     const runs = within(box).getAllByRole('listitem');
     const line = Number.parseFloat(getComputedStyle(box).lineHeight);
     for (const run of runs) await expect(run.getBoundingClientRect().height, 'one line').toBeLessThan(line * 1.5);

@@ -16,7 +16,7 @@ import { StoreRoot } from '../config/root.store.ts';
 import type { Invalid } from '../refusal/refusal.ts';
 import { RoleDoor } from '../role/role.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
-import { formerRecordsLeft, importedBy } from './former-records.store.ts';
+import { formerRecordsLeft, importedBy, kindsFound } from './former-records.store.ts';
 import { keyspaceFile, keyspaceIn, type Keyspace } from './keyspace.store.ts';
 import { FILES_IMPORTED } from './schema.store.ts';
 
@@ -89,6 +89,7 @@ const openedBefore = async (at: number, files: Readonly<Record<string, string>>)
   return home;
 };
 
+const JOURNAL = { 'engine/tasks/t.jsonl': '{"kind":"filed"}\n' };
 const CARD = { 'inbox/idea.md': '---\nworkflow: build\n---\nAn idea.\n' };
 
 describe('a store that still holds a record as a file', () => {
@@ -108,6 +109,7 @@ describe('a store that still holds a record as a file', () => {
   for (const { name, files, release } of [
     { name: 'a run', files: { 'runs/r-1.json': '{}' }, release: 'v1.72.0' },
     { name: 'a card', files: CARD, release: 'v1.124.0' },
+    { name: 'the runtime’s settled marks alone', files: { 'engine/settled.jsonl': '{}\n' }, release: 'v1.124.0' },
   ])
     test(`REFUSED: one with no database that holds ${name} names the release that imports it, and no database is made`, async () => {
       const home = storeWith(files);
@@ -116,8 +118,8 @@ describe('a store that still holds a record as a file', () => {
         refused.causes?.map(({ reason }) => reason),
         ['NotImported'],
       );
-      assert.equal(importedBy(formerRecordsLeft(home, true), 0), release);
-      assert.deepEqual(fs.readdirSync(home), [path.dirname(Object.keys(files)[0] ?? '')]);
+      assert.equal(importedBy(formerRecordsLeft(home, 'new'), 0), release);
+      assert.deepEqual(fs.readdirSync(home), [(Object.keys(files)[0] ?? '').split('/')[0]]);
       const reads = {
         runs: Effect.flatMap(RunDoor, (door) => door.runs.ids()),
         cards: Effect.flatMap(CardDoor, (door) => door.cards.entries()),
@@ -131,16 +133,46 @@ describe('a store that still holds a record as a file', () => {
         );
     });
 
+  test('REFUSED: one asked before for every record but a journal is refused for a journal, and is left as it was', async () => {
+    const home = await openedBefore(FILES_IMPORTED, JOURNAL);
+    const before = [filesOf(home), databaseOf(home)];
+    for (const _ of [1, 2]) {
+      const refused = refusalOf(await opens(home));
+      assert.equal(refused.tag, 'Invalid');
+      assert.deepEqual(refused.causes, [{ reason: 'NotImported', field: 'engine/tasks/t.jsonl' }]);
+      assert.deepEqual([filesOf(home), databaseOf(home)], before, 'nothing of the store changed');
+    }
+    fs.rmSync(path.join(home, 'engine/tasks/t.jsonl'));
+    assert.ok(Exit.isSuccess(await opens(home)), 'and it opens once the journal is gone');
+  });
+
+  test('a store asked before for every record but a journal opens with a card dropped in it since', async () => {
+    assert.ok(Exit.isSuccess(await opens(await openedBefore(FILES_IMPORTED, CARD))));
+  });
+
+  test('a file of another folder of the engine is no journal and refuses nothing', async () => {
+    assert.ok(Exit.isSuccess(await opens(await openedBefore(FILES_IMPORTED, { 'engine/runs/x.jsonl': '{}\n' }))));
+  });
+
+  test('the refusal names which kinds it found: a feed or the settled marks alone are not said to be journals of tasks', () => {
+    const found = (files: Readonly<Record<string, string>>) => kindsFound(formerRecordsLeft(storeWith(files), 'asked'));
+    const [feed, marks, tasks] = ["the runtime's feed", "the runtime's settled marks", 'journals of tasks'];
+    assert.deepEqual(found({ 'engine/feed.jsonl': '', 'engine/feed.sealed.jsonl': '' }), [feed]);
+    assert.deepEqual(found({ 'engine/settled.jsonl': '' }), [marks]);
+    assert.deepEqual(found(JOURNAL), [tasks]);
+    assert.deepEqual(found({ ...JOURNAL, 'engine/tasks/u.jsonl': '', 'engine/settled.jsonl': '' }), [marks, tasks]);
+  });
+
   test('REFUSED: a record in a factory’s folder that is a link is found, as the import found it', () => {
     const home = storeWith({ 'factories/keep.txt': 'x' });
     const elsewhere = storeWith({ 'servers.json': '{}' });
     fs.symlinkSync(elsewhere, path.join(home, 'factories/acme'));
     fs.symlinkSync(path.join(home, 'gone'), path.join(home, 'factories/lost'));
-    assert.deepEqual(formerRecordsLeft(home, false), [{ kind: 'factory', at: 'factories/acme/servers.json' }]);
+    assert.deepEqual(formerRecordsLeft(home, 'unasked'), [{ kind: 'factory', at: 'factories/acme/servers.json' }]);
   });
 
   test('a database v1.124.0 cannot open names no release: only the one that migrated it imports the record', () => {
-    const left = formerRecordsLeft(storeWith(CARD), false);
+    const left = formerRecordsLeft(storeWith(CARD), 'unasked');
     assert.deepEqual([importedBy(left, 26), importedBy(left, 27)], ['v1.124.0', null]);
   });
 

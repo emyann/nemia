@@ -87,8 +87,6 @@ export const TABLE_ABOUT: Record<string, string> = {
     'The packed events of settled tasks, one row for each pack, which holds those of several tasks compressed together, with the cursor of the last of them.',
   packed_tasks:
     'Which pack holds the events of each packed task, one row for each, with how many they are, their bytes, the cursor of the first and what the disk measure reads of them.',
-  task_imports:
-    "The imports of the runtime's journal files into the task rows, each with its counts: the latest starts the hold of the copy.",
   files: 'The files the store keeps, one row for each, with their digest, size and document.',
   product_folders:
     'The files folders of each run’s steps, one row for each: which try and task it was last listed at, whether that try had ended, whether Nemia removed its files, whether its run was deleted and its files kept, the factory it came from where that was deleted too, and when it was listed, empty while it was not yet.',

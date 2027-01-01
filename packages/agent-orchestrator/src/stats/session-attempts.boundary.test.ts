@@ -1,7 +1,7 @@
 /**
  * The pass's write of the long-lived sessions' rows (`session_attempts`), walked through the step itself (`tickRun`) over the runtime's own
- * engine, its journal on disk, and a harness the test signs by hand: its subject is what the runtime's own `tick` reports and leaves out, a
- * task that settled, and the engine's stand-in keeps no `tick`. Each test has a store of its own.
+ * engine, its journal the store's rows as the daemon's is, and a harness the test signs by hand: its subject is what the runtime's own
+ * `tick` reports and leaves out, a task that settled, and the engine's stand-in keeps no `tick`. Each test has a store of its own.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -16,7 +16,7 @@ import { eachTest, runOver } from '../../test/placed.ts';
 import { asyncOps, type AsyncRunner, plainEngine, secretsStandIn } from '../../test/promised.ts';
 import type { Env } from '../config/config.store.ts';
 import { keyspaceFile } from '../keyspace/keyspace.store.ts';
-import { runWith as runEngine } from '../runtime-client.ts';
+import { runWith as runEngine, taskStoreOps } from '../runtime-client.ts';
 import { tickRun } from '../tick/tick.verb.ts';
 import { freshWorkingSet } from '../tick/working-set.verb.ts';
 import { mintToken } from '../token/token.store.ts';
@@ -33,8 +33,11 @@ const LIMITED = { limits: { memory: '1Gi' }, requests: { memory: '512Mi' } };
 
 const MEMORY = { limitBytes: 1024 * MI, peakBytes: 700 * MI, inUsePeakBytes: 300 * MI, oomKills: 0, oom: 0 };
 
-/** The engine over a journal at `root` and a harness whose sessions work until `end` or a stop ends them with what their cgroup said. */
-const engineAt = (root: string) => {
+/**
+ * The engine of the store `home`, its journal the store's rows, and a harness whose sessions work until `end` or a stop ends them with
+ * what their cgroup said.
+ */
+const engineAt = (home: string) => {
   const sessions = new Map<string, Sighting>();
   let views = 0;
   const runner: AsyncRunner = {
@@ -54,7 +57,15 @@ const engineAt = (root: string) => {
   };
   const release = (s: Sighting) => Effect.sync(() => void sessions.delete(s.sessionId));
   const claude = { ...asyncOps(runner), release };
-  const e = plainEngine(Engine.layer({ secrets: secretsStandIn, root, harnesses: { claude }, defaultHarness: 'claude' }));
+  const e = plainEngine(
+    Engine.layer({
+      secrets: secretsStandIn,
+      root: path.join(home, 'engine'),
+      journal: taskStoreOps(home),
+      harnesses: { claude },
+      defaultHarness: 'claude',
+    }),
+  );
   const counted = {
     ...e,
     view: (id: string) =>
@@ -76,7 +87,7 @@ const store = () => {
   const home = fs.mkdtempSync(path.join(ROOT, 'store-'));
   const env: Env = { ...process.env, WF_ROOT: home, WF_MAX_CONCURRENT: '10000', WF_MAX_RUNS: undefined };
   const runWith = runOver(runEngine, () => place().layer, env);
-  const h = engineAt(path.join(home, 'engine'));
+  const h = engineAt(home);
   let workingSet = freshWorkingSet();
   const pass = () => runWith(h.e, tickRun({ repo: home, workingSet }));
   const restarted = () => (workingSet = freshWorkingSet());

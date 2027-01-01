@@ -1,13 +1,14 @@
 /**
  * The records a store still holds as files, as releases before the database kept them: listed once, by the keyspace's loader
- * (`keyspace.store.ts`), before this release migrates a store it never opened, and never again. Which name is a record is
- * `formerRecordOf`'s; whether it is one its own door takes is each door's own check, so a file the import would have left is no reason to
- * refuse a store. It reads names, and opens, moves and removes nothing.
+ * (`keyspace.store.ts`), before this release migrates a store it never opened, and never again; a store asked before for every record but
+ * the runtime's journals (`engine/tasks/*.jsonl`, the feed's two files and the settled marks) is asked for those alone. Which name is a
+ * record is `formerRecordOf`'s; whether it is one its own door takes is each door's own check, so a file the import would have left is no
+ * reason to refuse a store. It reads names, and opens, moves and removes nothing.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { Option, Schema } from 'effect';
-import type { FormerKind } from '../../contracts/former-record.contract.ts';
+import type { FormerKind, StoreBefore } from '../../contracts/former-record.contract.ts';
 import { DEFAULT_NAMESPACE, factoryNameRefusal } from '../factory/factory.ts';
 import { SubscriptionName } from '../feed/feed.model.ts';
 import { CardName } from '../inbox/inbox.model.ts';
@@ -57,13 +58,14 @@ const TAKEN: Readonly<Record<FormerKind, (name: string, inside: string | null) =
       : factoryNameRefusal(inside) === undefined,
   upload: (name, inside) => namespaceKept(inside ?? '') && UPLOAD_ID.test(without(name, '.json')),
   run: () => true,
+  journal: () => true,
 };
 
 /** The files directly in `dir`, those of `inside` of `folder`, that are records. */
-const recordsIn = (home: string, folder: string, inside: string | null, fresh: boolean) =>
+const recordsIn = (home: string, folder: string, inside: string | null, store: StoreBefore) =>
   entriesOf(path.join(home, folder, inside ?? '')).flatMap((entry) => {
     if (!entry.isFile()) return [];
-    const kind = formerRecordOf({ folder, inside, name: entry.name }, fresh);
+    const kind = formerRecordOf({ folder, inside, name: entry.name }, store);
     if (kind === null || !TAKEN[kind](entry.name, inside)) return [];
     if (kind === 'upload' && !fs.existsSync(path.join(home, folder, inside ?? '', without(entry.name, '.json')))) return [];
     return [{ kind, at: path.posix.join(folder, inside ?? '', entry.name) } satisfies FormerRecord];
@@ -72,15 +74,45 @@ const recordsIn = (home: string, folder: string, inside: string | null, fresh: b
 /**
  * The records the store `home` still holds as files, none where it holds none or is not there.
  * @param home The store's root folder.
- * @param fresh Whether the store has no database yet: only such a store is asked of its runs, which every database already holds.
+ * @param store What the store was before this open: only a `new` one is asked of its runs, which every database already holds, and one
+ * already `asked` is asked of its journals alone.
  */
-export const formerRecordsLeft = (home: string, fresh: boolean) => [
-  ...[...DIRECT, ...(fresh ? (['runs'] as const) : [])].flatMap((folder) => recordsIn(home, folder, null, fresh)),
-  ...WITHIN.flatMap((folder) =>
+export const formerRecordsLeft = (home: string, store: StoreBefore) => [
+  ...(store === 'asked' ? [] : [...DIRECT, ...(store === 'new' ? (['runs'] as const) : [])]).flatMap((folder) =>
+    recordsIn(home, folder, null, store),
+  ),
+  ...(store === 'asked' ? [] : WITHIN).flatMap((folder) =>
     entriesOf(path.join(home, folder))
       .filter((entry) => isFolder(path.join(home, folder, entry.name), entry))
-      .flatMap((entry) => recordsIn(home, folder, entry.name, fresh)),
+      .flatMap((entry) => recordsIn(home, folder, entry.name, store)),
   ),
+  ...[null, 'tasks'].flatMap((inside) => recordsIn(home, 'engine', inside, store)),
+];
+
+/** What a refusal calls the records of each kind but a journal. */
+const CALLED: Readonly<Record<Exclude<FormerKind, 'journal'>, string>> = {
+  card: 'cards',
+  'card-try': 'tries of cards',
+  'session-token': 'tokens of sessions',
+  'standing-token': 'tokens of people',
+  subscription: 'subscriptions',
+  factory: 'factories',
+  upload: 'uploads',
+  run: 'runs',
+};
+
+/** What a refusal calls a file the runtime kept: the three beside the journals hold no task, and are not said to be one. */
+const journalCalled = (at: string) => {
+  if (at === 'engine/settled.jsonl') return "the runtime's settled marks";
+  return at.startsWith('engine/tasks/') ? 'journals of tasks' : "the runtime's feed";
+};
+
+/**
+ * The kinds of record among `left`, each once, as a person reads them.
+ * @param left The records left.
+ */
+export const kindsFound = (left: readonly FormerRecord[]) => [
+  ...new Set(left.map(({ kind, at }) => (kind === 'journal' ? journalCalled(at) : CALLED[kind]))),
 ];
 
 /** How many records a refusal names before it says how many more there are. */
@@ -110,7 +142,7 @@ const importer = (release: string | null) =>
     : `install ${release}, which does (\`nemia upgrade ${release}\`)`;
 
 /**
- * What a store is refused with while it holds old records: how many, where the first are, and what imports them.
+ * What a store is refused with while it holds old records: how many, of which kinds, where the first are, and what imports them.
  * @param left The records left, at least one.
  * @param file The last migration the store's database recorded, 0 where it has none.
  */
@@ -118,5 +150,5 @@ export const formerRefusal = (left: readonly FormerRecord[], file: number) => {
   const more = left.length > NAMED ? ` and ${left.length - NAMED} more` : '';
   const named = left.slice(0, NAMED).map((one) => one.at);
   const uploads = left.some((one) => one.kind === 'upload') ? ', send one file to a card, which imports the uploads' : '';
-  return `the store still holds ${left.length} ${left.length === 1 ? 'record' : 'records'} an earlier release kept as files, which this release does not import: ${named.join(', ')}${more}. To import them, ${importer(importedBy(left, file))}, start the daemon${uploads}, then upgrade again. One that is still there after that does not read as a record: move it out of the store. Nothing was changed.`;
+  return `the store still holds ${left.length} ${left.length === 1 ? 'record' : 'records'} an earlier release kept as files (${kindsFound(left).join(', ')}), which this release does not import: ${named.join(', ')}${more}. To import them, ${importer(importedBy(left, file))}, start the daemon${uploads}, then upgrade again. One that is still there after that does not read as a record: move it out of the store. Nothing was changed.`;
 };

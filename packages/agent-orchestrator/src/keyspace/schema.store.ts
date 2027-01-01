@@ -32,6 +32,8 @@
  * (`strays-table.store.ts`).
  * `0034_deletions` marks a folder of kept files whose run was deleted, and adds the table of the deletes of factories.
  * `0035_files_imported` changes no table: it says the store was asked once for records of before the database, and held none.
+ * `0036_journals_imported` says it was asked for the runtime's journals too, drops the table of their imports and moves the copy the import
+ * kept under `imported/` (`journals-imported.store.ts`).
  */
 import { Data, Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
@@ -39,6 +41,7 @@ import { deletions } from './deletions.store.ts';
 import { folderRetention } from './folder-retention.store.ts';
 import { strays } from './strays-table.store.ts';
 import { headersMoved } from './headers-moved.store.ts';
+import { journalsEnded } from './journals-imported.store.ts';
 import { pastPrefix } from './keyspace.ts';
 
 /** The oldest migration a file may stop at and still be opened: the baseline's id. Below it, the file is refused `older`. */
@@ -937,13 +940,16 @@ const runFolders = Effect.gen(function* () {
 });
 
 /**
- * Nothing in the tables: that it ran says the store held no record as a file when a release that imports none first opened it, which the
- * loader asks before it runs (`formerRefused`, `keyspace.store.ts`) and never again.
+ * Nothing in the tables: that it ran says the store held no record as a file, a journal of the runtime aside, when a release that imports
+ * none first opened it, which the loader asks before it runs (`formerRefused`, `keyspace.store.ts`) and never again.
  */
 const filesImported = Effect.void;
 
-/** The migration that says the store's old files were asked about: a database below it is asked. */
+/** The migration that says the store's old files were asked about, all but the runtime's journals: a database below it is asked for all. */
 export const FILES_IMPORTED = 35;
+
+/** The migration that says the store was asked for the runtime's journals too: a database below it is asked, and none at or past it. */
+export const JOURNALS_IMPORTED = 36;
 
 /** The keyspace's migrations, by `<id>_<name>`, each run once in id order by Effect's Migrator: a table change is one appended here. */
 export const KEYSPACE_MIGRATIONS = {
@@ -970,6 +976,7 @@ export const KEYSPACE_MIGRATIONS = {
   '0033_strays': strays,
   '0034_deletions': deletions,
   '0035_files_imported': filesImported,
+  '0036_journals_imported': journalsEnded,
 } satisfies Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
 
 /** The highest migration the code knows: the id of the last of `KEYSPACE_MIGRATIONS`. */

@@ -173,6 +173,26 @@ test('files nothing reads are said and hold no run: the old files and how to kee
   for (const at of ['imported', 'inbox']) fs.rmSync(path.join(ROOT, at), { recursive: true });
 });
 
+test('the runtime’s old journals are said where they can hold old secret values: kept in imported/, or left where they could not be moved', async () => {
+  const saidOf = async (name: string) =>
+    (await read(facts({ PATH: '/usr/bin:/bin' }), identity('exit 0'))).pieces.find((p) => p.name === name)?.message;
+  await Effect.runPromise(storeKeyspace(ROOT));
+  const [moved, unmoved] = ['imported/engine', 'engine/imported'].map((at) => path.join(ROOT, at));
+  fs.mkdirSync(path.join(ROOT, 'imported'));
+  fs.writeFileSync(path.join(ROOT, 'imported/keep'), '');
+  assert.doesNotMatch((await saidOf('imported-files')) ?? '', /secret/, 'with none of them kept, nothing is said of a secret');
+  fs.mkdirSync(moved);
+  const kept = (await saidOf('imported-files')) ?? '';
+  assert.match(kept, /imported\/keep/);
+  assert.match(kept, /imported\/engine.*secret/);
+  assert.equal(await saidOf('imported-journals'), undefined);
+  fs.mkdirSync(unmoved, { recursive: true });
+  const left = (await saidOf('imported-journals')) ?? '';
+  assert.ok(left.includes(unmoved));
+  assert.match(left, /secret/);
+  for (const at of ['imported', 'engine/imported']) fs.rmSync(path.join(ROOT, at), { recursive: true });
+});
+
 test('a harness in place says whether its version is the pin and offers its removal; one signed out offers each typed fix, none startable', async () => {
   fs.rmSync(SIGNED_IN, { force: true });
   const untested = await read(facts({ PATH: '/usr/bin:/bin' }, {}, '0.0.1'), identity('exit 0'));

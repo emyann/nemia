@@ -267,3 +267,12 @@ test("an object's keys in another order are no change, and one of its values cha
   const now = { needs: [{ name: 'gh', fixes: [{ command: 'get gh', message: 'install gh' }] }] };
   assert.deepEqual(objectLines('Workflow', 'w', 'update', was, now), { added: 1, removed: 1 });
 });
+
+test("a home's file asked null is its whole text out, and the files it leaves out are no change; a Skill keeps where it is stored", () => {
+  const held = { workflows: ['deliver'], homeFiles: { 'notes.json': '{\n}\n', 'other.md': 'Kept.\n' } };
+  const after = proposedOf('Factory', held, { homeFiles: { 'notes.json': null } });
+  const [only, ...more] = fieldChanges('Factory', 'mill', held, after);
+  assert.deepEqual([only?.path, more.length], ['factory mill · homeFiles · notes.json', 0]);
+  assert.equal(fieldLines(only ?? assert.fail('the file changes')).added, 0);
+  assert.deepEqual(proposedOf('Skill', { body: 'Old.', storedIn: 'home' }, { body: 'New.' }), { body: 'New.', storedIn: 'home' });
+});

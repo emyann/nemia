@@ -1,7 +1,7 @@
 /**
  * The pass's write of the long-lived sessions' rows (`session_attempts`), walked through the step itself (`tickRun`) over the runtime's own
- * engine, its journal the store's rows as the daemon's is, and a harness the test signs by hand: its subject is what the runtime's own `tick` reports and leaves out, a
- * task that settled, and the engine's stand-in keeps no `tick`. Each test has a store of its own.
+ * engine, its journal the store's rows as the daemon's is, and a harness the test signs by hand: its subject is what the runtime's own
+ * `tick` reports and leaves out, a task that settled, and the engine's stand-in keeps no `tick`. Each test has a store of its own.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -33,7 +33,10 @@ const LIMITED = { limits: { memory: '1Gi' }, requests: { memory: '512Mi' } };
 
 const MEMORY = { limitBytes: 1024 * MI, peakBytes: 700 * MI, inUsePeakBytes: 300 * MI, oomKills: 0, oom: 0 };
 
-/** The engine of the store `home`, its journal the store's rows, and a harness whose sessions work until `end` or a stop ends them with what their cgroup said. */
+/**
+ * The engine of the store `home`, its journal the store's rows, and a harness whose sessions work until `end` or a stop ends them with
+ * what their cgroup said.
+ */
 const engineAt = (home: string) => {
   const sessions = new Map<string, Sighting>();
   let views = 0;

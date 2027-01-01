@@ -2,13 +2,13 @@
  * A program's task, as the programs' controller files it (`programsBeat`), over the runtime's own engine under the store's own admission
  * (`storeAdmission`, `storeLimits`), its tasks rows of the store as the daemon's are, and a planted machine: it asks the memory a program
  * holds at rest (`PROGRAM_RESOURCES`) and no limit, admission counts it at that, where a session with none of its own keeps the store's
- * default ask (`WF_MEMORY_REQUEST`), and it starts under the store's default limit (`WF_MEMORY_LIMIT`); and on a host with no limit set, whose harness refuses a limited start as the
- * runtime's host backend does on a host that makes no scope, the program starts bare; and it goes before the steps and checks that wait
- * for memory (`PROGRAM_PRIORITY`). And, on the runtime's own program harness, a program finds what it kept in its state folder after a
- * restart and an upgrade, and one stopped on request runs again under its own id once declared again, by a daemon started since; one
- * started again holds the value its Secret has then, its process started once the one before it has ended; and a program's environment
- * holds what it declares and what is let through, and nothing else of the daemon's. A
- * boundary test: the engine's stand-in has no pass that admits, and files an id twice.
+ * default ask (`WF_MEMORY_REQUEST`), and it starts under the store's default limit (`WF_MEMORY_LIMIT`); and on a host with no limit set,
+ * whose harness refuses a limited start as the runtime's host backend does on a host that makes no scope, the program starts bare; and it
+ * goes before the steps and checks that wait for memory (`PROGRAM_PRIORITY`). And, on the runtime's own program harness, a program finds
+ * what it kept in its state folder after a restart and an upgrade, and one stopped on request runs again under its own id once declared
+ * again, by a daemon started since; one started again holds the value its Secret has then, its process started once the one before it has
+ * ended; and a program's environment holds what it declares and what is let through, and nothing else of the daemon's. A boundary test:
+ * the engine's stand-in has no pass that admits, and files an id twice.
  */
 import { secretsStandIn } from '../../test/promised.ts';
 import fs from 'node:fs';

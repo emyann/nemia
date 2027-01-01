@@ -1,6 +1,6 @@
 {
   "name": "@nemia/sdk",
-  "version": "1.125.0",
+  "version": "1.125.1",
   "private": true,
   "description": "Write a Nemia program as plain async functions: answer a condition or a duty, react to an event.",
   "license": "MIT",

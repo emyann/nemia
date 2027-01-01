@@ -102,7 +102,7 @@ const runFields = {
   bridge: Schema.optionalKey(BridgeFactsSchema),
   /**
    * The spawn, its brief and its secrets' values left out: what a holder resumes the session with, the secrets asked for anew by the names
-   * in `config.secretEnv`. A file written before the values were left out still holds them (`secretEnv`), until its next write.
+   * in `config.secretEnv`.
    */
   request: Schema.Record(Schema.String, Schema.Unknown),
 };

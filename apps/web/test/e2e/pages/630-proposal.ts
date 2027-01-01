@@ -7,7 +7,7 @@ import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../
 import { WAITING_SELECTOR } from '../../../src/lib/api/proposals.ts';
 import { AGENTS, WORKFLOWS, worked } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
-import { OUT, dropStoredFactory, numberedDefinitions, store, storeFactory } from '../world.ts';
+import { OUT, dropStoredFactory, dropStoredProposals, numberedDefinitions, store, storeFactory } from '../world.ts';
 
 /** The factory the page writes, on the checkout, offering WORKFLOWS' workflow of yours. */
 const FACTORY = 'proposing-e2e';
@@ -492,10 +492,14 @@ async function undoneFromPage(page: Page, name: string) {
   }
 }
 
-/** A workflow proposed: its one step, which the seeded agent fills, adds a field to the agent's output and has a gate view of both. */
+/** The factory, made from a template, whose own tree holds the agent `VIEWED`'s step names: a proposal writes a workflow into it. */
+const TREED = { name: 'viewing-e2e', template: { source: '/drafts/team', version: '0.1.0', params: {} } };
+
+/** A workflow proposed: its one step, which an agent the factory holds fills, adds a field to its output and has a gate view of both. */
 const VIEWED = {
   name: 'viewed-e2e',
   spec: {
+    description: 'Writes the notes of a change, and asks.',
     nodes: [
       {
         name: 'note',
@@ -526,29 +530,45 @@ const VIEWED = {
 
 /**
  * A proposal of a workflow whose step has a gate view draws that view on its page before it applies, filled by the real api: a field of
- * the agent that fills the step, and the step's own. The proposal is taken back.
+ * the agent that fills the step, as the factory holds it, and the step's own. The factory and the proposal are taken back.
  * @param page The page.
  */
 async function viewDrawn(page: Page) {
-  const made = await post(page, `/api/namespaces/${FACTORY}/proposals`, {
-    objects: [{ kind: 'Workflow', verb: 'create', metadata: { name: VIEWED.name, namespace: FACTORY }, spec: VIEWED.spec }],
+  const folder = path.join(store!, 'factories', TREED.name);
+  const agents = path.join(folder, 'tree', 'workflows', 'agents');
+  const { name: agent, description, keys, body, schema } = AGENTS.seeded;
+  fs.mkdirSync(agents, { recursive: true });
+  fs.writeFileSync(path.join(folder, 'tree', 'factory.json'), `${JSON.stringify({ workflows: [], hires: {} }, null, 2)}\n`);
+  fs.writeFileSync(path.join(agents, `${agent}.md`), `---\ndescription: ${description}\noutput: ${keys.output}\n---\n${body}\n`);
+  fs.writeFileSync(path.join(agents, keys.output), `${schema}\n`);
+  storeFactory(TREED.name, JSON.stringify({ volumes: worked([path.join(store!, 'elsewhere')]), template: TREED.template }, null, 2));
+  numberedDefinitions();
+  try {
+    await viewProposed(page);
+    await goto(page, '/runs');
+  } finally {
+    dropStoredProposals(TREED.name);
+    dropStoredFactory(TREED.name);
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+/** The proposal of `VIEWED` into `TREED`, and its page. */
+async function viewProposed(page: Page) {
+  const made = await post(page, `/api/namespaces/${TREED.name}/proposals`, {
+    objects: [{ kind: 'Workflow', verb: 'create', metadata: { name: VIEWED.name, namespace: TREED.name }, spec: VIEWED.spec }],
     title: 'the notes get a gate',
   });
   if (made.status !== 201) throw new Refused(`the api makes the proposal — it answered ${made.status}: ${JSON.stringify(made.answer)}`);
   const { name } = (made.answer as { metadata: { name: string } }).metadata;
-  try {
-    await goto(page, `/factories/${FACTORY}/proposals/${name}`);
-    const views = page.locator('[data-proposal-page] [data-proposal-views]');
-    const drawing = views.locator('[data-view-preview="gate"][data-stand="now"]');
-    await expectVisible(drawing.getByText('Notes', { exact: true }), "the gate view proposed is drawn with its agent's field");
-    await expectVisible(drawing.getByText('Risks', { exact: true }), "and with the step's own");
-    await views.scrollIntoViewIfNeeded();
-    await settled(page);
-    await photograph(page, path.join(OUT, `proposal-view-${await themeOf(page)}.png`));
-  } finally {
-    await goto(page, `/factories/${FACTORY}/proposals`);
-    keyspaceWritten(name, name, () => undefined);
-  }
+  await goto(page, `/factories/${TREED.name}/proposals/${name}`);
+  const views = page.locator('[data-proposal-page] [data-proposal-views]');
+  const drawing = views.locator('[data-view-preview="gate"][data-stand="now"]');
+  await expectVisible(drawing.getByText('Notes', { exact: true }), "the gate view proposed is drawn with its agent's field");
+  await expectVisible(drawing.getByText('Risks', { exact: true }), "and with the step's own");
+  await views.scrollIntoViewIfNeeded();
+  await settled(page);
+  await photograph(page, path.join(OUT, `proposal-view-${await themeOf(page)}.png`));
 }
 
 /**

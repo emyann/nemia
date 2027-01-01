@@ -351,6 +351,18 @@ test('a file removed folds out of the Files page, its gap closed; under reduced 
   });
 });
 
+test('a factory pressed on a file draws the list again at once: no row leaves, none folds', WAITED, async () => {
+  await stepped('pages-filespage--wide', false, async (page) => {
+    const before = await page.locator('[data-files-page] li[data-file]').count();
+    const frames = await pressed(page, '[data-file-factory]', '[data-files-page] li[data-file]', '[data-files-page] ul', 60);
+    assert.ok((frames.at(-1)?.count ?? before) < before, 'the list is narrowed');
+    assert.ok(
+      frames.every((frame) => frame.leaving === 0),
+      `no row is drawn leaving: ${frames.map((frame) => frame.leaving)}`,
+    );
+  });
+});
+
 test("a problem whose fix was written folds out of the check's list; under reduced motion it is gone at once", WAITED, async () => {
   const story = 'run-stepcheck--folds';
   await stepped(story, false, async (page) => {

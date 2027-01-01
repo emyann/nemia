@@ -6,7 +6,7 @@
  * What moves: a file that is removed and leaves the list fades and folds, and the rows under it close the gap. Another filter and Show
  * more draw the list again at once.
  */
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { Product, ProductList } from 'objects';
 import { CutFrame, PendingButton, ReadTrouble, Rereading } from '@/components/look';
@@ -98,6 +98,15 @@ function Rows({
   );
 }
 
+/** What reads the next page of the list. */
+const ShowMore = ({ reading, onPress }: { reading: boolean; onPress: () => void }) => (
+  <div>
+    <PendingButton variant="outlined" size="xsmall" data-files-more pending={reading} onPress={onPress}>
+      {reading ? 'Reading…' : 'Show more'}
+    </PendingButton>
+  </div>
+);
+
 /** The row after `row` that stays, or null where it is the last. */
 const rowAfter = (row: Element | null) => {
   let next = row?.nextElementSibling ?? null;
@@ -106,7 +115,9 @@ const rowAfter = (row: Element | null) => {
 };
 
 /**
- * The Files page. Once a file is removed the focus goes to its row where it stays, else to the next, else to the list.
+ * The Files page. Once a file is removed the focus goes to its row where it stays, else to the next, else to the list; a filter pressed in
+ * the list puts it on the list, since the row pressed goes. The rows drawn are the last answer's until the next one comes, so what they are
+ * a view of (`drawn`) changes with them, and a list that does not read again stays, saying so.
  * @param props.search The page's search (`filesSearch`).
  * @param props.onMove Writes a filter to the page's address.
  */
@@ -117,9 +128,17 @@ export function FilesPage({ search, onMove }: { search: FilesSearch; onMove: (to
   const pages = read.data?.pages ?? [];
   const files = pages.flatMap((page) => page.items);
   const totals = pages.at(-1)?.metadata.totals;
-  const failed = read.isError && !read.isFetchNextPageError;
+  const failed = read.isError && read.data === undefined;
   const shown = readShown({ asked: true, failed, answer: read.data ? { content: true, current: !read.isPlaceholderData } : null });
   const more = read.hasNextPage && !read.isPlaceholderData;
+  const filtered = asked.namespace !== null || asked.fieldSelector !== undefined;
+  const key = JSON.stringify(asked);
+  const [drawn, setDrawn] = useState(key);
+  if (drawn !== key && !read.isPlaceholderData) setDrawn(key);
+  const fromList = (to: FilesMove) => {
+    list.current?.focus();
+    onMove(to);
+  };
   const onRemoved = (after: Product) => {
     const row = list.current?.querySelector(`[data-file="${CSS.escape(after.metadata.name)}"]`) ?? null;
     const stays = after.status.owner === 'present' && (search.state === undefined || search.state === after.status.state);
@@ -128,34 +147,16 @@ export function FilesPage({ search, onMove }: { search: FilesSearch; onMove: (to
   };
   return (
     <article data-files-page={shown} className="flex min-w-0 flex-col gap-6">
-      <FileFilters search={search} files={files} more={more} onMove={onMove} />
-      <section ref={list} aria-label="Files" tabIndex={-1} className={focusRing({ className: 'min-w-0' })}>
+      <FileFilters search={search} files={files} partial={more || filtered} onMove={onMove} />
+      <section ref={list} data-files-list aria-label="Files" tabIndex={-1} className={focusRing({ className: 'min-w-0' })}>
         {shown === 'trouble' && read.error && <Refusal error={read.error} not="Not listed" />}
         {shown === 'reading' && <FilesReading />}
         {(shown === 'content' || shown === 'rereading') && totals && (
           <Rereading rereading={shown === 'rereading'} label="Reading files…" className="flex flex-col gap-4">
             <Totals totals={totals} />
-            <Rows
-              files={files}
-              view={`${JSON.stringify(asked)} ${pages.length}`}
-              filtered={asked.namespace !== null || asked.fieldSelector !== undefined}
-              onMove={onMove}
-              onRemoved={onRemoved}
-            />
-            {read.isFetchNextPageError && <ReadTrouble what="more files" error={read.error} />}
-            {more && (
-              <div>
-                <PendingButton
-                  variant="outlined"
-                  size="xsmall"
-                  data-files-more
-                  pending={read.isFetchingNextPage}
-                  onPress={() => void read.fetchNextPage()}
-                >
-                  {read.isFetchingNextPage ? 'Reading…' : 'Show more'}
-                </PendingButton>
-              </div>
-            )}
+            <Rows files={files} view={`${drawn} ${pages.length}`} filtered={filtered} onMove={fromList} onRemoved={onRemoved} />
+            {read.isError && <ReadTrouble what={read.isFetchNextPageError ? 'more files' : 'the files again'} error={read.error} />}
+            {more && <ShowMore reading={read.isFetchingNextPage} onPress={() => void read.fetchNextPage()} />}
           </Rereading>
         )}
       </section>

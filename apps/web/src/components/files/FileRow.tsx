@@ -5,7 +5,7 @@ import { Body, Button, IconButton } from 'ui/ds';
 import { treeWordOf } from 'ui/facts/fileForms';
 import { FileName, Glyph } from 'ui/parts';
 import { productFileUrl } from '@/lib/api/products';
-import { cameFrom, factorySaid, fileActs } from '@/lib/files';
+import { cameFrom, fileActs } from '@/lib/files';
 import { viewOpened } from '@/lib/viewAddress';
 import { FileOrigin } from './FileOrigin';
 import { RemoveFile } from './RemoveFile';
@@ -34,11 +34,12 @@ export function FileRow({ file, onFactory, onRemoved }: { file: Product; onFacto
   const slash = path.lastIndexOf('/');
   const name = path.slice(slash + 1);
   const { opens } = fileActs(file.status);
+  const factory = cameFrom(file);
   return (
     <Body
       size="medium"
       component="div"
-      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 px-4 py-3 @4xl/files:grid-cols-[minmax(0,5fr)_minmax(0,4fr)_minmax(0,2fr)_5rem_5rem_4.5rem]"
+      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 px-4 py-3 @4xl/files:grid-cols-[minmax(0,4fr)_minmax(0,4fr)_minmax(0,3fr)_5rem_5rem_4.5rem]"
     >
       <div className="flex min-w-0 items-start gap-2">
         <Glyph name={kind === 'image' ? 'picture' : treeWordOf(name, null).glyph} size={16} className="mt-0.5 shrink-0" />
@@ -69,8 +70,18 @@ export function FileRow({ file, onFactory, onRemoved }: { file: Product; onFacto
       </div>
       <div className="col-span-2 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 @4xl/files:contents">
         <span className="flex min-w-0">
-          <Button variant="text" size="xsmall" data-file-factory onPress={onFactory} className="-ml-3 min-w-0 shrink">
-            <span className="truncate">{factorySaid(cameFrom(file))}</span>
+          <Button
+            variant="text"
+            size="xsmall"
+            data-file-factory
+            onPress={onFactory}
+            className="-ml-3 min-w-0 shrink *:min-w-0 *:max-w-full"
+            classNames={{ label: 'min-w-0' }}
+          >
+            <span className="flex min-w-0">
+              <FileName name={factory.name} />
+              {factory.deleted && <span className="shrink-0 whitespace-pre"> (deleted)</span>}
+            </span>
           </Button>
         </span>
         <span data-file-size className="@4xl/files:text-right">

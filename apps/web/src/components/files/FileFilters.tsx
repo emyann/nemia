@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { PRODUCT_STATES, type Product } from 'objects';
+import { DEFAULT_NAMESPACE, PRODUCT_STATES, type Product } from 'objects';
 import { CutComboBox, CutSelect } from '@/components/look';
 import { Body } from 'ui/ds';
 import { factoriesQuery } from '@/lib/api/factories';
-import { ALL, factoryChoices, factoryChosen, factoryPicked, type FilesSearch } from '@/lib/files';
+import { ALL, factoryChoices, factoryChosen, factoryPicked, type FilesSearch, mayBeRun } from '@/lib/files';
 import { STATE_WORDS } from './FileRow';
 
 /** What a filter writes of the page's search: a key it gives undefined is taken off it. */
@@ -20,45 +20,62 @@ const ORIGINS = [
 function RunFilter({ run, files, onMove }: { run: string; files: readonly Product[]; onMove: (to: FilesMove) => void }) {
   const [text, setText] = useState(run);
   const [asked, setAsked] = useState(run);
+  const [refused, setRefused] = useState(false);
   if (asked !== run) {
     setAsked(run);
     setText(run);
+    setRefused(false);
   }
   const runs = [...new Set(files.map(({ spec }) => spec.run))].filter((one) => one.includes(text.trim()));
+  const submit = (typed: string) => {
+    const id = typed.trim();
+    const fits = id === '' || mayBeRun(id);
+    setRefused(!fits);
+    if (fits) onMove({ run: id === '' ? undefined : id });
+  };
   return (
-    <CutComboBox
-      label="Run"
-      text={text}
-      onText={(to) => {
-        setText(to);
-        if (to === '' && run !== '') onMove({ run: undefined });
-      }}
-      suggestions={runs.map((id) => ({ id, label: id }))}
-      onPick={(id) => onMove({ run: id })}
-      onSubmit={(id) => onMove({ run: id })}
-      placeholder="Full run id"
-      className="min-w-0"
-    />
+    <div className="flex min-w-0 flex-col gap-1">
+      <CutComboBox
+        label="Run"
+        text={text}
+        onText={(to) => {
+          setText(to);
+          setRefused(false);
+          if (to === '' && run !== '') onMove({ run: undefined });
+        }}
+        suggestions={runs.map((id) => ({ id, label: id }))}
+        onPick={(id) => onMove({ run: id })}
+        onSubmit={submit}
+        placeholder="Full run id"
+        className="min-w-0"
+      />
+      {refused && (
+        <Body size="small" component="p" role="alert" data-run-refused className="text-failure">
+          Not one run id.
+        </Body>
+      )}
+    </div>
   );
 }
 
 /**
  * The filters of the list: its factory, its run, its state and where its files come from, one under another where the page is narrow. The
- * deleted factories offered are those the files read name, which is said while there are more to read.
+ * deleted factories offered are those the files read name, which is said while others may be; and the files of the default factory hold
+ * those kept from every deleted one, which is said where it is chosen.
  * @param props.search The page's search.
  * @param props.files The files read.
- * @param props.more Whether there are files not read yet.
+ * @param props.partial Whether files not read may name another deleted factory.
  * @param props.onMove Writes a filter to the page's address.
  */
 export function FileFilters({
   search,
   files,
-  more,
+  partial,
   onMove,
 }: {
   search: FilesSearch;
   files: readonly Product[];
-  more: boolean;
+  partial: boolean;
   onMove: (to: FilesMove) => void;
 }) {
   const { data: factories = [] } = useQuery(factoriesQuery);
@@ -89,7 +106,12 @@ export function FileFilters({
           className="min-w-0"
         />
       </div>
-      {more && (
+      {search.namespace === DEFAULT_NAMESPACE && (
+        <Body size="small" component="p" colorRole="on-surface-variant" data-files-default>
+          Includes files kept from deleted factories.
+        </Body>
+      )}
+      {partial && (
         <Body size="small" component="p" colorRole="on-surface-variant" data-files-partial>
           Factory offers a deleted one once its files are listed.
         </Body>

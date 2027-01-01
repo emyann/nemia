@@ -40,6 +40,20 @@ export const Kept: Story = {
 /** The same at 360 px: stacked, its name cut in the middle. */
 export const KeptNarrow: Story = { render: at(360) };
 
+/** The same just past the width its columns need, of a longer factory: its name is cut in the middle, `(deleted)` whole, over nothing. */
+export const KeptTight: Story = {
+  args: { file: { ...LONG, spec: { ...LONG.spec, factory: 'bakery-orders-of-the-north' } } },
+  render: at(900),
+  play: async ({ canvasElement }) => {
+    const press = canvasElement.querySelector('[data-file-factory]')!;
+    await expect(press.scrollWidth).toBeLessThanOrEqual(press.clientWidth);
+    const origin = canvasElement.querySelector('[data-file-origin]')!.getBoundingClientRect();
+    for (const part of press.querySelectorAll('span')) {
+      if (!part.classList.contains('sr-only')) await expect(part.getBoundingClientRect().left).toBeGreaterThanOrEqual(origin.right);
+    }
+  },
+};
+
 /** Its bytes are gone while its run is there: it neither opens, downloads nor is removed. */
 export const Lost: Story = {
   args: { file: LOST },

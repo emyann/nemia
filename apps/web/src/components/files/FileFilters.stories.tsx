@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
+import { DEFAULT_NAMESPACE } from 'objects';
 import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 import { settled } from 'ui/stories/play';
 import { factoriesQuery } from '@/lib/api/factories';
@@ -26,7 +27,7 @@ const at = (width: number) => {
 const meta: Meta<typeof FileFilters> = {
   title: 'Store/FileFilters',
   component: FileFilters,
-  args: { search: {}, files: PRODUCTS, more: false, onMove: fn() },
+  args: { search: {}, files: PRODUCTS, partial: false, onMove: fn() },
 };
 export default meta;
 
@@ -50,10 +51,23 @@ export const Unset: Story = {
 
 /** Chosen, at 360 px, with more files to read: one under another, and what Factory offers meanwhile. */
 export const ChosenNarrow: Story = {
-  args: { search: { from: DELETED, state: 'kept', owner: 'removed' }, more: true },
+  args: { search: { from: DELETED, state: 'kept', owner: 'removed' }, partial: true },
   render: at(360),
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-files-partial]')).toBeVisible();
     await expect(within(canvasElement).getByRole('button', { name: /State/ })).toHaveTextContent('Kept');
+  },
+};
+
+/** The default factory chosen, which holds the files kept from deleted ones, and two ids typed as one run: both are said. */
+export const Said: Story = {
+  args: { search: { namespace: DEFAULT_NAMESPACE }, partial: true },
+  render: at(360),
+  play: async ({ canvasElement, args }) => {
+    await userEvent.type(within(canvasElement).getByRole('combobox', { name: 'Run' }), 'run-a run-b{Enter}');
+    await waitFor(() => expect(canvasElement.querySelector('[data-run-refused]')).toBeVisible());
+    await expect(args.onMove).not.toHaveBeenCalled();
+    await expect(canvasElement.querySelector('[data-files-default]')).toBeVisible();
+    await settled(canvasElement);
   },
 };

@@ -139,6 +139,7 @@ export const DeletedFactory: Story = {
     await waitFor(() => expect(canvasElement.querySelectorAll('[data-file]')).toHaveLength(2));
     await expect(held.asked.at(-1)).toBe(`/api/products spec.factory=${DELETED}`);
     await expect(within(canvasElement).getByRole('button', { name: /Factory/ })).toHaveTextContent(`${DELETED} (deleted)`);
+    await expect(within(canvasElement).getByRole('region', { name: 'Files' })).toHaveFocus();
     await settled(canvasElement);
   },
 };
@@ -197,6 +198,28 @@ export const Refused: Story = {
     await userEvent.click(remove);
     await waitFor(() => expect(surface.querySelector('[data-refused]')).toHaveTextContent(CHART.spec.run));
     await expect(rowOf(canvasElement, CHART)).not.toBeNull();
+  },
+};
+
+/** Whether the list answers no more. */
+let down = false;
+
+/** A file removed, then the list does not read again: the rows stay, without it, and the page says so. */
+export const RereadFails: Story = {
+  beforeEach: () => {
+    down = false;
+  },
+  parameters: {
+    msw: [http.get('/api/products', () => (down ? HttpResponse.json({}, { status: 500 }) : undefined)), ...productHandlers(held)],
+  },
+  play: async ({ canvasElement }) => {
+    await drawn(canvasElement);
+    down = true;
+    await userEvent.click(within(await asks(canvasElement, LONG)).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(canvasElement.querySelector('[data-read-trouble]')).toBeVisible());
+    await waitFor(() => expect(canvasElement.querySelectorAll('[data-file]')).toHaveLength(PRODUCTS.length - 1));
+    await waitFor(() => expect(rowOf(canvasElement, TOTALS)).toHaveFocus());
+    await settled(canvasElement);
   },
 };
 

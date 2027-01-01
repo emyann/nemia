@@ -20,7 +20,10 @@ const secretsIn = (values: Readonly<Record<string, EnvValue>> | undefined) =>
  * A served server as the choice reads it: its name, and the keys of Secrets its headers and its environment name.
  * @param server The server.
  */
-export const ownServerFacts = ({ name, spec }: ServedServer) => ({ name, secrets: [...secretsIn(spec.headers), ...secretsIn(spec.env)] });
+export const ownServerFacts = (server: ServedServer) => ({
+  name: server.name,
+  secrets: [...secretsIn(server.spec.headers), ...secretsIn(server.spec.env)],
+});
 
 /**
  * The servers the session is given, those no Secret gives a value of, and those left out.

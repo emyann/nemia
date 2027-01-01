@@ -62,7 +62,7 @@ import type { Access } from '../../contracts/proposal-access.contract.ts';
 import type { HomeFilesSent } from '../factory/home/home.ts';
 import { homeFilesJudged, homeFilesWarnings } from './home-files.verb.ts';
 import { skillPlace, skillRemovalJudged } from './skill-place.verb.ts';
-import { SkillProposed } from './skill-spec.ts';
+import { SkillProposed } from './skill-proposed.model.ts';
 
 /**
  * What a proposal of the Factory may change: its attached workflows, its rules, its instruction and its settings, by name: each one named
@@ -474,7 +474,7 @@ const homeFilesAlone = (objects: readonly ProposedObject[]) =>
     ? Effect.fail(
         new Invalid({
           message:
-            "the removal of a home's files is no item of a run's list, since anyone who reads the run would read their text: propose it by itself, with nemia propose.",
+            "the removal of a home's files is no item of a run's list, since anyone who reads the run would read their text: propose it by itself.",
           details: { kind: 'Proposal', causes: [{ reason: 'FieldValueNotSupported', field: 'spec.homeFiles' }] },
         }),
       )
@@ -602,8 +602,13 @@ const notAppliedMessage = (factory: string, name: string, phase: keyof typeof PR
 /** The refusal of an undo of a proposal that removed files of its factory's home, naming where their text is kept. */
 const goneForGood = (factory: string, name: string, files: readonly string[]) =>
   new Invalid({
-    message: `${name} removed ${files.join(', ')} from the home of ${factory}, and no proposal writes a file there. Their text is kept in it: read it with \`nemia get proposal ${name} -n ${factory} -o yaml\`, and propose what it did besides by hand.`,
-    details: { kind: 'Proposal', name, causes: [{ reason: 'FieldValueNotSupported', field: 'spec.homeFiles' }] },
+    message: `${name} removed ${files.join(', ')} from the home of ${factory}, and no proposal writes a file there. Their text is kept in it: read it there, and propose what it did besides by hand.`,
+    details: {
+      kind: 'Proposal',
+      name,
+      causes: [{ reason: 'FieldValueNotSupported', field: 'spec.homeFiles' }],
+      remedies: [{ name: 'Read its text', hint: `The proposal ${name} holds each file's text in its status, under before.` }],
+    },
   });
 
 /**

@@ -4,25 +4,8 @@
  * files (`files`), sorted by path, where it holds any. One reading for the skill on disk (`skillNow`, `current.verb.ts`) and for a skill
  * composed from an upgrade's merge. Pure.
  */
-import { Schema } from 'effect';
-import { SkillSpec } from 'objects';
 import { fileParts } from './workflow-spec.ts';
 import type { SkillOther } from '../skills/index.ts';
-
-/**
- * A Skill as a proposal writes it: its spec, and where one it makes is stored, the factory's files where it says nothing. A change leaves
- * a skill where it is stored, so one that says another place is refused (`skillPlace`).
- */
-export const SkillProposed = SkillSpec.mapFields((fields) => ({
-  ...fields,
-  storedIn: Schema.optionalKey(
-    Schema.Literals(['home', 'factory']).annotate({
-      description:
-        "Where a skill a proposal makes is stored: the factory's home, whose skills every step is offered, or its files, where a step or an agent names it; the files where absent.",
-    }),
-  ),
-}));
-export type SkillProposed = typeof SkillProposed.Type;
 
 /** A skill's spec as a proposal carries it. */
 type SkillSpecRead = {

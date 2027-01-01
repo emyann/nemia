@@ -246,7 +246,7 @@ const outsideWords = (file: string) =>
 /**
  * What the layout refuses of `folder`'s files: one outside it, a folder of workflows/, agents/ or skills/ without its file or not a name,
  * and a template with no nemia.yaml. `named` are the files a `{ path }` names, each in the layout. A file of its `home/` nobody owns is
- * `homeRefusals`': a factory that holds one already goes on rendering a template that ships it.
+ * `homeRefusals`': a factory that holds one already goes on rendering a template that holds it.
  * @param folder The template's folder, read down to its files.
  * @param named The files a `{ path }` of a document names.
  */

@@ -9,15 +9,15 @@ import { sizeOf } from '../artifacts/artifacts.ts';
  * How many ended runs keep their worktrees for work no commit or no branch holds, and the disk they took when last looked at.
  * @param kept The count of those runs, and the bytes their worktrees took.
  */
-export const unsavedPiece = ({ runs, bytes }: { readonly runs: number; readonly bytes: number }) =>
+export const unsavedPiece = (kept: { readonly runs: number; readonly bytes: number }) =>
   ({
     name: 'unsaved-worktrees',
     area: 'machine',
     cost: 'server',
     state: 'met',
     message:
-      runs === 0
+      kept.runs === 0
         ? 'no ended run keeps its worktree for unsaved work'
-        : `${runs} ended ${runs === 1 ? 'run keeps its worktree' : 'runs keep their worktrees'} for unsaved work, ${sizeOf(bytes)}: read which work in each run's status.teardown (nemia get runs -o json), commit it on its branch or discard it, and the worktree is removed`,
+        : `${kept.runs} ended ${kept.runs === 1 ? 'run keeps its worktree' : 'runs keep their worktrees'} for unsaved work, ${sizeOf(kept.bytes)}: read which work in each run's status.teardown (nemia get runs -o json), commit it on its branch or discard it, and the worktree is removed`,
     fixes: [],
   }) satisfies ReadinessPiece;

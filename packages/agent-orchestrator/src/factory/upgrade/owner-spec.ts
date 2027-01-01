@@ -14,7 +14,7 @@ import { textIn } from '../../folder/folder.ts';
 import { parseAgent, skillTurnCost } from '../../agents/agents.ts';
 import { AGENTS_FOLDER, SKILLS_FOLDER } from '../../step/step.ts';
 import { agentSpecOf, skillSpecOf, workflowSpecOf } from '../../propose/index.ts';
-import { namersInTree, namersSaid } from '../../propose/skill-removal.ts';
+import { namersInTree, namersSaid } from '../../propose/index.ts';
 import { compose, isJsonObject, type Choice, type TreeMerge } from './merge.ts';
 import { WIRING_FILE } from './resolution.ts';
 import type { ResolutionOwner } from '../../../contracts/resolution.contract.ts';

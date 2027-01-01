@@ -4,6 +4,7 @@
  */
 import { Effect } from 'effect';
 import { Invalid, NotFound } from '../refusal/refusal.ts';
+import { readAgainFixes } from '../fixes/index.ts';
 import { tried } from '../runtime-client.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { factoryOrNone } from '../factory/door/factories.store.ts';
@@ -12,9 +13,9 @@ import { homeFileNames } from '../factory/home/home.store.ts';
 import type { ProposalPlace } from './current.verb.ts';
 
 /** How an owned file of a home is changed, in place of a removal. */
-const ownersWay = (factory: string, file: string) => {
+const ownersWay = (file: string) => {
   if (file === HOME_PAGE)
-    return `is the template's, and changes with its version: nemia factory upgrade ${factory}, or write what the factory says of itself in its instruction`;
+    return `is the template's, and changes with its version: upgrade the factory, or write what it says of itself in its instruction`;
   const skill = file.slice(HOME_SKILLS.length).split('/')[0] ?? '';
   return `is part of the skill ${skill}: propose the Skill ${skill} without it, or with verb delete`;
 };
@@ -40,12 +41,17 @@ export const homeFilesJudged = Effect.fn('homeFilesJudged')(function* (
     const owner = owners.get(file);
     if (owner === undefined)
       return yield* new NotFound({
-        message: `Factory ${factory}: its home holds no file ${file}: read what nobody owns there with nemia get factories ${factory} -o yaml, its condition HomeOwned.`,
-        details: { kind: 'Factory', name: factory, causes: [{ reason: 'FieldValueNotFound', field }] },
+        message: `Factory ${factory}: its home holds no file ${file}: its condition HomeOwned names those nobody owns.`,
+        details: {
+          kind: 'Factory',
+          name: factory,
+          causes: [{ reason: 'FieldValueNotFound', field }],
+          remedies: readAgainFixes('factories', factory, factory),
+        },
       });
     if (owner !== null)
       return yield* new Invalid({
-        message: `Factory ${factory}: ${file} of its home ${ownersWay(factory, file)}.`,
+        message: `Factory ${factory}: ${file} of its home ${ownersWay(file)}.`,
         details: { kind: 'Factory', name: factory, causes: [{ reason: 'FieldValueInvalid', field }] },
       });
   }

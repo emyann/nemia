@@ -21,7 +21,7 @@ import { librarySkillOrigin } from '../skills/skill-list.store.ts';
 import { HOME_FOLDER } from '../step/step.ts';
 import { homeSkillsBeside, skillsHolder, treeDir, type ProposalPlace } from './current.verb.ts';
 import { namersAfter, namersInTree, namersSaid, skillRemoval, type SkillNamer } from './skill-removal.ts';
-import type { SkillProposed } from './skill-spec.ts';
+import type { SkillProposed } from './skill-proposed.model.ts';
 
 /**
  * The folder of skills a proposal's Skill is written in: where it is stored now, or, for one it makes, the folder its `storedIn` names,
@@ -58,7 +58,7 @@ export const skillPlace = Effect.fn('skillPlace')(function* (
   const folder = path.join(path.dirname(path.dirname(tree)), HOME_FOLDER);
   if (yield* tried(() => fs.statSync(folder, { throwIfNoEntry: false })?.isDirectory() === true)) return home;
   return yield* refused(
-    `Skill ${name}: the factory ${factory} has no home to store it in, since its template ships none: leave storedIn out, and name the skill on the agents and the steps that use it.`,
+    `Skill ${name}: the factory ${factory} has no home to store it in, since its template has none: leave storedIn out, and name the skill on the agents and the steps that use it.`,
   );
 });
 

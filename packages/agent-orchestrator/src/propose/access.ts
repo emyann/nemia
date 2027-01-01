@@ -2,7 +2,7 @@
  * Whether a change widens access (`contracts/proposal-access.contract.ts`): an allow gained, a deny lost or a mode that reaches further
  * widens; else an allow lost, a deny gained or a mode that reaches less narrows. Rules are compared as written. Pure.
  */
-import { Option, Schema } from 'effect';
+import { parse } from 'yaml';
 import { fenceReach } from 'agent-runtime/vocabulary';
 import type { Access, AccessChangeOf, AccessTogetherOf, WidenedByOf } from '../../contracts/proposal-access.contract.ts';
 import { DEFAULT_HARNESS } from '../harness/harness.ts';
@@ -180,8 +180,14 @@ const joined = (all: readonly Access[]) => ({
   mode: all.reduce((m, a) => Math.max(m, a.mode), 0),
 });
 
-/** What `text` reads as, undefined where it is no JSON. */
-const jsonOf = (text: unknown) => Option.getOrUndefined(Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(text));
+/** What the JSON `text` reads as, by the YAML reader, which reads JSON too; undefined where it does not read. */
+const jsonOf = (text: unknown) => {
+  try {
+    return parse(String(text)) as unknown;
+  } catch {
+    return undefined;
+  }
+};
 
 /**
  * What a file of a home nobody owns lets through and refuses in the sessions that start there: a settings file's rules, each ask held

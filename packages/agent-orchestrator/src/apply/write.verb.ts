@@ -45,7 +45,7 @@ import { rolesAmong } from '../role/tree-access.store.ts';
 import { contentNow, treeDir, type ProposalPlace } from '../propose/current.verb.ts';
 import { homeFilesJudged } from '../propose/home-files.verb.ts';
 import { skillPlace, skillRemovalJudged } from '../propose/skill-place.verb.ts';
-import type { SkillProposed } from '../propose/skill-spec.ts';
+import type { SkillProposed } from '../propose/skill-proposed.model.ts';
 import { dropSkillUse, readSkillList } from '../skills/skill-list.store.ts';
 import type { HomeFilesSent } from '../factory/home/home.ts';
 import { agentsFoundUnder, agentsScratch, agentWrite } from '../propose/agent-write.verb.ts';

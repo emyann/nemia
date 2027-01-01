@@ -5,7 +5,7 @@
  */
 import type { ProposedObject } from 'objects';
 import type { SkillRemovalOf } from '../../contracts/skill-removal.contract.ts';
-import { skillsLineOf } from '../roster/skills-line.ts';
+import { skillNamesOf } from '../roster/roster.ts';
 import { AGENTS_FOLDER } from '../step/step.ts';
 import { fileParts } from './workflow-spec.ts';
 
@@ -30,7 +30,7 @@ export const namersInTree = (files: readonly (readonly [string, string])[], skil
   files.flatMap(([at, text]) => {
     const [holder, folder, file, ...more] = at.split('/');
     if (holder !== 'workflows' || folder === undefined || file === undefined || more.length > 0 || !file.endsWith('.md')) return [];
-    if (!skillsLineOf(text).includes(skill)) return [];
+    if (!skillNamesOf(text).includes(skill)) return [];
     const name = file.slice(0, -'.md'.length);
     return [folder === AGENTS_FOLDER ? { by: 'agent', name } : { by: 'step', name: `${folder}/${name}` }] satisfies SkillNamer[];
   }) satisfies SkillNamer[] as SkillNamer[];
@@ -43,7 +43,7 @@ const recordOf = (value: unknown) =>
 const keysName = (keys: unknown, skill: string) => {
   const { skills } = recordOf(keys);
   if (Array.isArray(skills)) return skills.includes(skill);
-  return typeof skills === 'string' && skillsLineOf(`---\nskills: ${skills}\n---\n`).includes(skill);
+  return typeof skills === 'string' && skillNamesOf(`---\nskills: ${skills}\n---\n`).includes(skill);
 };
 
 /** Whether a step of a Workflow's spec names `skill`: by its keys, or by the frontmatter of the whole file it is sent as. */

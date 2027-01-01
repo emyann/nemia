@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileReads } from '../file-reads/file-reads.store.ts';
 import { AGENTS_FOLDER } from '../step/step.ts';
 import { frontmatterKey } from '../former/former.ts';
-import { skillsLineOf } from './skills-line.ts';
+import { skillNamesOf } from './roster.ts';
 import { givenSkillOf } from '../keys/index.ts';
 import { stepFiles } from '../folder/folder.ts';
 import { fillsOf, type Factory, type FactoryListing, workedOn } from '../factory/factory.ts';
@@ -118,7 +118,7 @@ export function workflowsFilled(repo: string | undefined, home: string, factory:
  */
 export const agentSkillsGiven = (file: string) => {
   try {
-    return skillsLineOf(fileReads.readFileSync(file, 'utf8'));
+    return skillNamesOf(fileReads.readFileSync(file, 'utf8'));
   } catch {
     return [];
   }
@@ -208,7 +208,7 @@ export function stepTextsIn(dir: string) {
 export function stepsNaming(repo: string | undefined, home: string, factory?: Factory) {
   return workflowsFilled(repo, home, factory).flatMap(({ from, dir }) =>
     stepTextsIn(dir).flatMap(({ step, text }) => {
-      const skills = skillsLineOf(text);
+      const skills = skillNamesOf(text);
       return skills.length ? [{ from, step: `${path.basename(dir)}/${step}`, skills }] : [];
     }),
   );

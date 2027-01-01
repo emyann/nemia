@@ -7,7 +7,7 @@
  *
  * `page` and `folders` are paths from the home's root: the page, and the folder of each skill the home holds, one with a `SKILL.md`, with
  * its trailing `/`. Where a harness reads both is the runtime's word, handed in. A template's layout asks the same question of its own
- * `home/` (`template-layout.contract.ts`), so a template ships no file its factory would show as nobody's.
+ * `home/` (`template-layout.contract.ts`), so a template carries no file its factory would show as nobody's.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 

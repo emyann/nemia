@@ -122,9 +122,11 @@ export const Empty: Story = {
     await waitFor(() => expect(held.asked.at(-1)).toBe('/api/namespaces/mill/products '));
     await userEvent.click(within(canvasElement).getByRole('button', { name: /State/ }));
     await userEvent.click(await screen.findByRole('option', { name: 'Lost' }));
-    await userEvent.click(within(canvasElement).getByRole('button', { name: /Factory/ }));
+    const factory = within(canvasElement).getByRole('button', { name: /Factory/ });
+    await userEvent.click(factory);
     await userEvent.click(await screen.findByRole('option', { name: 'default' }));
     await waitFor(() => expect(canvasElement.querySelector('[data-files-none]')).not.toBeNull());
+    await waitFor(() => expect(factory).toHaveFocus());
     await settled(canvasElement);
   },
 };

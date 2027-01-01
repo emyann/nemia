@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
-import { grown } from 'ui/stories/play';
+import { grown, settled } from 'ui/stories/play';
 import { type Held, LONG, productHandlers } from '../../../.storybook/fixtures/products';
 import { RemoveFile } from './RemoveFile';
 
@@ -51,9 +51,12 @@ export const Cleared: Story = {
   args: { file: LINE, drawn: 'glyph' },
   play: async ({ canvasElement, args }) => {
     held.files = [LINE];
-    await userEvent.click(within(canvasElement).getByRole('button', { name: `Clear ${LINE.spec.path}` }));
+    const clear = within(canvasElement).getByRole('button', { name: `Clear ${LINE.spec.path}` });
+    await userEvent.click(clear);
     const surface = await grown(`Clear ${NAME}?`);
     await userEvent.click(within(surface).getByRole('button', { name: 'Clear' }));
     await waitFor(() => expect(args.onRemoved).toHaveBeenCalledOnce());
+    await waitFor(() => expect(clear).toHaveFocus());
+    await settled(canvasElement);
   },
 };

@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
+import { settled } from 'ui/stories/play';
 import { LONG, LOST } from '../../../.storybook/fixtures/products';
 import { FileRow } from './FileRow';
 
@@ -32,6 +33,7 @@ export const Kept: Story = {
     await userEvent.click(within(canvasElement).getByRole('button', { name: `${LONG.spec.factory} (deleted)` }));
     await expect(args.onFactory).toHaveBeenCalledOnce();
     await expect(within(canvasElement).getByRole('link', { name: `Download ${LONG.spec.path}` })).toBeVisible();
+    await settled(canvasElement);
   },
 };
 

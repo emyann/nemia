@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { expect, fn, screen, userEvent, within } from 'storybook/test';
+import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
+import { settled } from 'ui/stories/play';
 import { factoriesQuery } from '@/lib/api/factories';
 import { offering } from '../../../.storybook/fixtures/factories';
 import { DELETED, PRODUCTS } from '../../../.storybook/fixtures/products';
@@ -38,9 +39,12 @@ export const Unset: Story = {
     await userEvent.click(within(canvasElement).getByRole('button', { name: /Factory/ }));
     await userEvent.click(await screen.findByRole('option', { name: `${DELETED} (deleted)` }));
     await expect(args.onMove).toHaveBeenLastCalledWith({ from: DELETED, namespace: undefined });
-    await userEvent.click(within(canvasElement).getByRole('button', { name: /Origin/ }));
+    const origin = within(canvasElement).getByRole('button', { name: /Origin/ });
+    await userEvent.click(origin);
     await userEvent.click(await screen.findByRole('option', { name: 'Deleted runs' }));
     await expect(args.onMove).toHaveBeenLastCalledWith({ owner: 'removed' });
+    await waitFor(() => expect(origin).toHaveFocus());
+    await settled(canvasElement);
   },
 };
 

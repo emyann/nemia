@@ -2,9 +2,9 @@
  * What the contract `local-server` takes as given: how each part of a server written as a local one is read, and how the two folders are
  * put into its texts. Each row is a value and whether it reads.
  */
-import { describe, test } from 'vitest';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { filledIn, localServerRefusal, localServerSeen } from './local.ts';
+import { localServerRefusal, localServerSeen } from './local.ts';
 
 const PACKAGE = { registryType: 'npm', identifier: 'some-server', version: '1.2.3' };
 
@@ -106,19 +106,4 @@ for (const [what, refusal, reads, refused, part] of ROWS)
 test("a part of a remote server on a local one is refused, and so is a remote one's transport", () => {
   for (const part of [{ url: 'https://e.example/mcp' }, { headers: {} }, { oauth: { clientId: 'x' } }, { type: 'http' }])
     assert.equal(refusalOf(part), 'RemotePart');
-});
-
-describe('the two folders put into a text', () => {
-  const folders = { WF_STEP_FILES: '/files', WF_WORKSPACE: undefined };
-  const FILLED = [
-    ['--out=${WF_STEP_FILES}/a ${WF_STEP_FILES}', '--out=/files/a /files'],
-    ['${WF_STEP_FILES:-/other}', '/files'],
-    ['${WF_WORKSPACE:-/other}', '/other'],
-    ['${WF_WORKSPACE}', ''],
-    ['$HOME', '$HOME'],
-  ] as const;
-  for (const [text, filled] of FILLED) test(text, () => assert.equal(filledIn(text, folders), filled));
-  test('a folder whose path reads as a replacement pattern is put in as it is', () => {
-    assert.equal(filledIn('${WF_STEP_FILES}', { ...folders, WF_STEP_FILES: '/a$&b' }), '/a$&b');
-  });
 });

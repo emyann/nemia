@@ -2,9 +2,9 @@
  * A person's own Claude Code session in a factory's home (apps/cli, `nemia factory home`): the client renders the home the api serves
  * into a copy of its own, named by the home's digest, and starts the person's session there, as a step's session starts in its run's
  * copy (packages/agent-orchestrator/contracts/session-home.contract.ts): the copy is the session's working folder, its Claude Code
- * project, read-only to it; the person's repository is added beside it; and the session reads its settings from that project alone,
- * as a step's does, never the person's own. Which earlier copies of the same home the client removes when it renders one is decided
- * here too.
+ * project, read-only to it; the person's repository is added beside it; the session reads its settings from that project alone,
+ * as a step's does, never the person's own; and its MCP servers are the factory's recorded ones, handed on the command line, alone.
+ * Which earlier copies of the same home the client removes when it renders one is decided here too.
  *
  * Each spec exports its type under the function's name, and the code takes it. Every type the signatures need is declared here.
  */
@@ -18,10 +18,12 @@ export type OwnSessionPlace = {
   readonly repo: string;
   /** Whether the repository's memory files (its root CLAUDE.md) load, as a volume's `claudeMd` switch says for a step: off by default. */
   readonly claudeMd: boolean;
+  /** The factory's recorded servers the session is given, as the JSON text Claude Code takes them in (`ownServersOf` chose them). */
+  readonly servers: string;
 };
 
-/** One flag of the command line Claude Code is started with, and its value. */
-export type SessionFlag = { readonly name: string; readonly value: string };
+/** One flag of the command line Claude Code is started with, and its value; null for a flag that takes none. */
+export type SessionFlag = { readonly name: string; readonly value: string | null };
 
 /** What the session's environment adds to the person's own: the variable that loads an added folder's memory files, where it is on. */
 export type SessionEnv = { readonly CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD?: '1' };
@@ -41,6 +43,10 @@ const ADD_DIR = '--add-dir';
 const DENIED = '--disallowedTools';
 /** The flag that names the settings the session reads. */
 const SOURCES = '--setting-sources';
+/** The flag that hands the session its servers. */
+const SERVERS = '--mcp-config';
+/** The flag that keeps every other server out: the home's own list of them, and the person's. */
+const SERVERS_ALONE = '--strict-mcp-config';
 
 /** The deny that holds a folder read-only, spelled as the runtime spells a read-only mount's: `Edit(//<path>/**)`. */
 const editDenied = (folder: string) => 'Edit(/' + folder + '/**)';
@@ -55,7 +61,7 @@ const plain = (p: string) => p.startsWith('/') && p.length > 1 && !p.endsWith('/
 const nested = (i: OwnSessionPlace) => within(i.copy, i.repo) || within(i.repo, i.copy);
 
 /** Whether `flags` holds the flag `name` with the value `value`. */
-const has = (flags: readonly SessionFlag[], name: string, value: string) => flags.some((f) => f.name === name && f.value === value);
+const has = (flags: readonly SessionFlag[], name: string, value: string | null) => flags.some((f) => f.name === name && f.value === value);
 
 const ownSessionSpec = spec<(i: OwnSessionPlace) => OwnSession>({
   /** Both folders are absolute, neither the root, neither with a trailing `/`. */
@@ -72,7 +78,7 @@ const ownSessionSpec = spec<(i: OwnSessionPlace) => OwnSession>({
         output.kind !== 'refused' || output.reason === (within(i.copy, i.repo) ? 'repo-holds-home' : 'home-holds-repo'),
     },
     startsInTheCopy: {
-      description: "The session starts in the client's copy of the home: its CLAUDE.md, skills, settings and servers are the project's",
+      description: "The session starts in the client's copy of the home: its CLAUDE.md, skills and settings are the project's",
       condition: ({ input: [i], output }) => output.kind !== 'start' || output.cwd === i.copy,
     },
     repoAddedBeside: {
@@ -89,11 +95,19 @@ const ownSessionSpec = spec<(i: OwnSessionPlace) => OwnSession>({
         output.kind !== 'start' ||
         (has(output.flags, SOURCES, 'project') && output.flags.every((f) => f.name !== SOURCES || f.value === 'project')),
     },
+    recordedServersAlone: {
+      description: "The session is given the factory's recorded servers, and no other: neither the home's own list nor the person's",
+      condition: ({ input: [i], output }) =>
+        output.kind !== 'start' || (has(output.flags, SERVERS, i.servers) && has(output.flags, SERVERS_ALONE, null)),
+    },
     nothingElse: {
-      description: 'The session is given those three flags once each and nothing more: no mode, no prompt, no other folder',
+      description: 'The session is given those five flags once each and nothing more: no mode, no prompt, no other folder',
       condition: ({ output }) =>
         output.kind !== 'start' ||
-        (output.flags.length === 3 && output.flags.every((f) => f.name === ADD_DIR || f.name === DENIED || f.name === SOURCES)),
+        (output.flags.length === 5 &&
+          output.flags.every(
+            (f) => f.name === ADD_DIR || f.name === DENIED || f.name === SOURCES || f.name === SERVERS || f.name === SERVERS_ALONE,
+          )),
     },
     memoryBySwitch: {
       description: "The repository's memory files load exactly where the person switched them on",

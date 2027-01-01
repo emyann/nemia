@@ -17,6 +17,7 @@ import {
   type ProposedObject,
 } from 'objects';
 import { definitionNowQuery } from '@/lib/api/proposals';
+import { isObject } from '@/lib/api/viewJson';
 
 /** Whether a change's definition is read, still being read, or could not be read. */
 type FieldsRead = 'ready' | 'reading' | 'trouble';
@@ -40,6 +41,9 @@ export type ProposalFields = {
 const objectOf = (proposal: Proposal, change: ProposalChange) =>
   proposal.spec.objects.find((o) => RESOURCE_PLURALS[o.kind] === change.resource && o.metadata.name === change.name);
 
+/** Whether `object` removes files of its factory's home, whose text its diff then reads. */
+const removesHomeFiles = (object: ProposedObject | undefined) => isObject(object?.spec) && isObject(object.spec.homeFiles);
+
 /**
  * Each change of `proposal`, in the factory `factory`, with its fields and their counts.
  * @param factory The factory's name.
@@ -50,7 +54,7 @@ export function useProposalFields(factory: string, proposal: Proposal) {
   const items = proposal.status.changes.map((change) => ({ change, object: objectOf(proposal, change) }));
   const reads = useQueries({
     queries: items.map(({ change, object }) => {
-      const options = definitionNowQuery(factory, object?.kind ?? 'Workflow', change.name);
+      const options = definitionNowQuery(factory, object?.kind ?? 'Workflow', change.name, removesHomeFiles(object));
       const needed = object !== undefined && kept === undefined && change.verb !== 'create';
       return needed ? options : { ...options, enabled: false };
     }),

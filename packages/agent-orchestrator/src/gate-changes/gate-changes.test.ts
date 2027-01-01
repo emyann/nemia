@@ -9,6 +9,7 @@ import type { Closeout } from '../closeout/closeout.ts';
 import type { Run } from '../record/record.ts';
 import { parseWorkflow, type StepSpec } from '../workflow.ts';
 import { run } from '../../test/assessed.ts';
+import { gateLines } from '../brief/index.ts';
 import { answersFor, gateChanges, gatesChanges } from './gate-changes.ts';
 
 const SCHEMA = () =>
@@ -53,6 +54,25 @@ describe('a gate lists the items of the applying nodes behind it, each a yes unl
         ['file-cards', 'b', 'create', 'Do b', false],
       ],
     );
+  });
+  test("what the approver should know of a judged item is on its row, and in the gate's printed lines", () => {
+    const warnings = ['no undo writes it back'];
+    const judged = (_node: string, name: string) => (name === 'gone' ? { widenedBy: [], warnings, message: null, objects: [] } : undefined);
+    const gone = { kind: 'Skill', name: 'charts', resourceVersion: 'v1', verb: 'delete', spec: null };
+    const item = { kind: 'Proposal', action: 'create', name: 'gone', title: 'Remove it', body: null, applyAt: 'approval', objects: [gone] };
+    const signed = (step: string) => (step === 'intent' ? said([item]) : step === 'next' ? said([]) : undefined);
+    assert.deepEqual(gateChanges(at(), STEPS[1], STEPS, signed, judged)?.[0]?.warnings, warnings);
+    const lines = gateLines(
+      STEPS,
+      at(),
+      () => 'succeeded',
+      signed,
+      () => true,
+      undefined,
+      undefined,
+      judged,
+    );
+    assert.match(lines.next ?? '', /to know: no undo writes it back/);
   });
   test("the approval of the gate's try marks the items it declined, and the node reads the same declines", () => {
     const approvals = [{ step: 'next', try: 1, at: '2026-01-01T00:00:00Z', declined: [{ node: 'file-cards', name: 'b' }] }];

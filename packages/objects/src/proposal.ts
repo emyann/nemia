@@ -139,6 +139,12 @@ export const ProposalChange = Schema.Struct({
         'What the change widens by, one line each: a rule it lets through anew, a deny it drops, and a permission mode that reaches further; absent where it widens nothing.',
     }),
   ),
+  warnings: Schema.optionalKey(
+    Schema.Array(Schema.String).annotate({
+      description:
+        'What the approver should know before a yes, one line each: who still names a skill the change removes, and how long the text of a removed home file is kept; absent where there is nothing to say.',
+    }),
+  ),
 });
 export type ProposalChange = typeof ProposalChange.Type;
 

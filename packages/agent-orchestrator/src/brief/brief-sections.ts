@@ -834,7 +834,7 @@ const changeLines = (listed: readonly GateChange[]) =>
     ? `\n  changes, each a yes unless you decline it (one that widens access needs --accept, and is refused unanswered):\n${listed
         .map(
           (c) =>
-            `    ${c.node}/${c.name} — ${c.action} ${c.title}${c.objects.length ? ` (${c.objects.map((o) => `${o.verb} ${o.kind} ${o.name}`).join(', ')})` : ''}${widensOf(c) ? `\n      widens access: ${(c.widenedBy ?? []).join('; ')}` : ''}${c.message === null ? '' : `\n      cannot apply as it stands: ${c.message}`}`,
+            `    ${c.node}/${c.name} — ${c.action} ${c.title}${c.objects.length ? ` (${c.objects.map((o) => `${o.verb} ${o.kind} ${o.name}`).join(', ')})` : ''}${widensOf(c) ? `\n      widens access: ${(c.widenedBy ?? []).join('; ')}` : ''}${(c.warnings ?? []).map((line) => `\n      to know: ${line}`).join('')}${c.message === null ? '' : `\n      cannot apply as it stands: ${c.message}`}`,
         )
         .join('\n')}`
     : '';

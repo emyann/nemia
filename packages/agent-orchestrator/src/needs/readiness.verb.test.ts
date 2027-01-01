@@ -12,7 +12,7 @@
  * trust of it was refused; and the read is `ready` only where no piece is missing. The test's store is its own, at `ROOT`.
  */
 import { keepSteps, plantRun } from '../../testing.ts';
-import { createFactoryAt } from '../../testing.ts';
+import { createFactoryAt, plantFactory, removeFactoryAt } from '../../testing.ts';
 import path from 'node:path';
 import fs from 'node:fs';
 import { beforeAll, describe, test } from 'vitest';
@@ -103,6 +103,18 @@ const read = (given: ReadinessFacts, ...needs: Need[]) =>
       Effect.provideService(StoreRoot, ROOT),
     ),
   );
+
+test('a factory whose home holds a file nobody owns has a piece of its own, which says the file', async () => {
+  const volumes = [{ path: scratch('wf-readiness-repo-'), readOnly: false }];
+  plantFactory(ROOT, 'strayed', JSON.stringify({ volumes, template: { source: '/t/team', version: '0.1.0', params: {} } }));
+  const tree = path.join(ROOT, 'factories', 'strayed', 'tree');
+  fs.mkdirSync(path.join(tree, 'home'), { recursive: true });
+  fs.writeFileSync(path.join(tree, 'factory.json'), JSON.stringify({ workflows: [], hires: {} }));
+  fs.writeFileSync(path.join(tree, 'home', '.mcp.json'), '{}');
+  const got = await read(facts({ PATH: '/usr/bin' }), identity('exit 0'));
+  removeFactoryAt(ROOT, 'strayed');
+  assert.match(got.pieces.find((p) => p.name === 'home-files-strayed')?.message ?? '', /\.mcp\.json/);
+});
 
 const SIGN_IN = signInNeedOf(DEFAULT_HARNESS);
 

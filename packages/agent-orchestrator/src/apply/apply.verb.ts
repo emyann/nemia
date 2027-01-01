@@ -115,7 +115,7 @@ const moved = (
       .map((o) => (again === undefined ? `${o.kind} ${o.metadata.name} (${readAgain(factory, o)})` : `${o.kind} ${o.metadata.name}`))
       .join(', ');
     return statusWith(proposal, {
-      message: `${named || 'an object it carries'} changed since it was read: ${doNext(again, 'read it again and propose from what it holds now')}.`,
+      message: `${named || 'an object it carries'} changed since it was read: ${doNext(again, 'read it again and file the proposal again from what it holds now')}.`,
     });
   }
   if (action === 'drop') return statusWith(proposal, { message: 'its run was called off before it ended well, so it is not applied.' });

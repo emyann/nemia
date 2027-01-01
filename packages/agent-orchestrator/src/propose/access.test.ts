@@ -4,7 +4,7 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { accessOf, widenedBy, widenedLines } from './access.ts';
+import { accessOf, NO_ACCESS, widenedBy, widenedLines } from './access.ts';
 
 /** An access of `allows` and `denies` at `mode`. */
 const access = (allows: string[], denies: string[], mode = 1) => ({ allows, denies, mode });
@@ -117,4 +117,24 @@ test('words of a server that read as another line are shown as they are written'
     assert.deepEqual(shownOf(local({ args: [said] })), [
       `server files runs some-server@1.2.3 start ${JSON.stringify([said])} {"LOG":"info"}`,
     ]);
+});
+
+test('a skill of the home widens, since every step is offered it, and one of the factory’s files does not', () => {
+  const made = (storedIn?: string) => widenedLines(NO_ACCESS, accessOf('Skill', 'draw', { body: 'Draw.', storedIn })).length;
+  assert.deepEqual([made('home'), made()], [1, 0]);
+});
+
+test('a settings file of the home taken out widens by each thing it held back; a file that holds nothing back by none', () => {
+  const settings = JSON.stringify({ permissions: { allow: ['Read'], deny: ['Bash(rm *)'], ask: ['Bash(git *)'] } });
+  const gone = (homeFiles: Record<string, string>) =>
+    widenedLines(accessOf('Factory', 'acme', { homeFiles }), accessOf('Factory', 'acme', {}));
+  assert.equal(gone({ '.claude/settings.json': settings }).length, 2);
+  const held = (value: object) => gone({ '.claude/settings.json': JSON.stringify(value) });
+  const turnedOff = held({ skillOverrides: { charts: 'off', tidy: 'on' } });
+  assert.equal(turnedOff.length, 1);
+  assert.match(turnedOff[0] ?? '', /charts/);
+  assert.match(held({ permissions: { defaultMode: 'plan' } }).join(), /plan/);
+  assert.deepEqual(held({ permissions: { defaultMode: 'bypassPermissions' } }), [], 'the widest mode held nothing back');
+  assert.deepEqual(gone({ '.mcp.json': settings }), []);
+  assert.deepEqual(gone({ '.claude/settings.json': '{' }), []);
 });

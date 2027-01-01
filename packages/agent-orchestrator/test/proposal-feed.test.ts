@@ -189,7 +189,7 @@ test('its run called off: a Warning that it was not applied, which waits on nobo
   const name = await filed('drops', 'r-drops');
   await run(approveProgram(OWNER, 'drops', name, PLACE));
   await passAt('cancelled');
-  assert.equal((await run(proposalGet('drops', name))).status.phase, 'dropped');
+  assert.equal((await run(proposalGet(OWNER, 'drops', name, PLACE))).status.phase, 'dropped');
   assert.deepEqual((await codesIn('drops')).slice(2), [[`Proposal/${name}`, 'NotApplied', 'Warning', undefined]]);
 });
 

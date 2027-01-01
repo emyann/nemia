@@ -16,6 +16,7 @@ import { acceptedInto } from './accepted-wiring.store.ts';
 import { addOnRenamesIn, declaredSettings, listensUnheld, type FactorySpec } from '../../template/index.ts';
 import { templateDigestOf, treeWiringOf, type Entry, type Status } from './applied.store.ts';
 import { stepFiles } from '../../folder/folder.ts';
+import { homeFilesRefused } from '../home/home.ts';
 import { BUILTIN_STEPS, BUILTIN_WORKFLOW_NAMES } from '../../folder/folder.store.ts';
 import { overlaid, renderFactory, resolveSettings, settingWords, type Settings } from './index.ts';
 import type { SettingsDeclared } from '../../setting/setting.ts';
@@ -148,6 +149,21 @@ export const recordedDigest = Effect.fn('recordedDigest')(function* (
 /** The render `rendered` refused for what it is whole, `problems`, a line each. */
 const refusedWhole = ({ version, name, declared, offered }: RenderedAt, problems: string[]) =>
   ({ problems, version, name, settings: { declared, offered } }) satisfies Unrendered;
+
+/**
+ * `read` as a write gives it to a factory: refused where it would add to the factory's home a file nobody owns (`homeFilesRefused`). A file
+ * the factory holds already is no refusal: it is shown on its `HomeOwned` condition.
+ * @param read The template rendered, or why it is not.
+ * @param held Every path the factory holds already, in its tree and its base; none for a factory made.
+ */
+export const homeJudged = (read: RenderedAt | Unrendered, held: readonly string[]) => {
+  if ('problems' in read) return read;
+  const problems = homeFilesRefused(
+    read.entries.map((entry) => entry.path),
+    held,
+  );
+  return (problems.length ? refusedWhole(read, problems) : read) satisfies RenderedAt | Unrendered as RenderedAt | Unrendered;
+};
 
 /**
  * Why the programs of the tree `files` listen to a workflow or a step its factory has not, a line each (`listensUnheld`): its workflows

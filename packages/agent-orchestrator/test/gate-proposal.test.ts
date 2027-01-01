@@ -26,6 +26,7 @@ import { ProposalDoor } from '../src/proposal/proposal.store.ts';
 import { currentOf } from '../src/propose/current.verb.ts';
 import { runObject } from '../src/object/run.verb.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
+import { putSkillUse } from '../src/skills/skill-list.store.ts';
 import type { Env } from '../src/config/config.store.ts';
 
 const ROOT = scratch('wf-gate-proposal-');
@@ -190,6 +191,17 @@ describe('a yes at a gate applies a definition change through the proposal machi
       'the line it replaces is served as removed',
     );
     assert.equal(await proposalOf('shown', `${id}-act-wording`), undefined, 'the judgement files nothing');
+  });
+  s.test('the gate says what the approver should know of an item', async () => {
+    const skill = path.join(path.dirname(path.dirname(factory('warned'))), 'skills', 'charts', 'SKILL.md');
+    fs.mkdirSync(path.dirname(skill), { recursive: true });
+    fs.writeFileSync(skill, '---\nname: charts\ndescription: Draw a chart.\n---\nDraw it.\n');
+    putSkillUse(ROOT, 'warned', 'charts', { gets: 'named' });
+    const { version } = await stage.runWith(stage.board().e, currentOf(PLACE, 'warned', 'Skill', 'charts'));
+    const gone = { kind: 'Skill', name: 'charts', resourceVersion: version, verb: 'delete', spec: null };
+    const id = await planned('warned', [{ ...(await agentItem('warned', 'gone', (spec) => spec)), objects: [gone] }]);
+    const [change] = await gateChangesOf(id);
+    assert.match(change?.warnings?.join() ?? '', /who gets charts/);
   });
   s.test('a no files nothing and is recorded declined', async () => {
     const file = factory('declined');

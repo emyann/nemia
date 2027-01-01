@@ -511,6 +511,7 @@ test('a definition item that widens access says what it widens and how to answer
             declined: false,
             accepted: false,
             widenedBy: ['allow Bash(git diff *)'],
+            warnings: ['once applied, no undo writes it back'],
             message: null,
             objects: [{ kind: 'Agent', name: 'implementer', verb: 'update', access: null, fields: null }],
           },
@@ -527,6 +528,7 @@ test('a definition item that widens access says what it widens and how to answer
     ['update Agent implementer', 'widens access: allow Bash(git diff *)'],
   );
   assert.ok(lines[from + 3]?.includes('--accept apply-changes/fence'), lines.join('\n'));
+  assert.equal(lines[from + 4]?.trim(), 'to know: once applied, no undo writes it back');
 });
 
 test('the changes behind the gate of a step waiting on you are said before the commands, with the line that declines one', () => {

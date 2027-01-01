@@ -4637,8 +4637,17 @@ nothing uncommitted is served and no checkout moves (`src/repository/repository.
 ### A factory's home: where a session starts, and the folder it works on
 
 A factory made from a template may have a home: the `home/` folder of its tree, which the template's own `home/` renders into byte
-for byte. It is the Claude Code project the factory's sessions start in: its `CLAUDE.md`, its `.claude/rules`, `.claude/skills` and
-`.claude/settings.json`, and a `.mcp.json` for a session a person opens there, which no step reads. `nemia start` keeps it whole once in the frozen store, `frozen/<hex>/`, as it keeps the
+for byte. It is the Claude Code project the factory's sessions start in. Each file of it has an owner (`homeFileOwner`,
+`src/factory/home/home.ts`, proved by `contracts/home-files.contract.ts`): its `CLAUDE.md` is the template's, and changes with its
+version; each file of a skill's folder under `.claude/skills` is that Skill's, which a proposal makes (`storedIn: home`), changes or
+removes. Any other file has none. A write that would add one is refused — a template linted or packed, an add, an adoption, an upgrade
+that brings a new one — and one a home holds already stops nothing: runs go on reading it as they did, the condition `HomeOwned` and
+`nemia doctor` name it with the command that proposes its removal, and the gate shows its whole text. That proposal is the Factory's,
+`homeFiles: { <path>: null }`, for good: it keeps the text as long as the factory is kept, served to who may approve it alone, and has
+no undo. A skill an agent or a step still names, and would find nowhere else, is not removed (`src/propose/skill-removal.ts`, proved
+by `contracts/skill-removal.contract.ts`) unless the same proposal takes the name off.
+
+`nemia start` keeps the home whole once in the frozen store, `frozen/<hex>/`, as it keeps the
 workflow's folder, and records the digest as `frozenHome`; a link in it refuses the start before the run has an id. Nothing of it is
 written under `runs/<id>/`. Every run that froze the same home shares the one folder, which is read-only throughout: no directory and no
 file of it has a write bit, and the wall mounts it read-only to each session that starts in it (`placedOf`, `src/filed/filed.ts`), so none can
@@ -4679,8 +4688,9 @@ says so (the row `home` of the `conversions` table) and a later process reads th
 A person sees the home as a step does with `nemia factory home <factory> [<repo>]`, a verb of the client's own: the api serves the home
 whole, its files and the digest a run keeps it in the store under (`GET /api/factories/:name/home`, `factoryHomeOf`,
 `src/factory/object/factory.verb.ts`, read through the Factory door with `homeFilesOf`), and the client renders it read-only into its own
-cache under that digest and starts the person's session there, their repository added beside it (`apps/cli`, *Own session* in its
-glossary). Nothing of the store is written, and the live tree is never handed out to edit: a home changes by a proposal.
+cache under that digest and starts the person's session there, their repository added beside it and the MCP servers the factory records
+given alone, as a step's are, one that needs a Secret left out and said (`apps/cli`, *Own session* in its
+glossary). Nothing of the store is written, and the live tree is never handed out to edit.
 
 Each volume has two switches, the person's (`nemia apply -f volume.yaml -n <factory>` (spec.claudeMd, spec.skills),
 kept by an add that names none; or one set without giving the volume again, by its stored name, by the board's switches, which PUT the Volume

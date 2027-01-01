@@ -52,7 +52,8 @@ export const FACTORY_HOME_WORDS = {
   help: [
     "open your own session in a factory's home, as a step's starts:",
     'its CLAUDE.md, skills and settings, rendered read-only on this',
-    'machine, the repository (this folder by default) added beside it',
+    'machine, the repository (this folder by default) added beside it,',
+    'with the MCP servers the factory records, but one a Secret is for',
   ],
   spec: HOME_SPEC,
   check: homeRefused,

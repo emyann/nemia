@@ -274,12 +274,14 @@ describe('namespaceOf, factoryIn, shownIn, workflowFactories, listPlace, hirePla
     const words = 'mill does not offer the workflow mine, so it hires no one into its steps.';
     assert.deepEqual(await hireOnCreate(place, 'scribe', () => Promise.reject(new Error(words))), { hired: false, why: words });
   });
-  test("a template's condition is amiss when its status is not its type's healthy one: Applied and AccessApplied True, ConflictsPending False", () => {
+  test("a template's condition is amiss when its status is not its type's healthy one: Applied, AccessApplied and HomeOwned True, ConflictsPending False", () => {
     assert.equal(conditionAmiss({ type: 'Applied', status: 'True' }), false);
     assert.equal(conditionAmiss({ type: 'Applied', status: 'False' }), true);
     assert.equal(conditionAmiss({ type: 'ConflictsPending', status: 'False' }), false);
     assert.equal(conditionAmiss({ type: 'ConflictsPending', status: 'True' }), true);
     assert.equal(conditionAmiss({ type: 'AccessApplied', status: 'True' }), false);
     assert.equal(conditionAmiss({ type: 'AccessApplied', status: 'False' }), true);
+    assert.equal(conditionAmiss({ type: 'HomeOwned', status: 'True' }), false);
+    assert.equal(conditionAmiss({ type: 'HomeOwned', status: 'False' }), true);
   });
 });

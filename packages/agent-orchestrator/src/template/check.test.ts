@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'vitest';
 import { HARNESS_KNOBS } from 'agent-runtime/vocabulary';
 import { DEFAULT_HARNESS } from '../harness/harness.ts';
-import { checkTemplate } from './check.ts';
+import { checkTemplate, homeStrays } from './check.ts';
 import { needsDeclaredIn } from '../folder/needs.model.ts';
 import { sharedLinesOf } from './template.store.ts';
 import type { Refusal } from './layout.ts';
@@ -171,6 +171,19 @@ describe('the check of a template folder: the whole folder passes, and each rule
       'nemia.yaml',
       [],
       'has no nemia.yaml',
+    );
+  });
+  test("its home holds its page and its skills: any other file is refused where the template is written, and a factory's render takes it", () => {
+    const home = ['home/CLAUDE.md', 'home/.claude/skills/draw/SKILL.md', 'home/.claude/skills/draw/more.md'];
+    const strays = ['home/.claude/settings.json', 'home/.mcp.json', 'home/.claude/skills/empty/notes.md'];
+    const written = homeStrays({ name: 'software-team', files: [...home, ...strays], documents: new Map() });
+    assert.deepEqual(
+      written.map((r) => r.file),
+      strays,
+    );
+    assert.deepEqual(
+      refusalsOf(undefined, (others) => [...others, ...home, ...strays]),
+      [],
     );
   });
   test("a workflow's folder holds its WORKFLOW.md, and a workflow.yaml of the former layout is refused with where its keys go", () => {

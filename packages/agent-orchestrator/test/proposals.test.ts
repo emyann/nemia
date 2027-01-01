@@ -913,17 +913,17 @@ test('a run-end proposal stays approved while its run goes or sits failed, appli
   assert.equal(approved.status.phase, 'approved', 'its run is read on a pass, not at approval');
   for (const state of ['running', 'waiting', 'failed', undefined] as const) {
     assert.deepEqual(await run(proposalsPass(PLACE, () => Effect.succeed(state))), [], `${state ?? 'unread'}: nothing moves`);
-    assert.equal((await run(proposalGet('runend', p.metadata.name))).status.phase, 'approved');
+    assert.equal((await run(proposalGet(OWNER, 'runend', p.metadata.name, PLACE))).status.phase, 'approved');
   }
   assert.doesNotMatch(planIn(tree), /At the end/);
   assert.deepEqual(await run(proposalsPass(PLACE, () => Effect.succeed('succeeded'))), [`runend/${p.metadata.name}`]);
-  assert.equal((await run(proposalGet('runend', p.metadata.name))).status.phase, 'applied');
+  assert.equal((await run(proposalGet(OWNER, 'runend', p.metadata.name, PLACE))).status.phase, 'applied');
   assert.match(planIn(tree), /At the end\./);
 
   const q = await make('Never.\n');
   await run(approveProgram(OWNER, 'runend', q.metadata.name, PLACE));
   await run(proposalsPass(PLACE, () => Effect.succeed('cancelled')));
-  assert.equal((await run(proposalGet('runend', q.metadata.name))).status.phase, 'dropped');
+  assert.equal((await run(proposalGet(OWNER, 'runend', q.metadata.name, PLACE))).status.phase, 'dropped');
   assert.doesNotMatch(planIn(tree), /Never/);
 });
 
@@ -955,7 +955,7 @@ test('a decline made while an apply is under way leaves the proposal declined wi
     ),
   );
   assert.equal(after?.status.phase, 'declined');
-  assert.equal((await run(proposalGet('racing', name))).status.phase, 'declined');
+  assert.equal((await run(proposalGet(OWNER, 'racing', name, PLACE))).status.phase, 'declined');
   assert.equal(planIn(tree), was);
 });
 
@@ -963,12 +963,12 @@ test('a proposal an apply claimed is refused a decline, and a pass fails the cla
   const tree = factory('claimed');
   const was = planIn(tree);
   const name = await approvedRunEnd('claimed', 'r-claim');
-  const read = await run(proposalGet('claimed', name));
+  const read = await run(proposalGet(OWNER, 'claimed', name, PLACE));
   const { phase: _phase, ...status } = read.status;
   const claimed = await run(Effect.flatMap(ProposalDoor, (d) => d.proposals.move(read, 'claim', status, thisProcess())));
   assert.equal(claimed.status.phase, 'applying');
   assert.equal((await refusalOf(declineProgram(OWNER, 'claimed', name)))._tag, 'Conflict');
-  assert.equal((await run(proposalGet('claimed', name))).status.phase, 'applying');
+  assert.equal((await run(proposalGet(OWNER, 'claimed', name, PLACE))).status.phase, 'applying');
   for (const held of ['same', 'unknown'] as const) {
     assert.deepEqual(
       await run(
@@ -981,7 +981,7 @@ test('a proposal an apply claimed is refused a decline, and a pass fails the cla
       [],
       held,
     );
-    assert.equal((await run(proposalGet('claimed', name))).status.phase, 'applying');
+    assert.equal((await run(proposalGet(OWNER, 'claimed', name, PLACE))).status.phase, 'applying');
   }
   assert.deepEqual(
     await run(
@@ -993,7 +993,7 @@ test('a proposal an apply claimed is refused a decline, and a pass fails the cla
     ),
     [`claimed/${name}`],
   );
-  const failed = await run(proposalGet('claimed', name));
+  const failed = await run(proposalGet(OWNER, 'claimed', name, PLACE));
   assert.equal(failed.status.phase, 'failed');
   assert.equal(failed.status.applyingBy, undefined);
   assert.equal(planIn(tree), was);
@@ -1003,7 +1003,7 @@ test('a claim that names no holder is failed by the next pass', async () => {
   const tree = factory('unheld');
   const was = planIn(tree);
   const name = await approvedRunEnd('unheld', 'r-unheld');
-  const read = await run(proposalGet('unheld', name));
+  const read = await run(proposalGet(OWNER, 'unheld', name, PLACE));
   const { phase: _phase, ...status } = read.status;
   await run(Effect.flatMap(ProposalDoor, (d) => d.proposals.move(read, 'claim', status, thisProcess())));
   const keyspace = await Effect.runPromise(storeKeyspace(ROOT));
@@ -1012,7 +1012,7 @@ test('a claim that names no holder is failed by the next pass', async () => {
       tx.rows.run("UPDATE proposals SET doc = json_remove(doc, '$.status.applyingBy') WHERE namespace = 'unheld' AND name = ?", [name]),
     ),
   );
-  assert.equal((await run(proposalGet('unheld', name))).status.applyingBy, undefined);
+  assert.equal((await run(proposalGet(OWNER, 'unheld', name, PLACE))).status.applyingBy, undefined);
   assert.deepEqual(
     await run(
       proposalsPass(
@@ -1023,7 +1023,7 @@ test('a claim that names no holder is failed by the next pass', async () => {
     ),
     [`unheld/${name}`],
   );
-  assert.equal((await run(proposalGet('unheld', name))).status.phase, 'failed');
+  assert.equal((await run(proposalGet(OWNER, 'unheld', name, PLACE))).status.phase, 'failed');
   assert.equal(planIn(tree), was);
 });
 
@@ -1054,7 +1054,7 @@ test('an agent approves where its roles grant the approval and the change, under
   assert.deepEqual([approved.status.approvedBy?.by, approved.status.approvedBy?.agent], ['rule', 'reviewer']);
   await run(roleBindingRemove(OWNER, 'deleg', 'reviewer-approves'));
   await run(proposalsPass(PLACE, () => Effect.succeed('succeeded')));
-  const back = await run(proposalGet('deleg', p.metadata.name));
+  const back = await run(proposalGet(OWNER, 'deleg', p.metadata.name, PLACE));
   assert.equal(back.status.phase, 'waiting');
   assert.equal(back.status.approvedBy, undefined);
   assert.doesNotMatch(planIn(tree), /Approved by reviewer/);
@@ -1104,7 +1104,7 @@ test('a user other than the owner approving is judged by the bindings that name 
   const approved = await run(approveProgram(asUser('reviewer-ops'), 'tokapp', p.metadata.name, PLACE));
   assert.deepEqual([approved.status.phase, approved.status.approvedBy?.user], ['approved', 'reviewer-ops']);
   await run(proposalsPass(PLACE, () => Effect.succeed('succeeded')));
-  assert.equal((await run(proposalGet('tokapp', p.metadata.name))).status.phase, 'applied', 'the binding still holds');
+  assert.equal((await run(proposalGet(OWNER, 'tokapp', p.metadata.name, PLACE))).status.phase, 'applied', 'the binding still holds');
   assert.match(planIn(tree), /Approved by a user/);
   const q = await run(
     proposeProgram(
@@ -1117,7 +1117,7 @@ test('a user other than the owner approving is judged by the bindings that name 
   await run(approveProgram(asUser('reviewer-ops'), 'tokapp', q.metadata.name, PLACE));
   await run(roleBindingRemove(OWNER, 'tokapp', 'reviewer-ops-as-user'));
   await run(proposalsPass(PLACE, () => Effect.succeed('succeeded')));
-  const back = await run(proposalGet('tokapp', q.metadata.name));
+  const back = await run(proposalGet(OWNER, 'tokapp', q.metadata.name, PLACE));
   assert.equal(back.status.phase, 'waiting', 'the binding taken back, the approval goes back to the owner');
   assert.doesNotMatch(planIn(tree), /Second/);
 });
@@ -1150,7 +1150,7 @@ test('REFUSED ungranted: an agent whose roles grant the approval and workflows a
   const refused = await refusalOf(approveProgram(agentOf('reviewer', 'reach'), 'reach', both.metadata.name, PLACE));
   assert.deepEqual([refused._tag, refused.reason], ['Forbidden', 'Ungranted']);
   assert.deepEqual(refused.details, { kind: 'Proposal', name: both.metadata.name, causes: [{ reason: 'Ungranted' }] });
-  assert.equal((await run(proposalGet('reach', both.metadata.name))).status.phase, 'waiting');
+  assert.equal((await run(proposalGet(OWNER, 'reach', both.metadata.name, PLACE))).status.phase, 'waiting');
   assert.doesNotMatch(planIn(tree), /Reach/);
 
   await run(rolePut(OWNER, 'reach', 'updates-only', { rules: [{ resources: ['workflows'], resourceNames: [], verbs: ['update'] }] }));
@@ -1183,7 +1183,7 @@ test("REFUSED OwnAgent: a session of an agent approving its own agent's proposal
   );
   const refused = await refusalOf(approveProgram(agentOf('implementer', 'own', 'r4'), 'own', p.metadata.name, PLACE));
   assert.deepEqual([refused._tag, refused.reason, refused.exitCode], ['Forbidden', 'OwnAgent', 2]);
-  assert.equal((await run(proposalGet('own', p.metadata.name))).status.phase, 'waiting');
+  assert.equal((await run(proposalGet(OWNER, 'own', p.metadata.name, PLACE))).status.phase, 'waiting');
 });
 
 test('widening: an Agent proposal adding an allowedTools rule widens, a rule that takes no widening does not approve it, and the person still does', async () => {
@@ -1527,7 +1527,7 @@ test('REFUSED: an admin user approves no proposal that hands a gate its role, no
   assert.equal((await run(approveProgram(kim, 'gated', widened.metadata.name, PLACE))).status.phase, 'approved');
   await run(rolePut(OWNER, 'gated', 'plain', { rules: [plain, signs] }));
   await run(proposalsPass(PLACE, () => Effect.succeed('succeeded')));
-  assert.notEqual((await run(proposalGet('gated', widened.metadata.name))).status.phase, 'applied');
+  assert.notEqual((await run(proposalGet(OWNER, 'gated', widened.metadata.name, PLACE))).status.phase, 'applied');
   const names = (await run(roleBindingsList('gated'))).map((b) => b.metadata.name);
   assert.ok(!names.includes('kim-plain') && !names.includes('signers'), names.join(', '));
 });

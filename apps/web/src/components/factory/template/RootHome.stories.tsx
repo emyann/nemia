@@ -1,0 +1,53 @@
+import { expect, waitFor } from 'storybook/test';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { type Width, shaped } from '../../../../.storybook/appliedTab';
+import { HOME_UNOWNED, appliedSeeded, millFactory } from '../../../../.storybook/fixtures/applied';
+
+/** What the template's own view says of a home that holds files nobody owns. Nothing moves: no press of the person's brings it. */
+const meta: Meta<Width> = {
+  title: 'Factory/TemplateRootHome',
+  parameters: { layout: 'fullscreen' },
+};
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+/**
+ * The home holds files nobody owns: the condition names each, a long path cut in its middle, and the command that proposes their removal.
+ */
+export const HomeUnowned: Story = {
+  args: { width: 1100 },
+  render: ({ width }) =>
+    shaped(
+      appliedSeeded(
+        millFactory({
+          template: {
+            source: 'builtin:mill',
+            version: '2.0.0',
+            settings: {},
+            applied: '2.0.0',
+            conditions: [
+              { type: 'Applied', status: 'True', reason: 'Rendered', message: 'the template is applied at 2.0.0' },
+              {
+                type: 'HomeOwned',
+                status: 'False',
+                reason: 'UnownedFiles',
+                message: HOME_UNOWNED,
+              },
+            ],
+          },
+        }),
+        {},
+      ),
+      width,
+    ),
+  play: async ({ canvasElement }) => {
+    const row = await waitFor(() => canvasElement.querySelector('[data-condition="HomeOwned"]') ?? Promise.reject(new Error('no row')));
+    await expect(row.hasAttribute('data-amiss')).toBe(true);
+    await expect(row.textContent).toContain('Propose their removal');
+    await expect(row.scrollWidth).toBe(row.clientWidth);
+  },
+};
+
+/** The same, in a narrow column: the command wraps, and nothing is cut. */
+export const HomeUnownedNarrow: Story = { ...HomeUnowned, args: { width: 360 } };

@@ -203,6 +203,39 @@ test('REFUSED Invalid, nothing written: an upgrade to a version whose program li
   assert.equal((await reconciled(templated('listening'))).conditions[0].reason, 'Upgraded');
 });
 
+/** The home of a factory that holds files nobody owns, as an old factory's may, each by its path in the home. */
+const UNOWNED = {
+  '.claude/settings.json': '{"permissions":{"deny":["Bash(rm *)"]}}\n',
+  '.mcp.json': '{"mcpServers":{}}\n',
+  '.mcp.json.bak': '{"mcpServers":{}}\n',
+} as const;
+
+test('a factory whose home holds files nobody owns is upgraded as any other, and keeps them; a version that would add one is refused', async () => {
+  const { dir } = await applied('oldhome');
+  const home = path.join(treeDir(ROOT, 'oldhome'), 'home');
+  for (const [file, text] of Object.entries(UNOWNED)) {
+    fs.mkdirSync(path.dirname(path.join(home, file)), { recursive: true });
+    fs.writeFileSync(path.join(home, file), text);
+  }
+  fs.writeFileSync(path.join(home, 'CLAUDE.md'), '# Ours\n');
+  released(dir, '0.2.0', 5);
+  await main(['factory', 'upgrade', 'oldhome', '--to', '0.2.0'], noEngine());
+  const { conditions } = await reconciled(templated('oldhome'));
+  const said = new Map(conditions.map((c) => [c.type, c]));
+  assert.equal(said.get('Applied')?.reason, 'Upgraded');
+  assert.deepEqual([said.get('HomeOwned')?.status, said.get('HomeOwned')?.reason], ['False', 'UnownedFiles']);
+  for (const [file, text] of Object.entries(UNOWNED)) {
+    assert.ok(said.get('HomeOwned')?.message.includes(file), file);
+    assert.equal(fs.readFileSync(path.join(home, file), 'utf8'), text);
+  }
+  released(dir, '0.3.0', 5);
+  fs.mkdirSync(path.join(dir, 'home'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'home', 'notes.json'), '{}\n');
+  const before = bytesUnder(ROOT);
+  await assert.rejects(main(['factory', 'upgrade', 'oldhome', '--to', '0.3.0'], noEngine()), refusedWith('Invalid', 'oldhome'));
+  assert.deepEqual(bytesUnder(ROOT), before);
+});
+
 test('a setting only a workflow page declares has no default: the upgrade refuses it unset, and takes it by --set into the settings', async () => {
   vi.spyOn(console, 'log');
   const { dir } = await applied('paged');

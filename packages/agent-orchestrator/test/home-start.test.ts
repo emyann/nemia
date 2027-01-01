@@ -105,6 +105,24 @@ function homedFactory(name: string) {
   return { repo, plain };
 }
 
+test('a factory whose home holds files nobody owns starts as before, and its run keeps its copy whatever is then taken out of the home', async () => {
+  const { repo, plain } = homedFactory('unowned');
+  const inTree = path.join(treeDir(ROOT, 'unowned'), 'home');
+  const files = {
+    '.claude/settings.json': '{}\n',
+    '.mcp.json': '{"mcpServers":{}}\n',
+    '.claude/skills/draw/SKILL.md': '---\nname: draw\n---\n',
+  };
+  for (const [file, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(inTree, file)), { recursive: true });
+    fs.writeFileSync(path.join(inTree, file), text);
+  }
+  const { id } = await started(['build it', '--workflows', plain, '--factory', 'unowned', '--repo', repo]);
+  for (const file of Object.keys(files)) fs.rmSync(path.join(inTree, file));
+  const home = runHomeAt(ROOT, runRecord(ROOT, id)) ?? assert.fail('the run has a home');
+  for (const [file, text] of Object.entries(files)) assert.equal(fs.readFileSync(path.join(home, file), 'utf8'), text);
+});
+
 describe('a run of a factory with a home: frozen at start, its switches recorded, and every filing of a step started in the home kept in the store', () => {
   let repo = '';
   let plain = '';

@@ -4,11 +4,12 @@
  * and removes one. No File (`file.ts`), which is what a person uploads for a start. Plain Schemas of JSON. Pure.
  */
 import { Schema } from 'effect';
+import { ARTIFACT_KINDS } from './words.ts';
 import { API_VERSION, describedNumber, ListMeta, ObjectMeta } from './meta.ts';
 import { PRODUCT_STATES } from './product-state.ts';
 import { PRODUCT_OWNERS } from './words-deletion.ts';
 
-/** Where a product came from: its run, its step and its path there. */
+/** Where a product came from: its run, its step and its path there; and what it is shown as. */
 export const ProductSpec = Schema.Struct({
   run: Schema.String.annotate({ description: 'The run whose step left the file, by its name.' }),
   step: Schema.optionalKey(
@@ -20,12 +21,15 @@ export const ProductSpec = Schema.Struct({
     description:
       "Its path from the step's files folder, its folders joined by /. Its bytes are read by nemia download, or over MCP as the resource nemia:///api/namespaces/<factory>/products/<name>/content.",
   }),
+  kind: Schema.Literals(ARTIFACT_KINDS).annotate({
+    description: 'What the file is shown as, by its name: an image, text, or other, which is only downloaded.',
+  }),
   factory: Schema.optionalKey(
     Schema.String.annotate({
       description: 'The factory its run was of, where that factory was deleted since and the file kept; absent otherwise.',
     }),
   ),
-}).annotate({ description: 'Where the file came from.' });
+}).annotate({ description: 'Where the file came from, and what it is shown as.' });
 export type ProductSpec = typeof ProductSpec.Type;
 
 /** What became of a product, and its size. */

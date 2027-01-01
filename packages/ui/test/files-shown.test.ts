@@ -70,10 +70,13 @@ test("a plate reads the thumbnail of a picture, and of a pair's after, where the
   const file = '/api/runs/r-1/steps/shoot/files/a%2Fb.png';
   const gate = '/api/runs/r-1/steps/shoot/gate/files/a%2Fb.png?at=';
   const base = '/api/runs/r-1/base/files/b.png';
+  const listed = '/api/namespaces/mill/products/r-1.7.0123456789abcdef/content';
   const rows: Array<[string, string]> = [
     [file, `${file}?as=thumbnail`],
     [`${gate}b2c3`, `${gate}b2c3&as=thumbnail`],
     [base, `${base}?as=thumbnail`],
+    [listed, `${listed}?as=thumbnail`],
+    ['/api/namespaces/mill/files/file_1/content', '/api/namespaces/mill/files/file_1/content'],
     ['data:image/png;base64,AAAA', 'data:image/png;base64,AAAA'],
   ];
   for (const [url, thumb] of rows) assert.equal(thumbnailOf(url), thumb);

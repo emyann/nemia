@@ -89,6 +89,20 @@ describe('the list, over two factories', () => {
     assert.deepEqual(read, whole);
   });
 
+  test('says what each file is shown as, by its name', async () => {
+    const s = await aStore();
+    await Effect.runPromise(s.door.runs.create(runOf({ make: stepAt('make', true) })));
+    s.left('make', { 'bar.PNG': 'x', 'a.md': 'x', 'b.bin': 'x' });
+    await s.over();
+    await s.pass();
+    const { items } = await on(s, productsListed(null, {}));
+    assert.deepEqual(Object.fromEntries(items.map(({ spec }) => [spec.path, spec.kind])), {
+      'bar.PNG': 'image',
+      'a.md': 'text',
+      'b.bin': 'other',
+    });
+  });
+
   test('refuses a token of no page and a limit of none', async () => {
     const s = await twoFactories();
     for (const query of [{ continue: 'YQ' }, { continue: '?' }, { limit: 0 }, { limit: Number.NaN }, { fieldSelector: 'spec.x=1' }])

@@ -25,7 +25,7 @@ import { fileKey } from 'ui/facts/fileKey';
 import { isGone } from 'ui/facts/goneWord';
 import { namedFilesOf, notNamed } from '@/lib/stepPart';
 import { useFileRead } from '@/lib/useFileRead';
-import { type ViewedAt, viewOpened, viewValue } from '@/lib/viewAddress';
+import { type RunFileAt, viewOpened, viewValue } from '@/lib/viewAddress';
 import { Body } from 'ui/ds';
 import { FilesFrame, Glyph } from 'ui/parts';
 import { FileTree, FileView, type FileContent, PendingButton, ReadTrouble } from '@/components/look';
@@ -33,7 +33,7 @@ import { Markdown } from 'ui/parts';
 import { FileReading } from './FileReading';
 
 /** Whose the files of a sheet are, but a branch's: a step's own, or its gate's. */
-type OfStep = Exclude<ViewedAt, { of: 'changed' }>;
+type OfStep = Exclude<RunFileAt, { of: 'changed' }>;
 
 /** The files said of the step without a read of its files folder, then those of the pages of it that are `read`. */
 const listedOf = (step: StepView, read: readonly StepArtifact[]) => [...namedFilesOf(step), ...notNamed(step, read)];
@@ -66,7 +66,7 @@ const missing = ({ of, path }: OfStep, step: StepView | undefined) =>
 /**
  * The file `at` names in the run `run`, beside the files it stands among: those of a step, or the pictures of a branch.
  */
-export function ViewedFile({ run, at }: { run: string; at: ViewedAt }) {
+export function ViewedFile({ run, at }: { run: string; at: RunFileAt }) {
   return at.of === 'changed' ? <OfBranch run={run} at={at} /> : <OfStep run={run} at={at} />;
 }
 
@@ -84,7 +84,7 @@ function OfStep({ run, at }: { run: string; at: OfStep }) {
  * A picture a branch of the run changed, read as the run's page reads what it changed, but whatever the run's state: an address is opened
  * while the run works too, when the page draws no Changed.
  */
-function OfBranch({ run, at }: { run: string; at: Exclude<ViewedAt, OfStep> }) {
+function OfBranch({ run, at }: { run: string; at: Exclude<RunFileAt, OfStep> }) {
   const { view, error: runError } = useRunRead(run);
   const { data, error } = useQuery({ ...runChangedQuery(run, view ? decisionStamp(view) : ''), enabled: view !== undefined });
   const change = data?.branches.find(({ branch }) => branch === at.branch);
@@ -104,7 +104,7 @@ type More = { read: () => void; pending: boolean };
 /**
  * What the sheet found: the files the address stands among, undefined while they are read, why there is none at it, and what reads more.
  */
-type Found = { at: ViewedAt; files: readonly FileFacts[] | undefined; error: unknown; missing: string; more?: More | null };
+type Found = { at: RunFileAt; files: readonly FileFacts[] | undefined; error: unknown; missing: string; more?: More | null };
 
 /** The file `at` names among `files`, once they are read: until then its shape, and then the file, `missing` where none of them is it. */
 function Found({ at, files, error, missing: gone, more = null }: Found) {
@@ -132,7 +132,7 @@ function Found({ at, files, error, missing: gone, more = null }: Found) {
  * where the sheet is narrow, and one file alone with no tree. A picture chosen in the tree gives its frame the focus, so the frame's keys
  * work at once: as it is drawn, and again as the press ends, since a row is chosen as it is pressed and takes the focus after that.
  */
-function Opened({ at, files, file, more }: { at: ViewedAt; files: readonly FileFacts[]; file: FileFacts; more: More | null }) {
+function Opened({ at, files, file, more }: { at: RunFileAt; files: readonly FileFacts[]; file: FileFacts; more: More | null }) {
   const { path } = at;
   const navigate = useNavigate();
   const [chosen, setChosen] = useState<string | null>(null);
@@ -187,8 +187,13 @@ function Opened({ at, files, file, more }: { at: ViewedAt; files: readonly FileF
   );
 }
 
-/** The pictures and pairs in the frame at the sheet's width, the one of the id `shown` in it, which the address follows. */
-function Framed({ files, shown, onShow }: { files: readonly FileFacts[]; shown: string; onShow: (path: string) => void }) {
+/**
+ * The pictures and pairs in the frame at the sheet's width, the one of the id `shown` in it, which the address follows.
+ * @param props.files The files, those that are no picture left out.
+ * @param props.shown The key of the picture in the frame.
+ * @param props.onShow Told the key of another picture chosen.
+ */
+export function Framed({ files, shown, onShow }: { files: readonly FileFacts[]; shown: string; onShow: (path: string) => void }) {
   const pictures = filesShown(files, 'viewer').framed.filter((one) => one.kind !== 'text');
   return (
     <FilesFrame
@@ -204,8 +209,11 @@ function Framed({ files, shown, onShow }: { files: readonly FileFacts[]; shown: 
   );
 }
 
-/** A file that is no picture in the reader: its text once it is read, a download, or why there is nothing to show, in words. */
-function InReader({ file }: { file: FileFacts }) {
+/**
+ * A file that is no picture in the reader: its text once it is read, a download, or why there is nothing to show, in words.
+ * @param props.file The file.
+ */
+export function InReader({ file }: { file: FileFacts }) {
   const key = fileKey(file);
   const name = key.slice(key.lastIndexOf('/') + 1);
   const served = 'url' in file ? file : null;

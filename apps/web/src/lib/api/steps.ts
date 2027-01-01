@@ -204,8 +204,16 @@ const SERVED = /^\/api\/runs\/([^/]+)\/steps\/([^/]+)\/files\/([^/?]+)$/;
 /** The address of a file a step's gate asks about, at the commit it is read at (`…/gate/files/<path>?at=<commit>`); none for another. */
 const AT_GATE = /^\/api\/runs\/([^/]+)\/steps\/([^/]+)\/gate\/files\/([^/?]+)\?at=([^&]+)$/;
 
-/** The bytes of a file served off a step, by its address: one the step left, or one its gate asks about. */
+/** The address of a file of the list of every run's (`productFileUrl`, products.ts); none for another. */
+const LISTED = /^\/api\/namespaces\/([^/]+)\/products\/([^/?]+)\/content$/;
+
+/** The bytes of a file served by its address: one a step left, one its gate asks about, or one of the list of every run's. */
 const fileServed = (url: string) => {
+  const [, namespace, name] = LISTED.exec(url) ?? [];
+  if (namespace !== undefined && name !== undefined) {
+    const product = { namespace: decodeURIComponent(namespace), name: decodeURIComponent(name) };
+    return call((c) => c.products.content({ params: product, query: {} }), read(ServedFile));
+  }
   const atGate = AT_GATE.exec(url);
   const [, runId, step, file, last] = atGate ?? SERVED.exec(url) ?? [];
   if (runId === undefined || step === undefined || file === undefined)
@@ -217,7 +225,7 @@ const fileServed = (url: string) => {
 };
 
 /**
- * The text of a file a step left or its gate asks about, read by the address the api
+ * The text of a file a step left, its gate asks about or the list of every run's files names, read by the address the api
  * served it under (`url`), for the frame and the viewer's sheet: its bytes as UTF-8. Read once one shows it, and again each time one does,
  * since a step that runs again writes it again.
  * @param url The address the api served the file under.

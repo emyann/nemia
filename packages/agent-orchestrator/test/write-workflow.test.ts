@@ -114,7 +114,7 @@ test("a workflow's steps written back as they were leave every file as it was �
   assert.match(fs.readFileSync(path.join(dir, 'review.md'), 'utf8'), /^# /m, 'the comments are still there');
 });
 
-test('a step changed is rendered and written, a step unchanged keeps its file, a step gone loses its file — and the schema and the page stay as they are', () => {
+test('a step changed is written with the comments of its other keys, a step unchanged keeps its file, a step gone loses its file — and the schema and the page stay as they are', () => {
   const dir = devIn('changed');
   fs.copyFileSync(path.join(STORE, 'agents', 'review.schema.json'), path.join(dir, 'review.schema.json'));
   const before = snapshot(dir);
@@ -124,7 +124,7 @@ test('a step changed is rendered and written, a step unchanged keeps its file, a
   assert.deepEqual([fewer.written, fewer.kept, fewer.removed], [['review.md'], ['implement.md', 'ship.md'], []]);
   assert.equal(fs.readFileSync(path.join(dir, 'implement.md'), 'utf8'), before['implement.md'], 'byte for byte');
   assert.match(fs.readFileSync(path.join(dir, 'review.md'), 'utf8'), /^rounds: 2$/m);
-  assert.doesNotMatch(fs.readFileSync(path.join(dir, 'review.md'), 'utf8'), /^# /m, 'a render has no comments');
+  assert.match(fs.readFileSync(path.join(dir, 'review.md'), 'utf8'), /^# /m, 'the comments beside the keys it kept are kept');
   assert.deepEqual(loadWorkflows(dir), fewer.steps, 'what it returns is what the folder reads as');
   assert.equal(fewer.steps.find((s) => s.name === 'review')!.rounds, 2);
 
@@ -164,6 +164,70 @@ test('a step changed is rendered and written, a step unchanged keeps its file, a
     ['WORKFLOW.md', 'implement.md', 'notes.txt', 'review.schema.json', path.join('schemas', 'old.md')],
     "a folder's other files stay",
   );
+});
+
+describe('a step changed keeps the text of each key its write does not change, and reads back as the write asked', () => {
+  const HEAD = [
+    '# the head of the file',
+    'kind: "step"',
+    'place:   git  # where it works',
+    '',
+    '# how much it reads',
+    'context: 200000',
+    "budget: '20'",
+    '# what proves it',
+    'checks: [ { name: size, run: "true" }, { name: unit, run: \'npm test\', after: size } ]',
+    'env:',
+    "  MODE: 'fast'  # not slow",
+    'retries: 1',
+    '',
+  ].join('\n');
+  const FILE = `---\n${HEAD}---\n\nDo the work.\n`;
+  const keys = {
+    kind: 'step',
+    place: 'git',
+    context: 200_000,
+    budget: 20,
+    checks: JSON.stringify([
+      { name: 'size', run: 'true' },
+      { name: 'unit', run: 'npm test', after: 'size' },
+    ]),
+    env: { MODE: 'fast' },
+    retries: 1,
+  };
+  const body = 'Do the work.';
+  const rows: [row: string, file: string, draft: object, wanted: string][] = [
+    ['one key', FILE, { ...keys, budget: 30, body }, FILE.replace("'20'", '30')],
+    ['the body', FILE, { ...keys, body: 'Do it again.' }, `---\n${HEAD}---\nDo it again.\n`],
+    ['a key taken out', FILE, { ...keys, budget: undefined, body }, FILE.replace("budget: '20'\n", '')],
+    ['a key added', FILE, { ...keys, model: 'opus', body }, FILE.replace('works\n', 'works\nmodel: opus\n')],
+    ['a key of a map', FILE, { ...keys, env: { MODE: 'slow' }, body }, FILE.replace("'fast'  # not slow", 'slow')],
+    [
+      'a fence beside an expression',
+      '---\nkind: step\nplace: git\nclaude:\n  fence:\n    disallowedTools: [ "Bash(a)", Write ]\nmemoryRequest: "${{ settings.room }}"\nretries: 1\n---\nDo the work.\n',
+      { kind: 'step', place: 'git', disallowedTools: ['Bash(a)', 'Write'], memoryRequest: '${{ settings.room }}', retries: 2, body },
+      '---\nkind: step\nplace: git\nclaude:\n  fence:\n    disallowedTools: [ "Bash(a)", Write ]\nmemoryRequest: "${{ settings.room }}"\nretries: 2\n---\nDo the work.\n',
+    ],
+    [
+      'a key added under blank lines that were a value, where the text kept would read otherwise',
+      '---\nkind: "step"\nplace: git\nenv:\n  MODE: |+\n    fast\n\n---\nDo the work.\n',
+      { kind: 'step', place: 'git', env: { MODE: 'fast\n\n' }, retries: 1, body },
+      '---\nkind: step\nplace: git\nenv:\n  MODE: |+\n    fast\n\nretries: 1\n---\nDo the work.\n',
+    ],
+  ];
+  const page = '---\ndescription: d\nsettings:\n  room:\n    type: string\n    description: The memory.\n    default: 1Gi\n---\n';
+  test.each(rows)('%s', (row, file, draft, wanted) => {
+    const dir = path.join(STORE, `kept-${row.replaceAll(/\W+/g, '-')}`);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), page);
+    fs.writeFileSync(path.join(dir, 'work.md'), file);
+    const drafted = { name: 'work', after: [], ...draft } as unknown as StepDraft;
+    const done = writeWorkflow(ROOT, dir, [drafted]);
+    assert.deepEqual(done.written, ['work.md']);
+    assert.equal(fs.readFileSync(path.join(dir, 'work.md'), 'utf8'), wanted);
+    const afresh = writeWorkflow(ROOT, `${dir}-afresh`, [drafted], page);
+    assert.deepEqual(done.steps, afresh.steps, 'the step read back is the one a file rendered whole reads as');
+  });
 });
 
 test('the page is written only when it is given, to the name the page already has', () => {

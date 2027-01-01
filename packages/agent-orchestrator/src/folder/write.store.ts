@@ -22,7 +22,7 @@ import {
 } from '../step/step.ts';
 import { codexModeWritten } from '../former/former.ts';
 import { fenceKeyOf } from '../harness/harness.ts';
-import { agentDeniesOf, parseWorkflow, renderStep, type StepDraft } from '../workflow/index.ts';
+import { agentDeniesOf, parseWorkflow, renderStep, stepTextKept, type StepDraft } from '../workflow/index.ts';
 import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import {
   agentsFolderRefusal,
@@ -93,7 +93,8 @@ function refuseNames(steps: readonly (StepDraft | StepText)[], at: string) {
  * Then the `.md` of each step not in the set is removed, before a byte is written: on a filesystem that does not tell case apart —
  * macOS's, Windows's — `Plan.md` and `plan.md` are one file, and a step renamed by case would otherwise be written and then removed under
  * its old name, which is the same file. After that each step's `<name>.md` is written, but for one whose file already reads as the step,
- * which is left as it is, comments and all, since a render has none. A `*.schema.json` is left as it is: a step names one, and the builder
+ * which is left as it is, comments and all. A step that changed keeps the text of each key that did not, its quotes, comments and place
+ * with it (`stepFilesKept`). A `*.schema.json` is left as it is: a step names one, and the builder
  * writes none — but one the draft carries. The page is written only when `page` is given, to the name the folder's WORKFLOW.md already has.
  *
  * The other files a draft folder carries (`files`, each by its name in the folder: a script its check runs, a schema an `output:` names)
@@ -155,7 +156,7 @@ export function writeWorkflowAt(
     agents,
   );
   if (drafted) throw new WorkflowError([drafted]);
-  const texts = stepFilesOf(steps, agents, fills);
+  const rendered = stepFilesOf(steps, agents, fills);
   const there = (file: string) => {
     try {
       return fs.readFileSync(path.resolve(at, file), 'utf8');
@@ -167,7 +168,10 @@ export function writeWorkflowAt(
   const dropped = droppedOf(at, entries, carried, whole);
   const read = (file: string) =>
     file === 'WORKFLOW.md' && page !== undefined ? page : (carried.get(file) ?? (dropped.includes(file) ? undefined : there(file)));
-  const parsed = parseFolder(texts, read, agents, skills, fills, listedModels(home), startedPageBeside(at));
+  const parse = (texts: StepTexts) => parseFolder(texts, read, agents, skills, fills, listedModels(home), startedPageBeside(at));
+  const parsed = parse(rendered);
+  const sent = new Set(steps.filter(isStepText).map((step) => step.name));
+  const texts = stepFilesKept(rendered, (name) => (sent.has(name) ? undefined : there(`${name}.md`)), parsed, parse);
 
   const act = (run: () => void) => (dryRun ? undefined : run());
   act(() => fs.mkdirSync(at, { recursive: true }));
@@ -184,11 +188,10 @@ export function writeWorkflowAt(
     .filter((e) => e.isFile() && e.name.endsWith('.md') && !isReadme(e.name) && !isWorkflowPage(e.name) && !names.has(e.name))
     .map((e) => e.name);
   act(() => removed.forEach((file) => fs.rmSync(path.join(at, file))));
-  const sent = new Set(steps.filter(isStepText).map((step) => step.name));
   for (const [name, text] of texts) {
     const step = parsed.find((s) => s.name === name);
     put(`${name}.md`, text, (now) => {
-      if (sent.has(name)) return now === text;
+      if (sent.has(name) || now === text) return now === text;
       try {
         return isDeepStrictEqual(parseWorkflow(name, now, read, agents, skills, hireOf(fills, name), fills?.rules), step);
       } catch {
@@ -302,6 +305,31 @@ export function stepFilesOf(steps: readonly (StepDraft | StepText)[], agents: Ag
   const [first, ...rest] = causes;
   if (first !== undefined) throw new WorkflowError([first, ...rest]);
   return files;
+}
+
+/** Each step's name and the text of its file. */
+type StepTexts = ReadonlyArray<readonly [name: string, text: string]>;
+
+/**
+ * Each step's file as a write leaves it: `rendered` with the text of each key the write does not change as the folder's file, `there`, has
+ * it (`stepTextKept`), taken only where it reads back as the step `parsed` from `rendered`, so no spelling kept changes what was asked.
+ */
+function stepFilesKept(
+  rendered: StepTexts,
+  there: (name: string) => string | undefined,
+  parsed: readonly StepSpec[],
+  parse: (texts: StepTexts) => readonly StepSpec[],
+) {
+  const kept = rendered.map(([name, text]) => [name, stepTextKept(name, there(name), text)] as const);
+  if (kept.every(([, text], i) => text === rendered[i]?.[1])) return rendered;
+  const stepOf = (steps: readonly StepSpec[], name: string) => steps.find((step) => step.name === name);
+  try {
+    const read = parse(kept);
+    return rendered.map((file, i) => (isDeepStrictEqual(stepOf(read, file[0]), stepOf(parsed, file[0])) ? (kept[i] ?? file) : file));
+  } catch (err) {
+    if (err instanceof WorkflowError) return rendered;
+    throw err;
+  }
 }
 
 /** What `removeWorkflowAt` did: the folder removed, and the files it held, by their path in it, sorted. */

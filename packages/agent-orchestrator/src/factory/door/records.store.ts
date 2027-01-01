@@ -7,27 +7,17 @@
  * writes what that answers, each write of several records in one transaction (`within`), so an access mode written beside the generation
  * it counts, or a move of the volumes, is all-or-nothing.
  *
- * A store's files from before the keyspace — `factories/<name>.json`, and `servers.json` and `status.json` in a factory's
- * folder — are taken up by the kind's import (`FACTORY_FILES`, `src/keyspace/import.store.ts`), level-triggered, and moved aside under
- * `<root>/imported/`, never deleted. A file whose name is no factory's stays where it is and is said in the log (`strays`).
- *
  * A factory's folder (its tree, its applied base, its rules, its instruction) stays files: the door's `folder` and `rules` and
  * `instruction` are over them (`factories.store.ts`), and removing the folder also removes the three records beside the factory's own.
  */
-import fs from 'node:fs';
-import path from 'node:path';
 import { Effect } from 'effect';
-import { fileReads } from '../../file-reads/file-reads.store.ts';
 import { fromThrow } from '../../door/door.store.ts';
-import { asideOf, entriesIn, kindKeyspace, kindKeyspaceHeld, namesIn, type ImportKind } from '../../keyspace/import.store.ts';
-import { KeyRefused, type DocRecord, type Keyspace, type KeyTxn } from '../../keyspace/keyspace.store.ts';
+import { KeyRefused, storeKeyspace, storeKeyspaceHeld, type DocRecord, type Keyspace, type KeyTxn } from '../../keyspace/keyspace.store.ts';
 import type { DocTable } from '../../keyspace/index.ts';
 import { Conflict, type Refusal } from '../../refusal/refusal.ts';
-import { DEFAULT_NAMESPACE } from 'objects';
-import { factoryNameRefusal, type Factory } from '../factory.ts';
+import type { Factory } from '../factory.ts';
 import {
   createdFactory,
-  factoriesDirAt,
   factoryTaken,
   readFactoriesAt,
   readFactoryAt,
@@ -443,16 +433,7 @@ export function factoryRecords(home: string, open: Open, held: Held = open) {
   };
 }
 
-/**
- * The names of the factories' own folders in the store `home` that a person may hold files in: the folder of each factory, whatever its
- * name, as the import reads them.
- */
-const foldersOf = (home: string) =>
-  entriesIn(factoriesDirAt(home)).filter((entry) =>
-    fileReads.statSync(path.join(factoriesDirAt(home), entry), { throwIfNoEntry: false })?.isDirectory(),
-  );
-
-/** The files of a factory's folder the kind takes up, each the record it becomes. */
+/** The files of an archive of a factory that are records, each the record it becomes. */
 const FOLDER_RECORDS = [
   { file: 'servers.json', key: serversKey },
   { file: 'status.json', key: appliedKey },
@@ -462,46 +443,10 @@ const FOLDER_RECORDS = [
 const MOVING_RECORDS = FOLDER_RECORDS.filter((record) => record.file !== 'status.json');
 
 /**
- * The factory files of a store from before the keyspace: `factories/<name>.json`, the factory, and, in a factory's folder
- * `factories/<name>/`, `servers.json` and `status.json`, each taken up as the text it holds — checked as what it is when
- * it is read, so a file that does not read is listed with why, as it was. A `<name>.json` whose name is no factory's, and the default
- * factory's, which is no file, stay where they are, said in the log (`strays`); a hidden file is not said.
- */
-export const FACTORY_FILES: ImportKind = {
-  name: 'factories',
-  folders: (home) => [factoriesDirAt(home), ...foldersOf(home).map((name) => path.join(factoriesDirAt(home), name))],
-  files: (home) => [
-    ...namesIn(factoriesDirAt(home), '.json')
-      .filter((name) => factoryNameRefusal(name) === undefined && name !== DEFAULT_NAMESPACE)
-      .map((name) => {
-        const file = path.join(factoriesDirAt(home), `${name}.json`);
-        return { file, key: factoryKey(name), aside: asideOf(home, file), read: (text: string) => ({ value: text }) };
-      }),
-    ...foldersOf(home)
-      .filter((name) => factoryNameRefusal(name) === undefined)
-      .flatMap((name) =>
-        FOLDER_RECORDS.map(({ file: leaf, key }) => {
-          const file = path.join(factoriesDirAt(home), name, leaf);
-          return { file, key: key(name), aside: asideOf(home, file), read: (text: string) => ({ value: text }) };
-        }),
-      )
-      .filter(({ file }) => fs.statSync(file, { throwIfNoEntry: false })?.isFile()),
-  ],
-  strays: (home) =>
-    namesIn(factoriesDirAt(home), '.json')
-      .filter((name) => factoryNameRefusal(name) !== undefined || name === DEFAULT_NAMESPACE)
-      .map((name) => ({
-        entry: path.join(factoriesDirAt(home), `${name}.json`),
-        why: 'is no factory: a factory is named by a slug, and the default factory is no file. Remove the file by hand',
-      })),
-};
-
-/**
- * The records of the Factory door over the keyspace at the store `root`, its files imported first (`FACTORY_FILES`), a read opening none
- * where the store holds none.
+ * The records of the Factory door over the keyspace at the store `root`, a read opening none where the store holds none.
  * @param root The store's root.
  */
-export const recordsAt = (root: string) => factoryRecords(root, kindKeyspace(root, FACTORY_FILES), kindKeyspaceHeld(root, FACTORY_FILES));
+export const recordsAt = (root: string) => factoryRecords(root, storeKeyspace(root), storeKeyspaceHeld(root));
 
 /**
  * Whether `at`, a path from a factory's folder, is a file that is a record of the keyspace and not a file of the store's folder: an older

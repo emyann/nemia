@@ -48,9 +48,11 @@ import path from 'node:path';
 import { SqliteClient, SqliteMigrator } from '@effect/sql-sqlite-node';
 import { Context, Data, Duration, Effect, Exit, Layer, Scope, Semaphore } from 'effect';
 import { SqlClient, SqlError } from 'effect/sql';
+import { fileReads } from '../file-reads/file-reads.store.ts';
 import { Invalid, isRefusal } from '../refusal/refusal.ts';
 import { StoreOpened } from './headers-moved.store.ts';
-import { KEYSPACE_FLOOR, KEYSPACE_MIGRATIONS, KEYSPACE_SCHEMA, KineNotMoved } from './schema.store.ts';
+import { formerRecordsLeft, formerRefusal } from './former-records.store.ts';
+import { FILES_IMPORTED, KEYSPACE_FLOOR, KEYSPACE_MIGRATIONS, KEYSPACE_SCHEMA, KineNotMoved } from './schema.store.ts';
 import {
   docRecordAt,
   docRecordsOf,
@@ -244,9 +246,24 @@ const compactRange = (to: number) =>
   });
 
 /**
+ * What the store `home` is refused with where it still holds a record as a file (`formerRecordsLeft`), undefined where it holds none.
+ * @param home The store's root folder.
+ * @param file The last migration its database recorded, 0 where it has none.
+ */
+const formerRefused = (home: string, file: number) => {
+  const left = formerRecordsLeft(home, file === 0);
+  if (left.length === 0) return undefined;
+  return new Invalid({
+    message: formerRefusal(left, file),
+    details: { causes: left.slice(0, 32).map((one) => ({ reason: 'NotImported' as const, field: one.at })) },
+  });
+};
+
+/**
  * The Migrator's loader: the code's migrations, once `schemaDue` lets the file be opened. Run inside the Migrator's transaction, it reads
  * the highest migration the file recorded and fails the Migrator's own `MigrationError` (`BadState`) where a newer release wrote it or an
- * older one than the migrations upgrade from, naming what to type.
+ * older one than the migrations upgrade from, naming what to type. A store that never opened with this release's migrations is asked once
+ * whether it still holds records as files (`formerRefused`), before any migration runs, since one of them writes files.
  */
 const loader = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -261,6 +278,12 @@ const loader = Effect.gen(function* () {
           ? `the keyspace was written by a newer release of nemia (its migration ${file}, where this one knows ${KEYSPACE_SCHEMA}): upgrade this machine's nemia (\`nemia upgrade\`) and run it again`
           : `the keyspace was last opened by a release of nemia older than the one this one upgrades it from (its migration ${file}, where this one starts at ${KEYSPACE_FLOOR}): open the store once with the release before this one (\`nemia upgrade v1.72.0\`, then start the daemon), and upgrade again`,
     });
+  const home = yield* StoreOpened;
+  if (home !== undefined && file < FILES_IMPORTED) {
+    const refused = formerRefused(home, file);
+    if (refused !== undefined)
+      return yield* new SqliteMigrator.MigrationError({ kind: 'Failed', message: refused.message, cause: refused });
+  }
   return yield* SqliteMigrator.fromRecord(KEYSPACE_MIGRATIONS);
 });
 
@@ -582,6 +605,9 @@ const optimized = Effect.gen(function* () {
 const opened = (file: string, scope: Scope.Scope) =>
   Effect.gen(function* () {
     if (file !== ':memory:') {
+      const home = storeOf(file);
+      const refused = home === undefined || fs.existsSync(file) ? undefined : formerRefused(home, 0);
+      if (refused !== undefined) return yield* new Invalid({ message: `${home}: ${refused.message}`, details: refused.details });
       fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
       if (!fs.existsSync(file)) fs.closeSync(fs.openSync(file, 'a', 0o600));
       for (const [at, mode] of [
@@ -676,6 +702,22 @@ export const keyspacesClosed = OPENING.withPermits(1)(
  * @param home The store's root folder.
  */
 export const keyspaceFile = (home: string) => path.join(home, 'db', 'state.db');
+
+/**
+ * The keyspace of the store `home`: its file, made where there is none, opened and migrated.
+ * @param home The store's root folder.
+ */
+export const storeKeyspace = (home: string) => keyspaceAt(keyspaceFile(home));
+
+/**
+ * The keyspace of the store `home` a read reads: undefined where the store has no keyspace file, so a read makes none. A store with no
+ * file that still holds records of before is opened all the same, which refuses it, so none is read as empty.
+ * @param home The store's root folder.
+ */
+export const storeKeyspaceHeld = (home: string) =>
+  Effect.suspend(() =>
+    fileReads.existsSync(keyspaceFile(home)) || formerRecordsLeft(home, true).length > 0 ? storeKeyspace(home) : Effect.succeed(undefined),
+  );
 
 /**
  * A keyspace in memory of its own, opened when it is first asked and kept: what a door's memory stand-in holds its records in, so the

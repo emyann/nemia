@@ -12,10 +12,8 @@
  * written back that is not there `NotFound`. A try is written under a name `CardName.OnCreate` checks, and decoded through the model's
  * `MissedStart`. The walks of `test/card-walks.ts` hold both to one table.
  *
- * A store's card files (`<root>/inbox/<name>.md`, filed at the file's change time) and the tick's tries (`<root>/queue/<name>.json`) are
- * imported by the kind's import (`CARD_FILES`, `src/keyspace/import.store.ts`), level-triggered, so a card a person drops into `inbox/`
- * by hand is filed at the next read, and moved aside under `<root>/imported/`; any other entry of the inbox is left where it is. A card
- * is listed from its row, whether its file is there or not, and named in a message by the command that shows it (`where`).
+ * A card is listed from its row and named in a message by the command that shows it (`where`). A file a person puts in `<root>/inbox/` is
+ * no card: it is not read and not removed, and `nemia doctor` says it is there.
  *
  * The door's default is rooted (`rootedDoor`): the keyspace at the store's root the program is given (`StoreRoot`), refused where it
  * was given none (`test/root-given.test.ts`). One run per card is the Run door's to hold, at its create (`cardStartedTwice`,
@@ -28,12 +26,10 @@ import { checked, fromThrow, rootedDoor } from '../door/door.store.ts';
 import { AlreadyExists, Conflict, NotFound, type Refusal } from '../refusal/refusal.ts';
 import { cardLabels, inboxNameOf, parseInboxCard, type MissedStart } from '../inbox/index.ts';
 import { CardName, MissedStart as MissedStartModel } from '../inbox/inbox.model.ts';
-import { asideOf, kindKeyspace, kindKeyspaceHeld, namesIn, othersIn, type ImportKind } from '../keyspace/import.store.ts';
 import { dropDocRow, docRow, docRows, putDocRow, type DocRow } from '../keyspace/rows.store.ts';
 import { labelled, labelsDrop, labelsWritten, type LabelSelectors } from '../keyspace/labels.store.ts';
-import type { KeyRefused, Keyspace, KeyTxn } from '../keyspace/keyspace.store.ts';
-import { cardWrittenAt, inboxReal } from '../store-files/run-files.store.ts';
-import { inboxDir } from '../store-files/paths.store.ts';
+import { storeKeyspace, storeKeyspaceHeld, type KeyRefused, type Keyspace, type KeyTxn } from '../keyspace/keyspace.store.ts';
+import { inboxReal } from '../store-files/run-files.store.ts';
 import { DEFAULT_NAMESPACE, FILE_ID_PREFIX } from 'objects';
 
 /** One card of the inbox as the door lists it: its file, its text, when it was filed and the revision of its record. */
@@ -160,9 +156,6 @@ export function cardDoorOver(door: CardDoorShape) {
     },
   } satisfies CardDoorShape;
 }
-
-/** The tick's tries of the store `home` before the keyspace: outside the inbox, which is a person's. */
-const queueAt = (home: string) => path.join(home, 'queue');
 
 /** A card's record: the text a person wrote, and when it was filed. */
 const CardRecord = Schema.Struct({ text: Schema.String, filedAt: Schema.String });
@@ -489,55 +482,8 @@ export function cardRecords(
   } satisfies CardDoorShape;
 }
 
-/**
- * The card files of a store from before the keyspace — and a card a person drops into the inbox by hand — `inbox/<name>.md`, filed at
- * the file's change time, and the tick's tries, `queue/<name>.json`: what the kind's import takes up. A card's text is taken as it is,
- * and checked as a card when it is read; a try that is not JSON stays where it is. An entry of the inbox that is no card — a folder, a
- * link, a file that is no `.md` — stays where it is, said in the log (`strays`); a hidden file is not.
- */
-export const CARD_FILES: ImportKind = {
-  name: 'cards',
-  folders: (home) => [inboxDir(home), queueAt(home)],
-  files: (home) => [
-    ...namesIn(inboxDir(home), '.md')
-      .filter((name) => Option.isSome(Schema.decodeUnknownOption(CardName.OnCreate)(name)))
-      .map((name) => {
-        const file = path.join(inboxDir(home), `${name}.md`);
-        return {
-          file,
-          row: { table: 'cards' as const, namespace: '', name },
-          aside: asideOf(home, file),
-          read: (text: string) => {
-            const at = cardWrittenAt(home, name) ?? new Date().toISOString();
-            return {
-              columns: { filed_at: at, doc: JSON.stringify({ text, filedAt: at }) },
-              then: (tx: KeyTxn) => cardIndexed(tx, name, text),
-            };
-          },
-        };
-      }),
-    ...namesIn(queueAt(home), '.json')
-      .filter((name) => Option.isSome(Schema.decodeUnknownOption(CardName.OnCreate)(name)))
-      .map((name) => {
-        const file = path.join(queueAt(home), `${name}.json`);
-        return {
-          file,
-          row: { table: 'card_tries' as const, namespace: '', name },
-          aside: asideOf(home, file),
-          read: (text: string) =>
-            Option.isSome(missedStartIn(text)) ? { columns: { doc: text.trim() } } : { unreadable: 'it is no try of a card' },
-        };
-      }),
-  ],
-  strays: (home) =>
-    othersIn(inboxDir(home), '.md').map((entry) => ({
-      entry: path.join(inboxDir(home), entry),
-      why: 'a card is a file <name>.md, and this is none: file the idea with nemia inbox add',
-    })),
-};
-
 /** The Card door over the keyspace at the store `root`. */
-const cardsAt = (root: string) => cardDoorOver(cardRecords(kindKeyspace(root, CARD_FILES), kindKeyspaceHeld(root, CARD_FILES)));
+const cardsAt = (root: string) => cardDoorOver(cardRecords(storeKeyspace(root), storeKeyspaceHeld(root)));
 
 /**
  * The Card door, as the service a program yields: a reference whose default is rooted (`rootedDoor`) — the door over the files at the

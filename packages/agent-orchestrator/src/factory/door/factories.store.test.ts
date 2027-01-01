@@ -17,7 +17,7 @@ import { act, done, doorFrom, walksOn } from '../../../test/door-walks.ts';
 import { aFactory, FACTORY_WALKS, readFiled } from '../../../test/factory-walks.ts';
 import { factoryText, plantFactory, recordText } from '../../../testing.ts';
 import { FactoryDoor, factoryDoorAt } from './factories.store.ts';
-import { accessKey, appliedKey, serversKey } from './factory-keys.ts';
+import { accessKey, serversKey } from './factory-keys.ts';
 import { FactoryName } from '../factory.model.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { generationOf } from './generation.ts';
@@ -125,53 +125,6 @@ test('the default door reads the records at the store root the program is given,
   assert.deepEqual(act(Effect.provideService(list, StoreRoot, root)), ['default', 'acme']);
   assert.deepEqual(act(list), { refused: 'Invalid' });
   assert.deepEqual(act(read), { refused: 'Invalid' });
-});
-
-describe('the files of a store from before the keyspace', () => {
-  const FILES = path.join('factories');
-  const plant = (root: string, file: string, text: string) => {
-    fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
-    fs.writeFileSync(path.join(root, file), text);
-  };
-  test('are imported once: the factory, its servers and status each a record of the text it held, each file moved aside', () => {
-    const root = scratch('wf-factory-import-');
-    const servers = `${JSON.stringify({ servers: { docs: { type: 'sse', url: 'https://docs.example/mcp' } } })}\n`;
-    const status = `${JSON.stringify({ version: '1', digest: null, params: {}, conditions: [] })}\n`;
-    plant(root, path.join(FILES, 'acme.json'), `${JSON.stringify({ volumes: [{ path: '/repo', readOnly: false }] })}\n`);
-    plant(root, path.join(FILES, 'acme', 'servers.json'), servers);
-    plant(root, path.join(FILES, 'acme', 'status.json'), status);
-    const door = doorFrom(FactoryDoor, factoryDoorAt(root));
-    assert.deepEqual(done(door.factories.list()), ['default', 'acme']);
-    assert.deepEqual([recordText(root, serversKey('acme')), recordText(root, appliedKey('acme'))], [servers, status]);
-    assert.deepEqual(
-      ['acme.json', path.join('acme', 'servers.json'), path.join('acme', 'status.json')].map((f) =>
-        fs.existsSync(path.join(root, 'imported', FILES, f)),
-      ),
-      [true, true, true],
-    );
-    assert.deepEqual(
-      ['acme.json', path.join('acme', 'servers.json')].map((f) => fs.existsSync(path.join(root, FILES, f))),
-      [false, false],
-      'no file is left where it was',
-    );
-  });
-  test("whose names are no factory's, and the default factory's, stay where they are and list none", () => {
-    const root = scratch('wf-factory-import-');
-    plant(root, path.join(FILES, 'default.json'), '{"volumes": []}\n');
-    plant(root, path.join(FILES, 'Nemia.json'), '{"volumes": []}\n');
-    const door = doorFrom(FactoryDoor, factoryDoorAt(root));
-    assert.deepEqual(done(door.factories.list()), ['default']);
-    assert.deepEqual(fs.readdirSync(path.join(root, FILES)).sort(), ['Nemia.json', 'default.json']);
-  });
-  test('where a record is filed already are not written over it, and are moved aside beside the first', () => {
-    const root = scratch('wf-factory-import-');
-    const door = doorFrom(FactoryDoor, factoryDoorAt(root));
-    done(door.factories.create(aFactory('acme')));
-    const before = factoryText(root, 'acme');
-    plant(root, path.join(FILES, 'acme.json'), '{"volumes": []}\n');
-    assert.deepEqual(done(door.factories.list()), ['default', 'acme']);
-    assert.equal(factoryText(root, 'acme'), before);
-  });
 });
 
 describe('the records one transaction writes together', () => {

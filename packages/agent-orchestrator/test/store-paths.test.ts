@@ -82,6 +82,7 @@ import type { BindingName, CallExpression, Expression, Identifier, Node, Signatu
 import type { Checker, Symbol } from 'tsrs/sync';
 import { programOf } from 'test-kit/compiler';
 import { scratch } from 'test-kit/scratch';
+import { KEPT_FOLDERS } from './database-schema.ts';
 
 const ROOT = path.join(import.meta.dirname, '..', '..', '..');
 
@@ -89,7 +90,7 @@ const ROOT = path.join(import.meta.dirname, '..', '..', '..');
 const SOURCES = ['packages/agent-orchestrator/src', 'apps/api/src'];
 
 /** The stores of the one layer that keeps the store's files which touch them: a store of rows alone is held as any other file is. */
-const OWN = ['frozen-files', 'paths', 'run-files', 'step-files', 'upload-files', 'uploads-former'].map(
+const OWN = ['frozen-files', 'paths', 'run-files', 'step-files', 'upload-files', 'imported-folder'].map(
   (name) => `packages/agent-orchestrator/src/store-files/${name}.store.ts`,
 );
 
@@ -113,6 +114,7 @@ const ROOTS = [
   'frozenSkillAt',
   'handedFolders',
   'homeSkillAt',
+  'importedRoot',
   'inboxDir',
   'inboxMarkdown',
   'inboxReal',
@@ -138,7 +140,7 @@ const ROOTS = [
 ];
 
 /** The folders under the store's root that hold what it keeps. */
-const KEPT = ['runs', 'worktrees', 'checks', 'caches', 'clones', 'frozen', 'files', 'inbox'];
+const KEPT = KEPT_FOLDERS;
 
 /** The modules whose calls are `fs`'s. */
 const FS_MODULES = ['node:fs', 'node:fs/promises', 'fs', 'fs/promises'];

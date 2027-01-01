@@ -1,7 +1,8 @@
 /**
  * The rule of the store's layout: who writes a thing says where it lives. Each thing the store keeps is of one class (`FileClass`), and
  * `FILE_CLASSES` says of each who writes it, where it lives and the tables that hold it. The database's document is written from it
- * (`test/database-schema.ts`), so a class with no line does not compile. Pure.
+ * (`test/database-schema.ts`), so a class with no line does not compile. `STORE_FILES` says what stays in files, by path, and why: the
+ * rest is rows. Pure.
  */
 
 /**
@@ -46,5 +47,65 @@ export const FILE_CLASSES: Readonly<Record<FileClass, ClassRule>> = {
     writer: 'A person, who hands a file to Nemia',
     lives: 'A file under `files/<namespace>/`, by its id, with a row; or a copy in the inputs folder of a run, which has one row',
     tables: ['files', 'run_folders'],
+  },
+};
+
+/** What stays a file: its class, and why it is no row. */
+type FileStays = { readonly is: FileClass; readonly why: string };
+
+/**
+ * What the store keeps in files, each path from the store's root, a folder said with all it holds. A record or a setting here is one no
+ * table holds yet.
+ */
+export const STORE_FILES: Readonly<Record<string, FileStays>> = {
+  'factories/<factory>/tree/': { is: 'definition', why: 'A person reads and edits it, and git can hold it' },
+  'factories/<factory>/applied/': { is: 'definition', why: 'What the last upgrade applied, compared with the files a person edited' },
+  'factories/<factory>/applied-source/': { is: 'definition', why: 'The template as the last upgrade took it, compared the same way' },
+  'workflows/': { is: 'definition', why: 'The library: a person reads and edits its workflows, agents and skills' },
+  'custom-instructions/': { is: 'definition', why: 'Words a person writes for every agent' },
+  'sources/': { is: 'definition', why: 'The templates fetched, as their repository holds them' },
+  'clones/': { is: 'definition', why: 'The clones of repositories, which git reads' },
+  'auto/': { is: 'setting', why: 'The permission rules a person confirmed for an agent, kept where no agent can write' },
+  'models.json': { is: 'setting', why: 'No table holds it yet' },
+  'a2a-agents.json': { is: 'setting', why: 'No table holds it yet' },
+  cordon: { is: 'setting', why: 'The pause, read even where the database does not open' },
+  'schedules/': { is: 'record', why: 'When each schedule last fired: no table holds it yet' },
+  'factories/<factory>/library.json': { is: 'setting', why: 'What the factory added of the library: no table holds it yet' },
+  'factories/<factory>/skills.json': { is: 'setting', why: 'The skills the factory added: no table holds it yet' },
+  'factories/<factory>/resolutions.json': { is: 'record', why: 'How each conflict of an upgrade was settled: no table holds it yet' },
+  'factories/<factory>/state/<program>/': { is: 'byproduct', why: 'A program keeps its own state there, in a shape only it knows' },
+  'factories/<factory>/harness/': { is: 'setting', why: 'A harness reads its own settings from a folder' },
+  'daemon.json': { is: 'record', why: 'Who holds the store, read before the database is opened' },
+  'store.json': { is: 'record', why: 'The oldest release that can read the store, read before the database is opened' },
+  'tick.json': { is: 'record', why: 'The last pass: no table holds it yet' },
+  'tick-stats.json': { is: 'record', why: 'What the last pass cost: no table holds it yet' },
+  'tick-recent.json': { is: 'record', why: 'The last passes: no table holds them yet' },
+  'standing.json': { is: 'record', why: 'Where the branches stood when last asked: no table holds it yet' },
+  'programs.json': { is: 'record', why: 'The task of each program: no table holds it yet' },
+  'nemia/': { is: 'record', why: 'Nemia’s chat, memory and session, which her harness reads: no table holds them yet' },
+  'fixes/': { is: 'record', why: 'The fixes the board ran: no table holds them yet' },
+  'turns/': { is: 'record', why: 'The checks of a harness’s sign-in: no table holds them yet' },
+  'upgrades/': { is: 'record', why: 'Each release upgrade, written while no daemon holds the database' },
+  'releases/': { is: 'byproduct', why: 'The installed releases of Nemia, which are programs' },
+  'db/': { is: 'record', why: 'The database itself, its two files and what SQLite keeps beside them' },
+  'runs/<id>/artifacts/': { is: 'product', why: 'What a step handed over, of any kind and size, with a row for each file' },
+  'runs/<id>/inputs/': { is: 'upload', why: 'The files a run was started with, which its steps read, with one row' },
+  'files/<namespace>/': { is: 'upload', why: 'The bytes a person uploaded, with a row for each file' },
+  'frozen/': { is: 'byproduct', why: 'The workflow folders runs froze, which a step reads as files, each found by its digest in a row' },
+  'worktrees/<id>/': { is: 'byproduct', why: 'The checkouts a step works in' },
+  'checks/': { is: 'byproduct', why: 'The closeout a check reads, which a command opens by its path' },
+  'caches/': { is: 'byproduct', why: 'The caches of installs, which tools read and write' },
+  'programs/': { is: 'byproduct', why: 'The folders shared programs work in' },
+  'tools/': { is: 'byproduct', why: 'The tools Nemia installed, which are programs' },
+  'installing/': { is: 'byproduct', why: 'Where an install is made before it is moved into place' },
+  'metrics/': { is: 'record', why: 'The series of figures, appended to by the minute and by the hour' },
+  'engine/': { is: 'byproduct', why: 'What the runtime keeps of each task: the output of a session and of a check, and its files' },
+  'inbox/<folder>/': {
+    is: 'definition',
+    why: 'A workflow folder a card names. A Markdown file put in `inbox/` itself is no card, and is not read',
+  },
+  'imported/': {
+    is: 'byproduct',
+    why: 'Old files earlier releases moved aside, already in rows. The feed names it once, and it is removed seven days later',
   },
 };

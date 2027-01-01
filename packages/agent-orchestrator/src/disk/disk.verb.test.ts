@@ -103,7 +103,7 @@ function planted() {
   file('engine/bodies/x', 24);
   file('checks/a-work-check.stdout', 20);
   file('metrics/minute/2026-10-12.jsonl', 40);
-  file('inbox/card.md', 8);
+  file('inbox/dev/build.md', 8);
   file('feed.jsonl', 36);
 }
 

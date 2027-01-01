@@ -565,23 +565,6 @@ describe('the bytes of uploads no row names', () => {
     assert.equal(fs.existsSync(bytes), false);
   });
 
-  test('one whose record is of before the database is given its row by the sweep, and is no finding', async () => {
-    const s = await settled();
-    const at = sentAt(s, `acme/${uploadId(1)}`, -90);
-    const record = {
-      id: uploadId(1),
-      name: 'a.txt',
-      mediaType: 'text/plain',
-      size: 5,
-      createdAt: new Date(FIRST - 90 * DAY).toISOString(),
-    };
-    const former = `${at}.json`;
-    fs.writeFileSync(former, JSON.stringify(record));
-    for (const day of [0, 8]) await sweepOn(s, day);
-    assert.deepEqual([fs.existsSync(at), fs.existsSync(former)], [true, false]);
-    assert.deepEqual([await straysFound(s), await strayLinesOf(s)], [[], []]);
-  });
-
   test('a link in the place of bytes, or of a namespace, is never followed nor removed', async () => {
     const s = await settled();
     const theirs = fs.mkdtempSync(path.join(path.dirname(s.home), 'theirs-'));

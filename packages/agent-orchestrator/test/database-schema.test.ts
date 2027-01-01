@@ -9,7 +9,16 @@ import { Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
 import { KEYSPACE_MIGRATIONS } from '../src/keyspace/schema.store.ts';
 import { FILE_CLASSES } from '../src/store-files/index.ts';
-import { databaseSchema, SCHEMA_COMMAND, SCHEMA_DOC, schemaDocument, staleness, unsaid } from './database-schema.ts';
+import {
+  databaseSchema,
+  filesUnsaid,
+  KEPT_FOLDERS,
+  SCHEMA_COMMAND,
+  SCHEMA_DOC,
+  schemaDocument,
+  staleness,
+  unsaid,
+} from './database-schema.ts';
 
 /** A migration that runs `statement`. */
 const running = (statement: string) =>
@@ -34,6 +43,11 @@ test('each table the rule of the layout names is one the migrations leave', asyn
       [],
       name,
     );
+});
+
+test('each folder the store keeps is said among what stays in files; REFUSED: one that is not', () => {
+  assert.deepEqual(filesUnsaid(KEPT_FOLDERS), []);
+  assert.deepEqual(filesUnsaid([...KEPT_FOLDERS, 'parcels']), ['parcels']);
 });
 
 test('REFUSED: a migration appended without the document written again', async () => {

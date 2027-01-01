@@ -9,7 +9,7 @@ import { SqliteClient, SqliteMigrator } from '@effect/sql-sqlite-node';
 import { Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
 import { KEYSPACE_MIGRATIONS } from '../src/keyspace/schema.store.ts';
-import { FILE_CLASSES } from '../src/store-files/index.ts';
+import { FILE_CLASSES, STORE_FILES } from '../src/store-files/index.ts';
 
 /** The migrations as the keyspace holds them: each an Effect over the SQL client. */
 type Migrations = Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
@@ -38,6 +38,9 @@ export const SCHEMA_COMMAND = 'node packages/agent-orchestrator/test/database-sc
 /** The document's path from the repository's root, as a refusal names it. */
 const DOC_FROM_ROOT = 'packages/agent-orchestrator/docs/database.md';
 
+/** The folders under the store's root that hold what it keeps, each said by `STORE_FILES`, and guarded by `test/store-paths.test.ts`. */
+export const KEPT_FOLDERS = ['runs', 'worktrees', 'checks', 'caches', 'clones', 'frozen', 'files', 'inbox'];
+
 /** What each table holds, in one plain sentence: a table the migrations leave has one here, and a table they no longer leave has none. */
 export const TABLE_ABOUT: Record<string, string> = {
   roles: 'The roles of each factory, one row for each, with who wrote it and its document.',
@@ -53,7 +56,8 @@ export const TABLE_ABOUT: Record<string, string> = {
   card_claims: 'The inbox cards a run has claimed, one row for each card, with the run that holds the claim and whether it was released.',
   access: 'The factories’ access modes, one row for each, which only a person writes.',
   applied: 'What the factory controller last observed of each factory, one row for each.',
-  conversions: 'Marks that say a one-time conversion of the store is done, one row for each.',
+  conversions:
+    'Marks that say a one-time conversion of the store is done, one row for each, and when the feed said the folder of old files that is to be removed.',
   definitions: 'The index of the workflow and agent definitions found in the files, rebuilt by the store’s sweep.',
   factory_deletions: 'The deletes of factories, one row for each name: whether it goes on, and what was asked, kept, left and waited on.',
   retention: 'How long the finished runs of a factory keep their folders, one row for each factory that set days of its own.',
@@ -234,6 +238,13 @@ export const unsaid = (schema: Schema) => {
 };
 
 /**
+ * The folders of `kept` no path of `STORE_FILES` is or is under: what the document would leave unsaid.
+ * @param kept The names of folders under the store's root.
+ */
+export const filesUnsaid = (kept: readonly string[]) =>
+  kept.filter((folder) => !Object.keys(STORE_FILES).some((at) => at.split('/')[0] === folder));
+
+/**
  * The document for a schema, in markdown. Throws, naming `TABLE_ABOUT`, for a table with no sentence there and for a sentence whose
  * table the migrations no longer leave.
  * @param schema The database as `databaseSchema` read it.
@@ -301,6 +312,12 @@ export const schemaDocument = (schema: Schema) => {
       grid(
         ['Class', 'Who writes it', 'Where it lives', 'Tables'],
         Object.entries(FILE_CLASSES).map(([name, { writer, lives, tables }]) => [name, writer, lives, codes([...tables])]),
+      ),
+      '### What stays in files',
+      'A file is kept where a person or a tool opens it by its path, or where its bytes are too large for a row. Everything else is a row, and no file is read for it. Each path is from the store’s folder.',
+      grid(
+        ['Path', 'Class', 'Why it is a file'],
+        Object.entries(STORE_FILES).map(([at, { is, why }]) => [`\`${at}\``, is, why]),
       ),
       '## Migrations',
       grid(

@@ -845,7 +845,7 @@ function askMethods(open: Opened, held: Held) {
  * keyspace
  * a read reads, undefined where the store has none and nothing to import, so a read makes no file.
  * @param home The store's root folder, where the pause and a run's files directory are.
- * @param open The keyspace a write writes, opened and its files imported and moved.
+ * @param open The keyspace a write writes, opened.
  * @param held The keyspace a read reads, or undefined where there is none.
  */
 export function runRecords(home: string, open: Opened, held: Held) {

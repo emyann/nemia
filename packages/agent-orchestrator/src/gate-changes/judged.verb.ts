@@ -15,7 +15,7 @@ import { proposalMade } from '../propose/propose.verb.ts';
 import { changesDiffed } from '../approval/lines.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { filedNameOf } from '../filed-name/filed-name.ts';
-import { NOT_JUDGED, proposalItemsAwaiting, type GateObject, type Judged } from './gate-changes.ts';
+import { NOT_JUDGED, proposalItemsAwaiting, type Judged, type JudgedItem } from './gate-changes.ts';
 import type { ProposalCaller } from '../caller/index.ts';
 
 /**
@@ -47,7 +47,7 @@ export const proposalsJudged = Effect.fn('proposalsJudged')(function* (
   const items = proposalItemsAwaiting(run, steps, closeoutOf);
   if (items.length === 0) return NOT_JUDGED;
   const home = yield* StoreRoot;
-  const seen = new Map<string, { widenedBy: string[]; message: string | null; objects: GateObject[] }>();
+  const seen = new Map<string, JudgedItem>();
   for (const { node, producer, item } of items) {
     const made = yield* Effect.result(
       proposalMade(
@@ -65,10 +65,11 @@ export const proposalsJudged = Effect.fn('proposalsJudged')(function* (
       made._tag === 'Success'
         ? {
             widenedBy: made.success.status.changes.flatMap((c) => c.widenedBy ?? []),
+            warnings: made.success.status.changes.flatMap((c) => c.warnings ?? []),
             message: null,
             objects: yield* changesDiffed({ home }, factory, made.success),
           }
-        : { widenedBy: [], message: made.failure.message, objects: [] },
+        : { widenedBy: [], warnings: [], message: made.failure.message, objects: [] },
     );
   }
   return ((node, name) => seen.get(`${node}/${name}`)) satisfies Judged;

@@ -289,9 +289,17 @@ export function fieldChanges(kind: string, name: string, before: unknown, after:
 export const settingsMerged = <A>(held: Readonly<Record<string, A | null>> | undefined, asked: Readonly<Record<string, A | null>>) =>
   Object.fromEntries(Object.entries({ ...held, ...asked }).flatMap(([name, value]) => (value === null ? [] : [[name, value] as const])));
 
+/** The parts of each kind's spec that stay as they were where a proposal leaves them out. */
+const KEPT_WHERE_LEFT_OUT: Readonly<Record<string, readonly string[]>> = {
+  Workflow: ['description', 'needs', 'body', 'files'],
+  Agent: ['overridable'],
+  Skill: ['storedIn'],
+};
+
 /**
  * The spec the definition `kind` will hold once a proposal's `spec` is applied over `before`, as apply merges it: a Factory's parts it
- * names over those it holds, its settings name by name (`settingsMerged`); a Workflow's description, needs, body and other files, and an
+ * names over those it holds, its settings name by name and its home's files path by path (`settingsMerged`), one sent null taken away; a
+ * Skill's place, and a Workflow's description, needs, body and other files, and an
  * Agent's `overridable:`, kept where the proposal leaves them out, as is each file beside an Agent its line still names
  * (`besideKept`); any other spec as proposed. Undefined where the proposal removes the
  * definition.
@@ -304,10 +312,13 @@ export function proposedOf(kind: string, before: unknown, spec: unknown) {
   const was = recordOf(before);
   if (now === undefined || was === undefined) return spec;
   if (kind === 'Factory') {
-    const asked = recordOf(now.settings);
-    return { ...was, ...now, ...(asked && { settings: settingsMerged(recordOf(was.settings), asked) }) };
+    const merged = ['settings', 'homeFiles'].flatMap((key) => {
+      const asked = recordOf(now[key]);
+      return asked === undefined ? [] : [[key, settingsMerged(recordOf(was[key]), asked)] as const];
+    });
+    return { ...was, ...now, ...Object.fromEntries(merged) };
   }
-  const keptOut = kind === 'Workflow' ? ['description', 'needs', 'body', 'files'] : kind === 'Agent' ? ['overridable'] : [];
+  const keptOut = KEPT_WHERE_LEFT_OUT[kind] ?? [];
   const kept = Object.fromEntries(keptOut.filter((k) => now[k] === undefined && was[k] !== undefined).map((k) => [k, was[k]]));
   return { ...now, ...kept, ...(kind === 'Agent' && besideKept(was, now)) };
 }

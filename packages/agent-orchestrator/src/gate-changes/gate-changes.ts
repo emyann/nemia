@@ -42,15 +42,19 @@ export type GateChange = {
   declined: boolean;
   accepted: boolean;
   widenedBy: string[] | null;
+  warnings?: string[];
   message: string | null;
   objects: GateObject[];
 };
 
 /**
- * What the machinery judged of a definition item, by its node and name: the lines it widens access by, why it cannot apply, and each
- * definition it changes with its fields (`changesDiffed`), none where it cannot apply.
+ * What the machinery judged of a definition item, by its node and name: the lines it widens access by, what the approver is
+ * told of it, why it cannot apply, and each definition it changes with its fields (`changesDiffed`), none where it cannot apply.
  */
-export type Judged = (node: string, name: string) => { widenedBy: string[]; message: string | null; objects: GateObject[] } | undefined;
+export type Judged = (node: string, name: string) => JudgedItem | undefined;
+
+/** What the machinery judged of one definition item. */
+export type JudgedItem = { widenedBy: string[]; warnings: string[]; message: string | null; objects: GateObject[] };
 
 /** No definition item judged. */
 export const NOT_JUDGED: Judged = () => undefined;
@@ -105,6 +109,7 @@ export const changeOf = (node: string, item: ChangeEntry, answered: { declined: 
     title: item.kind === 'Proposal' ? item.title : titleOf(item.body, item.name),
     ...answered,
     widenedBy: item.kind === 'Proposal' && seen !== undefined ? seen.widenedBy : null,
+    ...(item.kind === 'Proposal' && seen !== undefined && seen.warnings.length > 0 && { warnings: seen.warnings }),
     message: item.kind === 'Proposal' ? (seen?.message ?? null) : null,
     objects: item.kind === 'Proposal' ? item.objects.map((o) => objectLine(o, seen?.objects ?? [])) : [],
   }) satisfies GateChange;

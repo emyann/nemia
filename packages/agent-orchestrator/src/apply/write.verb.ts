@@ -16,7 +16,6 @@ import {
   type ProposedObject,
   type RoleBindingSpec,
   type RoleSpec,
-  type SkillSpec,
   type WorkflowWriteSpec,
 } from 'objects';
 import { tried } from '../runtime-client.ts';
@@ -43,7 +42,12 @@ import { endsWritten } from '../role/index.ts';
 import { accessGatesJudged } from '../role/role.verb.ts';
 import { RoleDoor } from '../role/role.store.ts';
 import { rolesAmong } from '../role/tree-access.store.ts';
-import { contentNow, skillsHolder, treeDir, type ProposalPlace } from '../propose/current.verb.ts';
+import { contentNow, treeDir, type ProposalPlace } from '../propose/current.verb.ts';
+import { homeFilesJudged } from '../propose/home-files.verb.ts';
+import { skillPlace, skillRemovalJudged } from '../propose/skill-place.verb.ts';
+import type { SkillProposed } from '../propose/skill-spec.ts';
+import { dropSkillUse, readSkillList } from '../skills/skill-list.store.ts';
+import type { HomeFilesSent } from '../factory/home/home.ts';
 import { agentsFoundUnder, agentsScratch, agentWrite } from '../propose/agent-write.verb.ts';
 import { AGENTS_FOLDER } from '../step/step.ts';
 import { treeWiringOf, type Entry } from '../factory/applied/applied.store.ts';
@@ -185,22 +189,37 @@ const agentWritten = (place: ProposalPlace, factory: string, object: ProposedObj
   });
 
 /**
- * A Skill of the factory's tree or its home written. A spec that gives `files` gives the whole set of the folder's other text files,
- * so one it leaves out is removed; one that gives none leaves them as they are; a file that is not text is never touched.
+ * A Skill of the factory's files or its home written, where it is stored or where one made says (`skillPlace`), or removed
+ * (`skillRemovalJudged`), its row of the factory's list forgotten where nothing else holds its name. A spec that gives `files` gives the
+ * whole set of the folder's other text files, so one it leaves out is removed; one that gives none leaves them as they are; a file that is
+ * not text is never touched.
  */
-const skillWritten = (place: ProposalPlace, factory: string, object: ProposedObject) =>
+const skillWritten = (place: ProposalPlace, factory: string, object: ProposedObject, { against, resolving }: WriteGiven) =>
   Effect.gen(function* () {
-    const at = yield* skillsHolder(place.home, factory, object.metadata.name);
-    const { files, ...spec } = object.spec as SkillSpec;
-    yield* (yield* SkillDoor).skills.write(
-      SkillName.read(object.metadata.name),
-      { name: object.metadata.name, ...spec, ...(files !== undefined && { files }) },
+    const { name } = object.metadata;
+    const door = (yield* SkillDoor).skills;
+    if (verbOf(object) === 'delete') {
+      const removal = yield* skillRemovalJudged(place, factory, name, resolving === true ? { against, resolving } : {});
+      yield* door.remove(name, removal.at, yield* digestNow(place, factory, object));
+      if (!removal.foundElsewhere) yield* tried(() => skillForgotten(place.home, factory, name));
+      return uncounted(object);
+    }
+    const { files, storedIn, ...spec } = object.spec as SkillProposed;
+    const at = yield* skillPlace(place, factory, name, { storedIn }, verbOf(object) === 'create');
+    yield* door.write(
+      SkillName.read(name),
+      { name, ...spec, ...(files !== undefined && { files }) },
       yield* digestNow(place, factory, object),
       at,
       { anywhere: true },
     );
     return yield* counted('Skill', factory, object);
   });
+
+/** The row of `skill` in the factory's list taken out, where it has one. */
+const skillForgotten = (home: string, factory: string, skill: string) => {
+  if (Object.hasOwn(readSkillList(home, factory), skill)) dropSkillUse(home, factory, skill);
+};
 
 /** A Hire written: the agent hired into its step, or the step's hire taken back where it names none or is removed. */
 const hireWritten = (place: ProposalPlace, factory: string, object: ProposedObject) =>
@@ -285,15 +304,25 @@ const accessWritten = (factory: string, object: ProposedObject, approver: Propos
     return uncounted(object);
   });
 
+/** A Factory's spec as a proposal carries it, each part it changes. */
+type FactoryAsked = {
+  readonly workflows?: readonly string[];
+  readonly rules?: string;
+  readonly instruction?: string;
+  readonly settings?: SettingsSent;
+  readonly homeFiles?: HomeFilesSent;
+};
+
 /**
- * The Factory's attached workflows, rules, instruction and settings, each the proposal names, written through the Factory door. The
- * settings are judged first (`settingsJudged`), so ones the factory no longer takes leave the rest unwritten, and are written name by name
- * over the record as it then stands.
+ * The Factory's attached workflows, rules, instruction and settings, each the proposal names, written through the Factory door, and the
+ * files of its home it names removed. The settings and the files are judged first (`settingsJudged`, `homeFilesJudged`), so ones the
+ * factory no longer takes leave the rest unwritten; the settings are written name by name over the record as it then stands.
  */
 const factoryWritten = (place: ProposalPlace, factory: string, object: ProposedObject) =>
   Effect.gen(function* () {
-    const spec = object.spec as { workflows?: readonly string[]; rules?: string; instruction?: string; settings?: SettingsSent };
+    const spec = object.spec as FactoryAsked;
     const door = yield* FactoryDoor;
+    const homeFiles = yield* homeFilesJudged(place, factory, spec.homeFiles);
     if (spec.settings !== undefined)
       yield* settingsJudged(place.home, yield* filedFactory(factory, 'upgrade'), spec.settings, proposedAt(factory));
     if (spec.workflows !== undefined) {
@@ -308,6 +337,7 @@ const factoryWritten = (place: ProposalPlace, factory: string, object: ProposedO
       const settings: NonNullable<typeof held> = settingsMerged(held, spec.settings);
       yield* door.factories.rewrite({ ...rest, ...(Object.keys(settings).length > 0 && { settings }) });
     }
+    for (const file of homeFiles) yield* door.home.remove(FactoryName.read(factory), file);
     return uncounted(object);
   });
 
@@ -327,7 +357,7 @@ export const objectWritten = (place: ProposalPlace, factory: string, object: Pro
       case 'Agent':
         return agentWritten(place, factory, object);
       case 'Skill':
-        return skillWritten(place, factory, object);
+        return skillWritten(place, factory, object, given);
       case 'Hire':
         return hireWritten(place, factory, object);
       case 'McpServer':

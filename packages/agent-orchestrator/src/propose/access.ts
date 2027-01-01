@@ -2,12 +2,15 @@
  * Whether a change widens access (`contracts/proposal-access.contract.ts`): an allow gained, a deny lost or a mode that reaches further
  * widens; else an allow lost, a deny gained or a mode that reaches less narrows. Rules are compared as written. Pure.
  */
+import { Option, Schema } from 'effect';
 import { fenceReach } from 'agent-runtime/vocabulary';
 import type { Access, AccessChangeOf, AccessTogetherOf, WidenedByOf } from '../../contracts/proposal-access.contract.ts';
 import { DEFAULT_HARNESS } from '../harness/harness.ts';
 import { isLocalWritten, localServerLine } from '../factory/local-servers/index.ts';
 import { secretsNamed, stepUses, useLine } from '../secret/index.ts';
 import { FENCE_KEYS } from '../workflow/index.ts';
+import { rulesOfSettings } from '../rules/rules.ts';
+import { HOME_SETTINGS } from '../factory/home/home.ts';
 
 /** A step's fence keys this reads, by the layer's own list (`FENCE_KEYS`): its allows, its denies and its permission mode. */
 const [, ALLOWS, DENIES, MODE] = FENCE_KEYS;
@@ -68,7 +71,9 @@ export const widenedLines = (before: Access, after: Access | null) =>
       .replace(/^((?:[^:]*: )?)deny /, '$1no longer denies ')
       .replace(/^([^:]*: )command (\S+) [\s\S]*$/, '$1its $2 command changes')
       .replace(/^([^:]*: )passes (\S+) [\s\S]*$/, '$1changes its $2')
-      .replace(/^(role file [^:]*): [\s\S]*$/, '$1 changes');
+      .replace(/^(role file [^:]*): [\s\S]*$/, '$1 changes')
+      .replace(/^(home [^:]*: )ask /, '$1no longer asks before ')
+      .replace(/^(home [^:]*: )hook (\S+) [\s\S]*$/, '$1no longer runs its $2 hook');
   });
 
 /** An object's access where it is not there: nothing let through, nothing refused, the lowest mode. */
@@ -175,11 +180,32 @@ const joined = (all: readonly Access[]) => ({
   mode: all.reduce((m, a) => Math.max(m, a.mode), 0),
 });
 
+/** What `text` reads as, undefined where it is no JSON. */
+const jsonOf = (text: unknown) => Option.getOrUndefined(Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(text));
+
+/**
+ * What a file of a home nobody owns lets through and refuses in the sessions that start there: a settings file's rules, each ask held
+ * beside its denies since a call it asked before goes through without it, and its hooks, which may refuse one; nothing for any other file.
+ */
+const homeFileAccess = (file: string, text: unknown) => {
+  const settings = HOME_SETTINGS.includes(file) ? jsonOf(text) : undefined;
+  if (settings === undefined) return NO_ACCESS;
+  const { rules } = rulesOfSettings(settings, file);
+  const said = (effects: readonly string[]) =>
+    rules.flatMap((r) => (effects.includes(r.effect) ? [`home ${file}: ${r.effect} ${r.rule}`] : []));
+  const hooks = Object.entries(recordOf(recordOf(settings).hooks)).map(
+    ([event, held]) => `home ${file}: hook ${event} ${JSON.stringify(held)}`,
+  );
+  return { allows: said(['allow']), denies: [...said(['deny', 'ask']), ...hooks], mode: 0 } satisfies Access;
+};
+
 /**
  * The access of an object of `kind` whose spec is `spec`, as `accessChange` compares it: an Agent's keys; a Workflow's nodes' keys, each
  * rule led by its step, and each key of a Secret a step or a check is given; a Hire's agent in its step; an McpServer's address and each
- * key of a Secret it is given; a Factory's attached workflows; a Role's rules, each verb on each resource; a RoleBinding's subjects,
- * each with the end of its hold. A Skill lets nothing through of its own. A spec absent (an object not there) is `NO_ACCESS`. Pure.
+ * key of a Secret it is given; a Factory's attached workflows, and the rules of its home's settings file nobody
+ * owns; a Role's rules, each verb on each resource; a RoleBinding's subjects,
+ * each with the end of its hold. A Skill of the home, every step being
+ * offered it; one of the factory's files lets nothing through of its own. A spec absent (an object not there) is `NO_ACCESS`. Pure.
  * @param kind The object's kind: Agent, Workflow, Hire, McpServer, Factory, Role, RoleBinding or Skill; any other lets nothing through.
  * @param name The object's name, which an McpServer's rule carries.
  * @param spec The object's spec; undefined or null where the object is not there.
@@ -234,7 +260,12 @@ export function accessOf(kind: string, name: string, spec: unknown) {
       };
     }
     case 'Factory':
-      return { allows: rulesIn(s.workflows).map((w) => `workflow ${w}`), denies: [], mode: 0 };
+      return joined([
+        { allows: rulesIn(s.workflows).map((w) => `workflow ${w}`), denies: [], mode: 0 },
+        ...Object.entries(recordOf(s.homeFiles)).map(([file, text]) => homeFileAccess(file, text)),
+      ]);
+    case 'Skill':
+      return s.storedIn === 'home' ? { allows: [`skill ${name}: every step is offered it`], denies: [], mode: 0 } : NO_ACCESS;
     default:
       return NO_ACCESS;
   }

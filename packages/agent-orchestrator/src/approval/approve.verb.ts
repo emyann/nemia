@@ -7,7 +7,7 @@
  * place; a refusal by who calls is `Forbidden`.
  */
 import { Effect } from 'effect';
-import { PROPOSAL_OFFERS, PROPOSAL_PHASES, type Proposal } from 'objects';
+import { PROPOSAL_OFFERS, PROPOSAL_PHASES, type Proposal, type ProposedObject } from 'objects';
 import { Invalid } from '../refusal/refusal.ts';
 import { phaseTakes, proposalPhaseSelector } from '../proposal/index.ts';
 import { RunDoor } from '../runs/runs.store.ts';
@@ -65,9 +65,38 @@ export const proposalsListed = Effect.fn('proposalsListed')(function* (
   };
 });
 
-/** The proposal `name` of `factory`; `NotFound` where none is. */
-export const proposalGet = Effect.fn('proposalGet')(function* (factory: string, name: string) {
-  return yield* proposalAt(factory, name);
+/** What stands in place of a removed home file's text for a caller that may not approve the proposal that removed it. */
+const WITHHELD = '(kept back: it may hold a secret, and only who may approve this proposal reads it)\n';
+
+/** `kept`, an object a proposal replaced, with the text of each home file it holds kept back. */
+const filesWithheld = (kept: ProposedObject) => {
+  const spec = (kept.spec ?? {}) as { readonly homeFiles?: Readonly<Record<string, unknown>> };
+  if (kept.kind !== 'Factory' || spec.homeFiles === undefined) return kept;
+  return { ...kept, spec: { ...spec, homeFiles: Object.fromEntries(Object.keys(spec.homeFiles).map((file) => [file, WITHHELD])) } };
+};
+
+/**
+ * The proposal `name` of `factory` as `caller` reads it: the text it kept of the home files it removed goes only to one that could
+ * approve it (`approvalJudged`), since such a file may hold a secret, and to any other reads as kept back. `NotFound` where none is.
+ * @param caller Who reads it.
+ * @param factory The factory the proposal is in.
+ * @param name The proposal's name.
+ * @param place Where the caller's standing is read.
+ */
+export const proposalGet = Effect.fn('proposalGet')(function* (
+  caller: ProposalCaller,
+  factory: string,
+  name: string,
+  place: ProposalPlace,
+) {
+  const proposal = yield* proposalAt(factory, name);
+  const { before } = proposal.status;
+  const withheld = before?.map(filesWithheld);
+  if (before === undefined || withheld === undefined || before.every((kept, at) => kept === withheld[at])) return proposal;
+  const may = yield* Effect.result(approvalJudged(caller, proposal, true, place));
+  if (may._tag === 'Success') return proposal;
+  if (may.failure._tag !== 'Forbidden') return yield* Effect.fail(may.failure);
+  return { ...proposal, status: { ...proposal.status, before: withheld } } satisfies Proposal;
 });
 
 /**

@@ -23,6 +23,7 @@ import { factoryRecords } from './records.store.ts';
 import type { TreeFile } from '../../archive/archive.ts';
 import { folderPathRefusal, staysWithStore } from './folder.store.ts';
 import { FOLDER_STAYS } from '../move/move.ts';
+import { HOME_FOLDER } from '../../step/step.ts';
 
 /** Where the stand-in says a factory's files are: the root its paths are named under, as the files' are under the store's root. */
 export const MEMORY_ROOT = '/memory';
@@ -163,6 +164,21 @@ function foldersIn(kept: Kept) {
   } satisfies FactoryLayer['folder'];
 }
 
+/** The homes of `folders`, as a layer's: a file taken out of the home the factory's folder holds. */
+const homeIn = (folders: Kept['folders']) =>
+  ({
+    remove: (name, file) =>
+      Effect.sync(() => {
+        const at = path.posix.join('tree', HOME_FOLDER, file);
+        const held = folders.get(name) ?? [];
+        folders.set(
+          name,
+          held.filter((one) => one.path !== at),
+        );
+        return held.some((one) => one.path === at);
+      }),
+  }) satisfies FactoryLayer['home'];
+
 /** A fresh Factory door over a keyspace in memory and maps: nothing filed, no level, rules, instruction, servers nor folder. */
 export function factoryDoorMemory() {
   const records = factoryRecords(MEMORY_ROOT, memoryKeyspace());
@@ -173,6 +189,7 @@ export function factoryDoorMemory() {
     rules: rulesIn(rules, records.read),
     instruction: instructionsIn(instructions, records.read),
     folder: foldersIn({ folders, stays: new Map(), rules, instructions }),
-  } satisfies Pick<FactoryLayer, 'rules' | 'instruction' | 'folder'>;
+    home: homeIn(folders),
+  } satisfies Pick<FactoryLayer, 'rules' | 'instruction' | 'folder' | 'home'>;
   return Layer.succeed(FactoryDoor)(factoryDoorOver(factoryLayerOf(records, files)));
 }

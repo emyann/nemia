@@ -99,13 +99,13 @@ describe('nemia tick applies an approved proposal whose run succeeded, as the da
   const s = story(test);
   s.test('its run at work, nemia tick leaves the proposal approved', async () => {
     await stage.main(['tick'], quiet());
-    assert.equal((await run(proposalGet('typed', proposal))).status.phase, 'approved');
+    assert.equal((await run(proposalGet(OWNER, 'typed', proposal, PLACE))).status.phase, 'approved');
   });
   s.test('its run succeeded, nemia tick applies it, and the workflow says what it proposed', async () => {
     stage.board().settle(`${id}-plan`, 'succeeded', SIGNED);
     await stage.main(['tick'], quiet());
     await stage.main(['tick'], quiet());
-    assert.equal((await run(proposalGet('typed', proposal))).status.phase, 'applied');
+    assert.equal((await run(proposalGet(OWNER, 'typed', proposal, PLACE))).status.phase, 'applied');
     assert.match(fs.readFileSync(path.join(tree, 'workflows', 'dev', 'plan.md'), 'utf8'), /At the end\./);
   });
 });
@@ -132,11 +132,15 @@ test('a run-end proposal applies on the tick after its run is judged succeeded, 
   await run(approveProgram(OWNER, 'ticked', p.metadata.name, PLACE));
 
   await tick();
-  assert.equal((await run(proposalGet('ticked', p.metadata.name))).status.phase, 'approved', 'its run is at work');
+  assert.equal((await run(proposalGet(OWNER, 'ticked', p.metadata.name, PLACE))).status.phase, 'approved', 'its run is at work');
 
   stage.board().settle(`${started.id}-plan`, 'succeeded', SIGNED);
   await tick();
   await tick();
-  assert.equal((await run(proposalGet('ticked', p.metadata.name))).status.phase, 'applied', 'applied once the tick judged its run');
+  assert.equal(
+    (await run(proposalGet(OWNER, 'ticked', p.metadata.name, PLACE))).status.phase,
+    'applied',
+    'applied once the tick judged its run',
+  );
   assert.match(fs.readFileSync(path.join(tree, 'workflows', 'dev', 'plan.md'), 'utf8'), /At the end\./);
 });

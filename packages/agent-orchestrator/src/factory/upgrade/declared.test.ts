@@ -296,7 +296,7 @@ const preview = async (name: string) => (await upgrade(name, '--to', '1.0.0', '-
 
 /** One pass over `name`: the reason its first condition gives. */
 const pass = async (name: string) =>
-  ((await reconciled(readFactoryAt(ROOT, name) as never)) as { conditions: { reason: string }[] }).conditions[0]?.reason;
+  ((await reconciled(readFactoryAt(ROOT, name) as never)) as { conditions: readonly { reason: string }[] }).conditions[0]?.reason;
 
 describe('a closeout field the version removes holds the upgrade while the factory still names it', () => {
   test('REFUSED: a note of the factory that names it is said in the preview and holds the pass, until it is corrected', async () => {

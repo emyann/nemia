@@ -481,7 +481,7 @@ export const TOLD_VIA = ['prompt', 'brief'] as const;
 export type ToldVia = (typeof TOLD_VIA)[number];
 
 /** The conditions the controller says of a templated factory: whether its base holds the template, and whether an upgrade waits. */
-export const FACTORY_CONDITION_TYPES = ['Applied', 'ConflictsPending', 'AccessApplied'] as const;
+export const FACTORY_CONDITION_TYPES = ['Applied', 'ConflictsPending', 'AccessApplied', 'HomeOwned'] as const;
 
 /** One of `FACTORY_CONDITION_TYPES`. */
 export type FactoryConditionType = (typeof FACTORY_CONDITION_TYPES)[number];
@@ -505,6 +505,8 @@ export const FACTORY_CONDITION_REASONS = [
   'AccessTaken',
   'AccessHandsAGate',
   'AccessUnread',
+  'AllOwned',
+  'UnownedFiles',
 ] as const;
 
 /** One of `FACTORY_CONDITION_REASONS`. */

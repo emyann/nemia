@@ -4,9 +4,9 @@
  * its folder's text files (`workflowSpecOf`); an Agent its file and the files its keys name beside it (`agentSpecOf`); a Skill its
  * SKILL.md and its folder's other text files (`skillSpecOf`); a Hire the wiring's value for its step; the Factory its rules and its
  * instruction. One reading each with what the tree holds now (`currentOf`), so the proposal reads as a change of only what was chosen.
- * Its removal (`undefined`) where the composition leaves the owner no file — a Workflow, an Agent — or a Hire fired. Refused `Invalid`,
- * the choice not recorded: a composition that does not read; a workflow left with files but no step; and the removal of what no proposal
- * removes, a Skill, the rules or the instruction. Pure.
+ * Its removal (`undefined`) where the composition leaves the owner no file — a Workflow, an Agent, a Skill no SKILL.md — or a Hire fired.
+ * Refused `Invalid`, the choice not recorded: a composition that does not read; a workflow left with files but no step; the removal of a
+ * skill the composed tree still names; and the removal of what no proposal removes, the rules or the instruction. Pure.
  */
 import { chooseFixes } from '../../fixes/index.ts';
 import { Invalid } from '../../refusal/refusal.ts';
@@ -14,6 +14,7 @@ import { textIn } from '../../folder/folder.ts';
 import { parseAgent, skillTurnCost } from '../../agents/agents.ts';
 import { AGENTS_FOLDER, SKILLS_FOLDER } from '../../step/step.ts';
 import { agentSpecOf, skillSpecOf, workflowSpecOf } from '../../propose/index.ts';
+import { namersInTree, namersSaid } from '../../propose/skill-removal.ts';
 import { compose, isJsonObject, type Choice, type TreeMerge } from './merge.ts';
 import { WIRING_FILE } from './resolution.ts';
 import type { ResolutionOwner } from '../../../contracts/resolution.contract.ts';
@@ -109,12 +110,23 @@ function agentOf(asked: OwnerAsked, texts: Texts) {
   return agentSpecOf(readOrRefused(asked, () => parseAgent(owner.name, text, (file) => texts.get(`${folder}${file}`))));
 }
 
-/** The Skill `name` as `texts` compose its folder; refused where it is left no SKILL.md. */
+/**
+ * The Skill `name` as `texts` compose its folder, its removal where it is left no SKILL.md; refused where the composed tree still names
+ * it, which would then find none.
+ */
 function skillOf(asked: OwnerAsked, texts: Texts) {
   const { owner } = asked;
   const files = under(texts, `workflows/${SKILLS_FOLDER}/${owner.name}/`, false);
   const page = files.find((f) => f.path === 'SKILL.md');
-  if (page === undefined) throw unremovable(asked, `the skill ${owner.name}'s SKILL.md`);
+  if (page === undefined) {
+    const named = namersSaid(namersInTree([...texts], owner.name));
+    if (named.length === 0) return undefined;
+    throw uncomposed(
+      asked,
+      `Your choices remove the skill ${owner.name}, which the upgraded ${named.join(', ')} still ${named.length === 1 ? 'names' : 'name'}.`,
+      ['ours', 'file'],
+    );
+  }
   const others = files.filter((f) => f.path !== 'SKILL.md');
   return readOrRefused(asked, () => skillSpecOf(owner.name, page.text, others, skillTurnCost(owner.name, page.text).preload));
 }

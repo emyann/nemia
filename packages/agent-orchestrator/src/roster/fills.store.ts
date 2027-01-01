@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileReads } from '../file-reads/file-reads.store.ts';
 import { AGENTS_FOLDER } from '../step/step.ts';
 import { frontmatterKey } from '../former/former.ts';
+import { skillsLineOf } from './skills-line.ts';
 import { givenSkillOf } from '../keys/index.ts';
 import { stepFiles } from '../folder/folder.ts';
 import { fillsOf, type Factory, type FactoryListing, workedOn } from '../factory/factory.ts';
@@ -110,17 +111,6 @@ export function workflowsFilled(repo: string | undefined, home: string, factory:
       }),
   );
 }
-
-/**
- * The skills the `skills:` line of the file `text` lists, as written, in its order; none where it has no such line.
- * @param text The text of an agent's or a step's file.
- */
-const skillsLineOf = (text: string) =>
-  (frontmatterKey(text, 'skills') ?? '')
-    .replace(/^\[|\]$/g, '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
 
 /**
  * The skills the agent file `file` gives, as its `skills:` line lists them; none for a file that cannot be read.

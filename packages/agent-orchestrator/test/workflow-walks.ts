@@ -271,6 +271,15 @@ export const WORKFLOW_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       ),
     },
     {
+      name: 'REFUSED: one view past the size that two steps name is said once, on the first',
+      walk: (side) => {
+        const draft = withView(VIEW_MOST + 1, 'view');
+        const steps = draft.steps.flatMap((step) => [step, { ...step, name: 'again' }]);
+        return causesOf(refusal(side.door.workflows.write(yoursOn(side, 'dev'), { ...draft, steps })));
+      },
+      says: { refused: 'Invalid', causes: [['FieldValueInvalid', 'steps[build].view']] },
+    },
+    {
       name: 'a carried view at the size a save takes, and a file past it that no step names as a view: written',
       walk: (side) => [written(side, 'dev', withView(VIEW_MOST, 'view')) !== '', written(side, 'other', withView(VIEW_MOST + 1)) !== ''],
       says: [true, true],

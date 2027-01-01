@@ -94,9 +94,9 @@ type WorkflowSaved = WorkflowWritten & { readonly version: string };
  * its agents and skills (`around`): `places`, or where the layer says a run of it would look; a workflow's steps, loaded as a start loads
  * them, against the agents and skills the door `found` and its hires `fills`; what is at a folder now and its version (`WorkflowThere`),
  * its version counting what the door `gathered` of the agents and skills its files name (`named`); a workflow written from a draft against
- * those `found` and its hires `fills`; the text of the file `file` directly in a folder (`text`), undefined where there is none; and a
- * workflow removed whole (`users` the sentences of what still needs it); and the lines naming each former
- * spelling its files still hold, with the fix (`formerKeyLines`).
+ * those `found` and its hires `fills`; the text of the file `file` directly in a folder (`text`), undefined where there is none; a
+ * workflow removed whole (`users` the sentences of what still needs it); and the lines naming each former spelling its files still hold,
+ * with the fix (`formerKeyLines`).
  */
 export type WorkflowLayer = {
   readonly workflows: {
@@ -207,16 +207,19 @@ const carriedChecked = (files: readonly CarriedFile[] = []) => {
   return Effect.void;
 };
 
-/** Each view a step of `draft` names that the draft carries, with the key that names it. */
+/** Each view a step of `draft` names that the draft carries, once, with the first step and key that name it. */
 const viewsCarried = (draft: WorkflowDraft) => {
   const files = new Map((draft.files ?? []).map((file) => [file.path, file] as const));
-  return draft.steps.flatMap((step) =>
+  const named = draft.steps.flatMap((step) =>
     (['view', 'gateView'] as const).flatMap((key) => {
-      const named = isStepText(step) ? frontmatterKey(step.text, key) : step[key];
-      const file = named == null ? undefined : files.get(path.normalize(named));
+      const line = isStepText(step) ? frontmatterKey(step.text, key) : step[key];
+      const file = line == null ? undefined : files.get(path.normalize(line));
       return file === undefined ? [] : [{ step: step.name, key, file }];
     }),
   );
+  const first = new Map<CarriedFile, (typeof named)[number]>();
+  for (const one of named) if (!first.has(one.file)) first.set(one.file, one);
+  return [...first.values()];
 };
 
 /** `draft`, refused where a view it carries is past the size a save takes (`sentViewRefusal`) and is not the one `held` at its name. */

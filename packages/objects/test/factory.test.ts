@@ -233,6 +233,7 @@ test("a templated filing, a takeover, an upgrade and a conflict's choice, as the
     conflict: 'RULES.md',
     text: 'Be brief.\n',
   });
+  assert.deepEqual(taken('factories', 'resolve', { conflict: 'RULES.md', both: true }), { conflict: 'RULES.md', both: true });
   assert.deepEqual(
     taken('factories', 'resolve', { conflict: 'RULES.md', file: '/laptop/rules.md' }),
     { conflict: 'RULES.md' },
@@ -243,7 +244,9 @@ test("a templated filing, a takeover, an upgrade and a conflict's choice, as the
     at: 'RULES.md',
     to: '1.1.0',
     file: '/r',
-    left: [],
+    text: 'Be brief.\nBe kind.\n',
+    left: ['NEMIA.md:1-1'],
+    leftBoth: ['NEMIA.md:1-1'],
     proposed: { kind: 'Factory', name: 'mill', proposal: 'p-1' },
     waits: ['p-1'],
   };

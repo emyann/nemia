@@ -62,8 +62,8 @@ test('the angles wait on the brief alone, and the report on the four angles alon
 test('no node starts a workflow, waits on a landing, runs a command or has a check', () => {
   for (const step of STEPS)
     assert.deepEqual(
-      [step.workflow, step.waitsFor, step.kind === 'command', step.checks?.length ?? 0],
-      [undefined, undefined, false, 0],
+      [step.kind === 'workflow', step.waitsFor, step.kind === 'command', step.checks?.length ?? 0],
+      [false, undefined, false, 0],
       step.name,
     );
 });
@@ -83,7 +83,9 @@ const REPORT = {
   options: [{ option: 'One queue', for: ['Simple'], against: ['Slower'] }],
   decision: 'We will keep one queue.',
   consequences: ['Writes wait.'],
-  cards: [{ kind: 'Card', action: 'create', name: 'a', resourceVersion: null, body: 'docs: Say it', labels: [], files: [] }],
+  cards: [
+    { kind: 'Card', action: 'create', name: 'a', resourceVersion: null, body: 'docs: Say it', labels: [], files: [], workflow: 'quick' },
+  ],
   workedOut: [],
 };
 

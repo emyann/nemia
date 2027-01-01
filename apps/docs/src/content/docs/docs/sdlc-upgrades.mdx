@@ -28,6 +28,18 @@ nemia factory resolve myapp 'RULES.md:23-23' --both
 The command prints the text it made. Read it: the two sides can still contradict each other, which is why Nemia never combines them
 without asking.
 
+## Upgrading to 23.1.0
+
+In version 23.1.0, each card a research report files names its workflow: `quick`, `build` or `intake`. A card whose report names none is
+filed for `front-door`, which routes it when you start it.
+
+```bash
+nemia factory upgrade myapp --to 23.1.0 --dry-run
+```
+
+A factory that no longer offers front-door can't start research until you attach it again. The refusal names the missing workflow. Runs
+already started go on as they were.
+
 ## Upgrading to 23.0.0
 
 Version 23.0.0 removes three settings: `radiusAgentFacing`, `radiusCheckAffecting` and `radiusLessons`. They only flagged files on a

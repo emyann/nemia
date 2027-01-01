@@ -1,5 +1,6 @@
 /**
- * A run of sdlc's quick in a rendered factory, driven pass by pass on an engine settled by hand (`drivenRun`): each session filed ends
+ * A run of a workflow of sdlc (quick, unless the test names another) in a rendered factory, driven pass by pass on an engine settled by
+ * hand (`drivenRun`): each session filed ends
  * with the closeout the test gives its step, and each check ends well unless the test runs it (`checkRun`). For the tests of what a
  * factory's workflow does with what its steps sign off, past what its loaded steps say.
  */
@@ -103,8 +104,16 @@ export const on =
 /** What a step's sessions sign off with, in order: the last one again once each is given. */
 type Said = Readonly<Record<string, readonly object[]>>;
 
-/** How a run is started and driven: the step's closeouts, the run's labels, and the steps whose checks run as the machinery runs them. */
-type Driven = { readonly said: Said; readonly label?: readonly string[]; readonly checked?: readonly string[] };
+/**
+ * How a run is started and driven: the step's closeouts, its workflow, the run's labels, and the steps whose checks run as the machinery
+ * runs them.
+ */
+type Driven = {
+  readonly said: Said;
+  readonly workflow?: string;
+  readonly label?: readonly string[];
+  readonly checked?: readonly string[];
+};
 
 /** Runs a check as it was filed, its command with the environment it was given: its exit. */
 const checkRun = ({ config }: Task['spec']) => {
@@ -114,13 +123,14 @@ const checkRun = ({ config }: Task['spec']) => {
 };
 
 /**
- * A run of quick in a rendered factory, on a branch its implement commits to, driven by hand. `settled` ends every task filed, pass after
+ * A run of quick, or of `workflow`, in a rendered factory, on a branch its implement commits to, driven by hand. `settled` ends every
+ * task filed, pass after
  * pass, until a pass files nothing more: a session's with its step's closeout, a check's well, or with the exit it comes to when run.
  * @param store The store's root.
  * @param name The factory.
- * @param driven What its steps sign off with, its labels, and the steps whose checks are run.
+ * @param driven What its steps sign off with, its workflow, its labels, and the steps whose checks are run.
  */
-export async function drivenRun(store: string, name: string, { said, label = [], checked = [] }: Driven) {
+export async function drivenRun(store: string, name: string, { said, workflow = 'quick', label = [], checked = [] }: Driven) {
   const { e, tasks, settle } = board();
   const run = on(store, e);
   const { id } = (
@@ -129,7 +139,7 @@ export async function drivenRun(store: string, name: string, { said, label = [],
         brief: 'change the docs',
         factory: name,
         repo: path.join(store, '..', 'repos', name),
-        workflows: path.join(store, 'factories', name, 'tree', 'workflows', 'quick'),
+        workflows: path.join(store, 'factories', name, 'tree', 'workflows', workflow),
         label: [...label],
       }),
     )
@@ -157,5 +167,6 @@ export async function drivenRun(store: string, name: string, { said, label = [],
   await tick();
   const change = (files: Files) => commit(record().steps.implement?.workspace ?? assert.fail('implement has a workspace'), files);
   const signed = (step: string) => given[step] ?? 0;
-  return { id, run, record, filed, change, settled, signed };
+  const told = (step: string) => JSON.stringify(tasks.get(filed(step) ?? '')?.spec);
+  return { id, run, record, filed, change, settled, signed, told };
 }

@@ -1,8 +1,8 @@
 /**
  * The Factory door over the keyspace: the door's walks (`test/factory-walks.ts`) on a fresh scratch store each, what only a store on
  * disk can be asked — a key the model does not name kept by a write, a templated factory's wiring written into its tree, the default
- * door's root, a folder placed leaving no staging folder behind, the files of a store from before the keyspace imported and moved aside,
- * the records one transaction writes or removes together — and the seam: no file of `src` but the door's imports the factories' store or
+ * door's root, a folder placed leaving no staging folder behind, the records one transaction writes or removes
+ * together — and the seam: no file of `src` but the door's imports the factories' store or
  * calls a store the door is over, with no baseline.
  */
 import { describe, test } from 'vitest';

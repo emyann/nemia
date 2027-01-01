@@ -1718,7 +1718,7 @@ export function seedInbox(root: string, repo: string, now = Date.now()) {
  * The queue the Factory draws and the Inbox page places: three cards queued to start on their own, as
  * `wf inbox queue` writes one, each filed before CARDS so the Inbox page lists them after those. `first` and `refused` are cards of
  * FACTORIES.hiring, about the checkout: `first` names `dev` and was queued first; `refused` names a workflow nobody has,
- * and the tick's try of its start is written down as refused (`queue/<name>.json`, of the card as it stands), so it keeps its place and
+ * and the tick's try of its start is written down as refused (a row, of the card as it stands), so it keeps its place and
  * says why. `third` names `dev`, no repository and no factory: a card queued before a queue asked for a factory, which the tick refused
  * for that, its try written down too; it is the default floor's one ghost. And the ceilings the daemon's last pass ran with
  * (`tick.json`): a cap of `cap` runs in flight.

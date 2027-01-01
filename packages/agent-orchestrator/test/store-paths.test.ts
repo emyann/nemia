@@ -82,7 +82,6 @@ import type { BindingName, CallExpression, Expression, Identifier, Node, Signatu
 import type { Checker, Symbol } from 'tsrs/sync';
 import { programOf } from 'test-kit/compiler';
 import { scratch } from 'test-kit/scratch';
-import { KEPT_FOLDERS } from './database-schema.ts';
 
 const ROOT = path.join(import.meta.dirname, '..', '..', '..');
 
@@ -140,7 +139,7 @@ const ROOTS = [
 ];
 
 /** The folders under the store's root that hold what it keeps. */
-const KEPT = KEPT_FOLDERS;
+const KEPT = ['runs', 'worktrees', 'checks', 'caches', 'clones', 'frozen', 'files', 'inbox'];
 
 /** The modules whose calls are `fs`'s. */
 const FS_MODULES = ['node:fs', 'node:fs/promises', 'fs', 'fs/promises'];

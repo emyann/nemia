@@ -1,6 +1,6 @@
 /**
- * An inbox is cards before they are started: `$WF_ROOT/inbox/`, beside `runs/`, one card per file — an idea parked where the work is
- * looked at, until a person starts it.
+ * An inbox is cards before they are started, each a row of the store's keyspace — an idea parked where the work is looked at, until a
+ * person starts it. Its text, as `nemia inbox add <file>` takes it:
  *
  *     ---
  *     workflow: dev

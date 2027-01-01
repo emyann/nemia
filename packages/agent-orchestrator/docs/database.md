@@ -19,21 +19,38 @@ What Nemia keeps is of six classes. Who writes a thing decides its class, and it
 
 ### What stays in files
 
-A file is kept where a person or a tool opens it by its path, or where its bytes are too large for a row. Everything else is a row, and no file is read for it. Each path is from the store’s folder.
+A file is kept where a person or a tool opens it by its path, where its bytes are too large for a row, or where it holds a secret, which the database never does. Some records and settings are still files only because no table holds them yet, and the last column says so. Each path is from the store’s folder.
 
 | Path | Class | Why it is a file |
 | --- | --- | --- |
 | `factories/<factory>/tree/` | definition | A person reads and edits it, and git can hold it |
 | `factories/<factory>/applied/` | definition | What the last upgrade applied, compared with the files a person edited |
 | `factories/<factory>/applied-source/` | definition | The template as the last upgrade took it, compared the same way |
+| `factories/<factory>/RULES.md` | definition | The factory’s rules: a person reads and edits them |
+| `factories/<factory>/NEMIA.md` | definition | The factory’s instruction: a person reads and edits it |
 | `workflows/` | definition | The library: a person reads and edits its workflows, agents and skills |
 | `custom-instructions/` | definition | Words a person writes for every agent |
 | `sources/` | definition | The templates fetched, as their repository holds them |
+| `templates-sent/` | definition | The templates a client sent, as the archives an upgrade reads |
+| `repositories/` | definition | The repositories a person made in the store, which git reads |
 | `clones/` | definition | The clones of repositories, which git reads |
 | `auto/` | setting | The permission rules a person confirmed for an agent, kept where no agent can write |
 | `models.json` | setting | No table holds it yet |
 | `a2a-agents.json` | setting | No table holds it yet |
 | `cordon` | setting | The pause, read even where the database does not open |
+| `cordon.lifted` | record | Who last lifted the pause, kept beside it |
+| `pause-timeout.json` | setting | How long a pause gives a call before it is cut: no table holds it yet |
+| `bare.json` | setting | That a person lets sessions run with no wall: no table holds it yet |
+| `wall-warned.json` | record | That an upgrade already said this machine makes no wall: no table holds it yet |
+| `secrets/` | setting | The values of a factory’s secrets, which are never written in the database, in files only their owner reads |
+| `<harness>-token` | setting | The token a harness signs in with, never written in the database |
+| `credential` | setting | The token the command line signs in with, which it reads from this file |
+| `session-key` | record | The key the tokens of sessions are made from, never written in the database |
+| `pairings/` | record | The clients asking to be paired: no table holds them yet |
+| `links/` | record | The links that sign a person in once: no table holds them yet |
+| `upload-links/` | record | The links a file is sent by: no table holds them yet |
+| `export-links/` | record | The links a factory is taken out by: no table holds them yet |
+| `agent-sources/` | record | Where each agent copied to the library came from: no table holds it yet |
 | `schedules/` | record | When each schedule last fired: no table holds it yet |
 | `factories/<factory>/library.json` | setting | What the factory added of the library: no table holds it yet |
 | `factories/<factory>/skills.json` | setting | The skills the factory added: no table holds it yet |
@@ -52,12 +69,17 @@ A file is kept where a person or a tool opens it by its path, or where its bytes
 | `turns/` | record | The checks of a harness’s sign-in: no table holds them yet |
 | `upgrades/` | record | Each release upgrade, written while no daemon holds the database |
 | `releases/` | byproduct | The installed releases of Nemia, which are programs |
+| `daemon.log` | record | What the daemon says, as lines a person reads |
+| `feed.jsonl` | record | The feed an earlier release kept: its lines are made rows and the file is removed as soon as it is found |
+| `feed.jsonl.importing` | record | The same file while its lines are made rows |
 | `db/` | record | The database itself, its two files and what SQLite keeps beside them |
 | `runs/<id>/artifacts/` | product | What a step handed over, of any kind and size, with a row for each file |
 | `runs/<id>/inputs/` | upload | The files a run was started with, which its steps read, with one row |
 | `files/<namespace>/` | upload | The bytes a person uploaded, with a row for each file |
 | `frozen/` | byproduct | The workflow folders runs froze, which a step reads as files, each found by its digest in a row |
 | `worktrees/<id>/` | byproduct | The checkouts a step works in |
+| `tries/` | byproduct | The workflow folder a try of an agent is started from |
+| `git/` | byproduct | What a git command writes as it runs |
 | `checks/` | byproduct | The closeout a check reads, which a command opens by its path |
 | `caches/` | byproduct | The caches of installs, which tools read and write |
 | `programs/` | byproduct | The folders shared programs work in |

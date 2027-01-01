@@ -54,21 +54,41 @@ export const FILE_CLASSES: Readonly<Record<FileClass, ClassRule>> = {
 type FileStays = { readonly is: FileClass; readonly why: string };
 
 /**
- * What the store keeps in files, each path from the store's root, a folder said with all it holds. A record or a setting here is one no
- * table holds yet.
+ * What the store keeps in files, each path from the store's root, a folder said with all it holds. Every name the code joins to the
+ * store's root is under one of these (`test/store-files-said.ts`).
  */
 export const STORE_FILES: Readonly<Record<string, FileStays>> = {
   'factories/<factory>/tree/': { is: 'definition', why: 'A person reads and edits it, and git can hold it' },
   'factories/<factory>/applied/': { is: 'definition', why: 'What the last upgrade applied, compared with the files a person edited' },
   'factories/<factory>/applied-source/': { is: 'definition', why: 'The template as the last upgrade took it, compared the same way' },
+  'factories/<factory>/RULES.md': { is: 'definition', why: 'The factory’s rules: a person reads and edits them' },
+  'factories/<factory>/NEMIA.md': { is: 'definition', why: 'The factory’s instruction: a person reads and edits it' },
   'workflows/': { is: 'definition', why: 'The library: a person reads and edits its workflows, agents and skills' },
   'custom-instructions/': { is: 'definition', why: 'Words a person writes for every agent' },
   'sources/': { is: 'definition', why: 'The templates fetched, as their repository holds them' },
+  'templates-sent/': { is: 'definition', why: 'The templates a client sent, as the archives an upgrade reads' },
+  'repositories/': { is: 'definition', why: 'The repositories a person made in the store, which git reads' },
   'clones/': { is: 'definition', why: 'The clones of repositories, which git reads' },
   'auto/': { is: 'setting', why: 'The permission rules a person confirmed for an agent, kept where no agent can write' },
   'models.json': { is: 'setting', why: 'No table holds it yet' },
   'a2a-agents.json': { is: 'setting', why: 'No table holds it yet' },
   cordon: { is: 'setting', why: 'The pause, read even where the database does not open' },
+  'cordon.lifted': { is: 'record', why: 'Who last lifted the pause, kept beside it' },
+  'pause-timeout.json': { is: 'setting', why: 'How long a pause gives a call before it is cut: no table holds it yet' },
+  'bare.json': { is: 'setting', why: 'That a person lets sessions run with no wall: no table holds it yet' },
+  'wall-warned.json': { is: 'record', why: 'That an upgrade already said this machine makes no wall: no table holds it yet' },
+  'secrets/': {
+    is: 'setting',
+    why: 'The values of a factory’s secrets, which are never written in the database, in files only their owner reads',
+  },
+  '<harness>-token': { is: 'setting', why: 'The token a harness signs in with, never written in the database' },
+  credential: { is: 'setting', why: 'The token the command line signs in with, which it reads from this file' },
+  'session-key': { is: 'record', why: 'The key the tokens of sessions are made from, never written in the database' },
+  'pairings/': { is: 'record', why: 'The clients asking to be paired: no table holds them yet' },
+  'links/': { is: 'record', why: 'The links that sign a person in once: no table holds them yet' },
+  'upload-links/': { is: 'record', why: 'The links a file is sent by: no table holds them yet' },
+  'export-links/': { is: 'record', why: 'The links a factory is taken out by: no table holds them yet' },
+  'agent-sources/': { is: 'record', why: 'Where each agent copied to the library came from: no table holds it yet' },
   'schedules/': { is: 'record', why: 'When each schedule last fired: no table holds it yet' },
   'factories/<factory>/library.json': { is: 'setting', why: 'What the factory added of the library: no table holds it yet' },
   'factories/<factory>/skills.json': { is: 'setting', why: 'The skills the factory added: no table holds it yet' },
@@ -87,12 +107,20 @@ export const STORE_FILES: Readonly<Record<string, FileStays>> = {
   'turns/': { is: 'record', why: 'The checks of a harness’s sign-in: no table holds them yet' },
   'upgrades/': { is: 'record', why: 'Each release upgrade, written while no daemon holds the database' },
   'releases/': { is: 'byproduct', why: 'The installed releases of Nemia, which are programs' },
+  'daemon.log': { is: 'record', why: 'What the daemon says, as lines a person reads' },
+  'feed.jsonl': {
+    is: 'record',
+    why: 'The feed an earlier release kept: its lines are made rows and the file is removed as soon as it is found',
+  },
+  'feed.jsonl.importing': { is: 'record', why: 'The same file while its lines are made rows' },
   'db/': { is: 'record', why: 'The database itself, its two files and what SQLite keeps beside them' },
   'runs/<id>/artifacts/': { is: 'product', why: 'What a step handed over, of any kind and size, with a row for each file' },
   'runs/<id>/inputs/': { is: 'upload', why: 'The files a run was started with, which its steps read, with one row' },
   'files/<namespace>/': { is: 'upload', why: 'The bytes a person uploaded, with a row for each file' },
   'frozen/': { is: 'byproduct', why: 'The workflow folders runs froze, which a step reads as files, each found by its digest in a row' },
   'worktrees/<id>/': { is: 'byproduct', why: 'The checkouts a step works in' },
+  'tries/': { is: 'byproduct', why: 'The workflow folder a try of an agent is started from' },
+  'git/': { is: 'byproduct', why: 'What a git command writes as it runs' },
   'checks/': { is: 'byproduct', why: 'The closeout a check reads, which a command opens by its path' },
   'caches/': { is: 'byproduct', why: 'The caches of installs, which tools read and write' },
   'programs/': { is: 'byproduct', why: 'The folders shared programs work in' },

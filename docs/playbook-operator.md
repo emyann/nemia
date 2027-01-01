@@ -260,7 +260,8 @@ rm "$S"/node_modules; git worktree remove "$S"
      moved since it was built is refused: tag the new commit with a new name.
   6. Old releases stay under `releases/` until removal by rule lands. Leave them.
   7. **A release that moves what runs freeze** (`frozen/<hex>/`, shared by every run) converts the store on its first passes. Before the
-     upgrade copy the database and take the store's size (`du -sk ~/.agent-workflows`). The first pass after it converts every run
+     upgrade stop the daemon, copy `db/` and `runs/` to a place of your own, and take the store's size (`du -sk ~/.agent-workflows`): the
+     conversion removes the runs' own copies, so without your copy of `runs/` there is no way back. The first pass after it converts every run
      once, tens of seconds for some hundreds of runs, and files nothing meanwhile; a run with a task at work is converted at once and keeps
      its own copies until the task settles; once the run is converted and at rest, its own copies are removed, and the store holds their
      content. The `frozen` row of the `conversions` table is written once none is left. The database grows by about one record a run until

@@ -532,7 +532,7 @@ export function dropStoredKey(key: string) {
 }
 
 /**
- * The text of the card `name` in the seeded store, as the Card door reads it (a card file dropped into its inbox taken up first), or null
+ * The text of the card `name` in the seeded store, as the Card door reads it, or null
  * where it holds none: what a page reads a card filed or written back by, now that a card is a record and no file.
  * @param name The card's name.
  */

@@ -38,9 +38,6 @@ export const SCHEMA_COMMAND = 'node packages/agent-orchestrator/test/database-sc
 /** The document's path from the repository's root, as a refusal names it. */
 const DOC_FROM_ROOT = 'packages/agent-orchestrator/docs/database.md';
 
-/** The folders under the store's root that hold what it keeps, each said by `STORE_FILES`, and guarded by `test/store-paths.test.ts`. */
-export const KEPT_FOLDERS = ['runs', 'worktrees', 'checks', 'caches', 'clones', 'frozen', 'files', 'inbox'];
-
 /** What each table holds, in one plain sentence: a table the migrations leave has one here, and a table they no longer leave has none. */
 export const TABLE_ABOUT: Record<string, string> = {
   roles: 'The roles of each factory, one row for each, with who wrote it and its document.',
@@ -238,13 +235,6 @@ export const unsaid = (schema: Schema) => {
 };
 
 /**
- * The folders of `kept` no path of `STORE_FILES` is or is under: what the document would leave unsaid.
- * @param kept The names of folders under the store's root.
- */
-export const filesUnsaid = (kept: readonly string[]) =>
-  kept.filter((folder) => !Object.keys(STORE_FILES).some((at) => at.split('/')[0] === folder));
-
-/**
  * The document for a schema, in markdown. Throws, naming `TABLE_ABOUT`, for a table with no sentence there and for a sentence whose
  * table the migrations no longer leave.
  * @param schema The database as `databaseSchema` read it.
@@ -314,7 +304,7 @@ export const schemaDocument = (schema: Schema) => {
         Object.entries(FILE_CLASSES).map(([name, { writer, lives, tables }]) => [name, writer, lives, codes([...tables])]),
       ),
       '### What stays in files',
-      'A file is kept where a person or a tool opens it by its path, or where its bytes are too large for a row. Everything else is a row, and no file is read for it. Each path is from the store’s folder.',
+      'A file is kept where a person or a tool opens it by its path, where its bytes are too large for a row, or where it holds a secret, which the database never does. Some records and settings are still files only because no table holds them yet, and the last column says so. Each path is from the store’s folder.',
       grid(
         ['Path', 'Class', 'Why it is a file'],
         Object.entries(STORE_FILES).map(([at, { is, why }]) => [`\`${at}\``, is, why]),

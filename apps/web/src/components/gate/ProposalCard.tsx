@@ -1,15 +1,16 @@
 /**
  * A factory's proposal, as its page draws it and as her chat draws it under her words (`ChatProposal`): one part, read live, never a
- * copy, in the `form` it is given. The page (`page`) is the trail's, then one line of who proposed and who judged it, its title, its
- * body as Markdown and its objects as chips, then two columns of the part's own width: each object's diff (`ProposalDiff`), and a sticky
- * aside of the Status box, the contents of the changes, its revisions and its name. Under 960 px of its own width it stacks: who
- * proposed it, the text, the changes folded, the decision, each diff, and the facts. The chat (`chat`) is that stack at its narrowest in a
- * frame the Status box's hue edges: the title, each object folded, the decision, and a link to the whole diff. The Status box says only
- * what the record holds (`statusBoxOf`, `PROPOSAL_WORDS`, and `proposalSaid`: the words of who declined it, else the machinery's message),
- * with Approve and Decline wherever the api takes them (`PROPOSAL_OFFERS`), Decline growing into a form that asks why
- * (`DeclineProposal`), and Propose undo once it applied. The board sends no session token, so a click is the person's: the answer
- * is set as the proposal's own read, and the factory's list is read again; a decline folds the form, is said in the frame's snackbar and
- * gives the focus to the part's heading, and an undo opens the proposal it made.
+ * copy, in the `form` it is given. The page (`page`) is the trail's, then one line of who proposed and who judged it, its title, its body
+ * as Markdown and its objects as chips, then two columns of the part's own width: the views it changes, drawn (`ProposalViews`), over
+ * each object's diff (`ProposalDiff`), and a sticky aside of the Status box, the contents of the changes, its revisions and its name.
+ * Under 960 px of its own width it stacks: who proposed it, the text, the changes folded, the decision, each diff, and the facts. The
+ * chat (`chat`) is that stack at its narrowest in a frame the Status box's hue edges: the title, each object folded, the views it
+ * changes, the decision, and a link to the whole diff. The Status box says only what the record holds (`statusBoxOf`, `PROPOSAL_WORDS`,
+ * and `proposalSaid`: the words of who declined it, else the machinery's message), with Approve and Decline wherever the api takes them
+ * (`PROPOSAL_OFFERS`), Decline growing into a form that asks why (`DeclineProposal`), and Propose undo once it applied. The board sends
+ * no session token, so a click is the person's: the answer is set as the proposal's own read, and the factory's list is read again; a
+ * decline folds the form, is said in the frame's snackbar and gives the focus to the part's heading, and an undo opens the proposal it
+ * made.
  */
 import { widensHue } from '@/lib/proposals';
 import { useRef, useState, type RefObject } from 'react';
@@ -33,6 +34,7 @@ import { sayWritten } from '@/lib/written';
 import { ChangesContents, ChangesFolded } from './ProposalChanges';
 import { DeclineProposal } from './DeclineProposal';
 import { ProposalDiff } from './ProposalDiff';
+import { ProposalViews } from './ProposalViews';
 
 /** Which judgement a click asked for. */
 type Judgement = 'approve' | 'decline' | 'undo';
@@ -414,6 +416,7 @@ function ProposalChat({ factory, proposal, judging, head, entries }: ViewProps &
             {proposal.spec.title}
           </Body>
           <ChangesFolded proposal={proposal} entries={entries} form="chat" />
+          <ProposalViews factory={factory} proposal={proposal} entries={entries} />
           <Judge offers={PROPOSAL_OFFERS[phase]} count={proposal.status.changes.length} judging={judging} />
           <TextLink
             to="/factories/$factory/proposals/$name"
@@ -485,6 +488,7 @@ function ProposalView({ form, ...props }: ViewProps & { form: ProposalForm }) {
           data-proposal-section="diffs"
           className="order-5 flex min-w-0 flex-col gap-4 @min-[960px]/proposal:col-start-1 @min-[960px]/proposal:row-start-4"
         >
+          <ProposalViews factory={factory} proposal={proposal} entries={entries} />
           {entries.map((entry) => (
             <ProposalDiff key={`${entry.change.resource}/${entry.change.name}`} proposal={proposal} entry={entry} />
           ))}

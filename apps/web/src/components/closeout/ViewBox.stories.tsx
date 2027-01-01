@@ -50,7 +50,7 @@ const says =
 
 /** Empty: the file it would be saved as, and nothing said, whatever the check answered. */
 export const Empty: Story = {
-  args: { value: '', check: { answer: { kind: 'clean' }, fresh: true } },
+  args: { value: '', check: { answer: { kind: 'clean', outputs: {} }, fresh: true } },
   play: async (context) => {
     await says('', 0)(context);
     await userEvent.click(within(context.canvasElement).getByRole('textbox', { name: 'View' }));
@@ -72,7 +72,7 @@ export const Checking: Story = { args: { check: { answer: refusedView('view', 'd
 
 /** Valid: the api would write the draft; and another step names the same file, which an edit changes too. */
 export const ValidShared: Story = {
-  args: { value: GOOD_VIEW, check: { answer: { kind: 'clean' }, fresh: true }, shared: ['review', 'ship'] },
+  args: { value: GOOD_VIEW, check: { answer: { kind: 'clean', outputs: {} }, fresh: true }, shared: ['review', 'ship'] },
   play: says('Valid', 0),
 };
 

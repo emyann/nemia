@@ -9,6 +9,7 @@
  */
 import { QueryClient } from '@tanstack/react-query';
 import { OWNER_USER, PROPOSAL_OFFERS, type Proposal, type ProposalPhase } from 'objects';
+import { GOOD_VIEW, NOTES_SCHEMA } from './views';
 import type { InboxEntry } from '../../src/lib/api/inbox';
 import { definitionNowKey } from '../../src/lib/api/proposals';
 import type { ProposalListed } from '../../src/lib/proposals';
@@ -696,3 +697,54 @@ export const LISTED = [
 
 /** A list that holds the owner's list less its waiting proposal: what the picture of the rows draws. */
 export const LISTED_AT_REST = LISTED.filter((proposal) => !PROPOSAL_OFFERS[proposal.status.phase].approve);
+
+/** A view's text that places one field more than `GOOD_VIEW`, so a proposal of it changes the file. */
+const LONGER_VIEW = GOOD_VIEW.replace('"field:notes"', '"field:notes", "field:files"');
+
+/** An agent's spec that holds `view`, over the schema every fixture of a view is of. */
+const viewedAgent = (view: string) => ({
+  keys: { output: 'seldon.schema.json', view: 'seldon.view.json' },
+  output: { file: 'seldon.schema.json', text: JSON.stringify(NOTES_SCHEMA) },
+  view: { file: 'seldon.view.json', text: view },
+});
+
+/** A workflow's spec whose step `plan` is `agent`'s and holds `gateView`. */
+const viewedWorkflow = (agent: string, gateView: string) => ({
+  nodes: [{ name: 'plan', keys: { kind: 'step', agent, gateView: 'plan.gate-view.json' }, body: 'Write the plan.' }],
+  files: [{ path: 'plan.gate-view.json', text: gateView }],
+});
+
+/**
+ * A proposal that changes the view of an agent, `seldon`, and the gate view of a step that `filler` fills.
+ * @param name The proposal's name.
+ * @param phase Where it stands.
+ * @param filler The step's agent: `seldon`, which the proposal carries, by default.
+ */
+export const viewsChanged = (name: string, phase: ProposalPhase, filler = 'seldon') => {
+  const made = proposal(name, phase);
+  return {
+    ...made,
+    spec: {
+      title: 'the plan reads better',
+      objects: [
+        { kind: 'Agent', verb: 'update', metadata: { name: 'seldon', resourceVersion: 'agent-1' }, spec: viewedAgent(LONGER_VIEW) },
+        { kind: 'Workflow', verb: 'update', metadata: { name: 'build', resourceVersion: 'build-1' }, spec: viewedWorkflow(filler, LONGER_VIEW) },
+      ],
+    },
+    status: {
+      ...made.status,
+      changes: [
+        { resource: 'agents', name: 'seldon', verb: 'update', access: 'same' },
+        { resource: 'workflows', name: 'build', verb: 'update', access: 'same' },
+      ],
+    },
+  } satisfies Proposal as Proposal;
+};
+
+/** The definitions `viewsChanged` changes, as they stand now, with `agora`, an agent there is, and `nobody`, one there is not. */
+export const viewsNow = [
+  [definitionNowKey(FACTORY, 'Agent', 'seldon'), viewedAgent(GOOD_VIEW)],
+  [definitionNowKey(FACTORY, 'Workflow', 'build'), viewedWorkflow('seldon', GOOD_VIEW)],
+  [definitionNowKey(FACTORY, 'Agent', 'agora'), viewedAgent(GOOD_VIEW)],
+  [definitionNowKey(FACTORY, 'Agent', 'nobody'), null],
+] as const;

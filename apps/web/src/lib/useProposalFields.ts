@@ -27,6 +27,9 @@ export type ProposalFields = {
   readonly object: ProposedObject | undefined;
   readonly read: FieldsRead;
   readonly error: unknown;
+  /** Its object's spec as it stood, and as it will read: each undefined where there is none, or while it is read. */
+  readonly before: unknown;
+  readonly after: unknown;
   readonly fields: readonly FieldChange[];
   readonly lines: ObjectLines;
 };
@@ -58,6 +61,8 @@ export function useProposalFields(factory: string, proposal: Proposal) {
         object,
         read: 'ready',
         error: undefined,
+        before: undefined,
+        after: undefined,
         fields: [],
         lines: { added: 0, removed: 0 },
       } satisfies ProposalFields;
@@ -82,6 +87,8 @@ export function useProposalFields(factory: string, proposal: Proposal) {
       object,
       read: state,
       error: read?.error ?? undefined,
+      before,
+      after,
       fields,
       lines,
     } satisfies ProposalFields;

@@ -760,7 +760,7 @@ function refuseView(field: ViewKey, message: string, reason: 'FieldValueInvalid'
 export const viewJudged = (spec: unknown) =>
   isObject(spec) && typeof spec.root === 'string' && isObject(spec.elements)
     ? { root: spec.root, elements: spec.elements }
-    : { node: null, message: 'is not a view. Give it a `root`, the key of its first node, and `elements`, its nodes by key.' };
+    : { message: 'is not a view. Give it a `root`, the key of its first node, and `elements`, its nodes by key.' };
 
 /**
  * The view a `view:` or a `gateView:` line names, read and refused unless it is a json-render spec (an object with a `root` and its

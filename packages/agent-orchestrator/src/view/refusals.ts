@@ -71,7 +71,7 @@ const keyOf = (name: string) => 'field:' + name;
 const drawsField = (key: string) => key.startsWith('field:');
 
 /** Whether `key` draws a declared field. */
-const declaredKey = (fields: readonly DeclaredField[], key: string) => fields.some((field) => keyOf(field.name) === key);
+const declaredKey = (fields: readonly DeclaredField[], key: string) => drawsField(key) && fields.some((field) => keyOf(field.name) === key);
 
 /** Whether a `$state` path reads a declared field, or a value under one. */
 const declaredPath = (fields: readonly DeclaredField[], path: string) =>

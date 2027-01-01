@@ -1,11 +1,16 @@
 /**
- * The view catalog (`GET /api/view-catalog`): the parts a closeout's or a gate's view is written with, and the shapes a field of an
- * output schema may name by `x-shape`, each with the part it is drawn by. It is Nemia's own, the same for every caller, and says nothing
- * of the store; it is not the public catalog of packages (`/api/catalogs`, catalog.ts). Plain Schemas of JSON. Pure.
+ * What a view is written with and how it reads. The view catalog (`GET /api/view-catalog`): the parts a closeout's or a gate's view is
+ * written with, and the shapes a field of an output schema may name by `x-shape`, each with the part it is drawn by; it is Nemia's own,
+ * the same for every caller, and is not the public catalog of packages (`/api/catalogs`, catalog.ts). And a view previewed before any run
+ * (`POST /api/view-previews`): what is wrong with a schema, a view and a sample output, or the view filled as a closeout or a gate serves
+ * it. Neither says anything of the store. Plain Schemas of JSON. Pure.
  */
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from 'effect/http-api';
-import { InternalError } from './api-errors.ts';
+import { BadRequest, InternalError, Invalid } from './api-errors.ts';
+import { GateBudgets, GateChanges, GateFiles, StepArtifact } from './run-step.ts';
+import { AskedQuestions, CloseoutView } from './run-tries.ts';
+import { StepAsk } from './step-ask.ts';
 import { FIELD_SHAPES } from './words.ts';
 import { VIEW_PARTS } from './words-view.ts';
 
@@ -49,10 +54,98 @@ export const ViewCatalog = Schema.Struct({
 });
 export type ViewCatalog = typeof ViewCatalog.Type;
 
-/** The read of the view catalog, open to every caller. It takes nothing: no key of a query, no body. */
+/** A JSON object whose keys its author decides. */
+const Json = Schema.Record(Schema.String, Schema.Unknown);
+
+/** What `POST /api/view-previews` takes: an output schema, a view of it or none, what the view is drawn for, and a sample or none. */
+export const ViewPreviewAsked = Schema.Struct({
+  schema: Json.annotate({
+    description:
+      "The output schema, a JSON Schema object as a step's output file holds it, its x-shape fields unexpanded. At most 32,768 characters as JSON.",
+  }),
+  view: Schema.optionalKey(
+    Json.annotate({
+      description:
+        "The view, a json-render spec: its root and its elements by key. At most 32,768 characters as JSON. Absent for Nemia's default view.",
+    }),
+  ),
+  use: Schema.Literals(['closeout', 'gate']).annotate({
+    description: "What the view is drawn for: a closeout read whole, or the step's gate, where a person decides.",
+  }),
+  output: Schema.optionalKey(
+    Json.annotate({
+      description:
+        'A sample output: a value for each field of the schema, by its name. At most 65,536 characters as JSON. Absent for one made from the schema.',
+    }),
+  ),
+}).annotate({ identifier: 'ViewPreviewAsked', description: 'A view to preview, with the output schema it is of.' });
+export type ViewPreviewAsked = typeof ViewPreviewAsked.Type;
+
+/** What a view read in a preview: the sample, and what its shaped fields say with no run behind them. */
+const PreviewData = Schema.Struct({
+  output: Json.annotate({ description: 'The output the view is filled with: the sample sent, or the one made.' }),
+  questions: Schema.Record(Schema.String, AskedQuestions).annotate({ description: 'The questions the sample asks, by field.' }),
+  titles: Schema.Record(Schema.String, Schema.String).annotate({
+    description: 'The title the schema gives each field of questions, by field; one given none is left out.',
+  }),
+  budgets: Schema.NullOr(GateBudgets).annotate({
+    description:
+      "At a gate, the budgets the sample proposes, with nothing spent and nothing measured; null where it proposes none, and in a closeout's view.",
+  }),
+  changes: Schema.NullOr(GateChanges).annotate({
+    description:
+      "At a gate, the changes the sample lists, none of them judged, their node empty; null where it lists none, and in a closeout's view.",
+  }),
+  asks: Schema.Array(StepAsk).annotate({
+    description: 'What the sample asks of a person, each open; a wait names what it is on and says nothing of where that stands.',
+  }),
+  files: Schema.Array(StepArtifact).annotate({ description: 'The files the step handed on: always empty, since no step ran.' }),
+  owed: Schema.NullOr(GateFiles).annotate({ description: 'The files the gate asks a yes for: always null, since no branch changed any.' }),
+});
+
+/** What `POST /api/view-previews` answers: what is wrong, or the view filled. */
+export const ViewPreview = Schema.Struct({
+  refusals: Schema.Array(
+    Schema.Struct({
+      of: Schema.Literals(['schema', 'view', 'output']).annotate({ description: 'What is refused: the schema, the view or the output.' }),
+      node: Schema.NullOr(Schema.String).annotate({
+        description:
+          "Where: the place in the schema (a field, or a path under one), the key of the view's node, or a JSON Pointer into the output; null for the whole.",
+      }),
+      message: Schema.String.annotate({ description: 'What is wrong, and what to do.' }),
+    }),
+  ).annotate({ description: 'Everything refused; empty where the view is drawn.' }),
+  drawn: Schema.NullOr(
+    Schema.Struct({
+      view: CloseoutView.annotate({
+        description: "The view as a real closeout or gate would serve it: the one sent, or Nemia's default, which its source says.",
+      }),
+      sample: Schema.Literals(['given', 'made']).annotate({
+        description: 'Whether the output it is filled with was sent, or made from the schema.',
+      }),
+      plain: Schema.Struct({
+        state: Schema.Literals(['open', 'settled']).annotate({
+          description: "How what it draws stands: open at a gate, which waits on a person; settled in a closeout's view.",
+        }),
+        data: PreviewData.annotate({ description: 'What the parts of the view read; no run and no step, since there is none.' }),
+      }).annotate({ description: 'All a surface needs beside the view to draw it whole.' }),
+    }),
+  ).annotate({ description: 'The view filled; null where anything is refused.' }),
+}).annotate({ identifier: 'ViewPreview', description: 'A view seen before any run: what is refused of it, or the view filled.' });
+export type ViewPreview = typeof ViewPreview.Type;
+
+/** The views' calls: the read of the catalog, open to every caller, which takes nothing; and the preview of a view, which writes none. */
 export class ViewsGroup extends HttpApiGroup.make('views').add(
   HttpApiEndpoint.get('catalog', '/api/view-catalog', { success: ViewCatalog, error: [InternalError] }).annotate(
     OpenApi.Description,
     'Lists the parts a view is written with, each with its purpose, whether a view may write it or Nemia alone draws it, and its props as JSON Schema, and the shapes an output schema may name by x-shape, each with its schema and the part that draws it. It takes nothing and answers every caller the same. Answers ViewCatalog.',
+  ),
+  HttpApiEndpoint.post('preview', '/api/view-previews', {
+    payload: ViewPreviewAsked,
+    success: ViewPreview,
+    error: [BadRequest, Invalid, InternalError],
+  }).annotate(
+    OpenApi.Description,
+    "Fills a view before any run exists, from an output schema, a view or none for Nemia's default, and a sample output or none for one made from the schema: answers what is refused, each with its place and its fix, or the view as a closeout or a gate would serve it. Nothing is written or kept. A refusal is a normal answer, a 200. It takes a schema and a view of at most 32,768 characters each and an output of at most 65,536, and stops checking the output after 3 seconds or 128 MB; two are checked at once. It has no run, so files are empty, nothing is spent or measured, changes are not judged and a wait says only what it names; of a gate, it assumes a step after it that applies its changes, and that each step a budget names comes after it. Answers ViewPreview.",
   ),
 ) {}

@@ -242,6 +242,18 @@ const itemKeysIn = (schema: unknown) => [
   ),
 ];
 
+/** The most declared keys a refusal writes out: a list may declare thousands, and a node may name as many it does not. */
+const KEYS_SAID = 20;
+
+/** `keys` in words, the first `KEYS_SAID` and how many more there are. */
+const keysSaid = (keys: readonly string[]) => {
+  const said = keys
+    .slice(0, KEYS_SAID)
+    .map((key) => `\`${key}\``)
+    .join(', ');
+  return keys.length > KEYS_SAID ? `${said} and ${keys.length - KEYS_SAID} more` : said;
+};
+
 /**
  * What is wrong with the keys a node of `Items` names and tags its items by, and the fix, each said after the node's name: one the items'
  * schema does not declare. None where the node is of another part, or the list it is bound to declares no keys.
@@ -254,13 +266,11 @@ const keyFaults = (node: ReturnType<typeof writtenNodeOf>, properties: StepOutpu
   const declared = itemKeysIn(properties[field]);
   if (declared.length === 0) return [];
   const { name, tag } = node.props;
-  return [...(Array.isArray(name) ? (name as unknown[]) : []), tag]
+  const among = keysSaid(declared);
+  return [...new Set([...(Array.isArray(name) ? (name as unknown[]) : []), tag])]
     .filter((key) => typeof key === 'string')
     .filter((key) => !declared.includes(key))
-    .map(
-      (key) =>
-        `names or tags its items by \`${key}\`, which the items of \`${field}\` do not declare: write one of ${declared.map((k) => `\`${k}\``).join(', ')}.`,
-    );
+    .map((key) => `names or tags its items by \`${key}\`, which the items of \`${field}\` do not declare: write one of ${among}.`);
 };
 
 /**

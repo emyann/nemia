@@ -325,6 +325,32 @@ describe('an upgrade across a rename an add-on declares', () => {
     assert.equal((await at.pass()).conditions[0]?.reason, 'Upgraded');
   });
 
+  test('a setting that gave way is carried to the one that replaces it, said by the plan and written once; one typed wins over it', async () => {
+    const says = 'It burns gas now.';
+    const entry = { version: '2.0.0', settings: [{ from: 'oil', to: 'gas', says }] };
+    const before = addOn('lantern', '1.0.0', ['watch']);
+    const after = addOn('lantern', '2.0.0', ['watch'], [entry], 'gas');
+    const moved = async (name: string, ...typed: string[]) => {
+      const at = await lit(name, {});
+      at.ships({ lantern: before });
+      await at.filed('--add-on', 'lantern', '--set', 'oil=seal');
+      await at.pass();
+      at.ships({ lantern: after });
+      const plan = await at.filed('--add-on', 'lantern', ...typed);
+      await at.pass();
+      return { at, plan };
+    };
+    const { at, plan } = await moved('gave');
+    const move = { name: 'lantern', from: '1.0.0', to: '2.0.0', settings: [{ from: 'oil', to: 'gas', value: 'seal', says }] };
+    assert.deepEqual([plan.addOns, at.record().settings], [[move], { gas: 'seal' }]);
+    at.ships({ lantern: { ...after, 'nemia.yaml': (after['nemia.yaml'] ?? '').replace('version: 2.0.0', 'version: 2.0.1') } });
+    const next = await at.filed('--add-on', 'lantern');
+    await at.pass();
+    assert.deepEqual([next.addOns, at.record().settings], [[{ name: 'lantern', from: '2.0.0', to: '2.0.1' }], { gas: 'seal' }]);
+    const typed = await moved('typed', '--set', 'gas=town');
+    assert.deepEqual(typed.at.record().settings, { gas: 'town' });
+  });
+
   test('every rename a binding of the store is behind on is said at once', async () => {
     const at = await lit('apart');
     const programs = { watch: 'lamp', land: 'beacon' };

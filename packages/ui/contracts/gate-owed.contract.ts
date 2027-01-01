@@ -1,9 +1,10 @@
 /**
- * The answers a person gives at a gate that asks a yes for files (src/facts/gateOwed.ts), before one press sends them all: which files are
- * still to be answered (`filesLeft`), which is shown after an answer (`fileNext`), what the press does then (`filesPress`), what it sends
- * (`filesSent`), and whether the viewer may answer at all (`mayAnswer`). A draft is of a path at the content it was seen at, as the api's
- * yes is, so one given before the branch moved answers nothing. Whether answers are taken is the api's (`fileAnswersRefused`,
- * packages/agent-orchestrator/contracts/gate-files.contract.ts). Pure.
+ * The answers a person gives at a gate that asks a yes for files (src/facts/gateOwed.ts), before one press sends them all: which files
+ * are still to be answered (`filesLeft`), which is shown after an answer (`fileNext`), what the press does then (`filesPress`), what it
+ * sends (`filesSent`), and whether the viewer may answer at all (`mayAnswer`). Beside the files it asks about, a gate shows some as not
+ * accepted (`unasked`): one of those takes a no and never a yes, and with nothing said of it is neither left to answer nor sent. A draft
+ * is of a path at the content it was seen at, as the api's yes is, so one given before the branch moved answers nothing. Whether answers
+ * are taken is the api's (`fileAnswersRefused`, packages/agent-orchestrator/contracts/gate-files.contract.ts). Pure.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { RoleSubject } from 'objects';
@@ -26,6 +27,10 @@ const isLeft = (file: FileListed, drafts: readonly FileDraft[]) => !drafts.some(
 
 /** A path is listed once, and a person's last word on a path is the one kept. */
 const once = (files: readonly FileListed[]) => files.every((f, i) => !files.some((g, j) => j !== i && g.path === f.path));
+
+/** No path is both asked about and only shown. */
+const apart = (listed: readonly FileListed[], unasked: readonly FileListed[]) =>
+  listed.every((f) => !unasked.some((g) => g.path === f.path));
 
 const filesLeftSpec = spec<(listed: readonly FileListed[], drafts: readonly FileDraft[]) => readonly FileListed[]>({
   requires: ({ input: [listed, drafts] }) => once(listed) && once(drafts),
@@ -73,16 +78,18 @@ export type FileNext = Implementation<typeof fileNextSpec>;
 /** What the gate's one press does of its files: nothing while one is left, approve, or send the work back. */
 export type FilesPress = 'waits' | 'approve' | 'send-back';
 
-const filesPressSpec = spec<(listed: readonly FileListed[], drafts: readonly FileDraft[]) => FilesPress>({
-  requires: ({ input: [listed, drafts] }) => once(listed) && once(drafts),
+const filesPressSpec = spec<(listed: readonly FileListed[], unasked: readonly FileListed[], drafts: readonly FileDraft[]) => FilesPress>({
+  requires: ({ input: [listed, unasked, drafts] }) => once(listed) && once(unasked) && once(drafts) && apart(listed, unasked),
   ensures: {
     waitsWhileOneIsLeft: {
-      description: 'The press waits exactly while a listed file has no answer at its content',
-      condition: ({ input: [listed, drafts], output }) => (output === 'waits') === listed.some((f) => isLeft(f, drafts)),
+      description: 'The press waits exactly while a file asked about has no answer at its content: one only shown never makes it wait',
+      condition: ({ input: [listed, , drafts], output }) => (output === 'waits') === listed.some((f) => isLeft(f, drafts)),
     },
     approvesOnlyWhatIsAllAccepted: {
-      description: 'The press approves exactly where each listed file is accepted at its content, as where none is listed',
-      condition: ({ input: [listed, drafts], output }) => (output === 'approve') === listed.every((f) => isSaid(f, drafts, 'accept')),
+      description:
+        'The press approves exactly where each file asked about is accepted at its content and no file only shown is declined, as where none is listed',
+      condition: ({ input: [listed, unasked, drafts], output }) =>
+        (output === 'approve') === (listed.every((f) => isSaid(f, drafts, 'accept')) && !unasked.some((f) => isSaid(f, drafts, 'decline'))),
     },
   },
 });
@@ -90,24 +97,38 @@ const filesPressSpec = spec<(listed: readonly FileListed[], drafts: readonly Fil
 /** `filesPress`'s type. */
 export type FilesPressOf = Implementation<typeof filesPressSpec>;
 
-const filesSentSpec = spec<(listed: readonly FileListed[], drafts: readonly FileDraft[]) => readonly FileDraft[]>({
-  requires: ({ input: [listed, drafts] }) => once(listed) && once(drafts),
+const filesSentSpec = spec<
+  (listed: readonly FileListed[], unasked: readonly FileListed[], drafts: readonly FileDraft[]) => readonly FileDraft[]
+>({
+  requires: ({ input: [listed, unasked, drafts] }) => once(listed) && once(unasked) && once(drafts) && apart(listed, unasked),
   ensures: {
-    oneAnswerAFile: {
-      description: 'As many answers are sent as files are listed',
-      condition: ({ input: [listed], output }) => output.length === listed.length,
-    },
-    everyFileIsAnswered: {
-      description: 'Each listed file is answered at the content it is listed at',
+    everyFileAskedAboutIsAnswered: {
+      description: 'Each file asked about is answered at the content it is listed at',
       condition: ({ input: [listed], output }) => listed.every((f) => output.some((o) => isOf(o, f))),
     },
+    noFileIsAnsweredTwice: {
+      description: 'No path is sent more than one answer',
+      condition: ({ output }) => once(output),
+    },
+    aShownFileIsSentOnlyDeclined: {
+      description: 'A file only shown is sent exactly where the person declined it at that content, and then as a no',
+      condition: ({ input: [, unasked, drafts], output }) =>
+        unasked.every((f) => output.some((o) => isOf(o, f)) === isSaid(f, drafts, 'decline')) &&
+        output.every((o) => !unasked.some((f) => isOf(o, f)) || o.answer === 'decline'),
+    },
+    nothingElseIsSent: {
+      description: 'Every answer sent is of a file the gate asks about or shows',
+      condition: ({ input: [listed, unasked], output }) =>
+        output.every((o) => listed.some((f) => isOf(o, f)) || unasked.some((f) => isOf(o, f))),
+    },
     acceptedOnlyByAYes: {
-      description: 'A file is sent as accepted only where the person accepted it at that content: one left out is a no, never a yes',
-      condition: ({ input: [, drafts], output }) => output.every((o) => (o.answer === 'accept') === isSaid(o, drafts, 'accept')),
+      description: 'A file asked about is sent as accepted only where the person accepted it at that content: one left out is a no',
+      condition: ({ input: [listed, , drafts], output }) =>
+        output.every((o) => !listed.some((f) => isOf(o, f)) || (o.answer === 'accept') === isSaid(o, drafts, 'accept')),
     },
     declinedWithItsWords: {
       description: 'A declined file is sent with the words written for it, and one never answered with none',
-      condition: ({ input: [, drafts], output }) =>
+      condition: ({ input: [, , drafts], output }) =>
         output.every(
           (o) =>
             o.answer === 'accept' ||
@@ -121,7 +142,10 @@ const filesSentSpec = spec<(listed: readonly FileListed[], drafts: readonly File
   },
 });
 
-/** `filesSent`'s type: the answer of each file, sent by the press, or by Send back, which declines what is not accepted. */
+/**
+ * `filesSent`'s type: the answer of each file asked about and each no to one only shown, sent by the press, or by Send back, which
+ * declines what is asked about and not accepted.
+ */
 export type FilesSent = Implementation<typeof filesSentSpec>;
 
 /** Whether the viewer may answer a gate: `unread` while who they are is not known yet, when nothing to press is drawn. */

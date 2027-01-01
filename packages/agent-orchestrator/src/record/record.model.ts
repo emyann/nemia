@@ -184,6 +184,7 @@ const FilesAnswer = Schema.Struct({
   ),
   message: Schema.optionalKey(Schema.String),
   actor: Schema.optionalKey(Actor),
+  refused: Schema.optionalKey(Schema.String),
 });
 
 export const Step = Schema.Struct({
@@ -243,6 +244,12 @@ export const Step = Schema.Struct({
       owed: Schema.Array(
         Schema.Struct({ path: Schema.String, content: Schema.NullOr(Schema.String), change: Schema.Literals(GATE_FILE_CHANGES) }),
       ),
+      unasked: Schema.optional(
+        Schema.Array(
+          Schema.Struct({ path: Schema.String, content: Schema.NullOr(Schema.String), change: Schema.Literals(GATE_FILE_CHANGES) }),
+        ),
+      ),
+      unaskedMore: Schema.optional(Schema.Number),
     }),
   ),
   gateFilesUnread: Schema.optional(Schema.Struct({ taskId: TaskId.OnRead, message: Schema.String })),

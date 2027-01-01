@@ -327,7 +327,12 @@ export const FilesAnswered = Schema.Struct({
         }),
       ),
     }),
-  ).annotate({ description: 'The files the gate listed, each with its answer.' }),
+  ).annotate({ description: 'The files the gate asked about, each with its answer, and those it only showed that were declined.' }),
+  refused: Schema.optionalKey(
+    Schema.String.annotate({
+      description: 'Why a no was not taken: the run went on past the gate before the work was sent back; absent on any other answer.',
+    }),
+  ),
 }).annotate({ identifier: 'FilesAnswered' });
 export type FilesAnswered = typeof FilesAnswered.Type;
 

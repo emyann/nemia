@@ -81,8 +81,8 @@ function blockRefusals(folder: ReadFolder, spec: AddOnSpec) {
 
 /**
  * An add-on's manifest: its version, its picture, what it works with, its settings, who fills the steps it brings, where it goes, and what
- * its versions renamed (`upgrade.renames`): each entry the major it was made in, the name the add-on had, and each program's old name with
- * the one this version has.
+ * its versions renamed (`upgrade.renames`): each entry the major it was made in, the name the add-on had, each program's old name with
+ * the one this version has, and each setting that gave way to another.
  */
 export type AddOnSpec = {
   version: string;
@@ -94,7 +94,12 @@ export type AddOnSpec = {
   insert?: readonly Insert[];
   extend?: Readonly<Record<string, Extend>>;
   upgrade?: {
-    renames?: readonly { version: string; addOn?: string; programs?: Readonly<Record<string, string>> }[];
+    renames?: readonly {
+      version: string;
+      addOn?: string;
+      programs?: Readonly<Record<string, string>>;
+      settings?: readonly { from: string; to: string; whenValue?: string | number | boolean; valueOf?: string; says?: string }[];
+    }[];
   };
 };
 

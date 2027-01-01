@@ -66,6 +66,13 @@ export const addOnLine = (m: NonNullable<FactoryUpgradePlan['addOns']>[number]) 
 const programLines = (m: NonNullable<FactoryUpgradePlan['addOns']>[number]) =>
   (m.programs ?? []).map((one) => `Rename program ${one.from} → ${one.to}`);
 
+/** The words of each setting an add-on's move replaces with another: the value it carries, and what the add-on says of it. */
+const settingLines = (m: NonNullable<FactoryUpgradePlan['addOns']>[number]) =>
+  (m.settings ?? []).flatMap(({ from, to, value, says }) => [
+    `Setting ${from} → ${to}${value === undefined || value === '' ? '' : `: ${String(value)}`}`,
+    ...(says === undefined ? [] : [says]),
+  ]);
+
 /** What the factory has or lacks of what the plan relies on, as each reads. */
 const reliedLine = (r: NonNullable<FactoryUpgradePlan['relies']>[number]) =>
   `${r.name} (${r.workflows.join(', ')}): ${r.has === undefined ? 'checked once it is in' : r.has ? 'has' : 'lacks'}`;
@@ -164,7 +171,7 @@ export function UpgradePlanView({ plan, versions }: { plan: FactoryUpgradePlan; 
       )}
       {plan.addOns !== undefined && plan.addOns.length > 0 && (
         <Part name="addons" title="Add-ons">
-          <Lines lines={plan.addOns.flatMap((m) => [addOnLine(m), ...programLines(m)])} />
+          <Lines lines={plan.addOns.flatMap((m) => [addOnLine(m), ...programLines(m), ...settingLines(m)])} />
         </Part>
       )}
       {plan.rewrites !== undefined && plan.rewrites.length > 0 && (

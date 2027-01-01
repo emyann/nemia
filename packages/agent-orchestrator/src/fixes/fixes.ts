@@ -645,6 +645,37 @@ export const unansweredFixes = (run: string, step: string, count: number, factor
   );
 
 /**
+ * A no to a file of a gate already approved: the approval taken back, which opens the gate again.
+ * @param run The run's id.
+ * @param step The gated step.
+ * @param factory The run's factory, undefined for none.
+ */
+export const approvedFixes = (run: string, step: string, factory?: string) =>
+  served(
+    [
+      {
+        name: 'Take the approval back',
+        acts: [{ command: 'approve', args: { runId: { value: run }, step: { value: step }, off: { value: true } } }],
+      },
+    ],
+    factory,
+  );
+
+/**
+ * A no to a file that is merged already: what is wrong with it, filed as new work.
+ * @param factory The run's factory, undefined for none.
+ */
+export const lateNoFixes = (factory?: string) => served([fileACard], factory);
+
+/**
+ * An answer to a gate that does not wait for one: the run read, to see where it stands.
+ * @param run The run's id.
+ * @param factory The run's factory, undefined for none.
+ */
+export const notWaitingFixes = (run: string, factory?: string) =>
+  served([{ name: 'See where the run stands', acts: [{ command: 'decide', args: { runId: { value: run } } }] }], factory);
+
+/**
  * The ways out of a retry of a step that joins parts: the failed step of each part whose run takes a retry, tried again in its place.
  * @param parts The parts as the join last read them, `tried` the step a retry of the part's run takes.
  */

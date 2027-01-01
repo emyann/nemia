@@ -1,7 +1,7 @@
 {
   "add-ons/accept-files": {
-    "version": "1.2.0",
-    "digest": "sha256:d7a634f5438539e2dabdc4ccf429dd93cb0a3db9f41d5e457bd073c24b4d7592"
+    "version": "2.0.0",
+    "digest": "sha256:17e20416c595a1670dd0d71530f89125113f8e6f8599d71c3458f6a0b066c65c"
   },
   "add-ons/security-review": {
     "version": "2.5.0",

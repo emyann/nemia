@@ -1,6 +1,7 @@
 /**
  * The run's panel at rest, beside the step list where there is room and under it where there is not: only what the record fills.
- * Changed, the files and lines of its result, merged or not, by the part of the repository, and the pictures it changed; Made, each thing a
+ * Changed, the files and lines of its result, merged or not, by the part of the repository, and the pictures it changed; Unaccepted, the
+ * files its gates show and nobody accepted; Made, each thing a
  * done step made, what consumes it and its one line, with the way to it on the step's page; Sent, the runs and cards its nodes started
  * and filed; and Spent, each capped step's cost against its cap.
  */
@@ -9,6 +10,7 @@ import type { RunChanged } from 'objects';
 import { runChangedQuery, runObjectQuery } from '@/lib/api/run';
 import { decidableRun, decisionStamp } from '@/lib/decide';
 import { standsOf } from '@/lib/runResult';
+import { unaskedPaths } from '@/lib/unaccepted';
 import { useChosenTries, type RunDetail, type StepView } from '@/lib/runView';
 import { stepState } from '@/lib/status';
 import { thingChip } from '@/lib/chipAddress';
@@ -22,6 +24,7 @@ import { CutTag, DiffCount, Reading, ReadingLines } from 'ui/parts';
 import { Rereading, LimitBar, TextLink, ReadTrouble } from '../look';
 import { BranchPictures } from './BranchPictures';
 import { CardsDone } from './CardsDone';
+import { NotAccepted } from './NotAccepted';
 
 /** A block of the panel: its name over what it holds, held back whole while `reading`, since it may turn out to hold nothing. */
 function Block({ name, reading = false, children }: { name: string; reading?: boolean; children: React.ReactNode }) {
@@ -40,9 +43,9 @@ type BranchChanged = RunChanged['branches'][number];
 
 /**
  * One branch's change: its name where the run has several, its files and lines, its groups, the one with most files first, and the
- * pictures it changed. One that could not be read says so.
+ * pictures it changed but those shown as not accepted. One that could not be read says so.
  */
-function BranchLines({ run, change, named }: { run: string; change: BranchChanged; named: boolean }) {
+function BranchLines({ run, change, named }: { run: RunDetail; change: BranchChanged; named: boolean }) {
   return (
     <div data-changed-branch={change.branch} className="min-w-0 space-y-2">
       {named && (
@@ -75,7 +78,7 @@ function BranchLines({ run, change, named }: { run: string; change: BranchChange
                 </Body>
               ))}
           </ul>
-          <BranchPictures run={run} change={change} named={named} />
+          <BranchPictures run={run.id} change={change} without={unaskedPaths(run)} named={named} />
         </>
       )}
     </div>
@@ -113,7 +116,7 @@ function Changed({ run }: { run: RunDetail }) {
     <Block name="Changed">
       <Rereading rereading={shown === 'rereading'} label="Reading files…" className="space-y-4">
         {branches.map((change) => (
-          <BranchLines key={change.branch} run={run.id} change={change} named={(data?.branches.length ?? 0) > 1} />
+          <BranchLines key={change.branch} run={run} change={change} named={(data?.branches.length ?? 0) > 1} />
         ))}
       </Rereading>
     </Block>
@@ -226,6 +229,7 @@ export function RunAtRest({ run }: { run: RunDetail }) {
   return (
     <aside aria-label="The run at rest" data-run-at-rest className="min-w-0 space-y-6">
       <Changed run={run} />
+      <NotAccepted run={run} />
       {made.length > 0 && (
         <Block name="Made">
           <ul className="space-y-3">

@@ -103,7 +103,7 @@ const rankOf = (file: ServedFacts) => {
 };
 
 /** A served file as the frame takes it. */
-function framedOf(file: ServedFacts) {
+function framedFile(file: ServedFacts) {
   const said = {
     id: fileKey(file),
     name: file.name,
@@ -149,7 +149,7 @@ export function filesShown<F extends FileFacts>(files: readonly F[], place: File
     else if (shown === 'chip') chips.push(file as Served);
     else framed.push(file as Served);
   }
-  return { framed: framed.sort((a, b) => rankOf(a) - rankOf(b)).map(framedOf) as readonly FramedFile[], chips, lines };
+  return { framed: framed.sort((a, b) => rankOf(a) - rankOf(b)).map(framedFile) as readonly FramedFile[], chips, lines };
 }
 
 /**
@@ -182,3 +182,17 @@ export function countsSaid(framed: readonly FramedFile[]) {
     ...(texts > 0 ? [counted(texts, 'text')] : []),
   ].join(' · ');
 }
+
+/**
+ * How `files` are shown at `place`: those the frame takes and the rest, a text among the rest where nothing `reads` one.
+ * @param files The files.
+ * @param place Where they are drawn.
+ * @param reads Whether a text is read there.
+ */
+export const framedOf = <F extends FileFacts>(files: readonly F[], place: 'panel' | 'viewer', reads: boolean) => {
+  const { framed, chips, lines } = filesShown(files, place);
+  if (reads) return { framed, chips, lines };
+  const texts = framed.filter((file) => file.kind === 'text').map((file) => file.id);
+  const links = files.filter((file) => texts.includes(fileKey(file))) as typeof chips;
+  return { framed: framed.filter((file) => file.kind !== 'text'), chips: [...links, ...chips], lines };
+};

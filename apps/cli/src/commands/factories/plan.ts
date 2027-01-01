@@ -48,16 +48,20 @@ function moveLine({ name, was, from, to, as }: NonNullable<FactoryUpgradePlan['a
 
 /**
  * The lines of the add-ons an upgrade changes, one each: attached, detached, renamed, or moved from a version to another; under it, one for
- * each of its programs renamed.
+ * each of its programs renamed and each setting that gave way.
  * @param moves The add-ons as the api answers them; undefined where the upgrade changes none.
  */
 export const addOnLines = (moves: FactoryUpgradePlan['addOns']) =>
   (moves ?? []).flatMap((move) => {
-    const { trust, when, programs } = move;
+    const { trust, when, programs, settings } = move;
     const line = moveLine(move);
     const picked = when === undefined ? line : when === '' ? `${line} (declared)` : `${line} (declared: ${when})`;
     const renamed = (programs ?? []).map((one) => `renames: program ${one.from} → ${one.to}`);
-    return [trust === undefined ? picked : `${picked} (${trust})`, ...renamed];
+    const gaveWay = (settings ?? []).flatMap(({ from, to, value, says }) => [
+      `renames: setting ${from} → ${to}${value === undefined ? '' : ` = ${value === '' ? '(empty)' : String(value)}`}`,
+      ...(says === undefined ? [] : [`  ${says}`]),
+    ]);
+    return [trust === undefined ? picked : `${picked} (${trust})`, ...renamed, ...gaveWay];
   });
 
 /**

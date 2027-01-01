@@ -3,7 +3,7 @@
  * what the surface lends, and is a link where it lends nothing; a file opens wide where the surface opens it. Under the files asked about
  * stands Accept or Decline for each where the viewer answers, the answer each got once it is given, or nothing. An answer goes on to the
  * next file left and leaves the focus where it was, so a person answers with one key; nothing is sent from here, and any answer can be
- * changed.
+ * changed. Under them stand the files the gate only shows as not accepted (`Unasked`).
  *
  * What moves comes from a press: the words of a decline unfold. The pictures never do.
  */
@@ -13,7 +13,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { bytesWords } from 'objects';
 import type { StepArtifact } from '../facts/closeoutParts.ts';
 import { fileKey } from '../facts/fileKey.ts';
-import { countsSaid, filesShown, type FileFacts, type FramedFile } from '../facts/filesShown.ts';
+import { countsSaid, framedOf, type FramedFile } from '../facts/filesShown.ts';
 import {
   ANSWERED,
   answersStanding,
@@ -28,26 +28,18 @@ import {
 import { goneWord, isGone } from '../facts/goneWord.ts';
 import { inATab } from '../facts/opens.ts';
 import type { ViewContext } from '../facts/viewContext.ts';
-import { Body, Button, Chip, Disclosure, DisclosurePanel, TextField } from '../ds/index.ts';
+import { Body, Button, Disclosure, DisclosurePanel } from '../ds/index.ts';
 import { cn } from '../ds/utils.ts';
 import { Actor } from './Actor.tsx';
 import { Choice, ChoiceGroup } from './ChoiceGroup.tsx';
-import { FileLabel, FileName } from './FileName.tsx';
-import { FileSaid, FilesFrame, type OtherFile } from './FilesFrame.tsx';
+import { Declining } from './Declining.tsx';
+import { FileName } from './FileName.tsx';
+import { FilesFrame, type OtherFile } from './FilesFrame.tsx';
 import { Instant } from './Instant.tsx';
 import { Markdown } from './Markdown.tsx';
 import { OpenWide } from './OpenWide.tsx';
-
-/**
- * How `files` are shown at `place`: those the frame takes and the rest, a text among the rest where nothing `reads` one.
- */
-const framedOf = <F extends FileFacts>(files: readonly F[], place: 'panel' | 'viewer', reads: boolean) => {
-  const { framed, chips, lines } = filesShown(files, place);
-  if (reads) return { framed, chips, lines };
-  const texts = framed.filter((file) => file.kind === 'text').map((file) => file.id);
-  const links = files.filter((file) => texts.includes(fileKey(file))) as typeof chips;
-  return { framed: framed.filter((file) => file.kind !== 'text'), chips: [...links, ...chips], lines };
-};
+import { OwedRow } from './OwedRow.tsx';
+import { Unasked } from './Unasked.tsx';
 
 /** The frame over the file shown, its text read by what the surface lends, its Open wide where the surface opens one. */
 function Framed({
@@ -136,72 +128,11 @@ function Handed({ context }: { context: ViewContext }) {
   );
 }
 
-/**
- * A file with no preview: a chip that opens it in a new tab, the word of how it changed and its step's sentence, and what is asked of it.
- * @param props.file The file: its path from the root of the repository, where it is read, and what is said of it.
- * @param props.children What stands under it: its answers, or the answer it got.
- */
-function OwedRow({
-  file: { path, url, mark, says },
-  children,
-}: {
-  file: Pick<ReturnType<typeof owedFiles>[number], 'path' | 'url' | 'mark' | 'says'>;
-  children: ReactNode;
-}) {
-  return (
-    <li data-owed-row={path} title={path} className="flex min-w-0 flex-col gap-2">
-      <div>
-        <Chip href={url} target="_blank" rel="noreferrer" className="max-w-full" classNames={{ label: 'min-w-0' }}>
-          <FileLabel name={path} />
-        </Chip>
-      </div>
-      <FileSaid mark={mark} says={says ?? null} />
-      {children}
-    </li>
-  );
-}
-
 /** A person's yes or no. */
 type Answer = FileDraft['answer'];
 
 /** What is told of an answer given: the yes or the no, and the words of a no. */
 type OnSay = (answer: Answer, words: string) => void;
-
-/** The words of a no, in a box: Decline gives them, once there are some. */
-function Declining({
-  path,
-  words,
-  onWords,
-  onSay,
-  onCancel,
-}: {
-  path: string;
-  words: string;
-  onWords: (words: string) => void;
-  onSay: () => void;
-  onCancel: () => void;
-}) {
-  return (
-    <form
-      aria-label={`Decline ${path}`}
-      className="space-y-3 pt-3"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (words.trim()) onSay();
-      }}
-    >
-      <TextField aria-label="What is wrong" multiline value={words} onChange={onWords} supportingText="Its next try is told it." />
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="tonal" isDisabled={!words.trim()}>
-          Decline
-        </Button>
-        <Button variant="outlined" onPress={onCancel}>
-          Cancel
-        </Button>
-      </div>
-    </form>
-  );
-}
 
 /** One file's answers: what was said of it, the words of a no being written, and what hears each. */
 type Answering = {
@@ -427,9 +358,24 @@ function Answered({ context }: { context: ViewContext }) {
 /**
  * The files.
  * @param props.context What it is drawn from: the files, what was said of them, and what writes it.
- * @param props.which Those the step handed on, or those its gate asks a yes for.
+ * @param props.which Those the step handed on, or those its gate asks a yes for, then those it only shows.
  */
 export function Files({ context, which }: { context: ViewContext; which: 'handed' | 'asked' }) {
   if (which === 'handed') return <Handed context={context} />;
-  return context.data.answered.length > 0 ? <Answered context={context} /> : <Judging context={context} />;
+  const { data, does } = context;
+  const { opens } = does;
+  return (
+    <>
+      {data.answered.length > 0 ? <Answered context={context} /> : <Judging context={context} />}
+      <Unasked
+        files={data.owed?.unasked ?? []}
+        more={data.owed?.unaskedMore ?? 0}
+        answers={data.judged}
+        onAnswers={does.files}
+        opens={opens && ((path) => opens('gate', path))}
+      >
+        {does.files && 'They land as they are, unless you decline one.'}
+      </Unasked>
+    </>
+  );
 }

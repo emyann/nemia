@@ -17,7 +17,7 @@ const asksOfStep = ({ closeout, gate, stepAsks }: StepView) =>
   ({
     questions: (closeout?.questions ?? []).flatMap(({ field, questions }) => (questions.length > 0 ? [field] : [])),
     asks: [...new Set((stepAsks ?? []).flatMap((ask) => (ask.kind === 'do' ? [ask.field] : [])))],
-    files: gate?.files !== undefined && (gate.files.items.length > 0 || gate.files.message !== null),
+    files: gate?.files !== undefined && (gate.files.items.length + (gate.files.unasked?.length ?? 0) > 0 || gate.files.message !== null),
     changes: (gate?.changes?.length ?? 0) > 0,
     budgets: gate?.budgets?.from === 'proposed',
   }) satisfies GateAsks;

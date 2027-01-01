@@ -127,7 +127,7 @@ export const RunApprove = Schema.Struct({
       }),
     ).annotate({
       description:
-        'The answers of a gate that lists files, one a file. None is a yes to all; only declines is a yes to the rest; with one accept, every listed file is answered. Any decline sends the work back, and nothing is approved.',
+        'The answers of a gate that lists files, one a file. None is a yes to all it asks about; only declines is a yes to the rest; with one accept, every file asked about is answered. A file it only shows as not accepted (unasked) may be declined and never accepted, until the step after the gate is done. Any decline sends the work back, and nothing is approved.',
     }),
   ),
 }).annotate({ identifier: 'RunApprove' });
@@ -160,6 +160,11 @@ export const RunApproved = Schema.Struct({
   next: Schema.optionalKey(
     Schema.Literals(['step', 'waiting', 'nothing']).annotate({
       description: 'What the next tick files because of it: a step, nothing yet while it waits, or nothing.',
+    }),
+  ),
+  notAccepted: Schema.optionalKey(
+    Schema.Finite.annotate({
+      description: 'How many files the gate showed and did not ask about, which go on as not accepted; absent where there is none.',
     }),
   ),
   caps: Schema.optionalKey(

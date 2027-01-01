@@ -28,6 +28,7 @@ import { cardTexts } from '../store-files/run-files.store.ts';
 import { askedQuestions, numberedQuestions } from '../question/index.ts';
 import { decidedOf, type Decided } from './decide.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
+import { showingSteps } from '../gate-files/answers.verb.ts';
 import { bareSkillOf } from '../keys/index.ts';
 import { skillsOfferedOf } from '../stats/index.ts';
 import { namesIn, unloadedNamedOf, unloadedSaid } from '../skills/index.ts';
@@ -155,6 +156,15 @@ const blockersOf = (at: StepsReading) => {
   return blockers.length ? { blockers } : {};
 };
 
+/** The files of each gate waiting on a person, then those of each that held nothing and still takes a no to one it shows. */
+const gateFilesOf = Effect.fnUntraced(function* (run: Run, decided: Decided, waiting: readonly string[]) {
+  const showing = (yield* showingSteps(run, decided.steps)).map((step) => step.name);
+  return [...new Set([...waiting, ...showing])].flatMap((step) => {
+    const files = decided.gateFiles[step];
+    return files === undefined ? [] : [{ step, files }];
+  });
+});
+
 /** A run's decision off its one reading (`decisionRead`, which reads it). */
 const decisionOf = Effect.fnUntraced(function* (at: StepsReading, how: DecisionHow) {
   const { run, judged, git } = at;
@@ -163,9 +173,11 @@ const decisionOf = Effect.fnUntraced(function* (at: StepsReading, how: DecisionH
   if (waiting) return { decision: { waiting, ...(holding ? { holding } : {}) }, ...none } satisfies DecisionRead;
   const decided = yield* decidedOf(at);
   if (holding) return { decision: { holding }, decided, ...none } satisfies DecisionRead;
-  if (decided.held) return { decision: { running: true, held: decided.held }, decided, ...none } satisfies DecisionRead;
+  const gateFiles = yield* gateFilesOf(run, decided, judged.waitingOnYou);
+  const shown = gateFiles.length ? { gateFiles } : {};
+  if (decided.held) return { decision: { running: true, held: decided.held, ...shown }, decided, ...none } satisfies DecisionRead;
   if (judged.status === 'running' && !judged.waitingOnYou.length)
-    return { decision: { running: true }, decided, ...none } satisfies DecisionRead;
+    return { decision: { running: true, ...shown }, decided, ...none } satisfies DecisionRead;
   const d = decided.decision;
   if (d.kind === 'merged')
     return { decision: { nothing: mergedWords(run, judged.status, d.branches) }, decided, ...none } satisfies DecisionRead;
@@ -180,10 +192,6 @@ const decisionOf = Effect.fnUntraced(function* (at: StepsReading, how: DecisionH
     return asked.length ? [{ step, asks: asked }] : [];
   });
   const changes = judged.waitingOnYou.flatMap((step) => (decided.changes[step] ? [{ step, changes: decided.changes[step] }] : []));
-  const gateFiles = judged.waitingOnYou.flatMap((step) => {
-    const files = decided.gateFiles[step];
-    return files === undefined ? [] : [{ step, files }];
-  });
   const home = yield* StoreRoot;
   const files = yield* filesWaiting(home, run, decided, judged.waitingOnYou);
   const loaded = skillsDecided(home, at, decided);
@@ -208,7 +216,7 @@ const decisionOf = Effect.fnUntraced(function* (at: StepsReading, how: DecisionH
     ...(questions.length ? { questions } : {}),
     ...(asks.length ? { asks } : {}),
     ...(changes.length ? { changes } : {}),
-    ...(gateFiles.length ? { gateFiles } : {}),
+    ...shown,
   };
   return { run, decision, decided, touched: read.touched, results: read.results } satisfies DecisionRead;
 });

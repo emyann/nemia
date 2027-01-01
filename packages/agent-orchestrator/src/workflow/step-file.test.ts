@@ -538,6 +538,16 @@ describe('each key a step has: read as written, and refused blank, twice or with
       gate: true,
       gateFiles: { paths: [], changes: [] },
     }),
+    reads(
+      'gate: files added that need a yes, as one text',
+      'plan',
+      'gate: { files: { paths: [a], changes: [modified], added: "b/** c" } }',
+      {
+        gate: true,
+        gateFiles: { paths: ['a'], changes: ['modified'], added: ['b/**', 'c'] },
+      },
+    ),
+    refuses('gate: files added that are a number', 'plan', 'gate: { files: { paths: [a], changes: [modified], added: 3 } }'),
     refuses('gate: an empty map', 'plan', 'gate: {}'),
     refuses('gate: files with an unknown key', 'plan', 'gate: { files: { paths: [a], changes: [added], globs: [b] } }'),
     refuses('gate: files with an unknown change', 'plan', 'gate: { files: { paths: [a], changes: [renamed] } }'),

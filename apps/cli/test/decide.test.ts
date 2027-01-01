@@ -402,6 +402,49 @@ test('the files a step waiting on you handed on are said before its questions, e
   ]);
 });
 
+test('the files a gate only shows are said apart from those it asks about, each with its content, and how many more there are', () => {
+  const d = DECISIONS['r-1'] as Parameters<typeof decisionLines>[1];
+  const shown = (path: string, content: string | null) => ({
+    path,
+    change: 'added' as const,
+    content,
+    kind: 'other' as const,
+    before: null,
+    after: null,
+  });
+  const asked = { ...shown('prices.json', `100644:${'a'.repeat(40)}`), change: 'modified' as const, accepted: false };
+  const files = {
+    base: 'b0',
+    head: 'h0',
+    message: null,
+    items: [asked],
+    kept: [],
+    unasked: [shown('new.png', `100644:${'c'.repeat(40)}`)],
+    unaskedMore: 7,
+  };
+  const lines = decisionLines('r-1', { ...d, gateFiles: [{ step: 'plan', files }] });
+  const at = (said: RegExp) => lines.findIndex((l) => said.test(l));
+  const order = [
+    at(/modified {2}prices\.json {2}a{12}$/),
+    at(/--decline-file .*not accepted|not accepted .*--decline-file/),
+    at(/added {2}new\.png {2}c{12}$/),
+    at(/\b7 more$/),
+  ];
+  assert.ok(
+    order.every((n, i) => n >= 0 && (i === 0 || n > (order[i - 1] ?? -1))),
+    JSON.stringify(order),
+  );
+});
+
+test('a run nobody is waited on lists the files its gate only shows, and asks no yes', () => {
+  const shown = { path: 'new.png', change: 'added' as const, content: '100644:c0ffee', kind: 'other' as const, before: null, after: null };
+  const files = { base: 'b0', head: 'h0', message: null, items: [], unasked: [shown] };
+  const lines = decisionLines('r-1', { running: true, gateFiles: [{ step: 'plan', files }] });
+  assert.ok(lines.some((l) => /added {2}new\.png {2}c0ffee$/.test(l)));
+  assert.ok(lines.some((l) => l.includes('--decline-file')));
+  assert.ok(!lines.some((l) => /asks a yes/.test(l)));
+});
+
 test('the questions a step waiting on you asks are said after the collisions and before the commands, numbered and lettered as --answer names them', () => {
   const d = DECISIONS['r-1'] as Parameters<typeof decisionLines>[1] & { commands: unknown[] };
   const option = (letter: string, label: string, meaning: string, recommended = false) => ({ letter, label, meaning, recommended });

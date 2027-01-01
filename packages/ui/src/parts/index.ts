@@ -16,6 +16,7 @@ export { DiffBar, DiffCount, DiffItem, DiffLines } from './Diff.tsx';
 export { FieldDiff, emptyWords } from './FieldDiff.tsx';
 export { FileLabel, FileName } from './FileName.tsx';
 export { Files, GoneFiles } from './Files.tsx';
+export { Unasked } from './Unasked.tsx';
 export { FilesFrame } from './FilesFrame.tsx';
 export { Glyph, type GlyphName } from './Glyph.tsx';
 export { HeadingUnder } from './headingUnder.ts';

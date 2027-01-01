@@ -554,6 +554,8 @@ Its arguments:
     once for each, the words of --message where it has none. Any no
     approves nothing: the work goes back to the step that made it, and the
     files you accepted are not asked again until their content changes.
+    It may name a file the gate shows as not accepted, too, and does so
+    even where the gate held nothing, until the step after it is done.
     A step may ask you to wait on other work: approving it while a wait is
     open holds the run until that work succeeds, as nemia hold --until
     does; the changes you accepted are filed at once. nemia hold <runId>
@@ -581,7 +583,7 @@ Its arguments:
 - budgets (--budget at a shell): The caps the approval sets on the steps after it, each a step and its dollars.
 - declined (--decline at a shell): The changes the person declines at the gate; every change not named stands as a yes, but one that widens access.
 - accepted (--accept at a shell): The changes that widen access the person accepts at the gate; one that widens access stands unanswered until accepted or declined.
-- files (--accept-file, --decline-file at a shell): The answers of a gate that lists files, one a file. None is a yes to all; only declines is a yes to the rest; with one accept, every listed file is answered. Any decline sends the work back, and nothing is approved.
+- files (--accept-file, --decline-file at a shell): The answers of a gate that lists files, one a file. None is a yes to all it asks about; only declines is a yes to the rest; with one accept, every file asked about is answered. A file it only shows as not accepted (unasked) may be declined and never accepted, until the step after the gate is done. Any decline sends the work back, and nothing is approved.
 
 ## route
 

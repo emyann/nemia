@@ -56,28 +56,39 @@ export const fileNext: FileNext = (left, at) => {
 };
 
 /**
- * What the gate's press does of its files: it waits while one is left, approves where all are accepted, and sends back else.
- * @param listed The files the gate lists.
+ * What the gate's press does of its files: it waits while one asked about is left, approves where all of them are accepted and none only
+ * shown is declined, and sends back else.
+ * @param listed The files the gate asks about.
+ * @param unasked The files it shows as not accepted.
  * @param drafts What the person said so far.
  */
-export const filesPress: FilesPressOf = (listed, drafts) => {
+export const filesPress: FilesPressOf = (listed, unasked, drafts) => {
   const said = (f: FileListed, answer: FileDraft['answer']) =>
     drafts.some((d) => d.path === f.path && d.content === f.content && d.answer === answer);
-  if (listed.every((f) => said(f, 'accept'))) return 'approve';
-  return listed.some((f) => !said(f, 'accept') && !said(f, 'decline')) ? 'waits' : 'send-back';
+  if (listed.some((f) => !said(f, 'accept') && !said(f, 'decline'))) return 'waits';
+  return listed.every((f) => said(f, 'accept')) && !unasked.some((f) => said(f, 'decline')) ? 'approve' : 'send-back';
 };
 
 /**
- * What is sent of the files: an answer each, one never answered as a no.
- * @param listed The files the gate lists.
+ * What is sent of the files: an answer to each asked about, one never answered as a no, and the no to each only shown that was declined.
+ * @param listed The files the gate asks about.
+ * @param unasked The files it shows as not accepted.
  * @param drafts What the person said so far.
  */
-export const filesSent: FilesSent = (listed, drafts) =>
-  listed.map((f) => {
-    const draft = draftOf(f, drafts);
-    if (draft?.answer === 'accept') return { path: f.path, content: f.content, answer: 'accept', words: '' };
-    return { path: f.path, content: f.content, answer: 'decline', words: draft?.words ?? '' };
+export const filesSent: FilesSent = (listed, unasked, drafts) => {
+  const noOf = (f: FileListed) => ({
+    path: f.path,
+    content: f.content,
+    answer: 'decline' as const,
+    words: draftOf(f, drafts)?.words ?? '',
   });
+  return [
+    ...listed.map((f) =>
+      draftOf(f, drafts)?.answer === 'accept' ? { path: f.path, content: f.content, answer: 'accept' as const, words: '' } : noOf(f),
+    ),
+    ...unasked.filter((f) => draftOf(f, drafts)?.answer === 'decline').map(noOf),
+  ];
+};
 
 /**
  * Whether the viewer may answer the gate, as far as the board can tell: a group may hold them, which only the api can say.

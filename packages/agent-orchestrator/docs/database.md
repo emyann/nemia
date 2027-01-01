@@ -17,6 +17,57 @@ What Nemia keeps is of six classes. Who writes a thing decides its class, and it
 | byproduct | A step or a tool as it works, for itself alone | A folder of its run, such as its worktrees, its installs, its cache and its check logs, with a row for the folder and none for a file in it. What the runtime keeps of its own has none. | `run_folders` |
 | upload | A person, who hands a file to Nemia | A file under `files/<namespace>/`, by its id, with a row; or a copy in the inputs folder of a run, which has one row | `files`, `run_folders` |
 
+### What stays in files
+
+A file is kept where a person or a tool opens it by its path, or where its bytes are too large for a row. Everything else is a row, and no file is read for it. Each path is from the store’s folder.
+
+| Path | Class | Why it is a file |
+| --- | --- | --- |
+| `factories/<factory>/tree/` | definition | A person reads and edits it, and git can hold it |
+| `factories/<factory>/applied/` | definition | What the last upgrade applied, compared with the files a person edited |
+| `factories/<factory>/applied-source/` | definition | The template as the last upgrade took it, compared the same way |
+| `workflows/` | definition | The library: a person reads and edits its workflows, agents and skills |
+| `custom-instructions/` | definition | Words a person writes for every agent |
+| `sources/` | definition | The templates fetched, as their repository holds them |
+| `clones/` | definition | The clones of repositories, which git reads |
+| `auto/` | setting | The permission rules a person confirmed for an agent, kept where no agent can write |
+| `models.json` | setting | No table holds it yet |
+| `a2a-agents.json` | setting | No table holds it yet |
+| `cordon` | setting | The pause, read even where the database does not open |
+| `schedules/` | record | When each schedule last fired: no table holds it yet |
+| `factories/<factory>/library.json` | setting | What the factory added of the library: no table holds it yet |
+| `factories/<factory>/skills.json` | setting | The skills the factory added: no table holds it yet |
+| `factories/<factory>/resolutions.json` | record | How each conflict of an upgrade was settled: no table holds it yet |
+| `factories/<factory>/state/<program>/` | byproduct | A program keeps its own state there, in a shape only it knows |
+| `factories/<factory>/harness/` | setting | A harness reads its own settings from a folder |
+| `daemon.json` | record | Who holds the store, read before the database is opened |
+| `store.json` | record | The oldest release that can read the store, read before the database is opened |
+| `tick.json` | record | The last pass: no table holds it yet |
+| `tick-stats.json` | record | What the last pass cost: no table holds it yet |
+| `tick-recent.json` | record | The last passes: no table holds them yet |
+| `standing.json` | record | Where the branches stood when last asked: no table holds it yet |
+| `programs.json` | record | The task of each program: no table holds it yet |
+| `nemia/` | record | Nemia’s chat, memory and session, which her harness reads: no table holds them yet |
+| `fixes/` | record | The fixes the board ran: no table holds them yet |
+| `turns/` | record | The checks of a harness’s sign-in: no table holds them yet |
+| `upgrades/` | record | Each release upgrade, written while no daemon holds the database |
+| `releases/` | byproduct | The installed releases of Nemia, which are programs |
+| `db/` | record | The database itself, its two files and what SQLite keeps beside them |
+| `runs/<id>/artifacts/` | product | What a step handed over, of any kind and size, with a row for each file |
+| `runs/<id>/inputs/` | upload | The files a run was started with, which its steps read, with one row |
+| `files/<namespace>/` | upload | The bytes a person uploaded, with a row for each file |
+| `frozen/` | byproduct | The workflow folders runs froze, which a step reads as files, each found by its digest in a row |
+| `worktrees/<id>/` | byproduct | The checkouts a step works in |
+| `checks/` | byproduct | The closeout a check reads, which a command opens by its path |
+| `caches/` | byproduct | The caches of installs, which tools read and write |
+| `programs/` | byproduct | The folders shared programs work in |
+| `tools/` | byproduct | The tools Nemia installed, which are programs |
+| `installing/` | byproduct | Where an install is made before it is moved into place |
+| `metrics/` | record | The series of figures, appended to by the minute and by the hour |
+| `engine/` | byproduct | What the runtime keeps of each task: the output of a session and of a check, and its files |
+| `inbox/<folder>/` | definition | A workflow folder a card names. A Markdown file put in `inbox/` itself is no card, and is not read |
+| `imported/` | byproduct | Old files earlier releases moved aside, already in rows. The feed names it once, and it is removed seven days later |
+
 ## Migrations
 
 | Id | Name |
@@ -43,6 +94,7 @@ What Nemia keeps is of six classes. Who writes a thing decides its class, and it
 | 32 | `folder_retention` |
 | 33 | `strays` |
 | 34 | `deletions` |
+| 35 | `files_imported` |
 
 ## access
 
@@ -295,7 +347,7 @@ The roles that hold across the store, one row for each, with who wrote it and it
 
 ## conversions
 
-Marks that say a one-time conversion of the store is done, one row for each.
+Marks that say a one-time conversion of the store is done, one row for each, and when the feed said the folder of old files that is to be removed.
 
 ### Columns
 

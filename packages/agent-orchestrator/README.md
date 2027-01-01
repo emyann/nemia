@@ -395,8 +395,9 @@ and a memory stand-in a test gives its program with `Effect.provide(program, run
 run, or one written back, that breaks an invariant of the run's model (`src/record/record.model.ts`) is refused `Invalid` and nothing is
 written, and a new run at an id that has a record is refused `Conflict`. What belongs together is written in one transaction: a run
 and its card's claim, a pass's record and the asks it spent (`runs.settle`). A program given no door reads the keyspace at the root it
-is given (`StoreRoot`), and is refused `Invalid` given none. Every caller yields the door (`test/run-store.test.ts`). A store's run
-files from before the keyspace are imported on its open and moved aside under `imported/`, never deleted.
+is given (`StoreRoot`), and is refused `Invalid` given none. Every caller yields the door (`test/run-store.test.ts`). A store that still holds
+a record an earlier release kept as a file is refused at its first open, before anything in it changes, naming the release that
+imports it (`formerRefusal`, `src/keyspace/former-records.store.ts`).
 
 ## The Factory door
 
@@ -2208,8 +2209,8 @@ retries: 1
   derived (`<run>-<step>-try<n>`, `<run>-<step>-try<n>-check`). So a pass that dies after filing a try leaves
   the ask waiting, and the next pass adopts the try it filed rather than filing another. A record at an ask's
   name that does not read as one is honoured by no pass, and `wf get runs` shows nothing asked. So `wf retry` refuses
-  to write over it, and the refusal names its key. `nemia retry --round` does the same. A store's older ask
-  files are imported once, and one that does not read as an ask stays a file, said in the log.
+  to write over it, and the refusal names its key. `nemia retry --round` does the same. Asks are rows of the
+  database, and no file is read for one.
 - **A step that asks gets an answer: `--message "<answer>"`.** A session nobody sits beside has no
   AskUserQuestion and no plan mode (plan §4 Q), so a step that needs a person asks the run's way: it signs off
   `blocked`, with the question in `needs`, which ends its session and puts the question on the record. The
@@ -4213,7 +4214,7 @@ run 'wf tick' (or 'wf up') to start them
 An idea about the project had nowhere to be parked. The unit already existed — a card: a workflow, a brief — but a card
 lived only inside a plan folder, started whole by `wf start <folder>`, or was started by hand and left where it was. The old hkb
 filed such a note with `hkb new --triage`, and `hkb ls --phase triage` was the inbox; its ADR-015 records that triage was a
-phase pushed into the machinery because a person needed an inbox. Here an unstarted card is a file in a folder, and nothing
+phase pushed into the machinery because a person needed an inbox. Here an unstarted card is a row of its own, and nothing
 about a run changes.
 
 ```text
@@ -4234,8 +4235,9 @@ workspace: /home/me/code/myapp
 run 'wf tick' (or 'wf up') to start it
 ```
 
-- **The inbox is `$WF_ROOT/inbox/`**, in the store beside `runs/`, not in a repository: one card per file, `<name>.md`. A
-  person has one inbox, whatever repository an idea is about.
+- **The inbox is the `cards` table of the store's database**, not a folder and not in a repository: one card per row. A person has
+  one inbox, whatever repository an idea is about. `inbox/<name>.md` still names a card in `nemia start`, and a Markdown file put in
+  that folder is no card: `nemia inbox add <file>` files it.
 - **A card is a plan's card with two differences**, and its keys are a closed list all the same:
 
   ```md
@@ -4386,7 +4388,7 @@ $ nemia edit factories/pipao
 $ nemia delete factories/pipao
 ```
 
-- **A factory is the row `<name>` of the `factories` table** (the file `$WF_ROOT/factories/<name>.json` of before is imported once), `{ "volumes": [{ "path": "/abs/path", "readOnly": false }, ...] }`, none at
+- **A factory is the row `<name>` of the `factories` table**, `{ "volumes": [{ "path": "/abs/path", "readOnly": false }, ...] }`, none at
   all included; its name is the record's. `wf factory
   add` creates it whole, so a reader never sees half of one and two adds of one
   name file one. A key beside `volumes` is kept when the record is read; a file
@@ -4652,7 +4654,7 @@ A run started before the store kept homes holds its own copy, `runs/<id>/home/<h
 there while the run is not over: a harness resumes a session only from the folder it ran in. Once the run is over (its observed status)
 and no task of it is at work, and its record is converted to the store (`agentFiles`: a record not yet converted points to no frozen key, so a home it named would stand unpinned), the tick's home conversion (`homeConverted`, `src/frozen/home-converted.verb.ts`, decided by
 `homeConversionOf`) keeps the copy in the store, rewrites the record to name it (`frozenHome`, no `homeFiles`), takes back the copy's
-trust and moves the copy under `imported/frozen/<id>/home`. A failed run is not over, and waits. Once every run is converted the store
+trust and removes the copy, which the store then holds. A failed run is not over, and waits. Once every run is converted the store
 says so (the row `home` of the `conversions` table) and a later process reads that row alone.
 
 A person sees the home as a step does with `nemia factory home <factory> [<repo>]`, a verb of the client's own: the api serves the home
@@ -5047,7 +5049,7 @@ up — every 4000ms, ^C to stop
   queue all the same (`queueOrder` leaves out a `started` card), and neither a pass nor a person starts it again.
 - **A start the package refuses is written down, not tried again.** The workflow gone, the repository gone, whatever
   `startFromInbox` refuses by name (exit 2): `wf up`'s line names it, `wf get cards` says `not started at <time>: <why>` beside
-  the card's place, and the card is left as it is. The tick keeps the refusal, a `MissedStart`, in `$WF_ROOT/queue/<name>.json` with the card's
+  the card's place, and the card is left as it is. The tick keeps the refusal, a `MissedStart`, in the card's row of the `card_tries` table, with the card's
   text and the repository it was tried on, and passes over the card while both are the same: one try, no hot loop, and the card
   behind it has its turn. Edit the card, or take it back and queue it again — or attach its workflow with the repository it
   works on, or, for a card of the default factory, run `wf up` in another repository — and the next pass tries it again.
@@ -6063,8 +6065,8 @@ holding a concurrency slot forever.
 | `src/following/following.ts` | one step's session followed live, pure: the moments a follower is handed (`StepMoment`), and where a following goes each time the step is read again — another attempt, a wait on the feed, or its end (`nextOf`) |
 | `src/following/following.verb.ts` | one step's session followed live across a person's answer, the next turn and a try, waking on the step's lines of the feed between them (`followStep`) |
 | `src/meter/tally.store.ts` | a pass counted as it runs: the time in each phase (`within`, `metered`), the run records read, and the bytes and processes counted by its thin wrappers (`countRead`, `execCounted`); at the bottom of the store's tree, open only during a pass |
-| `src/frozen/frozen.store.ts`, `src/frozen/files.store.ts`, `src/frozen/converted.verb.ts`, `src/frozen/sweep.verb.ts` | what a run froze, kept once by the digest of its content (`FrozenDoor`, `workflowFilesOf`): its records and what the sweep lets go of, the bytes in `frozen/<hex>/` being the layer's (`src/store-files/frozen-files.store.ts`), and the tick's conversion of runs written before it (`frozenConverted`, old copies moved aside under `imported/frozen/<id>/`), and the sweep of what no run names (`frozenSweep`) |
-| `src/store-files/` | the one layer that keeps the store's files: the classes of what the store keeps and where each lives (`store-files.ts`), the paths and what is done on them (`paths.store.ts`), what the run writes in a step's files folder and what is there (`step-files.store.ts`), a run's inputs, work, cache and worktrees, a clone's cache and the inbox's markdown files (`run-files.store.ts`), what runs froze, written, read and removed, and the layout of before (`frozen-files.store.ts`), the uploads (`uploads.ts`, their bytes `upload-files.store.ts`, their rows `uploads.store.ts`, the records of before them `uploads-former.store.ts`), the products' states and when a folder is listed (`products.ts`), one list of them all (`product-list.store.ts`, `product-list.verb.ts`, its selector `product-field.ts`), the removal of one (`product-removal.ts`), their rows (`products.store.ts`) and those a deleted run left (`products-gone.store.ts`), the folders a run leaves behind (`folders.ts`, their rows `folders.store.ts`) and what a step left in its own (`left.ts`), the sweep that lists them (`products.verb.ts`), and what a run's page and a step's read of them (`read.verb.ts`) |
+| `src/frozen/frozen.store.ts`, `src/frozen/files.store.ts`, `src/frozen/converted.verb.ts`, `src/frozen/sweep.verb.ts` | what a run froze, kept once by the digest of its content (`FrozenDoor`, `workflowFilesOf`): its records and what the sweep lets go of, the bytes in `frozen/<hex>/` being the layer's (`src/store-files/frozen-files.store.ts`), and the tick's conversion of runs written before it (`frozenConverted`, which removes the old copies once the run is at rest), and the sweep of what no run names (`frozenSweep`) |
+| `src/store-files/` | the one layer that keeps the store's files: the classes of what the store keeps, where each lives and what stays in files (`store-files.ts`), the paths and what is done on them (`paths.store.ts`), what the run writes in a step's files folder and what is there (`step-files.store.ts`), a run's inputs, work, cache and worktrees, a clone's cache and the inbox's markdown files (`run-files.store.ts`), what runs froze, written, read and removed, and the layout of before (`frozen-files.store.ts`), the uploads (`uploads.ts`, their bytes `upload-files.store.ts`, their rows `uploads.store.ts`), the products' states and when a folder is listed (`products.ts`), one list of them all (`product-list.store.ts`, `product-list.verb.ts`, its selector `product-field.ts`), the removal of one (`product-removal.ts`), their rows (`products.store.ts`) and those a deleted run left (`products-gone.store.ts`), the folders a run leaves behind (`folders.ts`, their rows `folders.store.ts`) and what a step left in its own (`left.ts`), the sweep that lists them (`products.verb.ts`), the folder of old files earlier releases moved aside, and when it goes (`imported.ts`, `imported-folder.store.ts`), and what a run's page and a step's read of them (`read.verb.ts`) |
 | `src/engine-output/sweep.verb.ts`, `src/engine-output/compact.verb.ts` | the daemon's daily pass over the output of ended runs (`outputSweep`), ten minutes after its first pass and once a day after, and the program it starts and waits on, which asks the engine's `compact`, so that no output is read in the daemon's memory |
 | `src/record/places.store.ts` | where a folder run's steps work (`place: folder`): a step's directory under `runs/<id>/work`, made before it is filed with what its brief names copied in (`folderPlace.make`), and nothing to hand off but the files where the step left them; at the bottom of the store's tree beside `skills/read.store.ts`, and reads no git |
 | `src/workspace/worktree.store.ts` | git and a repository run's worktrees: the `git` helpers, a step's worktree cut and merged (`workspaceFor`), what `.worktreeinclude` copies into it, its `node_modules` (`provisionDeps`), and the hand-off commit |
@@ -6154,12 +6156,10 @@ for the same reason, and so does the `wf` command.
 | path | |
 |---|---|
 | `db/state.db` | the store's keyspace: a run's record, the tick's to write — `slotHeldAt` among it, once the cap on runs in flight held the run, and `gates` from its start; beside it the claim it holds on its card and a person's asks — retry and round asks, approvals at a gate, and acceptances of a loop out of rounds; a person's markers are records beside it, in the run's row of the `runs` table (`cancelled`, `pruned`, `hold`, `unheld`, `lifted`, `assignee`, `unassigned`, `labels`, `refresh`), its words in `run_said`, and `nemia delete runs`'s in `run_forgetting`; the factories, their access, servers and status are rows of tables of their own (`factories`, `access`, `servers`, `applied`), as the frozen store's, the conversions' marks and the definition index are |
-| `imported/` | a store's files from before the keyspace — a run's (`runs/<id>.json`, `runs/<id>.asks/`, `started/<card>.json`), its markers (`runs/<id>.cancelled` and the rest, `runs/<id>.said/`, `forgetting/<id>.json`) and the factories' (`factories/<name>.json`, and `level.json`, `servers.json` and `status.json` in a factory's folder) — moved aside once imported, never deleted |
+| `imported/` | the old files earlier releases moved aside as their records became rows. No release reads them again. The daemon's disk sweep says the folder on the feed once, with its size and its date, and removes it seven days later; an empty file `imported/keep` keeps it, and `nemia doctor` names it and its date. `docs/database.md`, *What stays in files*, says what the store keeps in files and why |
 | `runs/<id>/` | the run's own files, outside every git workspace: `inputs/` (`wf start --input`, and `inputs/cards/` for `--card`) and `artifacts/<step>/`, each mounted read-only on the steps of a run handed this one (`--from`); a folder run's (`place: folder`) steps work here too, in `work/<step>/`, each given a copy of what its brief names in `work/<step>/given/` |
 | `frozen/<hex>/` | what runs froze, kept once under the digest of its content and read-only (`FrozenDoor`); its row is `<hex>` of the `frozen` table, which the records of the runs that name it point to. The daemon's sweep removes it once no run names it and a day has passed since it was last kept |
-| `imported/frozen/<id>/` | the copies a run held of its own before the frozen store (`workflow/`, `carried/`, `dependencies/`, `agents/`), moved aside once the run was converted and no task of it was at work; the operator removes them. the row `frozen` of the `conversions` table says the conversion is done |
-| `inbox/` | cards before they are started, one `<name>.md` each (`wf get cards`); a card started leaves it |
-| `queue/` | a queued card's last start that did not happen, `<name>.json`, the tick's to write: the card's text, the repository tried, why, and whether it was a refusal |
+| `inbox/` | the workflow folders a card names. Cards are rows of the `cards` table: a Markdown file put here is not read and not removed, and `nemia doctor` counts such files and says that `nemia inbox add` files one as a card |
 | `factories/` | a factory each, the row `<name>` of the `factories` table holding `{ "repos": [...], "workflows": [...], "hires": {...} }`, `wf factory add`, `attach`, `detach`, `hire` and `fire`'s to write and `nemia delete factories/<name>`'s to remove; the default factory is no file |
 | `daemon.json` | the store taken by one `wf up`, its to write alone: pid, start, cwd, interval, last completed pass, `stoppedAt` once it stopped, and what its engine holds and serves (`holder`, never a secret) (`src/daemon/daemon.ts`) |
 | `tick.json` | the ceilings the last pass ran with, the tick's to write: what `wf get runs` and `wf decide` judge the cap on runs in flight by |

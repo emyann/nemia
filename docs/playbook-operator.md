@@ -262,10 +262,10 @@ rm "$S"/node_modules; git worktree remove "$S"
   7. **A release that moves what runs freeze** (`frozen/<hex>/`, shared by every run) converts the store on its first passes. Before the
      upgrade copy the database and take the store's size (`du -sk ~/.agent-workflows`). The first pass after it converts every run
      once, tens of seconds for some hundreds of runs, and files nothing meanwhile; a run with a task at work is converted at once and keeps
-     its own copies until the task settles. Once the `frozen` row of the `conversions` table is written (the log line
-     `frozen store: 0 runs converted, 0 moved aside, 0 waiting`), `imported/frozen/<id>/` holds the old copies, which you remove: they
-     are never deleted for you. The database grows by about one record a run until the keyspace compacts. To roll back, move
-     `imported/frozen/<id>/*` back under `runs/<id>/` first, for every run, or the older release finds no copy. Frozen content in
+     its own copies until the task settles; once the run is converted and at rest, its own copies are removed, and the store holds their
+     content. The `frozen` row of the `conversions` table is written once none is left. The database grows by about one record a run until
+     the keyspace compacts. To roll back past the release that first converted, put the copies of the database and of `runs/` you took
+     back. Frozen content in
      `frozen/` goes once the last run naming it is deleted and a day has passed since it was last kept.
   8. **A release that drops Kine's table** (`kine`, the keyspace's first table) migrates `db/state.db` the first time a process opens it, and
      refuses the file, naming the release to open it with first, where a record of a kind the release before moved is still in that table. Before
@@ -311,6 +311,17 @@ rm "$S"/node_modules; git worktree remove "$S"
      - **To roll back,** stop the daemon, put the three copies back (`files/` whole, in place of the one there; and remove
        `db/state.db-wal` and `db/state.db-shm`), then `nemia upgrade <an older tag>`. A run started after the upgrade is
        lost by it, and so is any change a person made since.
+  11. **Once, for the release that stops importing old files.** Say these in its release notes.
+     - **A store that still holds a record an older release kept as a file must be opened by v1.124.0 first**: `nemia upgrade v1.124.0`,
+       start the daemon, then upgrade again (v1.72.0 first where the record is a run). Such a store is refused
+       (`NotImported`), naming the files and this same command; the refusal changes nothing in the store, so the
+       older release opens it as before. This advice was read from the source of those releases and has not been run on a real old store.
+     - **`imported/` is removed seven days after the feed says it**, by the daemon's disk sweep. The feed says it once, with its size and
+       its date, and `nemia doctor` names both. To keep it, `touch ~/.agent-workflows/imported/keep`, or move the folder out of the store.
+     - **A Markdown file put in `inbox/` is not read any more**, and is not removed: `nemia doctor` says how many are there. File each with
+       `nemia inbox add <file>`.
+     - **To roll back,** `nemia upgrade <an older tag>` after putting back a copy of `db/state.db` taken before: an older release refuses
+       the migrated file. It needs no file of `imported/`.
 - **Cut a product release** (`tools/release/README.md`). These are GitHub releases `v<x.y.z>`, apart from the local `nemia-*` tags
   above, which stay local and are never read as releases; nor is `v1-final` or a `legacy/*` tag. Each
   release publishes `@nemia/sdk` to npm at its version, once a person has published it the first time (*The package on npm* there).

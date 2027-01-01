@@ -32,6 +32,7 @@ export const HOME_SETTINGS: readonly string[] = ['settings.json', 'settings.loca
  * @param file The file's path in the home.
  * @param page The path of the home's page.
  * @param folders The folder of each skill the home holds, with its trailing `/`.
+ * @public tsverify proves it.
  */
 export const homeFileOwner: HomeFileOwnerOf = (file, page, folders) => {
   if (file === page) return 'template';

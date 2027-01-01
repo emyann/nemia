@@ -222,7 +222,8 @@ export function failures(log: string) {
   return { lines: before.filter((line) => line.trim() && !postJob(line)).slice(-TAIL_LINES), tests: false };
 }
 
-/** The line a runner writes where a step's command ended by itself and failed: none where it cut the step off. */
+/** What opens a runner's line for a step that failed, and the whole line where the step's command ended by itself and was not cut off. */
+const ERRED = '##[error]';
 const EXITED = /^##\[error\]Process completed with exit code \d+\.?$/;
 
 /** The line a runner opens a step's log with, its command under it, and the line that closes that heading. */
@@ -230,9 +231,11 @@ const [OPENS, OPENED] = ['##[group]Run ', '##[endgroup]'];
 
 /**
  * A command's own count of what it refused, a count above zero and the word for what it counts: `<tool>: 24 faults: …`, `Found 3 errors`,
- * `✖ 5 problems (…)`. The name it says its lines under, where it has one, and the count.
+ * `3 errors, 1 warning`. The count ends what is said there, so one of what was mended (`2 problems fixed`) is none. The name it says its
+ * lines under, where it has one, and the count.
  */
-const COUNTED = /^\s*([\w@./-]+: )?(?:[✖✗×] )?(?:found )?([1-9]\d*) (?:fault|error|problem|failure|violation)s?\b/i;
+const COUNTED =
+  /^\s*([\w@./-]+: )?(?:found )?([1-9]\d*) (?:fault|error|problem|failure|violation)s?(?: found| generated)?(?=$|[:.]| \(| in |,? (?:and )?\d)/i;
 
 /** Where the last line of `lines` that `is` holds of stands; -1 where it holds of none. */
 const lastOf = (lines: readonly string[], is: (line: string) => boolean) => lines.map(is).lastIndexOf(true);
@@ -245,21 +248,23 @@ const LINE_CHARS = 240;
  * What the command that failed a job says it refused, where it counted its faults itself: the first `FAULTS` of them, then its count
  * (`COUNTED`), each cut at `LINE_CHARS`. This is what tells such a job from one the machine failed, whatever the tool: a command that got
  * as far as counting what is wrong with the work judged the work, where an install, a network step or a runner lost ends with no count.
- * Read only in the last step whose command ended by itself (`EXITED`), so a step cut off at its time limit, and a count an earlier
- * step printed, say nothing. A count of `n` is of the `n` lines before it said under the same name, or of the `n` lines before it where
- * the command names itself on none. Empty where there is no such count.
+ * Read only in the last step that failed, and only where its command ended by itself (`EXITED`), so a step cut off at its time limit, and
+ * a count printed by an earlier step, one the job went on from included, say nothing. A line is quoted whole, with the file and the line
+ * it names. A count of `n` is of the `n` lines before it said under the same name, or of the `n` lines before it where the command
+ * names itself on none. Empty where there is no such count.
  * @param log The job's log, as GitHub serves it.
  */
 export function refusal(log: string) {
-  const all = log.split('\n').map((line) => bare(unstamped(line)).trimEnd());
-  const exit = lastOf(all, (line) => EXITED.test(line));
-  const step = all.slice(0, Math.max(exit, 0));
+  const all = log.split('\n').map((line) => unstamped(line).trimEnd());
+  const exit = lastOf(all, (line) => line.startsWith(ERRED));
+  if (!EXITED.test(all[exit] ?? '')) return [];
+  const step = all.slice(0, exit);
   const ran = step.slice(lastOf(step, (line) => line.startsWith(OPENS)) + 1);
   const said = ran.slice(ran.indexOf(OPENED) + 1).filter((line) => line.trim());
-  const at = lastOf(said, (line) => COUNTED.test(line));
-  const [count, name = '', faults] = COUNTED.exec(said[at] ?? '') ?? [];
+  const at = lastOf(said, (line) => COUNTED.test(bare(line)));
+  const [count, name = '', faults] = COUNTED.exec(bare(said[at] ?? '')) ?? [];
   if (count === undefined) return [];
-  const counted = said.slice(0, at).filter((line) => line.trimStart().startsWith(name));
+  const counted = said.slice(0, at).filter((line) => bare(line).trimStart().startsWith(name));
   return [...counted.slice(-Number(faults)).slice(0, FAULTS), said[at] ?? ''].map((line) =>
     line.length > LINE_CHARS ? `${line.slice(0, LINE_CHARS)}…` : line,
   );

@@ -1250,22 +1250,24 @@ function failures(log2) {
   const before = cleanup === -1 ? all : all.slice(0, cleanup);
   return { lines: before.filter((line) => line.trim() && !postJob(line)).slice(-TAIL_LINES), tests: false };
 }
+var ERRED = "##[error]";
 var EXITED = /^##\[error\]Process completed with exit code \d+\.?$/;
 var [OPENS, OPENED] = ["##[group]Run ", "##[endgroup]"];
-var COUNTED = /^\s*([\w@./-]+: )?(?:[✖✗×] )?(?:found )?([1-9]\d*) (?:fault|error|problem|failure|violation)s?\b/i;
+var COUNTED = /^\s*([\w@./-]+: )?(?:found )?([1-9]\d*) (?:fault|error|problem|failure|violation)s?(?: found| generated)?(?=$|[:.]| \(| in |,? (?:and )?\d)/i;
 var lastOf = (lines, is) => lines.map(is).lastIndexOf(true);
 var FAULTS = 4;
 var LINE_CHARS = 240;
 function refusal(log2) {
-  const all = log2.split("\n").map((line) => bare(unstamped(line)).trimEnd());
-  const exit = lastOf(all, (line) => EXITED.test(line));
-  const step = all.slice(0, Math.max(exit, 0));
+  const all = log2.split("\n").map((line) => unstamped(line).trimEnd());
+  const exit = lastOf(all, (line) => line.startsWith(ERRED));
+  if (!EXITED.test(all[exit] ?? "")) return [];
+  const step = all.slice(0, exit);
   const ran = step.slice(lastOf(step, (line) => line.startsWith(OPENS)) + 1);
   const said = ran.slice(ran.indexOf(OPENED) + 1).filter((line) => line.trim());
-  const at = lastOf(said, (line) => COUNTED.test(line));
-  const [count, name = "", faults] = COUNTED.exec(said[at] ?? "") ?? [];
+  const at = lastOf(said, (line) => COUNTED.test(bare(line)));
+  const [count, name = "", faults] = COUNTED.exec(bare(said[at] ?? "")) ?? [];
   if (count === void 0) return [];
-  const counted = said.slice(0, at).filter((line) => line.trimStart().startsWith(name));
+  const counted = said.slice(0, at).filter((line) => bare(line).trimStart().startsWith(name));
   return [...counted.slice(-Number(faults)).slice(0, FAULTS), said[at] ?? ""].map(
     (line) => line.length > LINE_CHARS ? `${line.slice(0, LINE_CHARS)}…` : line
   );

@@ -288,8 +288,16 @@ describe("a command's own count of its faults is quoted with the faults it count
       quoted: [...many.slice(0, 4), 'kit: 6 faults'],
     },
     'a command that names itself on no line': {
-      log: [...step('a.css', '  1:2  no colour', '✖ 1 problem (1 error)'), EXIT],
-      quoted: ['  1:2  no colour', '✖ 1 problem (1 error)'],
+      log: [...step('a.css', '  1:2  no colour', 'Found 1 error'), EXIT],
+      quoted: ['  1:2  no colour', 'Found 1 error'],
+    },
+    'a fault with the file and the line it is at': {
+      log: [...step('src/a.py:3: error: bad type', 'src/a.css:1:2: no colour', 'Found 2 errors in 2 files (checked 9 source files)'), EXIT],
+      quoted: ['src/a.py:3: error: bad type', 'src/a.css:1:2: no colour', 'Found 2 errors in 2 files (checked 9 source files)'],
+    },
+    'a count beside one of warnings': {
+      log: [...step('no colour', '1 error, 2 warnings'), EXIT],
+      quoted: ['no colour', '1 error, 2 warnings'],
     },
     'a line cut where it is long': {
       log: [...step(`kit: ${'x'.repeat(400)}`, 'kit: 1 error'), EXIT],
@@ -299,6 +307,18 @@ describe("a command's own count of its faults is quoted with the faults it count
     'none of an install the network failed': { log: [...step('npm error code ECONNRESET', 'npm error network aborted'), EXIT], quoted: [] },
     'none of a count an earlier step printed': {
       log: [...step('kit: 2 errors'), ...step('curl: (6) Could not resolve host'), EXIT],
+      quoted: [],
+    },
+    'none of a count of what was mended, before the network failed': {
+      log: [...step('kit: 2 problems fixed', 'kit: 1 error found and fixed', 'npm error code ECONNRESET'), EXIT],
+      quoted: [],
+    },
+    'none of a step the job went on from, where a later one was cut off': {
+      log: [...step('kit: a: no colour', 'kit: 1 error'), EXIT, ...step(), "##[error]The action 'Run x' has timed out after 30 minutes."],
+      quoted: [],
+    },
+    'none of a step the job went on from, where a later action failed': {
+      log: [...step('kit: a: no colour', 'kit: 1 error'), EXIT, '##[group]Run an/action@v1', '##[endgroup]', '##[error]Unable to reach it'],
       quoted: [],
     },
     'none of a step cut off at its time limit': {

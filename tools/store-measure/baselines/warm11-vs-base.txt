@@ -1,0 +1,34 @@
+warm11 against warm11-base: one seed, before and after the daemon's own state moved from files to tables (the migration 0038_daemon_state):
+standing.json, tick-recent.json, schedules/ and programs.json. The base is the commit the change was cut from.
+
+Commands, the seed made by the base's code outside both stores, then the second in each checkout:
+  node --max-old-space-size=8192 tools/store-measure/seed.ts --out <dir> --finished 300 --open 10
+  node --max-old-space-size=4096 tools/store-measure/warm.ts --from <dir>/wf --engine <dir>/ae --passes 5 --idle 30 --probes 2 --lists 1
+    --json <file>
+
+| | base | now |
+|---|---|---|
+| a pass: files and folders read, a file's write counted by its opens | 171 | 167 |
+| of them, standing.json and its hidden file | 3 | 0 |
+| of them, tick-recent.json and its hidden file | 2 | 0 |
+| a pass: database rows read | 202 | 206 |
+| of them, standing_read; store_revision | 0; 36 | 2; 38 |
+| a pass: existence checks | 146 | 149 |
+| pass p50, ms (max) | 72.5 (74.5) | 74.2 (76.4) |
+| pass allocated p50, MB | 28.8 | 28.6 |
+| idle, 30 s and one pass: files and folders read | 1,026 | 1,021 |
+| of them, programs.json | 12 | 0 |
+| of them, standing.json and tick-recent.json with their hidden files | 3 | 0 |
+| idle: database rows read | 2,313 | 2,319 |
+| idle: processor share of one core | 2.93% | 3.05% |
+
+- No path of the four appears in a pass or in the idle window now. The seed has no schedule and no program, so the base read nothing under
+  schedules/, and what it read of programs.json held no task.
+- The reads taken out are few, and the time does not move by more than the passes differ among themselves. The gain is that a pass writes
+  the rows that moved alone: a place whose branches did not move is not written, and a recent pass adds one row, where the base wrote
+  both files whole (114 KB and 347 KB on a copy of the live store).
+- The idle totals differ by 5, not by the 15 taken out: reads outside the store and of the harness's folders, which the daemon makes on its
+  own clock, were 10 more in the second window.
+- The copy of the live store the measures before this one used could not be opened by either side: it holds runs a release before the
+  frozen store wrote, which 0037_runs_converted refuses. Its three files, put beside a new database, came in whole in 45 ms: 1 place of 1,
+  150 passes of 150, 7 program tasks of 7.

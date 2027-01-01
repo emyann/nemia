@@ -30,7 +30,7 @@ import { FactoryDoor, filedFactory, refuseName } from '../factory/door/factories
 import { StoreRoot } from '../config/root.store.ts';
 import { nemiaWrites } from '../audit/ledger.store.ts';
 import type { Factory, FactoryTemplate } from '../factory/factory.ts';
-import { renderedAt } from '../factory/applied/rendered.verb.ts';
+import { homeJudged, renderedAt } from '../factory/applied/rendered.verb.ts';
 import { problemsSaid, type Unrendered } from '../factory/applied/index.ts';
 import { builtinSettings } from '../factory/settings/declared.verb.ts';
 import { treeDir } from '../factory/applied/applied.store.ts';
@@ -125,7 +125,7 @@ const takeoverAsked = Effect.fn('takeoverAsked')(function* (args: Args, verb: st
     );
   const source = sourceGiven(given);
   const sets = manyOf(args, 'sets');
-  const render = yield* renderedAt({ source }, { sets, held: factory.settings ?? {}, offered: builtinSettings() });
+  const render = homeJudged(yield* renderedAt({ source }, { sets, held: factory.settings ?? {}, offered: builtinSettings() }), []);
   if ('problems' in render) {
     const problems = problemsSaid(render);
     const { settingsRefused }: Unrendered = render;

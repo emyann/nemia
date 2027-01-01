@@ -10,6 +10,7 @@ import { SKILL_NAME } from '../keys/index.ts';
 import { REVISIONS_POLICIES, type RevisionsPolicy } from '../factory/factory.ts';
 import type { SettingDeclaration } from '../setting/setting.ts';
 import type { InLayout } from '../../contracts/template-layout.contract.ts';
+import { ownedInTemplate } from '../factory/home/home.ts';
 
 /** The version of the template layout, the schema every document of a template is written in: no `apiVersion` objects serve. */
 export const TEMPLATE_LAYOUT_VERSION = 'nemia.dev/v1alpha1';
@@ -147,7 +148,7 @@ const ROOT_FILES = ['nemia.yaml', 'NEMIA.md', 'RULES.md', 'nemia.lock.yaml'];
 const LAYOUT =
   "A template holds nemia.yaml, NEMIA.md, RULES.md and nemia.lock.yaml at its root; workflows/<workflow>/WORKFLOW.md (its description and needs), each step's <step>.md (its keys in the frontmatter) " +
   'and any file that is not .md or .yaml; agents/<agent>/agent.yaml, instructions.md, output.schema.json, view.json and gate-view.json; ' +
-  'skills/<skill>/SKILL.md and anything beside it; programs/<program>/program.yaml; roles/<role>/role.yaml, rolebindings/<binding>/rolebinding.yaml and clusterrolebindings/<binding>/clusterrolebinding.yaml, the access its factory is given; carried/ and any file in it, the files its workflows share; home/ and any file in it, the home its sessions start in; and a file a {path:} names';
+  'skills/<skill>/SKILL.md and anything beside it; programs/<program>/program.yaml; roles/<role>/role.yaml, rolebindings/<binding>/rolebinding.yaml and clusterrolebindings/<binding>/clusterrolebinding.yaml, the access its factory is given; carried/ and any file in it, the files its workflows share; home/ its page and its skills alone, the home its sessions start in; and a file a {path:} names';
 
 /**
  * Whether `rest`, a file's path in a workflow's folder after the folder's name, is one the layout gives it: a `.md` directly in it (the
@@ -174,13 +175,14 @@ const pastFolder = (inHolder: string) => {
  * names. Read by the holder's prefix rather than by splitting the path, which the verifier does not model.
  * @param file The file's path in the template's folder.
  * @param named The files a `{ path }` of a document names.
+ * @param owned The files of its `home/` that have an owner (`ownedInTemplate`).
  * @public
  */
-export const inLayout: InLayout = (file, named) => {
+export const inLayout: InLayout = (file, named, owned) => {
   if (named.has(file) || ROOT_FILES.includes(file)) return true;
   if (!file.includes('/')) return false;
   if (file.startsWith('carried/')) return file.length > 'carried/'.length && !file.endsWith('/');
-  if (file.startsWith('home/')) return file.length > 'home/'.length && !file.endsWith('/');
+  if (file.startsWith('home/')) return owned.has(file);
   if (file.startsWith('workflows/')) {
     const rest = pastFolder(file.slice('workflows/'.length));
     return rest !== undefined && inWorkflow(rest);
@@ -243,16 +245,35 @@ const outsideWords = (file: string) =>
 
 /**
  * What the layout refuses of `folder`'s files: one outside it, a folder of workflows/, agents/ or skills/ without its file or not a name,
- * and a template with no nemia.yaml. `named` are the files a `{ path }` names, each in the layout.
+ * and a template with no nemia.yaml. `named` are the files a `{ path }` names, each in the layout. A file of its `home/` nobody owns is
+ * `homeRefusals`': a factory that holds one already goes on rendering a template that ships it.
  * @param folder The template's folder, read down to its files.
  * @param named The files a `{ path }` of a document names.
  */
 export function layoutRefusals(folder: Pick<ReadFolder, 'files'>, named: ReadonlySet<string>) {
-  const outside = folder.files.filter((file) => !inLayout(file, named)).map((file) => ({ file, at: [], message: outsideWords(file) }));
+  const outside = folder.files
+    .filter((file) => !file.startsWith('home/') && !inLayout(file, named, NONE))
+    .map((file) => ({ file, at: [], message: outsideWords(file) }));
   const manifest = folder.files.includes('nemia.yaml')
     ? []
     : [{ file: 'nemia.yaml', at: [], message: 'the template has no nemia.yaml, its manifest: write one, of kind FactoryTemplate.' }];
   return [...manifest, ...outside, ...folderRefusals(folder.files)];
+}
+
+/** No file. */
+const NONE: ReadonlySet<string> = new Set();
+
+/**
+ * What the layout refuses of a template's `home/`: each file nobody owns, unless a `{ path }` names it. Asked where a template is
+ * written — linted, packed — and not where a factory renders it.
+ * @param files Every file of the template, by its path from its root.
+ * @param named The files a `{ path }` of a document names.
+ */
+export function homeRefusals(files: readonly string[], named: ReadonlySet<string>) {
+  const owned = ownedInTemplate(files);
+  return files
+    .filter((file) => file.startsWith('home/') && !inLayout(file, named, owned))
+    .map((file) => ({ file, at: [], message: outsideWords(file) })) satisfies Refusal[];
 }
 
 /**

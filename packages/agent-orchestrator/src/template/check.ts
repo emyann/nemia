@@ -34,6 +34,7 @@ import {
   HARNESS_FENCE_KEYS,
   isMap,
   isPathItem,
+  homeRefusals,
   layoutRefusals,
   PROFILE_KEYS,
   spelled,
@@ -744,6 +745,13 @@ const namedPaths = (folder: ReadFolder) =>
       return found.paths.map(([path]) => path).filter((path) => !pathRefusal(path));
     }),
   );
+
+/**
+ * What a template's `home/` holds that nobody owns, each file refused (`homeRefusals`): asked where a template is linted or packed, and
+ * never where a factory that holds such a file already renders it.
+ * @param folder The template's folder as read: its files and documents.
+ */
+export const homeStrays = (folder: ReadFolder) => homeRefusals(folder.files, namedPaths(folder));
 
 /** Why a `{ path }` is no file of a folder: absolute, or leaving it by `..`. */
 const pathRefusal = (path: string) =>

@@ -175,7 +175,7 @@ function fileRefusals(folder: ReadFolder) {
   const outside = folder.files.flatMap((file) => {
     if (TEMPLATES_OWN.includes(file) || file.startsWith('home/'))
       return [{ file, at: [], message: `${file} is the template's to write, and an add-on only adds beside it: remove it.` }];
-    if (/^steps\/[^/]+(?:\.md|\.schema\.json|\.view\.json|\.gate-view\.json)$/.test(file) || inLayout(file, named)) return [];
+    if (/^steps\/[^/]+(?:\.md|\.schema\.json|\.view\.json|\.gate-view\.json)$/.test(file) || inLayout(file, named, new Set())) return [];
     return [{ file, at: [], message: `${file} is outside an add-on's layout. ${LAYOUT}. Move it there, or remove it.` }];
   });
   return [...outside, ...folderRefusals(folder.files)] satisfies Refusal[];

@@ -42,6 +42,7 @@ const HEALTHY_STATUS: { readonly [type in FactoryConditionType]: ConditionStatus
   Applied: 'True',
   ConflictsPending: 'False',
   AccessApplied: 'True',
+  HomeOwned: 'True',
 };
 
 /**

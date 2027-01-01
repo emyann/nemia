@@ -1,7 +1,7 @@
 /** The face of a factory template's pure files: its layout and documents, its check, an
  * add-on's check and a template assembled with add-ons, and the draft export maps a repository onto. */
 export { documentFile, isMap, spelled, type FactorySpec, type ReadFolder, type TemplateSetting } from './layout.ts';
-export { checkTemplate } from './check.ts';
+export { checkTemplate, homeStrays } from './check.ts';
 export { dutiesOf, dutiesRefused } from './duties.ts';
 export { listensOf, listensUnheld } from './listens.ts';
 export { programEnvRefused } from './program-env.ts';

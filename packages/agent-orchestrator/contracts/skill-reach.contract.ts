@@ -4,8 +4,7 @@
  *
  * `skillGetsOf`: who gets a skill, the row's choice where the list has one, else the starting value of where it is stored — the home's and
  * a shared folder's (its switch on) every run, a repository's and its dependencies' (its switch on) the runs in that repository, any other
- * only where named. The home's own settings (`skillOverrides`) turning it off win over both, since Claude Code reads them in every session
- * that starts in the home. Read by the factory's Skills page and by a run's start.
+ * only where named. A skill turned off is a row that says `named`. Read by the factory's Skills page and by a run's start.
  *
  * `givenToRunOf`: whether a skill reaches the sessions of one run, by who gets it and the repository the run works in. A run's start
  * withholds a skill an offered folder holds and the run is not given (`skillsOff`, then `offeredNamesOf`), and copies a skill the run is
@@ -26,7 +25,7 @@
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { SkillGets, SkillHeldIn } from 'objects';
 
-/** A skill as who gets it is judged: where it is stored, its volume's skills switch, the list's row, and the home's own settings. */
+/** A skill as who gets it is judged: where it is stored, its volume's skills switch and the list's row. */
 export type SkillGetsInput = {
   /** Where it is stored. */
   readonly storedIn: SkillHeldIn;
@@ -34,8 +33,6 @@ export type SkillGetsInput = {
   readonly switchedOn: boolean;
   /** Who gets it by the factory's list, or null where the list has no row of it. */
   readonly chosen: SkillGets | null;
-  /** Whether the home's own settings turn it off. */
-  readonly homeOff: boolean;
 };
 
 /** Whether a skill is stored by a volume, whose switch gives its starting value. */
@@ -49,32 +46,23 @@ const outside = (h: SkillHeldIn) => h === 'library' || h === 'builtin';
 
 const skillGetsSpec = spec<(skill: SkillGetsInput) => SkillGets>({
   ensures: {
-    homeOffNamed: {
-      description: "A skill the home's own settings turn off is given to no session: only a step or an agent that names it gets it",
-      condition: ({ input: [s], output }) => !s.homeOff || output === 'named',
-    },
     chosenWins: {
       description: "The list's row says who gets a skill, wherever it is stored",
-      condition: ({ input: [s], output }) => s.homeOff || s.chosen === null || output === s.chosen,
+      condition: ({ input: [s], output }) => s.chosen === null || output === s.chosen,
     },
     homeEveryRun: {
       description: "With no row, the factory's home's skills are given to every run",
-      condition: ({ input: [s], output }) => s.homeOff || s.chosen !== null || s.storedIn !== 'home' || output === 'every-run',
+      condition: ({ input: [s], output }) => s.chosen !== null || s.storedIn !== 'home' || output === 'every-run',
     },
     sharedEveryRun: {
       description: "With no row, a shared read-only volume's skills are given to every run where its switch is on",
-      condition: ({ input: [s], output }) =>
-        s.homeOff || s.chosen !== null || s.storedIn !== 'shared' || !s.switchedOn || output === 'every-run',
+      condition: ({ input: [s], output }) => s.chosen !== null || s.storedIn !== 'shared' || !s.switchedOn || output === 'every-run',
     },
     repositoryItsRuns: {
       description:
         "With no row, a repository's skills, and those its dependencies ship, are given to the runs in it where its switch is on",
       condition: ({ input: [s], output }) =>
-        s.homeOff ||
-        s.chosen !== null ||
-        (s.storedIn !== 'repository' && s.storedIn !== 'dependency') ||
-        !s.switchedOn ||
-        output === 'one-repository',
+        s.chosen !== null || (s.storedIn !== 'repository' && s.storedIn !== 'dependency') || !s.switchedOn || output === 'one-repository',
     },
     switchedOffNamed: {
       description: "With no row, a volume's skills are only named where its switch is off",

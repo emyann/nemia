@@ -150,6 +150,11 @@ export type EarlierTry = {
    * merge, the commit it was at, each where the ask said it. Absent on a try recorded before a send-back was kept.
    */
   sentBack?: { actor?: Actor; message?: string; head?: string };
+  /**
+   * On a try whose task still waited for a person's word once the step had left it behind: when a pass read it so, and why nobody can
+   * answer it. Written before the task is closed (`closeHeldOpen`), and on the last try of a task answered in the same session.
+   */
+  setAside?: { at: string; message: string };
 };
 
 /**

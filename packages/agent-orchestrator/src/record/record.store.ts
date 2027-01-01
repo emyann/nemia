@@ -62,6 +62,7 @@ const EarlierTrySchema = Kept({
   sentBack: Schema.optional(
     Kept({ actor: Schema.optional(Actor), message: Schema.optional(Schema.String), head: Schema.optional(Schema.String) }),
   ),
+  setAside: Schema.optional(Kept({ at: Schema.String, message: Schema.String })),
 });
 
 /** Files, each at a content, null for one removed. */

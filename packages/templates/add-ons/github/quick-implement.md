@@ -13,9 +13,9 @@ wrongly based pull request, two open ones, the label rules.
 
 The same program then writes the `ci` condition your step waits on: CI runs the repository's suite on that commit, and a red, cancelled or missing
 `${{ settings.ciCheck }}` comes back as the condition's `False` or its `Unknown`, with the head, the Actions URL and the failing jobs
-(no log lines: you read why through the GitHub server, below).
-A red whose job's log names a line that failed it is `False` after the first run, not re-run; a failing line your change did not touch (a
-flaky test) you say so in your sign-off. Any other red context has been re-run once by then, its failed jobs, read from GitHub's `run_attempt`:
+(no log lines, but the faults a failed command counted itself: you read the rest through the GitHub server, below).
+A red whose job's log names a line that failed it, or its command's own count of its faults, is `False` after the first run, not
+re-run; a failing line your change did not touch (a flaky test) you say so in your sign-off. Any other red context has been re-run once by then, its failed jobs, read from GitHub's `run_attempt`:
 a job red twice is the change's. A step whose note says `ci` is `Unknown` asks nothing of the work: change nothing, and sign off as before;
 the next pass reads the re-run's own verdict and re-runs nothing again.
 

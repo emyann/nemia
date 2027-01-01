@@ -36,7 +36,7 @@ export default {
       const box = page.getByRole('dialog');
       await box.getByLabel('Value').fill(VALUE);
       await box.getByRole('button', { name: 'Set', exact: true }).click();
-      await expectCount(page.locator('[data-secret-box]'), 0, 'the dialog closes once the key is set');
+      await expectCount(page.locator('[data-form-box]'), 0, 'the dialog closes once the key is set');
       await idle(page);
       await expectCount(row.locator('[data-secret-awaited]'), 0, 'and the row awaits nothing');
       await page.goto(new URL(`/factories/${FACTORY}/settings`, page.url()).href, { waitUntil: 'load' });

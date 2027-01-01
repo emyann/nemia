@@ -161,7 +161,7 @@ export const Removed: Story = {
     await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Remove github' }));
     await userEvent.click(within(await within(document.body).findByRole('dialog')).getByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(canvasElement.querySelector('[data-secret="github"]')).toBeNull());
-    await waitFor(() => expect(document.body.querySelector('[data-secret-box]')).toBeNull());
+    await waitFor(() => expect(document.body.querySelector('[data-form-box]')).toBeNull());
     await expect(canvasElement.querySelector('[data-secret="mail"]')).not.toBeNull();
   },
 };
@@ -179,9 +179,9 @@ export const ValueForgotten: Story = {
     const box = await open();
     await userEvent.type(box.getByLabelText('Value'), 'marker');
     await userEvent.click(box.getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(document.body.querySelector('[data-secret-box]')).toBeNull());
+    await waitFor(() => expect(document.body.querySelector('[data-form-box]')).toBeNull());
     await expect((await open()).getByLabelText('Value')).toHaveValue('');
     await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(document.body.querySelector('[data-secret-box]')).toBeNull());
+    await waitFor(() => expect(document.body.querySelector('[data-form-box]')).toBeNull());
   },
 };

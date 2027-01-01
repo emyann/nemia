@@ -27,10 +27,13 @@ import {
   FactoryUpgradePlan,
   type FactoryUpgradeWrite,
   type FactoryCondition,
+  FactoryRetention,
+  type FactoryRetentionSet,
   type FactoryWordsWrite,
   type McpServer,
   type McpServerInstall,
   type McpServerWrite,
+  type ResourceAttributes,
 } from 'objects';
 import { call, factories, partOf, read, write, library, hireName, hires, mcpServers, triggers, volumes } from './objects.ts';
 
@@ -415,6 +418,49 @@ export const factoryStorageQuery = (name: string) =>
         partOf(status.storage, 'storage'),
       ),
   });
+
+/**
+ * Kept here, not in the `factories` group of objects.ts, which is at its line cap. The clocks `set` of the factory `name` written, or
+ * with `dry` only previewed.
+ */
+const retained = (name: string, set: FactoryRetentionSet, dry: boolean) =>
+  call(
+    (c) => c.factories.setRetention({ params: { name }, query: dry ? { dryRun: 'All' } : {}, payload: set }),
+    write(FactoryRetention, 'The days may be set: read the factory again.'),
+  );
+
+/**
+ * Set how long the factory `name` keeps what its finished runs leave, the clocks `set` names alone: the days that hold after. Rejects with
+ * a `WriteRefusal` in the package's words.
+ * @param name The factory's name.
+ * @param set The clocks to set; one left out stays as it is.
+ */
+export const setRetention = (name: string, set: FactoryRetentionSet) => retained(name, set, false);
+
+/** How long a count of what is past its days is taken as it is, while it is drawn. */
+const COUNTED_FOR_MS = 30_000;
+
+/**
+ * What `setRetention` would leave and what is past those days already, by the api's dry run, which writes nothing; with no clock set, of
+ * the days that hold now. Dropped once nothing draws it, so a form opened again counts again.
+ * @param name The factory's name.
+ * @param set The clocks to set.
+ */
+export const retentionPreviewQuery = (name: string, set: FactoryRetentionSet) =>
+  queryOptions({
+    queryKey: ['factory-retention', name, set],
+    queryFn: () => retained(name, set, true),
+    retry: false,
+    staleTime: COUNTED_FOR_MS,
+    gcTime: 0,
+  });
+
+/**
+ * The call `setRetention` makes, as the roles are asked of it.
+ * @param name The factory's name.
+ */
+export const retentionAsked = (name: string) =>
+  ({ verb: 'update', resource: 'factories', subresource: 'retention', name }) satisfies ResourceAttributes;
 
 /** How often the delete of a factory is read while it goes on. */
 const DELETION_EVERY_MS = 1_000;

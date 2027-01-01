@@ -57,7 +57,7 @@ export const PRODUCTS = [CHART, NOTES, ARCHIVE, LOST, REMOVED, LONG, TOTALS];
 const picture = () => Uint8Array.from(atob(FLAG_PNG.slice(FLAG_PNG.indexOf(',') + 1)), (char) => char.charCodeAt(0)).buffer;
 
 /** The text of every file that is read as one. */
-export const TEXT = '# What each order weighs\n\nThe heaviest is **4.2 kg**.\n';
+const TEXT = '# What each order weighs\n\nThe heaviest is **4.2 kg**.\n';
 
 /** Whether `one` is kept by the term `term` of a selector. */
 const keeps = (one: Product, term: string) => {
@@ -71,7 +71,7 @@ const keeps = (one: Product, term: string) => {
  * @param items The files of the page.
  * @param of Every file the list matches.
  */
-export const productList = (items: readonly Product[], of: readonly Product[] = items) => {
+const productList = (items: readonly Product[], of: readonly Product[] = items) => {
   const total = (state: ProductState) => {
     const those = of.filter(({ status }) => status.state === state);
     return { files: those.length, bytes: those.reduce((sum, { status }) => sum + (status.size ?? 0), 0) };

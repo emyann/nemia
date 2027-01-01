@@ -512,7 +512,7 @@ link — a write would follow it out of the folder, and would not remove it when
 Then the file of each step no longer in the set is removed, before a byte of the new ones is written: where the filesystem does
 not tell case apart, `Plan.md` and `plan.md` are one file, and a step renamed by case would otherwise be written and then removed
 under its old name. After that each step's `<name>.md` is written; a file that already reads as its step is left alone, with its
-comments, and one whose step changed keeps the text of every key that did not, quotes, comments and place with it, where that reads back as
+comments, and one whose step changed keeps the text of every key that did not, quotes, comments and place with it, but for a former spelling, which is written as today's, where that reads back as
 the step asked (`stepTextKept`, `src/workflow/step-kept.ts`); the page keeps its own the same way (`blockKept`). Schemas are never written, and the page only when one is given. The write goes
 to a workflow in the store's `workflows/` or a repository's, and anywhere else only with `{ anywhere: true }`, since it removes
 files. A run is not changed by it: a run froze its folder at `wf start`.

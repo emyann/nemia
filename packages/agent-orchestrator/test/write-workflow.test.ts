@@ -209,10 +209,10 @@ describe('a step changed keeps the text of each key its write does not change, a
       '---\nkind: step\nplace: git\nclaude:\n  fence:\n    disallowedTools: [ "Bash(a)", Write ]\nmemoryRequest: "${{ settings.room }}"\nretries: 2\n---\nDo the work.\n',
     ],
     [
-      'a fence key in its former place, beside one that changed',
-      '---\nkind: step\nplace: git\npermissionMode: "auto" # f\ndisallowedTools: Write\n---\nDo the work.\n',
-      { kind: 'step', place: 'git', permissionMode: 'auto', disallowedTools: ['Edit'], body },
-      '---\nkind: step\nplace: git\npermissionMode: "auto" # f\nclaude:\n  fence:\n    disallowedTools: Edit\n---\nDo the work.\n',
+      'a fence key in its former place, which a write moves into its block',
+      '---\nkind: "step"\nplace: git\npermissionMode: auto\n---\nDo the work.\n',
+      { kind: 'step', place: 'git', permissionMode: 'auto', retries: 1, body },
+      '---\nkind: "step"\nplace: git\nclaude:\n  fence:\n    permissionMode: auto\nretries: 1\n---\nDo the work.\n',
     ],
     [
       'a key added under blank lines that were a value, where the text kept would read otherwise',

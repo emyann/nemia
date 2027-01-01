@@ -12,7 +12,6 @@ import { waitsForWord } from '../views/views-words.ts';
 import { holdsOpen } from '../gate/gate.ts';
 import { filedWithout } from '../omitted/omitted.ts';
 import { heldTaskAct, heldTasksOf, setAsideTold } from '../held-task/held-task.ts';
-import type { Closer } from './file.verb.ts';
 import type { RunRead } from './told.verb.ts';
 
 /**
@@ -64,6 +63,16 @@ export const answerHeld = Effect.fn('answerHeld')(function* (
 ) {
   return yield* refusedWords('answer', e.answer(taskId, text, { ...(budgetUsd === undefined ? {} : { config: { budgetUsd } }), priority }));
 });
+
+/**
+ * The pass's closer of the tasks held open that wait for a word: `closeWaiting` closes one, and answers with the engine's refusal as a
+ * note of the step's, or undefined once closed; `awaitsWord` says whether a task still waits for one, which one closed on this pass does
+ * not.
+ */
+export type Closer = {
+  closeWaiting: (name: string, taskId: string) => Effect.Effect<string | undefined>;
+  awaitsWord: (taskId: string | null | undefined) => boolean;
+};
 
 /**
  * The pass's closer (`Closer`), with the tasks waiting for a word as the pass read them (`waits`) and those it closed (`closed`).

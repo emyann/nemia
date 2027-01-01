@@ -2,7 +2,8 @@
  * A task its step has left behind is closed once, and its try says it was set aside, wherever a pass is killed and in whatever order two
  * passes meet. The real sweep (`closeHeldOpen`) runs over a record moved by the real `roundFiled`, as a merge moves a step past its loop.
  * `exploreKills` cuts the passes before each of their writes, the move, the word on the try and the close, each led by a marker file,
- * since the search sees files alone; a `hasty` pass closes the task before the record says so. The recovery is the next passes, over the record as last written and the task as the engine holds it.
+ * since the search sees files alone; a `hasty` pass closes the task before the record says so. The recovery is the next passes, over the
+ * record as last written and the task as the engine holds it.
  * `exploreEffects` runs two passes side by side, each read and write a place where the other can step in. A planted fault shows that each
  * search finds one: a pass that closes before the record says so, and an engine that takes a second close.
  */
@@ -13,11 +14,12 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { exploreKills, NotExplored } from '@emyann/tsverify/lifecycle';
 import { exploreEffects, NotSwept } from '@emyann/tsverify/lifecycle/effect';
+import { testEngine } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
 import { aRun } from './run-walks.ts';
 import type { Run } from '../src/record/record.ts';
 import { roundFiled } from '../src/round/round.ts';
-import type { Engine, TaskView } from '../src/runtime-client.ts';
+import { engineOf, type TaskView } from '../src/runtime-client.ts';
 import type { StepSpec } from '../src/step/step.ts';
 import { closeHeldOpen, closerOf } from '../src/tick/held.verb.ts';
 
@@ -90,7 +92,7 @@ const moved = Effect.fnUntraced(function* (store: Held['store']) {
 /** One pass's sweep over the record and the tasks as they stand, and the record written where it told something. */
 const swept = Effect.fnUntraced(function* ({ store, engine }: Pick<Held, 'store' | 'engine'>) {
   const run = yield* store.read();
-  const e = { close: engine.close } as unknown as Engine;
+  const e = Object.assign(engineOf(testEngine().layer), { close: engine.close });
   const read = {
     steps: STEPS,
     phaseOf: () => 'succeeded' as const,

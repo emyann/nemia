@@ -15,7 +15,9 @@
 import assert from 'node:assert/strict';
 import type { DoorSide, DoorWalk } from './door-walks.ts';
 import { act, done, refusal } from './door-walks.ts';
-import { anAgent } from './agent-walks.ts';
+import { anAgent, causesOf, viewSized } from './agent-walks.ts';
+import { VIEW_MOST } from '../src/view/index.ts';
+import { renderStep } from '../src/workflow.ts';
 import type { WorkflowDefs, WorkflowDoorShape, WorkflowDraft } from '../src/workflows/workflows.store.ts';
 import type { AgentDoorShape } from '../src/agents/agent-door.store.ts';
 import { AgentName } from '../src/agents/agents.model.ts';
@@ -66,6 +68,18 @@ const withFile = (file: { path: string; text: string }) => {
   const draft = carried();
   return { ...draft, files: [...(draft.files ?? []), file] } satisfies WorkflowDraft;
 };
+
+/** `carried()` with a view `size` characters long beside it, which its step's `key` names, as `as`, where one is given. */
+const withView = (size: number, key?: 'view' | 'gateView', as = 'big.json') => {
+  const draft = withFile({ path: 'big.json', text: viewSized('pages', size) });
+  return { ...draft, steps: draft.steps.map((step) => ({ ...step, ...(key !== undefined && { [key]: as }) })) };
+};
+
+/** `draft` with its one step sent as its file's text. */
+const asText = (draft: ReturnType<typeof withView>) => ({
+  ...draft,
+  steps: draft.steps.map((step) => ({ name: step.name, text: renderStep(step) })),
+});
 
 /** A picture's bytes as a carried text: a NUL among them, so it is no text (`textIn`), built from its code. */
 const PICTURE = `${String.fromCharCode(0x89)}PNG${String.fromCharCode(0)}${String.fromCharCode(1)}`;
@@ -240,6 +254,40 @@ export const WORKFLOW_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       name: 'REFUSED: a carried file named by a path rather than a name in the folder is Invalid, nothing written',
       walk: (side) => refusedWrite(side, withFile({ path: 'sub/check.ts', text: 'process.exit(0);\n' })),
       says: { write: { refused: 'Invalid' }, there: 'none' },
+    },
+    {
+      name: "REFUSED: a carried view one character past the size a save takes is Invalid on its step's key, as keys or as text, dry or not",
+      walk: (side) =>
+        (['view', 'gateView'] as const).flatMap((key) =>
+          [withView(VIEW_MOST + 1, key, './big.json'), asText(withView(VIEW_MOST + 1, key))].flatMap((draft) =>
+            [true, false].map((dryRun) => ({
+              ...causesOf(refusal(side.door.workflows.write(yoursOn(side, 'dev'), { ...draft, dryRun }))),
+              there: done(side.door.workflows.there(yoursOn(side, 'dev'))).kind,
+            })),
+          ),
+        ),
+      says: ['view', 'gateView'].flatMap((key) =>
+        Array.from({ length: 4 }, () => ({ refused: 'Invalid', causes: [['FieldValueInvalid', `steps[build].${key}`]], there: 'none' })),
+      ),
+    },
+    {
+      name: 'a carried view at the size a save takes, and a file past it that no step names as a view: written',
+      walk: (side) => [written(side, 'dev', withView(VIEW_MOST, 'view')) !== '', written(side, 'other', withView(VIEW_MOST + 1)) !== ''],
+      says: [true, true],
+    },
+    {
+      name: 'a view past the size a save takes, held already: sent again unchanged it blocks no save, and changed it is refused',
+      walk: (side) => {
+        const version = written(side, 'dev', withView(VIEW_MOST + 1));
+        const named = withView(VIEW_MOST + 1, 'view');
+        const laid = named.files.map((file) =>
+          file.path === 'big.json' ? { ...file, text: JSON.stringify(JSON.parse(file.text)) } : file,
+        );
+        const { version: next } = done(side.door.workflows.write(yoursOn(side, 'dev'), named, version));
+        const { version: last } = done(side.door.workflows.write(yoursOn(side, 'dev'), { ...named, files: laid }, next));
+        return act(side.door.workflows.write(yoursOn(side, 'dev'), withView(VIEW_MOST + 2, 'view'), last));
+      },
+      says: { refused: 'Invalid' },
     },
     {
       name: "a step with no words of its own, written with its factory's hire: written, and answered as the agent hired",

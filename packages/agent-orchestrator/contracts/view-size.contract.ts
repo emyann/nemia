@@ -16,8 +16,7 @@ const viewOversizeSpec = spec<(size: number) => ViewOversize | null>({
   ensures: {
     refusedPast: {
       description: 'A view past the limit is refused, and the refusal says its size and the limit',
-      condition: ({ input: [size], output }) =>
-        size <= VIEW_MOST || (output !== null && output.size === size && output.most === VIEW_MOST),
+      condition: ({ input: [size], output }) => size <= VIEW_MOST || (output !== null && output.size === size && output.most === VIEW_MOST),
     },
     takenWithin: {
       description: 'A view at the limit or under it is not refused for its size',

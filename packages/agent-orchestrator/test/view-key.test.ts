@@ -8,6 +8,7 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { fieldNodeOf } from 'objects';
 import { parseAgent } from '../src/agents/agents.ts';
+import { VIEW_MOST } from '../src/view/index.ts';
 import { parseWorkflow } from '../src/workflow.ts';
 import { refusedFor } from './assessed.ts';
 
@@ -63,6 +64,28 @@ describe("a step's view", () => {
   });
 });
 
+describe('a field whose name holds a slash or a tilde is bound by its JSON Pointer', () => {
+  const load = (field: string, $state: string) => {
+    const properties = { [field]: { type: 'array' } };
+    const schema = JSON.stringify({ type: 'object', properties, required: [field], additionalProperties: false });
+    const view = viewOf(['x'], { x: { type: 'List', props: { items: { $state } }, children: [] } });
+    return parseWorkflow('a', STEP, reading({ 'x.schema.json': schema, 'x.view.json': view }));
+  };
+  for (const [field, path] of [
+    ['a/b', '/output/a~1b'],
+    ['a~b', '/output/a~0b'],
+  ] as const)
+    test(`${path} reads ${field}`, () => assert.ok(load(field, path).output?.view));
+  test('REFUSED: /output/a/b, which reads nothing of a/b', () => refusesView(() => load('a/b', '/output/a/b')));
+});
+
+test('a view past the size a save takes is read from disk, or frozen with a run, as any other', () => {
+  const long = { type: 'Prose', props: { text: 'x'.repeat(2 * VIEW_MOST) }, children: [] };
+  const view = viewOf(['field:report', 'long'], { long });
+  const step = parseWorkflow('a', STEP, reading({ 'x.schema.json': SCHEMA, 'x.view.json': view }));
+  assert.deepEqual(step.output?.view?.spec.elements.long, long);
+});
+
 describe('REFUSED: an element that is no node, or that could hide a field, each a cause on `view`', () => {
   const prose = { type: 'Prose', props: { text: 'x' }, children: [] };
   const group = (title: unknown) => ({ type: 'Group', props: { title }, children: ['field:report'] });
@@ -82,6 +105,13 @@ describe('REFUSED: an element that is no node, or that could hide a field, each 
     'a template in a prop': group({ $template: 'All of ${/output/zzz}' }),
     'an expression inside a value': { type: 'List', props: { items: [{ $state: '/output/report' }] }, children: [] },
     'a node that holds itself': { type: 'Stack', props: {}, children: ['x'] },
+    'a prop 5,000 lists deep': { type: 'Json', props: { value: JSON.parse('['.repeat(5000) + ']'.repeat(5000)) }, children: [] },
+    ...Object.fromEntries(
+      ['constructor', 'prototype', '__proto__', 'toString'].map((prop) => [
+        `a prop named ${prop}`,
+        { ...prose, props: JSON.parse(`{"text":"x","${prop}":1}`) },
+      ]),
+    ),
   };
   for (const [row, element] of Object.entries(ROWS))
     test(row, () =>

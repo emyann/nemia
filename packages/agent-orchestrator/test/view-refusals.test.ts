@@ -31,6 +31,9 @@ const node = (key: string, type: string, extra: Partial<WrittenNode> = {}) =>
     ...extra,
   }) satisfies WrittenNode;
 
+/** The path that binds the field `field`, or a value `under` it. */
+const at = (field: string, under = '') => ({ path: `/output/${field}${under}`, field });
+
 const FIELDS: DeclaredField[][] = [
   [],
   [{ name: 'a', list: false, answered: false }],
@@ -55,12 +58,12 @@ const OTHERS: (WrittenNode | null)[] = [
   node('x', 'Chart'),
   node('x', 'Changes'),
   node('x', 'Prose', { children: ['field:a'] }),
-  node('x', 'Prose', { bound: ['/output/a/0', '/output/zzz'] }),
+  node('x', 'Prose', { bound: [at('a', '/0'), at('zzz'), { path: '/zzz', field: null }] }),
   node('field:zzz', 'Prose'),
   node('field:a', 'Tag', { acts: true }),
-  node('field:a', 'Count', { bound: ['/output/a'], listed: ['/output/a'] }),
-  node('x', 'First', { bound: ['/output/a'], listed: ['/output/a'] }),
-  node('x', 'Count', { bound: ['/output/changes'], listed: ['/output/changes'] }),
+  node('field:a', 'Count', { bound: [at('a')], listed: ['a'] }),
+  node('x', 'First', { bound: [at('a')], listed: ['a'] }),
+  node('x', 'Count', { bound: [at('changes')], listed: ['changes'] }),
   node('x', 'Group', { children: ['field:changes'] }),
   node('x', 'Files'),
   node('field:a', 'Files'),
@@ -106,7 +109,7 @@ test('a view that breaks several rules is refused for each, naming its node', ()
 describe('the fix of a name not declared is said for the owner of the view, and no other refusal turns on it', () => {
   const nodes = [
     node('root', 'Stack', { children: ['x', 'field:gone'] }),
-    node('x', 'Chart', { acts: true, bound: ['/output/gone'] }),
+    node('x', 'Chart', { acts: true, bound: [at('gone')] }),
     node('field:gone', 'Prose'),
     node('y', 'Prose', { children: ['field:notez'] }),
   ];

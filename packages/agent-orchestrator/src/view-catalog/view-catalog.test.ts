@@ -28,7 +28,9 @@ test('it lists every part and every shape, each shape with a part it lists and t
 test('a part is said to be one a view may write exactly where a view that writes it is not refused for it', () => {
   for (const { part, written } of viewCatalog().parts) {
     const node = { key: 'own', type: part, children: [], acts: false, bound: [], listed: [] };
-    const refused = nodeRefusals({ use: 'gate', root: 'own', nodes: [node] }, [], node).some(({ reason }) => reason === 'PartShaped');
+    const refused = nodeRefusals('gate', { nodes: new Set(['own']), fields: new Map() }, node).some(
+      ({ reason }) => reason === 'PartShaped',
+    );
     assert.equal(written, !refused, part);
   }
 });

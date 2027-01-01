@@ -9,8 +9,9 @@
  * the name written as `AgentName.OnCreate` checks them, the agent the draft renders to (`renderAgent`, `parseAgent`) as the model's
  * `Agent` (its `output:` the layer's to read, as a file beside it), a rename given the version it was read at, and then the write or
  * the removal judged at the name it changes against the version it was read at (`definitionVersionRefusal`), refused with the kind it
- * chooses. Custom instructions written are words, never blank. What stays each layer's own: a frontmatter block in custom
- * instructions (`customInstructionsRefusal`, naming the layer's file), the place, a link, a sidecar, a step that still names the agent, a
+ * chooses, and a view sent held to the size a view may be (`sentViewRefusal`), unless it is the one the agent has. Custom instructions
+ * written are words, never blank. What stays each layer's own: a frontmatter block in custom instructions
+ * (`customInstructionsRefusal`, naming the layer's file), the place, a link, a sidecar, a step that still names the agent, a
  * rename onto an agent there, and a name no place has for custom instructions.
  *
  * The door's default is rooted (`rootedDoor`): the files at the store's root the program is given (`StoreRoot`), refused where it was
@@ -22,7 +23,7 @@ import { nemiaWritesAt } from '../audit/ledger.store.ts';
 import { knownIn } from '../folder/known.store.ts';
 import { checked, doorOf, fromThrow, rootedDoor, type DoorOf } from '../door/door.store.ts';
 import { Invalid, NotFound, refusalOf, type Refusal } from '../refusal/refusal.ts';
-import { AGENTS_FOLDER } from '../step/step.ts';
+import { AGENTS_FOLDER, WorkflowError, type FileCause } from '../step/step.ts';
 import { Agent as AgentRecord, AgentName } from './agents.model.ts';
 import {
   agentNameReason,
@@ -35,7 +36,8 @@ import {
   type DefinitionThere,
   type SkillsFound,
 } from './agents.ts';
-import type { AgentBeside } from './beside/beside.ts';
+import { besideOf, type AgentBeside } from './beside/beside.ts';
+import { sentViewRefusal } from '../view/index.ts';
 import { removeAgent, writeAgent, type AgentWritten } from './agents.store.ts';
 import { clearCustomInstructions, customInstructionsFor, writeCustomInstructions } from '../custom/custom.store.ts';
 import { agentsFor, agentVersion, loadAgents, readCustomInstructions } from './read.store.ts';
@@ -121,6 +123,22 @@ const agentChecked = checked(AgentRecord, (agent: { name: string }) => ({
  */
 const unread = (draft: AgentDraft) => ({ ...draft, keys: { ...draft.keys, output: null, view: null, gateView: null } });
 
+/** The cause of each view `sent` past the size a save takes (`sentViewRefusal`) that is not the one `held`, on the key that names it. */
+const sizeCauses = (name: string, sent: AgentBeside, held: AgentBeside) =>
+  (['view', 'gateView'] as const).flatMap((field) => {
+    const one = sent[field];
+    const why = one ? sentViewRefusal(one.text, held[field]?.text) : undefined;
+    return why === undefined
+      ? []
+      : [
+          {
+            reason: 'FieldValueInvalid',
+            field,
+            message: `${AGENTS_FOLDER}/${name}.md: \`${field}: ${one?.file}\` ${why}`,
+          } satisfies FileCause,
+        ];
+  });
+
 /** The cause of a rename or a removal given no version: the one refusal of a version that is `Invalid` (`definitionVersionRefusal`). */
 const UNVERSIONED = { reason: 'FieldValueRequired', field: 'version' } as const;
 
@@ -141,6 +159,14 @@ export function agentDoorOver(layer: AgentLayer) {
               details: { kind: 'Agent', name, ...(refused.kind === 'Invalid' && { causes: [UNVERSIONED] }) },
             }),
           );
+    });
+  const viewsSized = (name: AgentName, to: string, at: AgentWriteAt) =>
+    Effect.gen(function* () {
+      const sent = at.beside ?? {};
+      if (sizeCauses(to, sent, {}).length === 0) return;
+      const held = yield* Effect.orElseSucceed(Effect.map(door.agents.read(name, at), besideOf), () => ({}) satisfies AgentBeside);
+      const [first, ...rest] = sizeCauses(to, sent, held);
+      if (first !== undefined) return yield* Effect.fail(new WorkflowError([first, ...rest]));
     });
   return {
     agents: {
@@ -169,6 +195,7 @@ export function agentDoorOver(layer: AgentLayer) {
             );
           yield* agentChecked(yield* fromThrow(() => parseAgent(draft.name, renderAgent(unread(draft)))));
           yield* judged(name, 'write', version, at);
+          yield* viewsSized(name, draft.name, at);
           return yield* door.agents.write(name, draft, version, at);
         }),
       remove: (name, version, at) =>

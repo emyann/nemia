@@ -22,8 +22,8 @@
 import { type Implementation, spec } from '@emyann/tsverify';
 
 /**
- * A `$state` path a prop binds, and the field of the output it reads, its name unescaped from the path (a JSON Pointer writes `~` and `/` as
- * `~0` and `~1`): null for a path that is not under `/output/`.
+ * A `$state` path a prop binds, and the field of the output it reads, its name unescaped from the path (a JSON Pointer writes `~` and `/`
+ * as `~0` and `~1`): null for a path that is not under `/output/`.
  */
 export type BoundPath = { readonly path: string; readonly field: string | null };
 
@@ -237,8 +237,7 @@ const nodeRefusalsSpec = spec<(use: ViewUse, known: KnownNames, node: WrittenNod
     },
     gateAlone: {
       description: "In a closeout's view, a node of the files a gate asks a yes for is refused: only its gate asks about them",
-      condition: ({ input: [use, , node], output }) =>
-        use !== 'closeout' || node.type !== GATES || has(output, node.key, 'GateAlone'),
+      condition: ({ input: [use, , node], output }) => use !== 'closeout' || node.type !== GATES || has(output, node.key, 'GateAlone'),
     },
     soundAccepted: {
       description: 'A node no rule refuses is refused for nothing',
@@ -326,12 +325,16 @@ export const viewRefusalsTestedSpec = spec<(view: WrittenView, fields: readonly 
     fieldUnknown: {
       description: 'A node keyed to draw a field the step does not declare is refused',
       condition: ({ input: [view, fields], output }) =>
-        view.nodes.every((node) => !drawsField(node.key) || declaredKey(namesOf(view, fields), node.key) || has(output, node.key, 'FieldUnknown')),
+        view.nodes.every(
+          (node) => !drawsField(node.key) || declaredKey(namesOf(view, fields), node.key) || has(output, node.key, 'FieldUnknown'),
+        ),
     },
     stateUnknown: {
       description: 'A node whose props bind a path under no declared field is refused',
       condition: ({ input: [view, fields], output }) =>
-        view.nodes.every((node) => node.bound.every((path) => declaredPath(namesOf(view, fields), path)) || has(output, node.key, 'StateUnknown')),
+        view.nodes.every(
+          (node) => node.bound.every((path) => declaredPath(namesOf(view, fields), path)) || has(output, node.key, 'StateUnknown'),
+        ),
     },
     listUnknown: {
       description: 'A node that counts or cuts the list of a declared field that holds no list is refused',

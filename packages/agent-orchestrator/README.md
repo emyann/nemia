@@ -1482,6 +1482,10 @@ agent's view reads its agent's own fields: one that places a field only a step a
 agent's view is judged alone; a step's refusal says to correct the name or declare the field in the step's `output:`. An agent on disk is
 read unchecked, as before.
 
+A write, and its dry run, also refuses a view of more than 32,768 characters as JSON with no spaces (`VIEW_MOST`, view/size.ts), by the one
+constant a preview reads; one the agent or the workflow already has is taken when it is sent again unchanged. Nothing that reads a view asks
+its size, so one on disk or frozen with a run is read whatever it is, in time in proportion to it, and refused in 20 faults at most.
+
 **A view is previewed before any run** by `nemia views preview` (`POST /api/view-previews`, `viewPreviewed`, view-preview/): a schema, a view or
 none, and a sample output or none, for a closeout or a gate. It is filled by the function that fills a try's (`viewsOf`, view-fill/), so the two
 cannot differ, and it reads and writes no store. What a run alone has is absent (files, spending, where a wait stands), and a gate is taken to be

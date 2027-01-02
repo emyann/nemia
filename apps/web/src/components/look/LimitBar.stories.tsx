@@ -47,7 +47,7 @@ const holds: StoryObj<Args>['play'] = async ({ canvas, canvasElement }) => {
   await expect(at, 'one that reaches its limit is not over').toBe(within);
   await expect(over, 'over is in the failure hue').not.toBe(within);
   await expect([near, far]).toEqual([over, over]);
-  const [fill, tick] = ['[data-fill]', '[data-tick]'].map((part) => bars[3].querySelector(part)!.getBoundingClientRect());
+  const [fill, tick] = ['[data-fill]', '[data-mark]'].map((part) => bars[3].querySelector(part)!.getBoundingClientRect());
   await expect(fill.right, 'what is over runs past the tick').toBeGreaterThan(tick.right);
   const column = canvasElement.querySelector<HTMLElement>('[data-column]')!;
   await expect(column.scrollWidth).toBeLessThanOrEqual(column.clientWidth);

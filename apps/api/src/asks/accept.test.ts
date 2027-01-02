@@ -288,7 +288,7 @@ describe('a person accepts a loop out of rounds on the board: the acceptance wri
       assert.deepEqual(
         review.gate,
         { awaiting: false, approval: { try: 2, at: took.at, message: WHY, actor: SEATED, decided: OWN } },
-        'the acceptance on the loop, with who accepted and whose decision they say it was',
+        'the acceptance on the loop, with who accepted',
       );
       const words = await runWith(engine(), list(engine(), runsNow(root).runs.read(R)));
       const listed = words.steps.find((s) => s.name === 'review')!;

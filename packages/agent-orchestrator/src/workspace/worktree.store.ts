@@ -590,8 +590,8 @@ const followedBy = Effect.fn('followedBy')(function* (place: Place, repo: string
  * @param routed The ready step.
  */
 export const workspaceAt = (home: string, run: Run, frozen: readonly StepSpec[], routed: StepSpec) => {
-  const { steps, step } = ranShape(run, frozen, routed);
-  const plan = workspacePlan(steps, step);
+  const { steps, step, shared } = ranShape(run, frozen, routed);
+  const plan = workspacePlan(steps, step, shared);
   return plan.kind === 'inherit' ? run.steps[plan.from]?.workspace : path.join(home, 'worktrees', run.id, cutName(frozen, routed));
 };
 
@@ -625,8 +625,8 @@ export const workspaceFor = Effect.fn('workspaceFor')(function* (
   routed: StepSpec,
   place: Place,
 ) {
-  const { steps, step } = ranShape(run, frozen, routed);
-  const plan = workspacePlan(steps, step);
+  const { steps, step, shared } = ranShape(run, frozen, routed);
+  const plan = workspacePlan(steps, step, shared);
   const cut = (made: Cut) => ({ cut: made });
   if (!isRepositoryRun(run)) return cut(folderPlace(home).make(run, plan, step.name));
   const of = (name: string) => {

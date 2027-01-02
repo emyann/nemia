@@ -34,25 +34,34 @@ export function resultSteps(steps: readonly StepSpec[], run?: Run) {
 
 /**
  * The branches of a run's result, each once, in the order of its steps: each result step's own (`resultSteps`), or, for one that runs no
- * session and has none on the record (a wait, a condition, a card, a workflow node, a command), those its work came from: the branches of
- * the nearest steps before it that have one. So a run that ends on a node past its work still names that work, and is read merged once it
- * is on the base. A session step with no branch yet names none. Pure.
+ * session and has none on the record (a condition, a card, a workflow node, a wait with no workspace before it), those its work came
+ * from: the branches of the nearest steps before it that have one. So a run that ends on a node past its work still names that work, and
+ * is read merged once it is on the base. A session step with no branch yet names none.
+ *
+ * A command or a wait records the branch it stood on, which is one parent's: a command's result names besides the work of its other
+ * parents, which that branch does not hold, and so does that of a step after it, until a session merges it. Pure.
  * @param run The run.
  * @param steps Its steps.
  */
 export function resultBranchesOf(run: Run, steps: readonly StepSpec[]) {
-  const branches = new Set<string>();
-  const seen = new Set<StepSpec>();
-  const left = [...resultSteps(steps)];
-  for (let step = left.shift(); step; step = left.shift()) {
-    if (seen.has(step)) continue;
-    seen.add(step);
-    const { after, kind } = step;
+  type Named = { readonly own: string | undefined; readonly work: readonly string[]; readonly besides: readonly string[] };
+  const named = new Map<StepSpec, Named>();
+  // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it calls itself, whose type inference cannot give
+  const namedBy = (step: StepSpec): Named => {
+    const known = named.get(step);
+    if (known) return known;
     const own = run.steps[step.name]?.branch;
-    if (own) branches.add(own);
-    else if (kind !== 'step') left.unshift(...steps.filter((s) => after.includes(s.name)));
-  }
-  return [...branches];
+    const session = step.kind === 'step';
+    const before = steps.filter((s) => step.after.includes(s.name)).map(namedBy);
+    const held = new Set([own, ...(session ? before.map((s) => s.own) : [])]);
+    const handed = before.flatMap((s) => (step.run === undefined ? s.besides : s.work));
+    const besides = [...new Set(handed)].filter((branch) => !held.has(branch));
+    const through = session ? [] : [...new Set(before.flatMap((s) => s.work))];
+    const answer = { own, besides, work: own ? [own, ...besides] : through };
+    named.set(step, answer);
+    return answer;
+  };
+  return [...new Set(resultSteps(steps).flatMap((step) => namedBy(step).work))];
 }
 
 /** Whether a step signs off: a session's, or a condition a session answered. A command, and a node that files no task, says nothing. */

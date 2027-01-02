@@ -316,7 +316,7 @@ function lookLines(step: StepSpec, run: Run, steps: readonly StepSpec[], earlier
   const look: string[] = [];
   if (placeOf(run) === 'folder') {
     const shaped = ranShape(run, steps, step);
-    const plan = workspacePlan(shaped.steps, shaped.step);
+    const plan = workspacePlan(shaped.steps, shaped.step, shaped.shared);
     const here = run.steps[step.name]?.workspace ?? (plan.kind === 'inherit' ? run.steps[plan.from]?.workspace : undefined);
     const inHere = earlier.filter((name) => here !== undefined && run.steps[name]?.workspace === here);
     const given = givenPlan(run, plan);

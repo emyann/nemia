@@ -35,12 +35,12 @@ const STEPS: Readonly<Record<string, string>> = {
   'review.md': '---\nkind: step\nafter: ready\nplace: git\nagent: reviewer\n---\n',
 };
 
-/** A copy of the tests' team with the workflow planted beside its `dev/`: its folder. */
-const folder = () => {
+/** A copy of the tests' team with the workflow of `steps` planted beside its `dev/`: its folder. */
+const folder = (steps = STEPS) => {
   const dir = path.join(teamCopy('wf-wait-node-team-'), 'waits');
   fs.mkdirSync(dir);
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  for (const [file, text] of Object.entries(STEPS)) fs.writeFileSync(path.join(dir, file), text);
+  for (const [file, text] of Object.entries(steps)) fs.writeFileSync(path.join(dir, file), text);
   return dir;
 };
 
@@ -129,4 +129,26 @@ test('a False refuses it, files no try on the run’s word, and a person’s rec
   await pass(w);
   w.b.settle(checks(w).at(-1) ?? '', 'succeeded', { exitCode: 0 });
   assert.deepEqual((await pass(w)).filed, ['review']);
+});
+
+test('first in a repository run it records no workspace, and the step after it is filed in a worktree of the run', async () => {
+  const b = engine();
+  const e = engineOf(b.layer);
+  const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
+  stand().world.repository(repo, { 'a.ts': 'export const a = 1;\n' });
+  const first = {
+    'ready.md': '---\nkind: wait\nwaitsFor: [ready]\n---\n',
+    'work.md': '---\nkind: step\nafter: ready\nplace: git\nagent: implementer\n---\n',
+  };
+  const { id } = await runPlaced(startRun({ brief: 'wait for the signal', repo, workflowDir: folder(first) }));
+  const w = { id, b, e };
+  await pass(w);
+  const { workspace, branch, check } = runRecord(ROOT, id).steps.ready ?? {};
+  assert.deepEqual([workspace, branch], [undefined, undefined]);
+  await write(w, 'True', 1, 'go');
+  await pass(w);
+  b.settle(check?.taskId ?? '', 'succeeded', { exitCode: 0 });
+  assert.deepEqual((await pass(w)).filed, ['work']);
+  const at = runRecord(ROOT, id).steps.work?.workspace;
+  assert.ok(at?.startsWith(path.join(ROOT, 'worktrees', id) + path.sep), at);
 });

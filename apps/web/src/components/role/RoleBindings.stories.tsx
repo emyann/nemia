@@ -65,6 +65,11 @@ export const TakeBackStoreWide: Story = {
         },
       ]),
     );
+    await waitFor(() =>
+      expect(document.activeElement, 'the cell takes the focus once the write is answered').toBe(
+        canvasElement.querySelector('[data-binding="operators"] [data-binding-subjects]'),
+      ),
+    );
     await settled(canvasElement);
   },
 };

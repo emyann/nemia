@@ -23,7 +23,34 @@ export const atRest = () => {
   const holder = document.activeElement as HTMLElement | null;
   holder?.blur();
   if (inDialog(holder)) holder?.focus();
+  resting = true;
 };
+
+/** Whether the play's last act was to put the focus down: a press or a key after it is an act of the play's own. */
+let resting = false;
+
+/** Says that the story is no longer at rest: the play presses something again, or another story is drawn. */
+export const roused = () => {
+  resting = false;
+};
+for (const act of ['pointerdown', 'keydown']) document.addEventListener(act, roused, true);
+
+/**
+ * Keeps a story its play left at rest (`atRest`, `settled`) at rest until its picture: waits until every surface that closes has left
+ * the page and the focus it gives back has come, then puts that down too. React Aria gives the focus back in an animation frame after a
+ * menu, a list or a dialog has left the page, and a frame later still where the press had no pointer, so a play that saw the surface
+ * gone could put the focus down first, and whether the ring was in the picture was a race. Does nothing where the play did not end at
+ * rest, so a focus a story means to show stays. The preview calls it after every play; a focus that comes back only with an answer of
+ * the api is the play's own to wait for.
+ */
+export async function keptAtRest() {
+  if (!resting) return;
+  await waitFor(() => {
+    if (document.querySelector('[data-exiting]')) throw new Error('a surface is still closing');
+  });
+  for (let frame = 0; frame < 2; frame += 1) await new Promise((drawn) => requestAnimationFrame(drawn));
+  if (document.activeElement !== document.body && !inDialog(document.activeElement)) atRest();
+}
 
 /** How many times each element has taken the focus itself, since the page was loaded. */
 const taken = new WeakMap<EventTarget, number>();

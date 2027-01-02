@@ -9,10 +9,11 @@ import { END } from './route-keys.ts';
 
 /**
  * Why a workflow's routing cannot run, with the step and the key to mend (`refusedAt`), or `undefined` where it closes: a condition does
- * not close, a table is not closed over its producer's enum and the condition's routes, and a condition cuts no workspace, has no check,
- * files no try of its own and spends no budget but a judge's (`conditionRefusal`). What a route starts is `startsRefusal`'s, called first
- * by `validate`. The loops' own rule, that no span crosses a condition, is `validate`'s, beside the loops'. A judge's fence writes
- * nothing (`judgeRefusal`, by the fence's own judgement, which `validate` hands in), unless it is left to a hire.
+ * not close, a table is not closed over its producer's enum and the condition's routes, and a condition names no workspace of its
+ * own, has no check, files no try of its own and spends no budget but a judge's (`conditionRefusal`). What a route starts is
+ * `startsRefusal`'s, called first by `validate`. The loops' own rule, that no span crosses a condition, is `validate`'s, beside the
+ * loops'. A judge's fence writes nothing (`judgeRefusal`, by the fence's own judgement, which `validate` hands in), unless it is left to a
+ * hire.
  * @param steps The workflow's steps.
  * @param fence How the fence's own judgement tells a judge's fence, handed in by `validate`.
  */

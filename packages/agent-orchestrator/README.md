@@ -2614,10 +2614,14 @@ condition took or, at its gate, proposes, with who answered it (`by`: table, scr
 condition that took another route and which. No reader takes it from the step's sentence.
 
 Any kind may answer `unsure` with its reason instead: the condition reads `blocked`, and a person names the route. A table or a script
-condition names no `agent:`. A step after a condition takes its workspace as if it followed the condition's first parent; load refuses `workspace:`, `check:`, `retries:` and `resume:` on it. A script runs where a command node there
+condition names no `agent:`. Load refuses `workspace:`, `check:`, `retries:` and `resume:` on a condition.
+
+A table or a judge condition cuts no worktree and commits nothing, and a step after one takes its workspace as if it followed the
+condition's first parent by name. A step after a script condition takes its workspace from where the script ran: as if it followed the step
+whose workspace that was, or the condition itself where the script was cut a workspace of its own. A script runs where a command node there
 would (`commandHome`, *A command node*, below), its first parent by name asked first, and never in a person's clone. Where no step before
-it stood in a workspace of the run's, it is cut one as a first command is: its record keeps it, what the script leaves there is handed off
-under the condition's name, and the step it starts continues there. `nemia retry` runs the script again, in the same place.
+it stood in a workspace of the run's, it is cut one as a first command is: its record keeps it, and what the script leaves there is handed
+off under the condition's name. `nemia retry` runs the script again, in the same place.
 
 A route names the nodes it starts, so a node needs no key to say which route it runs on: the condition adds itself to the `after:` of
 each node its routes name. `end` is the reserved target: the run ends on that route, which succeeds, and no node is named `end`. Load
@@ -3153,8 +3157,8 @@ check needs (`check:`, `checks:`, `workspace:`, `resume:`, a route, an instructi
 bound to its try, and load refuses one that names none.
 
 It runs in the workspace of the nearest step before it that stood in one of the run's (`commandHome`, proved by
-`contracts/command-home.contract.ts`), the first its `after:` names where several did. Where none did, it is cut one as a first session step
-is (`commandPlaceFor`): a folder with the run's inputs, or a worktree off the run's base with its dependencies. It never runs in a person's
+`contracts/command-home.contract.ts`), the first its `after:` names where several did, and the first by name
+of those a condition waits on. Where none did, it is cut one as a first session step is (`commandPlaceFor`): a folder with the run's inputs, or a worktree off the run's base with its dependencies. It never runs in a person's
 clone. Its record keeps that workspace and its branch, so the step after it continues there, a retry runs there again, and it is handed off
 as a session step is: in a repository run what it leaves uncommitted is committed on the branch under its name, and a command that writes
 nothing moves no branch. So is a file something else left there: a command before a landing commits it, and the landing then waits for `ci` on

@@ -57,6 +57,7 @@ export { GraphMark, markWidthOf, pressStep } from './GraphMark';
 export { MarkOutline } from './NodeShape';
 export { MarkLegend } from './MarkLegend';
 export { ScanLines } from './ScanLines';
+export { SpaceLegend, SpaceMap, type SpaceTone } from './SpaceMap';
 export { StatTile } from './StatTile';
 export { Sticker } from './Sticker';
 export { StripTabList } from './StripTabList';

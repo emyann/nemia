@@ -1,8 +1,8 @@
 import { cn } from '../ds/utils.ts';
 
 /**
- * The navigation's glyphs, in the owner's drawing's order, then the three the account menu adds, then the step a proposal names, then the
- * five a file reader's header, tree and links use: a folder, braces for a schema file, and a picture, a document and code for the
+ * The navigation's glyphs, in the owner's drawing's order with Storage's before Stats, then the three the account menu
+ * adds, then the step a proposal names, then the five a file reader's header, tree and links use: a folder, braces for a schema file, and a picture, a document and code for the
  * other files, then the two for what starts a workflow, wherever the board draws one: a bolt for a trigger, a clock for a schedule, then
  * the packet a run's graph carries along a handoff: a page with a folded corner.
  */
@@ -19,6 +19,7 @@ export const GLYPH_NAMES = [
   'agents',
   'skills',
   'library',
+  'storage',
   'stats',
   'settings',
   'tokens',
@@ -55,6 +56,7 @@ const LINES: Record<GlyphName, string> = {
   agents: 'M5 7h10l4 4v9H5z M12 7V3 M9.5 12.5v2 M14.5 12.5v2',
   skills: 'M7 7h10v10H7z M10 3v4 M14 3v4 M10 17v4 M14 17v4 M3 10h4 M3 14h4 M17 10h4 M17 14h4',
   library: 'M4 4h16v16H4z M4 12h16 M8 7v5 M11.5 7v5 M12.5 15v5 M16 15v5',
+  storage: 'M4 4h16v7H4z M4 13h16v7H4z M7 7.5h2 M7 16.5h2',
   stats: 'M4 20h16 M7 20v-7 M12 20V6 M17 20V10',
   settings: 'M4 7h8 M16 7h4 M4 17h4 M12 17h8 M12 5h4v4h-4z M8 15h4v4H8z',
   tokens: 'M4 9h6v6H4z M10 12h10 M17 12v3 M20 12v3',

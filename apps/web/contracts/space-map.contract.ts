@@ -101,7 +101,12 @@ export const spaceMapTestedSpec = spec<(weights: readonly number[], ratio: numbe
       condition: ({ output }) =>
         output.every(
           (box) =>
-            aPlace(box.left) && aPlace(box.top) && aPlace(box.right) && aPlace(box.bottom) && box.left <= box.right && box.top <= box.bottom,
+            aPlace(box.left) &&
+            aPlace(box.top) &&
+            aPlace(box.right) &&
+            aPlace(box.bottom) &&
+            box.left <= box.right &&
+            box.top <= box.bottom,
         ),
     },
     noneOverAnother: {

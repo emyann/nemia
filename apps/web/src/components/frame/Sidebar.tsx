@@ -119,8 +119,8 @@ const HEIGHTS = {
 type Where = { inDrawer: boolean; onGo?: () => void };
 
 /**
- * A store line of the sidebar: Home, Waiting, Library, Files or Stats, its glyph, its name and, for Waiting, the count of what waits on
- * you.
+ * A store line of the sidebar: Home, Waiting, Library, Files, Storage or Stats, its glyph, its name and, for Waiting, the count of what
+ * waits on you.
  */
 function StoreLine({ line, lit, count, where }: { line: (typeof STORE_LINES)['top'][number]; lit: boolean; count?: number; where: Where }) {
   return (
@@ -345,8 +345,8 @@ function HerRoleLine({ line, lit, onGo }: { line: string; lit: boolean; onGo?: (
 /**
  * The sidebar's body, top to bottom: Nemia's face with her name and her role line (a link to her page; her face opens her chat), and the
  * fold button; Home and Waiting; the caption Factories, the + that creates one at its end, over the list of every factory, which scrolls,
- * the open one showing its places on a hairline and its Settings at the end of its line; Library, Files and Stats at the foot, over the
- * account block. `inDrawer` draws the lines 48 tall for a finger, and a press of a line calls `onGo`, which closes the drawer.
+ * the open one showing its places on a hairline and its Settings at the end of its line; Library, Files, Storage and Stats at the foot,
+ * over the account block. `inDrawer` draws the lines 48 tall for a finger, and a press of a line calls `onGo`, which closes the drawer.
  */
 function SidebarBody({
   path,
@@ -468,7 +468,7 @@ function RailMark({
 /**
  * The folded sidebar: a narrow rail of marks, 64 wide — her face and the fold button; Home and Waiting; the + that creates a factory, over
  * each factory's mark, the open one turned over, the at-work sign on its corner and the count of what waits on you at its foot, said in
- * its name too; Library, Files and Stats; the account. The open factory's places are not drawn there.
+ * its name too; Library, Files, Storage and Stats; the account. The open factory's places are not drawn there.
  */
 function FoldedBody({ path }: { path: string }) {
   const seat = seatOf(path);

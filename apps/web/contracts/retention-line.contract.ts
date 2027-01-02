@@ -12,10 +12,7 @@ export type ClockDays = number | null | undefined;
 export type LineDays = { readonly succeeded: ClockDays; readonly failed: ClockDays; readonly transcripts: ClockDays };
 
 /** What the line says: nothing, the days all keep, or that the factories keep different ones. */
-export type RetentionLine =
-  | { readonly says: 'Nothing' }
-  | { readonly says: 'Days'; readonly days: LineDays }
-  | { readonly says: 'Differ' };
+export type RetentionLine = { readonly says: 'Nothing' } | { readonly says: 'Days'; readonly days: LineDays } | { readonly says: 'Differ' };
 
 /** Whether any clock is said. */
 const isSaid = (days: LineDays) => days.succeeded !== undefined || days.failed !== undefined || days.transcripts !== undefined;

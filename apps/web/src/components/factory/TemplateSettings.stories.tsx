@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, within } from 'storybook/test';
 import type { Template } from 'objects';
-import { SDLC } from '../../../.storybook/fixtures/templates';
+import { LISTED, SDLC } from '../../../.storybook/fixtures/templates';
 import { settingReadsOf, startWordOf } from '@/lib/templateSettings';
 import { TemplateSettings } from './TemplateSettings';
 
@@ -13,8 +13,9 @@ type Args = {
   isDisabled: boolean;
 };
 
-/** sdlc's fixture settings, each at the value its field starts at. */
-const STARTED = Object.fromEntries(settingReadsOf(SDLC.spec.settings).map((read) => [read.name, startWordOf(read)]));
+/** A template's settings, each at the value its field starts at. */
+const startedOf = (template: Template) =>
+  Object.fromEntries(settingReadsOf(template.spec.settings).map((read) => [read.name, startWordOf(read)]));
 
 /**
  * A template's settings as the welcome draws them: the asked ones open, the rest under More settings, the one a volume sets
@@ -22,7 +23,7 @@ const STARTED = Object.fromEntries(settingReadsOf(SDLC.spec.settings).map((read)
  */
 const meta: Meta<Args> = {
   title: 'Pages/Template settings',
-  args: { template: SDLC, values: STARTED, onChange: fn(), isDisabled: false },
+  args: { template: SDLC, values: startedOf(SDLC), onChange: fn(), isDisabled: false },
   render: (args) => (
     <div style={{ width: 560 }}>
       <TemplateSettings {...args} reads={settingReadsOf(args.template.spec.settings)} />
@@ -41,6 +42,17 @@ export const Defaults: Story = {
     await expect(canvasElement.querySelector('[data-template-setting="ciCheck"]')).toBeNull();
     await userEvent.type(fields.getByRole('textbox', { name: 'frontDoorLabel' }), 'r');
     await expect(args.onChange).toHaveBeenLastCalledWith('frontDoorLabel', 'r');
+  },
+};
+
+/** An asked setting that lists the values it takes: a tile each, its default chosen, and the one picked told by the setting's name. */
+export const AskedChoice: Story = {
+  args: { template: LISTED, values: startedOf(LISTED) },
+  play: async ({ args, canvasElement, userEvent }) => {
+    const group = within(within(canvasElement).getByRole('radiogroup', { name: 'shift' }));
+    await expect(group.getByRole('radio', { name: /Day/ })).toBeChecked();
+    await userEvent.click(group.getByRole('radio', { name: /Both/ }));
+    await expect(args.onChange).toHaveBeenLastCalledWith('shift', 'Both');
   },
 };
 

@@ -19,7 +19,8 @@
  * `src/task-events/packs.store.ts`) and the long-lived sessions' attempts (`session_attempts`, the
  * stats': `src/stats/rows.store.ts`) and how long each factory was idle (`activity_spans`, the stats' too:
  * `src/stats/idle-rows.store.ts`) and what the daemon keeps for itself (`standing_places` and `standing_read`, where the branches stood:
- * `src/standing/standing.store.ts`; `passes`, the recent passes: `src/meter/passes.store.ts`; `schedule_tries`, each schedule's last try:
+ * `src/standing/standing.store.ts`; `passes`, the recent passes, and `pass_cost`, the last one's cost: `src/meter/passes.store.ts`;
+ * `pass_ceilings`, what it ran with: `src/daemon/ceilings.store.ts`; `schedule_tries`, each schedule's last try:
  * `src/factory/schedule/schedule.store.ts`; `program_tasks`, the programs' tasks: `src/program/record.store.ts`) and the chats with
  * long-lived agents (`chat_lines` and `chat_reads`: `src/chat/chat.store.ts`), which are no kind and move no revision.
  *

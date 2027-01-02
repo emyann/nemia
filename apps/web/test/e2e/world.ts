@@ -263,6 +263,15 @@ export function storeScheduleTry(schedule: { factory: string; workflow: string }
 }
 
 /**
+ * What the daemon's last pass left at the store at `root`, and nothing else of it: what it cost and the ceilings it ran with.
+ * @param root The store's root folder.
+ * @param last What the pass cost (`cost`), and the ceilings it ran with (`ceilings`), each as the tick keeps it.
+ */
+export function storeLastPass(root: string, last: { cost: object; ceilings: { sessions: number; runs: number } }) {
+  inApi('t.lastPassPlanted(input.root, input.last);', { root, last });
+}
+
+/**
  * Lines added at the end of Nemia's chat at the store the api serves, each part written as its one writer writes it.
  * @param what The lines of each part (`outbox`, `delivered`, `stops`, `asks`, `answers`, `closed`), and the read mark (`read`).
  */

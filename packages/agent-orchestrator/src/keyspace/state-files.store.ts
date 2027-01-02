@@ -1,5 +1,6 @@
 /**
- * What the migrations that make rows of an earlier release's files share (`daemon-state.store.ts`, `chat-tables.store.ts`): a file is
+ * What the migrations that make rows of an earlier release's files share (`daemon-state.store.ts`, `chat-tables.store.ts`,
+ * `last-pass.store.ts`): a file is
  * looked for at its old place, then under `imported/state/`, where one that read whole is moved; one that did not stays, and a mark
  * (`STATE_LEFT`) names it for the disk sweep to say on the feed. The files move before the Migrator commits, so an open cut in between is
  * made again whole by the next. No file stops the open.
@@ -83,6 +84,39 @@ export const movedAside = (home: string, rel: string, done = 'its records are in
     return `${done}, and it could not be moved (${codeOf(err)})`;
   }
 };
+
+/** What a file came to: its rows written, and why it is not to be moved aside, where it did not read whole. */
+type Taken = { readonly rows: Effect.Effect<unknown, unknown>; readonly left: string | undefined };
+
+/** What takes the text of one old file. */
+export type Take = (sql: SqlClient.SqlClient, text: string) => Taken;
+
+/** What a file that is no record of its kind at all comes to: no row, and left where it is. */
+export const NONE_TAKEN: Taken = { rows: Effect.void, left: UNREAD };
+
+/** One old file made rows, then moved aside where it read whole: why it stays, or undefined where it does not. */
+const taken = Effect.fnUntraced(function* (home: string, rel: string, take: Take) {
+  const sql = yield* SqlClient.SqlClient;
+  const read = oldText(home, rel);
+  if (read === undefined) return undefined;
+  const { rows, left } = read.text === undefined ? { rows: Effect.void, left: read.left } : take(sql, read.text);
+  yield* rows;
+  return left ?? movedAside(home, rel);
+});
+
+/**
+ * Each old file made rows and moved aside, in order: those left where they are, each with why.
+ * @param home The store's root folder.
+ * @param files The files, each from the store's root, with what takes it.
+ */
+export const filesTaken = Effect.fnUntraced(function* (home: string, files: readonly (readonly [string, Take])[]) {
+  const left: StateFileLeft[] = [];
+  for (const [at, take] of files) {
+    const why = yield* taken(home, at, take);
+    if (why !== undefined) left.push({ at, why });
+  }
+  return left;
+});
 
 /**
  * The folder `dir` removed where nothing is left in it.

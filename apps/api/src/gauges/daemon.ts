@@ -122,4 +122,6 @@ export function daemonOf(
  * @param now The wall time, in milliseconds since the epoch, its ages are worded at; the clock's by default.
  */
 export const readDaemon = (home: string, now = Date.now()) =>
-  Effect.map(listedStanding(home), (branches) => daemonOf(daemonStanding(home), now, lastPassCost(home) ?? null, branches));
+  Effect.map(Effect.all([listedStanding(home), lastPassCost(home)]), ([branches, cost]) =>
+    daemonOf(daemonStanding(home), now, cost ?? null, branches),
+  );

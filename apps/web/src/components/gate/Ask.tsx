@@ -4,6 +4,7 @@
  */
 import { createContext, useContext } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import type { Decided } from 'objects';
 import { askTry, type QuestionAnswer, type RetryMode } from '../../lib/api/asks.ts';
 import { runsMoved } from '@/lib/runWrites';
 import { useRunNamespace } from '@/lib/runNamespace';
@@ -60,6 +61,7 @@ export function useAsk(runId: string, step: string, onAsked: () => void, namespa
       budget?: number;
       answers?: readonly QuestionAnswer[];
       step?: string;
+      decided?: Decided;
     }) => namespaceNow().then((ns) => askTry(ns, runId, to ?? step, how)),
     onSuccess: async () => {
       await runsMoved(queryClient, runId);

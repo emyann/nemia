@@ -1,14 +1,15 @@
 /**
  * What a thing that blocks says and what gets it out, whatever it is (`Blocker`, objects): its message, then its fixes in the api's order,
- * the first recommended, each with what it needs, its commands and one press that runs them in order. It knows no run, step or check: who
- * draws it gives where it is pressed (`press`), and none for a record. Laid out by the room it has.
+ * the first recommended, each with what it needs, its commands and one press that runs them in order, with whose decision it is beside one
+ * that answers. It knows no run, step or check: who draws it gives where it is pressed (`press`), and none for a record. Laid out by the
+ * room it has.
  */
 import { useId, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Check, X } from 'lucide-react';
 import { ACT_WORDS, actAsked, type Blocker, type RefusalRemedy } from 'objects';
 import { CopyId, Moving, MovingGroup } from 'ui/parts';
-import { CutDialog, CutPress, CutSelect, CutTextField } from '@/components/look';
+import { CutDialog, CutPress, CutSelect, CutTextField, WhoseDecision } from '@/components/look';
 import { Body, Tag, Title } from 'ui/ds';
 import { mayKey, mayQuery, type CallMay } from '@/lib/api/roles';
 import { fixStandOf } from '@/lib/fixStand';
@@ -193,7 +194,7 @@ type PressedProps = {
 function Runs({ fix, press, filledPress, roles, out, last, onOut }: PressedProps) {
   const why = useId();
   const [asking, setAsking] = useState(false);
-  const { given, setGiven, commands, again, sent, refused, send, pending, failed } = usePress(fix, press, last, onOut);
+  const { given, setGiven, whose, commands, again, sent, refused, send, pending, failed } = usePress(fix, press, last, onOut);
   const steps = again === undefined ? commands : [...commands, again];
   const { may, needs } = maySaid(fix.acts, press, roles);
   const stand = fixStandOf({
@@ -217,19 +218,22 @@ function Runs({ fix, press, filledPress, roles, out, last, onOut }: PressedProps
     >
       {stand !== 'greyed' && <Blanks filled={steps} given={given} onGiven={setGiven} />}
       <Lines lines={steps.map((one) => one.line)} sent={sent} refused={refused} />
-      <CutPress
-        type="submit"
-        data-fix-press
-        wraps
-        quiet={!filledPress}
-        beside
-        pending={pending}
-        isDisabled={stand !== 'ready'}
-        aria-describedby={stand === 'greyed' ? why : undefined}
-        className="max-w-full *:data-cut-shape:w-full *:data-cut-shape:justify-center"
-      >
-        {fix.name}
-      </CutPress>
+      <div className="flex max-w-full min-w-0 flex-wrap items-center gap-3">
+        <CutPress
+          type="submit"
+          data-fix-press
+          wraps
+          quiet={!filledPress}
+          beside
+          pending={pending}
+          isDisabled={stand !== 'ready'}
+          aria-describedby={stand === 'greyed' ? why : undefined}
+          className="max-w-full grow *:data-cut-shape:w-full *:data-cut-shape:justify-center @md:grow-0"
+        >
+          {fix.name}
+        </CutPress>
+        <WhoseDecision whose={whose} isOffered={stand !== 'greyed' && commands.some((one) => one.answers)} isDisabled={out || pending} />
+      </div>
       {stand === 'greyed' && (
         <Body id={why} size="small" colorRole="on-surface-variant" data-fix-needs className="break-words">
           {needs}

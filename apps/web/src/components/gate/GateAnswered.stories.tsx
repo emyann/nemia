@@ -41,7 +41,7 @@ export const CardDeclinedSent: Story = {
     await userEvent.click(gateIn(canvasElement).getByRole('checkbox', { name: `File: ${CARDS[1].title}` }));
     await userEvent.click(pressIn(canvasElement));
     await waitFor(() => expect(canvasElement.querySelector('[data-gate="taken"]')).not.toBeNull());
-    await expect(gateSent.approve).toEqual({ declined: [{ node: CARDS[1].node, name: CARDS[1].name }] });
+    await expect(gateSent.approve).toEqual({ decided: { how: 'own' }, declined: [{ node: CARDS[1].node, name: CARDS[1].name }] });
     await settled(canvasElement);
   },
 };
@@ -69,6 +69,7 @@ export const QuestionsSent: Story = {
     await userEvent.click(pressIn(canvasElement));
     await waitFor(() => expect(canvasElement.querySelector('[data-gate="taken"]')).not.toBeNull());
     await expect(gateSent.approve).toEqual({
+      decided: { how: 'own' },
       answers: [
         { question: KEEP.title, chose: ['Its closeouts'] },
         { question: TOLD.title, chose: ['The run page', 'The feed'] },
@@ -118,7 +119,7 @@ export const SentBackUntouched: Story = {
     await openBack(canvasElement);
     await userEvent.click(gateIn(canvasElement).getByRole('button', { name: 'Send it back' }));
     await waitFor(() => expect(canvasElement.querySelector('[data-gate="taken"]')).not.toBeNull());
-    await expect(gateSent.retry).toEqual({ mode: 'continue', message: 'Say what a pinned run keeps.' });
+    await expect(gateSent.retry).toEqual({ mode: 'continue', message: 'Say what a pinned run keeps.', decided: { how: 'own' } });
     await settled(canvasElement);
   },
 };
@@ -132,6 +133,7 @@ export const SentBackAnswered: Story = {
     await userEvent.click(gateIn(canvasElement).getByRole('button', { name: 'Send it back' }));
     await waitFor(() => expect(canvasElement.querySelector('[data-gate="taken"]')).not.toBeNull());
     await expect(gateSent.retry).toMatchObject({
+      decided: { how: 'own' },
       answers: [
         { question: KEEP.title, chose: ['Everything'] },
         { question: TOLD.title, chose: ['The run page', 'The feed'] },

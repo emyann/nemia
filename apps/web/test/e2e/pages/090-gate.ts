@@ -22,15 +22,18 @@ import { SEAT_TOKEN } from '../served.ts';
 /** Who the board's write is, as the approval records it: the person, under the seat's token, which the browser presents as its cookie. */
 const SEATED = { kind: 'user', user: 'owner', token: SEAT_TOKEN };
 
+/** Whose decision the approval is said to be: another user's, named beside the press. */
+const RELAYED = { how: 'relayed', of: 'ann' };
+
 export default {
   /**
    * The gate on the board: a run waiting at plan's gate, beside plan's main view, Approve and Send back beside what plan said and
    * gave on the same page. Refused
    * first, in a page of its own whose one refusal is the point: an approval of a step that is not gated, the page having read the gate and
    * the record lost it before Approve was pressed, in the package's words beside the button, and nothing written. Then approved from the
-   * page, with words: the approval's file as `wf approve` writes it, and the page reads the approval under the step. Taken back, and sent
-   * back from the page: the ask as `wf retry --message` writes it. Each file is taken back, so every page after this one reads the store as
-   * seeded.
+   * page, with words, on another user's word: the approval's file as `wf approve` writes it, and the page reads the approval under the
+   * step. Taken back, and sent back from the page: the ask as `wf retry --message` writes it. Each file is taken back, so every page
+   * after this one reads the store as seeded.
    */
   name: 'gate',
   route: `/runs/${GATED.id}`,
@@ -194,6 +197,8 @@ export default {
     await openedPart(page, gated);
     await expectVisible(approveOf(page), `with its gate back on the record, ${gated} waits at it once the run is read again`);
     await wordsOf(page).fill(GATED.words);
+    await gateOf(page).getByRole('button', { name: 'For someone else' }).click();
+    await gateOf(page).getByRole('textbox', { name: 'Their user name' }).fill('ann');
     const [response] = await Promise.all([page.waitForResponse(approved, { timeout: WAIT_MS }), approveOf(page).click()]);
     if (response.status() !== 202)
       throw new Refused(
@@ -208,7 +213,8 @@ export default {
     }
     const written = JSON.parse(storedAsks(id)[file] ?? 'null');
     if (
-      JSON.stringify(written) !== JSON.stringify({ step: gated, try: 1, at: took.at, message: GATED.words, actor: SEATED }) ||
+      JSON.stringify(written) !==
+        JSON.stringify({ step: gated, try: 1, at: took.at, message: GATED.words, actor: SEATED, decided: RELAYED }) ||
       Object.keys(storedAsks(id)).length !== 1
     ) {
       throw new Refused(
@@ -222,6 +228,7 @@ export default {
     await expectVisible(approval, `the approval shows under ${gated} once the run is read again`);
     const words = await approval.locator('[data-words]').textContent();
     if (words !== GATED.words) throw new Refused(`the approval's words are shown as they were written — it shows ${JSON.stringify(words)}`);
+    await expectVisible(approval.locator('[data-decided="relayed"]', { hasText: "on ann's word" }), 'with whose decision it was');
     await expectVisible(approval.locator(`time[datetime="${took.at}"]`), 'with when it was given');
     await expectCount(gateOf(page), 0, 'and the gate is gone: nothing to approve');
     await expectCount(page.locator('[data-run-ask]:not([data-run-ask="sent"])'), 0, 'and the one ask with it: nobody is waited on');

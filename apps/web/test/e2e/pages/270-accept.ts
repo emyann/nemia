@@ -74,11 +74,11 @@ export default {
       }
       const written = JSON.parse(storedAsks(id)[file] ?? 'null');
       if (
-        JSON.stringify(written) !== JSON.stringify({ step, try: 3, at: took.at, message, actor: SEATED }) ||
+        JSON.stringify(written) !== JSON.stringify({ step, try: 3, at: took.at, message, actor: SEATED, decided: { how: 'own' } }) ||
         Object.keys(storedAsks(id)).length !== 1
       ) {
         throw new Refused(
-          `the acceptance is written as nemia approve writes it beside who sent it, and nothing else — the run's asks hold ${Object.keys(storedAsks(id)).join(', ')}, and ${file} holds ${JSON.stringify(written)}`,
+          `the acceptance is written as nemia approve writes it beside who sent it and whose decision it was, and nothing else — the run's asks hold ${Object.keys(storedAsks(id)).join(', ')}, and ${file} holds ${JSON.stringify(written)}`,
         );
       }
       if (storedRecordText(id) !== seededRecord)

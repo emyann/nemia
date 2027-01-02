@@ -1,10 +1,10 @@
 /**
  * What a person answered the try before with, in a gate: folded to one line, since the step has acted on it; opened, the words whole and
- * who gave them. Nothing where nobody answered.
+ * who gave them, and whose decision it was. Nothing where nobody answered.
  */
 import { Body, Disclosure, DisclosurePanel, DisclosureTrigger } from 'ui/ds';
 import type { StepView } from '@/lib/runView';
-import { Actor } from 'ui/parts';
+import { Actor, Decision } from 'ui/parts';
 
 /**
  * The earlier answer of the gate of `step`, that its shown try was asked with.
@@ -26,7 +26,10 @@ export function GateAnswer({ step }: { step: StepView }) {
             <Body size="medium" data-your-answer className="break-words whitespace-pre-wrap">
               {shown.answer}
             </Body>
-            <Actor actor={shown.answeredBy} />
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <Actor actor={shown.answeredBy} />
+              <Decision decided={shown.decided} />
+            </div>
           </div>
         </DisclosurePanel>
       </Disclosure>

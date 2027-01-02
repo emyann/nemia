@@ -32,7 +32,7 @@ export function PartSaid({ step, said, open = false }: { step: StepView; said: S
           Said
         </Label>
         {outcome && <OutcomeHead outcome={outcome} />}
-        {shown?.answer && <YourAnswer answer={shown.answer} by={shown.answeredBy} />}
+        {shown?.answer && <YourAnswer answer={shown.answer} by={shown.answeredBy} decided={shown.decided} />}
         {said.kind === 'unreadable' ? (
           <AsItCame raw={step.unreadable?.raw ?? said.error} />
         ) : (

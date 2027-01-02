@@ -1301,7 +1301,7 @@ test("REFUSED at propose: another factory's session (Forbidden), the person's se
     causes: [{ reason: 'FieldValueInvalid', field: 'spec.objects[Factory/refuse]' }],
   });
   const hired = await refusalOf(
-    proposeProgram(OWNER, 'refuse', { title: 'A change', objects: [{ ...settings, spec: { hires: { 'dev/work': 'ada' } } }] }, PLACE),
+    proposeProgram(OWNER, 'refuse', { title: 'A change', objects: [{ ...settings, spec: { hires: { 'dev/work': 'surveyor' } } }] }, PLACE),
   );
   assert.deepEqual([hired._tag, hired.details], ['Invalid', costLines.details], 'a hire is an object of its own');
   const shapeless: ProposedObject = { ...object, spec: { nodes: 'none' } };

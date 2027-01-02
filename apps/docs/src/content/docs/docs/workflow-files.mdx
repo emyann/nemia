@@ -39,8 +39,8 @@ With `place: folder`, a workflow needs no repository, so a factory with [no volu
 
 - **A step that continues another's folder stands in that same folder.** In a chain, where one step follows another, they all work in one
   folder. Steps that run side by side after one step, and a step that waits on several, each get a folder of their own, with a copy of
-  what each step before them left under `given/from/`.
-- **The run's input files are in the folder, under `given/inputs/`.** They are copied in when the folder is made. A step that empties its
+  what each step before them left at `given/from/<step>`.
+- **The run's input files are in the folder, at `given/inputs/<file>`.** They are copied in when the folder is made. A step that empties its
   folder removes them, and a step that continues there is not given them again.
 - **Every step is told the run's whole brief, and the names of its input files.** A task meant for one step belongs in that step's own file.
 

@@ -4,6 +4,7 @@
  * conditions of its `readinessGates`, and a job on a deployment's protection rules. The loader lays each name as a condition check, so the
  * node stands on its checks alone (`ownStatus`); it files no task, and its record is filed once its checks are laid (`waitFiled`). Pure.
  */
+import { homeOf } from '../workspace/index.ts';
 import { checkTaskId, type Run, type StepRecord } from '../record/record.ts';
 import { stepChecks, type StepSpec } from '../step/step.ts';
 
@@ -35,19 +36,19 @@ export const waitCheck = (run: Run, step: StepSpec, n: number) => {
 };
 
 /**
- * The record a wait node is filed with once it is ready: no task, its first parent's workspace and branch where that has them, the run's
- * workspace otherwise, and its checks laid for the try it is on.
+ * The record a wait node is filed with once it is ready: no task, the workspace and branch of the nearest step before it that stood in one
+ * of the run's (`homeOf`), neither where none did, and its checks laid for the try it is on.
  * @param run The run.
+ * @param steps The run's workflow.
  * @param step The wait node.
  * @param laidAt When its checks are laid, as the record keeps it.
  */
-export const waitRecord = (run: Run, step: StepSpec, laidAt: string) => {
-  const parent = run.steps[step.after[0] ?? ''];
+export const waitRecord = (run: Run, steps: readonly StepSpec[], step: StepSpec, laidAt: string) => {
+  const { step: _, ...stood } = homeOf(run, steps, step) ?? {};
   return {
     ...run.steps[step.name],
     taskId: null,
-    workspace: parent?.workspace ?? run.workspace,
-    ...(parent?.branch === undefined ? {} : { branch: parent.branch }),
+    ...stood,
     check: { ...waitCheck(run, step, (run.steps[step.name]?.tries?.length ?? 0) + 1), laidAt },
   } satisfies StepRecord;
 };

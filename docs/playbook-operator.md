@@ -256,7 +256,8 @@ rm "$S"/node_modules; git worktree remove "$S"
      at work, and the board's step inspector says what the latest attempt ran on. Report it to the person in one line.
   5. **To roll back,** `nemia upgrade <an older tag>`: a tag built already at the same commit is switched to without a rebuild. A tag
      moved since it was built is refused: tag the new commit with a new name.
-  6. Old releases stay under `releases/` until removal by rule lands. Leave them.
+  6. Nemia removes an old release from `releases/` by itself, once it is not current, not among the two newest, and nothing runs on it
+     (`docs/architecture.md`). Remove none by hand, and keep nothing of yours there.
   7. **v1.125.0 is the last release that moves what runs freeze** (`frozen/<hex>/`, shared by every run): it converts the store on its first
      passes, and a later release refuses a store it did not (12). Before you upgrade to it from a release older than the frozen store, stop the
      daemon, copy `db/` and `runs/` to a place of your own, and take the store's size (`du -sk ~/.agent-workflows`): the conversion removes the
@@ -421,6 +422,7 @@ rm "$S"/node_modules; git worktree remove "$S"
   reads GitHub and git again. Where it was the fast-forward that was declined, the owner's checkout holds commits `origin/main` does not: bring
   it onto `origin/main` by hand, and the next landing does the rest. To approve before a landing, gate the review at the run's start
   (`--gate review`); the next review's pass is approved again by whoever approved the first: an approval is for one try.
+- **A landing or a factory upgrade to take back:** *Undoing a landing or a factory upgrade*.
 - **A failed landing:** the landing program writes `turn` and `landed`, and says in the condition's words which read refused: a pull request that
   is not the run's own, a draft, a head that is not the branch's tip, one that GitHub calls unmergeable, a result branch the head leaves out, a refresh that
   failed. `nemia decide <run>` and the board list the ways out of it, each a command to run or a step to take elsewhere. A pull request merged by hand reads as landed: nothing is merged twice, and a restart of the program lands
@@ -651,6 +653,107 @@ pay for the risk of a daemon ended by a ceiling while what the live daemon holds
 watch clients) is unmeasured; and one number written for every install would raise the ceiling of a machine with less memory, where
 Node's default is lower. Take a snapshot of the live daemon first; a ceiling, if any, is sized from what it holds, well above every
 peak (a stats read reached 763 MB, a start 1187 MB).
+
+## Undoing a landing or a factory upgrade
+
+Each was done and timed on 2027-01-02, on a throwaway store, factory and repository, landed by `local-landing`, with no session run.
+
+**Whose decision each is** is said by *Who decides* (*The role*), read with the factory's own instruction. An undo counts there as a change
+like any other.
+
+**Before either, read what goes with it.** A change can carry a fix beside what its title says, a security fix among them, and an undo takes
+that out too. Where it does, or you cannot tell, the undo always waits for the person; a change that removes only the unwanted part may
+serve better.
+
+### A landing
+
+A landing is one merge commit, and the undo is one commit that reverses it. Nothing is rewritten.
+
+1. **Find the merge commit.** `nemia get runs/<run> -o yaml | grep 'subject:'` says what `landed` is about:
+   - with `local-landing`, the merge commit itself;
+   - with `github`, the pull request, as `#<number>`: `gh pr view <number> --json mergeCommit --jq .mergeCommit.oid` gives its merge commit.
+     Run `git fetch origin` before you read it.
+2. **Read what it carried, and what was built on it since:**
+
+   ```sh
+   git log --no-merges --oneline <merge>^1..<merge>                                             # every commit that goes
+   git log --no-merges --oneline <merge>..main -- $(git diff --name-only <merge>^1 <merge>)     # later work in the same files
+   ```
+
+   The second sees only the same files. Later work that calls what goes is found by the tests, not by git.
+3. **Undo it.**
+   - **On GitHub:** `gh pr revert <number>` opens a pull request that reverses it. Give it its release label (*Cut a product release*, 1),
+     wait for `ci`, and merge it. Then bring the checkout up: `git fetch origin && git merge --ff-only origin/main`.
+   - **In the checkout (`local-landing`),** clean, on `main`, with no landing under way: `git revert -m 1 --no-edit <merge>`, then the
+     factory's `localCheck`. Without `-m 1` git refuses a merge.
+   - **Where it conflicts,** later work changed the same lines. `git revert --abort` puts everything back; file a card that says what to
+     undo and what to keep.
+4. **Where the daemon already runs it,** the undo reaches the daemon only at the next `nemia upgrade`. To stop it sooner, roll back
+   (*Install a release*, 5, with what that release's own notes ask). Past a release that migrated the store, that takes a copy of the
+   database saved before it, and loses the runs started and the changes made since (the same list, 7, 8 and 10 to 13).
+
+**How long:** the revert took under a second. Landed by a run whose branch held the revert, it took 14 s, with a local check that did
+nothing: a real one adds its own time. On GitHub, add `ci`, 12 to 17 minutes for most pull requests on 2027-01-01. The two `gh`
+commands are from gh's manual (`cli.github.com/manual/gh_pr_view`, `gh_pr_revert`) and were not run.
+
+**What is lost:** the change, whole, from the files. Its commits, its branch, its run and its cost stay, and the run still reads
+`succeeded`: say on its card that it was undone. What the change did outside the repository (a migrated store, a published package, a
+deleted file) is not undone.
+
+**To bring it back,** revert the revert: `git revert <the undo's commit>`, with `-m 1` where the undo was itself a merge. Merging the old
+branch again does nothing: git answers `Already up to date`.
+
+### A factory's template upgrade
+
+**It is simple to undo** while the Nemia that runs still reads the older version: two commands and no restart. Nemia ships only the newest version of
+a template, so the older one is named by its folder.
+
+1. **Put the older version in a folder of your own that stays,** `~/nemia-templates/<tag>` here and `<old>` below. The factory reads it from
+   there afterwards, so never name a folder under `releases/`: Nemia removes an old release by itself, whatever a factory reads from it.
+   In a checkout of Nemia's repository, find the tag of a release that shipped the version, then take its templates out:
+
+   ```sh
+   git show <tag>:packages/templates/released.json | grep -A1 -E '"(sdlc|add-ons/.*)": '
+   mkdir -p ~/nemia-templates/<tag>
+   git archive <tag> packages/templates | tar -x --strip-components=2 -C ~/nemia-templates/<tag>
+   ```
+
+   With no checkout, and the release still on the machine, copy it:
+   `mkdir -p ~/nemia-templates && cp -R ~/.agent-workflows/releases/<tag>/packages/templates ~/nemia-templates/<tag>`.
+2. **Read what the upgrade brought:** its entry in `apps/docs/src/content/docs/docs/sdlc-upgrades.mdx`, and
+   `diff -r <old>/sdlc ~/.agent-workflows/releases/current/packages/templates/sdlc`, its `fences/` and `roles/` first. The preview names
+   the steps and agents that change, not why.
+3. **Preview, then file the command the preview prints:**
+
+   ```sh
+   nemia factory upgrade <factory> --to <older version> --template <old>/sdlc --downgrade --dry-run
+   ```
+
+   Add `--add-on <old>/add-ons/<name>` for each add-on the upgrade moved. The preview then prints a `--plan` to file it with.
+4. **Settle each conflict** as in any upgrade, `nemia factory resolve`, then approve the proposal it makes. There is one only where you
+   changed lines the upgrade had changed.
+5. **See that it is done:** `nemia get factories <factory> -o yaml` says `Applied` `True`, `Upgraded`, at the older version.
+
+**When the preview refuses the older version,** the Nemia that runs no longer reads it. sdlc 22.2.2 is refused by v1.126.0, which removed
+`spec.radius`. Roll Nemia back first (*Install a release*, 5, with what that release's own notes ask), then do the steps above. Going
+back from sdlc 23.0.0 to 22.2.2 worked that way, on v1.125.1; the daemon was switched by hand there, not by `nemia upgrade`. So
+**upgrade Nemia and the factory at separate times**, and note the older release's tag: where Nemia has removed it, `nemia upgrade <tag>`
+installs it again.
+
+**How long:** the factory ran the older version 1.5 s after the command (sdlc 22.2.2 to 22.1.0), and 2.5 s with an add-on moved too. With one
+conflict, one choice and one approval, under half a minute.
+
+**What is lost:**
+
+- What the newer version brought, and nothing of yours: with no edit since, the factory's files came back byte for byte, and a workflow
+  and an edit of our own stayed.
+- **The value of a setting the upgrade had removed.** It comes back at its default. The upgrade's preview names each on its `removed:` line:
+  note your values before you upgrade (`nemia get factories <factory> -o yaml`), and give them again with `--set`.
+- No run: one that waited to land while the factory went back landed after it.
+
+**After it, the factory follows the folder you named.** Keep `~/nemia-templates/<tag>` until the factory
+has moved on: without it runs went on, but `Applied` read `False`,
+`TemplateInvalid`. The next upgrade names Nemia's own again, `--template sdlc`, and `--add-on <name>` for each add-on.
 
 ## Moving the factory onto a release
 

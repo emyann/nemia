@@ -828,12 +828,12 @@ then says a user for each, the old `operator` one signing in the user `operator`
    `operator`, not `owner`. A token that says `owner` and is the operator's was minted for the person: retire it.
 2. **Mint the operator its own token for the user `operator`**, with an expiry so a lost one lapses: `nemia token add operator-2026-12 --user
    operator --expires 30d`. Hand it to the operator, which presents it as `Authorization: Bearer <token>`.
-3. **Bind the user the roles the operator needs, and no more:** `nemia apply -f` a RoleBinding (or a ClusterRoleBinding) whose subject is
-   `{ kind: User, name: operator }`, as `user-operator-edit` binds `edit` for a store-wide one. `nemia auth whoami` and a read the operator
+3. **Bind the user the roles the operator needs, and no more:** `nemia bind <role> operator --factory <factory>`, or `nemia bind <role>
+   operator --all-factories` for a role of the store in every factory, those made later too. `nemia auth whoami` and a read the operator
    makes then answer; a write its binding does not grant is refused `ungranted`. Four acts no binding of `admin` gives, each handed on by
-   `nemia bind <role> operator --factory <factory>`, with `--expires 8h` for a while: `own-proposals`, approving what the operator proposed;
+   the same command, with `--expires 8h` for a while: `own-proposals`, approving what the operator proposed;
    `wider-access`, approving a proposal that widens access; `unvouched-code`, filing an upgrade that runs code nobody vouched for (a catalog's
-   label asks a ClusterRoleBinding); `factory-instruction`, changing a factory's instruction. A refusal that names one goes to the owner with
+   label asks it with `--all-factories`); `factory-instruction`, changing a factory's instruction. A refusal that names one goes to the owner with
    the command it carries. They do not hold a direct write that widens access, a second user who approves the first's proposal, a shell as
    the daemon's system user, the rules file, an instruction changed by a commit in the factory's repository, or a factory deleted and
    imported again under its name. A rule for auto confirmed before stays in force: `nemia policy <agent>` lists them, and

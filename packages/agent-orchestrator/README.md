@@ -3700,7 +3700,8 @@ what a gate needs — a closeout to read, and a run that files nothing until it 
   back (and its `--off`) are refused `Forbidden` to a caller who does not hold `signer`, naming who does. It is held by a binding to a Role
   or ClusterRole with a rule of `create` on `gates/answer` whose `resourceNames` hold `signer`; the owner always holds it, and `admin`
   does not. `nemia bind signer <user> --factory <factory>` hands it on, and with `--off` takes it back, writing the RoleBinding named
-  `signer`. With `--expires <when>` (`8h`, `2d`, a date, a time) the hold ends by itself: from then on the user is refused as one who never
+  `signer`; `--all-factories` in place of `--factory` does it in every factory, those made later too, for a ClusterRole, writing the
+  ClusterRoleBinding of that name. With `--expires <when>` (`8h`, `2d`, a date, a time) the hold ends by itself: from then on the user is refused as one who never
   held it (`expiresAt` on the binding's subject). The bindings are read as the answer comes, so either holds for a run that already waits. A
   `nemia route` starts and skips nothing past such a gate, and a run that has started keeps its role through `nemia refresh`. A workflow written into a factory
   is refused where its gate names a role no role answers for; one that resolves an upgrade's conflicts is judged by the roles of the tree
@@ -3709,7 +3710,8 @@ what a gate needs — a closeout to read, and a run that files nothing until it 
   them on (`src/role/kept.verb.ts`): `own-proposals`, a user approving a proposal it filed; `wider-access`, a user approving one that widens
   access; `unvouched-code`, a user filing what only a person files, or labelling a catalog `official` or `trusted`; `factory-instruction`, any caller
   changing a factory's instruction. `nemia bind own-proposals <user> --factory <factory>` hands one on in a factory, with `--expires` and
-  `--off` as above; a catalog's label, which every factory reads, asks a ClusterRoleBinding. Each refusal is `Forbidden`, a cause `Ungranted` naming
+  `--off` as above, and `--all-factories` hands any of the four on in every factory; a catalog's label, which every factory reads, asks that
+  one. Each refusal is `Forbidden`, a cause `Ungranted` naming
   the role, and the line that hands it on. Confirming a rule for auto that approves proposals asks for the roles it hands on (`ruleAsks`),
   since an agent's approval asks none. An approval is judged again as the proposal is written. `docs/architecture.md` says what they do not hold.
 - **Where a gate is set.** On a step, `gate: true`, for every run of its workflow, or `gate: { role: <name> }`, which only a holder of

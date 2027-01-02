@@ -257,16 +257,18 @@ nemia bare [allow [--why "<words>"] | off]
 
 Hand a role to a user in a factory, or take it back with `--off`.
 
-Flags: `--factory`, `--expires`, `--off`
+Flags: `--factory`, `--all-factories`, `--expires`, `--off`
 
 ```text wrap
-nemia bind <role> <user> --factory <factory> [--expires <when> | --off]
+nemia bind <role> <user> (--factory <factory> | --all-factories) [--expires <when> | --off]
   hand a role to a user in a factory, or take it back with --off: the user
   joins or leaves the RoleBinding named as the role is, and whoever else it
-  names stays. Only someone who holds the role may, and it holds at once,
-  for a gate that already waits too. --expires 8h, 2d, YYYY-MM-DD or
-  YYYY-MM-DDTHH:MM ends it by itself then; with none it lasts until taken
-  back, and typed again it takes the end given now
+  names stays. --all-factories hands over a role of the store in every
+  factory, those made later too, by the ClusterRoleBinding of that name.
+  Only someone who holds the role may, and it holds at once, for a gate
+  that already waits too. --expires 8h, 2d, YYYY-MM-DD or YYYY-MM-DDTHH:MM
+  ends it by itself then; with none it lasts until taken back, and typed
+  again it takes the end given now
 ```
 
 ## nemia cancel

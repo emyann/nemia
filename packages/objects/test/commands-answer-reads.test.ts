@@ -15,7 +15,7 @@ import {
   FACTORY_SERVER_SIGN_IN_WORDS,
   parseArgv,
   RECORD_WORDS,
-  SERVER_READ_WORDS,
+  SERVER_WORDS,
   VIEWS_CATALOG_WORDS,
   WORKFLOWS_KEYS_WORDS,
   type Args,
@@ -24,7 +24,7 @@ import {
 
 /** The verbs whose words are read here, each by its words. */
 const READS: readonly CommandWords[] = [
-  ...SERVER_READ_WORDS,
+  SERVER_WORDS,
   RECORD_WORDS,
   FACTORY_COMMANDS_WORDS,
   FACTORY_PERMISSIONS_WORDS,

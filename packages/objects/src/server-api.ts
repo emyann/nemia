@@ -19,7 +19,7 @@ import { DRY_RUN_ALL } from './commands-flags.ts';
 import { DAEMON_LOG_PAGE } from './reads.ts';
 import { HarnessModels } from './models.ts';
 import { Milestones } from './milestones.ts';
-import { StoreStorage } from './storage.ts';
+import { StorageScan, StoreStorage } from './storage.ts';
 import { UpgradesRead } from './upgrade.ts';
 import { Ceilings, Daemon, Metrics, PassesRead, Quota, SeriesRead } from './server-machine.ts';
 import {
@@ -659,8 +659,11 @@ export const PausedRead = Schema.Struct({
 }).annotate({ identifier: 'PausedRead' });
 export type PausedRead = typeof PausedRead.Type;
 
-/** The parts of the server read (`GET /api/server?include=`): the version, the upgrades, the store, the milestones and the storage. */
-export const SERVER_PARTS = ['version', 'upgrades', 'store', 'milestones', 'storage'] as const;
+/**
+ * The parts of the server read (`GET /api/server?include=`): the version, the upgrades, the store, the milestones, the storage and the scan
+ * of what is beside it.
+ */
+export const SERVER_PARTS = ['version', 'upgrades', 'store', 'milestones', 'storage', 'scan'] as const;
 
 /** What `GET /api/server` answers: each part asked, and none other. */
 export const ServerRead = Schema.Struct({
@@ -675,6 +678,7 @@ export const ServerRead = Schema.Struct({
   ),
   milestones: Schema.optionalKey(Milestones.annotate({ description: 'The milestones a store passes, in their order, one of them next.' })),
   storage: Schema.optionalKey(StoreStorage),
+  scan: Schema.optionalKey(StorageScan),
 }).annotate({ identifier: 'ServerRead' });
 export type ServerRead = typeof ServerRead.Type;
 
@@ -707,7 +711,15 @@ export class ServerGroup extends HttpApiGroup.make('server').add(
   ),
   HttpApiEndpoint.get('server', '/api/server', { query: IncludeQuery, success: ServerRead, error: [BadRequest, ...readErrors] }).annotate(
     OpenApi.Description,
-    "Reads the server: the release the api runs and the newest known, the releases kept and the upgrade under way, your store's folders and the line that turns Nemia on, where the store stands on the way to its first run that succeeded, and what the store takes on the disk, part by part, with what becomes of each. `include` names the parts, from version, upgrades, store, milestones and storage; all five where none. Answers ServerRead.",
+    "Reads the server: the release the api runs and the newest known, the releases kept and the upgrade under way, your store's folders and the line that turns Nemia on, where the store stands on the way to its first run that succeeded, what the store takes on the disk, part by part, with what becomes of each, and where the last scan of what is beside the store stands, with what the last whole one found. `include` names the parts, from version, upgrades, store, milestones, storage and scan; all six where none. Answers ServerRead.",
+  ),
+  HttpApiEndpoint.post('startScan', '/api/server/scan', { success: StorageScan, error: [InternalError] }).annotate(
+    OpenApi.Description,
+    'Starts a scan, in the background, of what Nemia’s work fills outside the store: each factory’s volumes there, the runtime’s own store where it is apart, and the command line’s cache. It reads names and sizes, opens no file and writes nothing there; it never walks your home folder whole, nor a harness’s own folder unless a factory mounts it. One runs at a time: where one does, starts none. Answers StorageScan, the scan as it then stands; GET /api/server?include=scan follows it.',
+  ),
+  HttpApiEndpoint.delete('stopScan', '/api/server/scan', { success: StorageScan, error: [NotFound, InternalError] }).annotate(
+    OpenApi.Description,
+    'Stops the scan that runs, and leaves what the last whole one found as it is. Answers StorageScan, the scan stopped. NotFound where none runs.',
   ),
   HttpApiEndpoint.get('daemon', '/api/daemon', {
     query: {

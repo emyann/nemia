@@ -1854,6 +1854,11 @@
       "type": "CauseCode"
     },
     {
+      "term": "NotScanning",
+      "meaning": "a store whose disk no scan runs on, so there is none to stop.",
+      "type": "CauseCode"
+    },
+    {
       "term": "NotATry",
       "meaning": "a run that is not an agent's try, which an agent's page does not remove.",
       "type": "CauseCode"
@@ -1958,6 +1963,34 @@
       "term": "Storage until",
       "meaning": "what a part of the store that leaves waits for (`STORAGE_UNTIL`, `packages/objects/src/words-storage.ts`): its factory's days after its run's last activity (`Days`), its run at rest a while (`Idle`), a newer release (`Newer`), nothing running on it (`Unused`), or the end of the notice the feed gave (`Notice`).",
       "type": "StorageUntil"
+    },
+    {
+      "term": "Scan phase",
+      "meaning": "where the last scan of what Nemia fills outside the store stands (`SCAN_PHASES`, `packages/objects/src/words-storage.ts`): none was ever started (`None`), it runs (`Running`), it read all it was asked (`Succeeded`), a person stopped it (`Stopped`), or it could not go on or ended with the daemon (`Failed`). `scanMove` (`packages/agent-orchestrator/src/scan/scan-machine.ts`) says what each event does in each phase, and the scan's store asks it before it writes.",
+      "type": "ScanPhaseWord",
+      "lifecycle": {
+        "is": "machine",
+        "files": [
+          "packages/objects/src/words-storage.ts",
+          "packages/agent-orchestrator/contracts/scan-machine.contract.ts",
+          "packages/agent-orchestrator/src/scan/scan-machine.ts",
+          "packages/agent-orchestrator/src/scan/scan.store.ts"
+        ],
+        "move": "scanMove",
+        "store": "packages/agent-orchestrator/src/scan/scan.store.ts",
+        "writers": [],
+        "tables": []
+      }
+    },
+    {
+      "term": "Scan kind",
+      "meaning": "what a folder a scan is asked is (`SCAN_KINDS`, `packages/objects/src/words-storage.ts`): a factory's volume (`Volume`), the runtime's store where it is apart from Nemia's (`Runtime`), or the command line's cache (`Client`).",
+      "type": "ScanKind"
+    },
+    {
+      "term": "Scan unsized",
+      "meaning": "why a folder a scan is asked has no size (`SCAN_UNSIZED`, `packages/objects/src/words-storage.ts`): it is the person's home or holds it (`Home`), it is in a harness's own folder (`Harness`), it is not there (`Missing`), or it did not read (`Unread`).",
+      "type": "ScanUnsized"
     }
   ]
 }

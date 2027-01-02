@@ -4,8 +4,11 @@ import {
   Component,
   createContext,
   useContext,
+  useEffect,
+  useLayoutEffect,
   useRef,
   useState,
+  type MouseEvent,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -18,6 +21,8 @@ import {
   TabListStateContext,
   TabPanel as AriaTabPanel,
   Tabs as AriaTabs,
+  TabsContext,
+  useSlottedContext,
   type TabListProps as AriaTabListProps,
   type TabPanelProps as AriaTabPanelProps,
   type TabProps as AriaTabProps,
@@ -25,13 +30,14 @@ import {
 } from "react-aria-components";
 
 import { Badge, badgeAccessibleText, type BadgeValue, hasBadge } from "./Badge";
-import { renderIcon, type IconProp } from "../icons";
+import { ChevronLeftIcon, ChevronRightIcon, renderIcon, type IconProp } from "../icons";
 import { useLeaving } from "../motion";
 import { configOf, extendRecipe, type RecipeExtension, sayUnknownNames } from "../recipe";
 import { useRecipe } from "../recipes-provider";
 import { composeTailwindRenderProps } from "../render-props";
 import { focusRing, tv } from "../utils";
 import { Title } from "../primitives/Typography";
+import IconButton from "./IconButton";
 
 /**
  * Material's tabs, as one recipe: the parts of the set, its row, its tabs and its
@@ -60,6 +66,20 @@ export const tabsRecipe = tv({
       // the list so it runs the full width whether tabs fill it or scroll.
       "after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-surface-variant",
     ],
+    // Drawn only where the list is given arrows, or something beside it or at
+    // the end: what holds them all. What does not fit goes under the tabs.
+    row: "flex w-full flex-wrap items-center",
+    // The list between its arrows, over the divider, which is then the
+    // strip's. It takes the width left, unless something stands right after
+    // the tabs. Arrows take the place of the scroll bar.
+    strip: [
+      "relative flex min-w-0 grow items-stretch [&:has(+[data-slot=tab-list-beside])]:grow-0",
+      "after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-surface-variant",
+      "[&>[data-slot=tab-list]]:after:hidden [&:has(>[data-slot=tab-list-arrow])>[data-slot=tab-list]]:[scrollbar-width:none]",
+    ],
+    arrow: "shrink-0 self-center",
+    beside: "flex shrink-0 items-center",
+    end: "ms-auto flex shrink-0 items-center",
     // The ring is drawn inside: a tab fills the list's height, and a list that
     // scrolls cuts what is drawn outside it.
     tab: [
@@ -198,6 +218,7 @@ type TabPart =
   | "icon"
   | "label"
   | "indicator";
+type TabListPart = "row" | "strip" | "arrow" | "beside" | "end";
 
 /** The type of a set of tabs's recipe: the kit's, or a project's extension of it. */
 export type TabsRecipe = typeof tabsRecipe;
@@ -205,7 +226,7 @@ export type TabsRecipe = typeof tabsRecipe;
 /** What a project adds to a set of tabs's recipe, or puts in place of a value of it:
  *  `RecipeExtension` says what each part does. */
 export type TabsRecipeExtension = RecipeExtension<
-  "base" | "list" | "tab" | TabPart | "panel",
+  "base" | "list" | TabListPart | "tab" | TabPart | "panel",
   { variant: TabsVariant; selection: "unselected" | "selected" },
   {
     isDisabled?: boolean;
@@ -483,7 +504,7 @@ export type TabsProps = AriaTabsProps & {
  * default, with `extendTabsRecipe` and `RecipesProvider`. The roots are `base`
  * (`data-slot="tabs"`), `list` (`tab-list`), `tab` (`tab`) and `panel`
  * (`tab-panel`), each reached by its component's `className`; `Tab` lists the
- * parts of a tab.
+ * parts of a tab, and `TabList` those of the row.
  */
 export function Tabs({
   variant: variantProp,
@@ -514,7 +535,266 @@ export type TabListProps<T extends object> = AriaTabListProps<T> & {
    * longer labels and larger counts that come with it.
    */
   isScrollable?: boolean;
+  /**
+   * With `isScrollable`, in a horizontal set: an arrow at each end while the
+   * tabs are wider than the row, and the open tab kept in view.
+   */
+  showArrows?: boolean;
+  /** What a screen reader calls the arrows: `before`, the one at the start
+      ("Previous tabs"), and `after` ("Next tabs"). In the page's language. */
+  arrowLabels?: { before?: string; after?: string };
+  /** What stands right after the last tab, such as a button that adds one. */
+  beside?: ReactNode;
+  /** What stands at the row's far end, such as a filter of all the panels. */
+  end?: ReactNode;
+  /** Classes for the named parts of the row: drawn only with `showArrows`,
+      `beside` or `end`. */
+  classNames?: Partial<Record<TabListPart, string>>;
 };
+
+/** Where a row of tabs is, in pixels from its start, in either direction. */
+type Span = { start: number; end: number };
+
+const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
+
+/**
+ * Scrolls a row of tabs: a press of an arrow brings the next cut tab whole
+ * into view, and the open tab is kept in view, until the person scrolls the row
+ * themselves and again once another tab is open. React Aria brings a tab into
+ * view only as it takes the focus. The list alone is scrolled: `scrollIntoView`
+ * would move the page.
+ */
+function useTabScroll(strip: RefObject<HTMLElement | null>, isOn: boolean) {
+  const state = useContext(TabListStateContext);
+  // The collection is a new one at each render of the tabs.
+  const keys = JSON.stringify([...(state?.collection.getKeys() ?? [])]);
+  const selectedKey = state?.selectedKey;
+  const [view, setView] = useState({ isCut: false, isAtStart: true, isAtEnd: true });
+  const isFollowing = useRef(true);
+  /** Where a smooth scroll of ours is going, and where the last one left the row. */
+  const aim = useRef<number | null>(null);
+  const aimedAt = useRef(0);
+  const placed = useRef(0);
+
+  const [scroll] = useState(() => {
+    const listIn = () => strip.current?.querySelector<HTMLElement>('[role="tablist"]');
+    const tabsOf = (list: Element) => [...list.querySelectorAll<HTMLElement>('[role="tab"]')];
+    const isRtl = (list: Element) => getComputedStyle(list).direction === "rtl";
+    const at = (list: Element) => Math.abs(list.scrollLeft);
+    const spanOf = (list: Element, tab: Element): Span => {
+      const row = list.getBoundingClientRect();
+      const box = tab.getBoundingClientRect();
+      const start = (isRtl(list) ? row.right - box.right : box.left - row.left) + at(list);
+      return { start, end: start + box.width };
+    };
+
+    const go = (list: HTMLElement, to: number, isSmooth: boolean) => {
+      const end = list.scrollWidth - list.clientWidth;
+      const left = Math.max(0, Math.min(to, end));
+      const moves = isSmooth && !matchMedia(REDUCED_MOTION).matches;
+      aim.current = moves && Math.abs(left - at(list)) >= 1 ? left : null;
+      aimedAt.current = performance.now();
+      list.scrollTo({
+        left: isRtl(list) ? -left : left,
+        behavior: moves ? "smooth" : "instant",
+      });
+      if (!moves) placed.current = at(list);
+    };
+
+    /** Brings the open tab whole into view. */
+    const reveal = (isSmooth: boolean) => {
+      const list = listIn();
+      const open = list?.querySelector('[role="tab"][aria-selected="true"]');
+      if (!list || !open) return;
+      const from = at(list);
+      const { start, end } = spanOf(list, open);
+      const isWide = end - start > list.clientWidth;
+      if (start < from - 1 || (isWide && start > from + 1)) go(list, start, isSmooth);
+      else if (!isWide && end > from + list.clientWidth + 1)
+        go(list, end - list.clientWidth, isSmooth);
+      // It is in view: a scroll of ours on its way elsewhere stops here.
+      else if (aim.current !== null) go(list, from, false);
+      else placed.current = from;
+    };
+
+    /** Brings the first tab that is cut or hidden on one side whole into view.
+        A second press counts from where the first is going. */
+    const step = (way: Way) => {
+      const list = listIn();
+      if (!list) return;
+      isFollowing.current = false;
+      const width = list.clientWidth;
+      const from = aim.current ?? at(list);
+      const spans = tabsOf(list).map((tab) => spanOf(list, tab));
+      if (way === "forward") {
+        const next = spans.find(({ end }) => end > from + width + 1);
+        // A tab wider than the row goes by, a row's width at a time.
+        if (next) go(list, Math.min(next.end - width, from + width), true);
+      } else {
+        const next = spans.findLast(({ start }) => start < from - 1);
+        if (next) go(list, Math.max(next.start, from - width), true);
+      }
+    };
+
+    return { listIn, tabsOf, at, reveal, step };
+  });
+
+  useLayoutEffect(() => {
+    const box = strip.current;
+    const list = scroll.listIn();
+    if (!isOn || !box || !list) return;
+    const measure = () => {
+      const next = {
+        // The strip's width, never the list's: the arrows narrow that one, and
+        // would make and unmake themselves.
+        isCut: list.scrollWidth > box.clientWidth + 1,
+        isAtStart: scroll.at(list) < 1,
+        isAtEnd: scroll.at(list) >= list.scrollWidth - list.clientWidth - 1,
+      };
+      setView((now) =>
+        now.isCut === next.isCut &&
+        now.isAtStart === next.isAtStart &&
+        now.isAtEnd === next.isAtEnd
+          ? now
+          : next,
+      );
+    };
+    const settle = () => {
+      if (isFollowing.current) scroll.reveal(false);
+      measure();
+    };
+    const onScroll = () => {
+      const now = scroll.at(list);
+      if (aim.current !== null) {
+        if (Math.abs(now - aim.current) < 1) {
+          aim.current = null;
+          placed.current = now;
+        }
+      } else if (Math.abs(now - placed.current) >= 1) {
+        // Not ours: the person's.
+        isFollowing.current = false;
+        placed.current = now;
+      }
+      measure();
+    };
+    const onScrollEnd = () => {
+      // The end of the scroll before this one, when a press comes as it ends.
+      if (aim.current !== null && performance.now() - aimedAt.current < 100) return;
+      aim.current = null;
+      placed.current = scroll.at(list);
+    };
+    /** The person takes the row out of a smooth scroll of ours. */
+    const onTake = (event: Event) => {
+      if (event instanceof WheelEvent && event.deltaX === 0 && !event.shiftKey) return;
+      aim.current = null;
+    };
+    settle();
+    const observer = new ResizeObserver(settle);
+    for (const el of [box, list, ...scroll.tabsOf(list)]) observer.observe(el);
+    const passive = { passive: true };
+    list.addEventListener("scroll", onScroll, passive);
+    list.addEventListener("scrollend", onScrollEnd, passive);
+    list.addEventListener("wheel", onTake, passive);
+    list.addEventListener("touchmove", onTake, passive);
+    return () => {
+      observer.disconnect();
+      list.removeEventListener("scroll", onScroll);
+      list.removeEventListener("scrollend", onScrollEnd);
+      list.removeEventListener("wheel", onTake);
+      list.removeEventListener("touchmove", onTake);
+    };
+    // Every tab is observed: another set of them is observed anew.
+  }, [strip, scroll, isOn, keys]);
+
+  // After React Aria's own effects, which bring a tab chosen by the keyboard
+  // into view at once.
+  const lastKey = useRef(selectedKey);
+  useEffect(() => {
+    if (lastKey.current === selectedKey) return;
+    lastKey.current = selectedKey;
+    isFollowing.current = true;
+    if (isOn) scroll.reveal(true);
+  }, [scroll, isOn, selectedKey]);
+
+  return { ...view, isCut: isOn && view.isCut, step: scroll.step };
+}
+
+/** Whether a slot holds something to draw. */
+const isFilled = (node: ReactNode) => node != null && typeof node !== "boolean" && node !== "";
+
+/** What `TabList` draws around the list where it is given more than tabs. */
+function TabRow({
+  isScrollable,
+  showArrows = false,
+  arrowLabels,
+  beside,
+  end,
+  classNames,
+  children,
+}: Pick<
+  TabListProps<object>,
+  "isScrollable" | "showArrows" | "arrowLabels" | "beside" | "end" | "classNames"
+> & { children: ReactNode }) {
+  const s = useTabs().partsFor({ isScrollable });
+  const isVertical = useSlottedContext(TabsContext)?.orientation === "vertical";
+  const strip = useRef<HTMLDivElement>(null);
+  const { isCut, isAtStart, isAtEnd, step } = useTabScroll(
+    strip,
+    showArrows && !!isScrollable && !isVertical,
+  );
+  const arrow = {
+    "data-slot": "tab-list-arrow",
+    variant: "standard",
+    size: "small",
+    className: s.arrow({ className: classNames?.arrow }),
+    classNames: { icon: "rtl:-scale-x-100" },
+    // For a pointer: the keyboard has the arrow keys, from tab to tab.
+    excludeFromTabOrder: true,
+    preventFocusOnPress: true,
+    // React Aria gives the focus back to what had it: with nothing to give it
+    // back to, the browser would leave it here.
+    onMouseDown: (event: MouseEvent) => event.preventDefault(),
+  } as const;
+  return (
+    <div data-slot="tab-list-row" className={s.row({ className: classNames?.row })}>
+      <div
+        ref={strip}
+        data-slot="tab-list-strip"
+        className={s.strip({ className: classNames?.strip })}
+      >
+        {isCut ? (
+          <IconButton
+            {...arrow}
+            icon={ChevronLeftIcon}
+            aria-label={arrowLabels?.before ?? "Previous tabs"}
+            isDisabled={isAtStart}
+            onPress={() => step("back")}
+          />
+        ) : null}
+        {children}
+        {isCut ? (
+          <IconButton
+            {...arrow}
+            icon={ChevronRightIcon}
+            aria-label={arrowLabels?.after ?? "Next tabs"}
+            isDisabled={isAtEnd}
+            onPress={() => step("forward")}
+          />
+        ) : null}
+      </div>
+      {isFilled(beside) ? (
+        <div data-slot="tab-list-beside" className={s.beside({ className: classNames?.beside })}>
+          {beside}
+        </div>
+      ) : null}
+      {isFilled(end) ? (
+        <div data-slot="tab-list-end" className={s.end({ className: classNames?.end })}>
+          {end}
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 /**
  * The row of tabs: React Aria's `TabList`, holding the `Tab`s, with the
@@ -524,16 +804,52 @@ export type TabListProps<T extends object> = AriaTabListProps<T> & {
  * sizes each tab to its label and scrolls the row sideways, for a set that
  * cannot fit.
  *
+ *   <TabList
+ *     aria-label="Menu sections"
+ *     isScrollable
+ *     showArrows
+ *     beside={<IconButton variant="standard" icon={PlusIcon} aria-label="New section" />}
+ *     end={<Button variant="text">Share</Button>}
+ *   >
+ *
+ * `showArrows` gives a scrollable row an arrow at each end while its tabs are
+ * wider than it. A press brings the next cut tab whole into view; one with
+ * nowhere to go is disabled. They are for a pointer, and out of the tab order:
+ * the keyboard goes from tab to tab by the arrow keys. With it the open tab is
+ * kept in view too, when it is chosen from outside and when the row changes
+ * size, until the person scrolls the row. `beside` stands right after the tabs
+ * and `end` at the row's far end, both outside the tab list and after it in the
+ * tab order; what does not fit goes under the tabs. A slot that is filled only
+ * at times is given `null` or `false` meanwhile, and the list stays as it is.
+ *
+ * Parts, drawn only with one of the three, each with its `data-slot` and its
+ * key in `classNames`: `row` (`tab-list-row`), `strip` (`tab-list-strip`: the
+ * list, its arrows and the divider), `arrow` (`tab-list-arrow`, each one),
+ * `beside` (`tab-list-beside`) and `end` (`tab-list-end`). The list keeps
+ * `className`.
+ *
+ * Not Material's: the arrows, `beside` and `end`. Its page has scrollable tabs
+ * mostly for touch, and nothing in the row but tabs.
+ *
  * Spec: https://m3.material.io/components/tabs/{overview,specs,guidelines,accessibility}
  */
 export function TabList<T extends object>({
   isScrollable = false,
+  showArrows = false,
+  arrowLabels,
+  beside,
+  end,
+  classNames,
   className,
   ...props
 }: TabListProps<T>) {
   const { partsFor } = useTabs();
+  // None while React Aria reads the tabs out of the tree: nothing but them
+  // is drawn there.
+  const isRead = useContext(TabListStateContext) === null;
+  const hasRow = !isRead && (showArrows || beside !== undefined || end !== undefined);
 
-  return (
+  const list = (
     <ScrollableContext.Provider value={isScrollable}>
       <AriaTabList
         data-slot="tab-list"
@@ -545,6 +861,10 @@ export function TabList<T extends object>({
         )}
       />
     </ScrollableContext.Provider>
+  );
+  if (!hasRow) return list;
+  return (
+    <TabRow {...{ isScrollable, showArrows, arrowLabels, beside, end, classNames }}>{list}</TabRow>
   );
 }
 

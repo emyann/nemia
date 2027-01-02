@@ -1,9 +1,10 @@
 "use client";
 
-import { createContext, type ReactNode } from "react";
+import { createContext, type ReactNode, useContext, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { Body, Headline } from "../primitives/Typography";
-import { extendRecipe, type RecipeExtension } from "../recipe";
+import { extendRecipe, type RecipeExtension, sayOnce } from "../recipe";
 import { useRecipe } from "../recipes-provider";
 import { tv } from "../utils";
 import type { DialogContentProps } from "./DialogContent";
@@ -24,7 +25,7 @@ export const dialogContentRecipe = tv({
     // Material's basic dialog: at least 280dp wide, at most 560dp.
     // An outlined field's label is cut into its outline with the colour of
     // what is behind it: here, the dialog's.
-    base: "[--md3-field-notch:var(--md-sys-color-surface-container-high)] bg-surface-container-high rounded-shape-extra-large p-6 min-w-[280px] max-w-[560px] w-full shadow-elevation-3 outline-hidden relative overflow-hidden",
+    base: "[--md3-field-notch:var(--md-sys-color-surface-container-high)] bg-surface-container-high rounded-shape-extra-large [corner-shape:var(--md3-corner-shape)] p-6 min-w-[280px] max-w-[560px] w-full shadow-elevation-3 outline-hidden relative overflow-hidden",
     header: "mb-4",
     icon: "text-secondary",
     // No weight here: the headline this styles is `Headline`, and its weight
@@ -98,8 +99,55 @@ type DialogContentViewProps = Pick<
   icon?: ReactNode;
   supportingText?: ReactNode;
   actions?: ReactNode;
+  /** `actions="content"`: the foot is drawn for `DialogActions` to fill. */
+  isFootOpen?: boolean;
   children?: ReactNode;
 };
+
+/** The foot of the dialog around, for the `DialogActions` among its content:
+ *  `null` until it is drawn, `undefined` where no dialog gives one. */
+const DialogFootContext = createContext<HTMLElement | null | undefined>(undefined);
+
+export type DialogActionsProps = {
+  /** The buttons, in reading order: the one that confirms is last. */
+  children?: ReactNode;
+};
+
+/**
+ * The actions of a dialog, written among its content and drawn in its foot:
+ * for a form, a deck or a wizard that knows itself which buttons it needs and
+ * what they do. The dialog around says `actions="content"`:
+ *
+ *   <ModalDialog title="Rename" actions="content" isOpen={isOpen} onClose={close}>
+ *     <RenameForm />
+ *   </ModalDialog>
+ *
+ *   function RenameForm() {
+ *     return (
+ *       <form id="rename" onSubmit={save}>
+ *         <TextField label="Name" />
+ *         <DialogActions>
+ *           <Button variant="text" onPress={close}>Cancel</Button>
+ *           <Button type="submit" form="rename">Rename</Button>
+ *         </DialogActions>
+ *       </form>
+ *     );
+ *   }
+ *
+ * The buttons are in the foot in the page too, after the content, and so are
+ * reached after it by Tab. They are therefore outside the form they are
+ * written in: **a submit button names its form** (`form`, the form's `id`).
+ *
+ * The foot is not drawn while nothing fills it. Under no such dialog the
+ * actions are not drawn, and the console says so.
+ */
+export function DialogActions({ children }: DialogActionsProps) {
+  const foot = useContext(DialogFootContext);
+  if (foot === undefined) {
+    sayOnce('DialogActions: no dialog around it has actions="content", so its actions are not drawn.');
+  }
+  return foot ? createPortal(children, foot) : null;
+}
 
 /** `DialogContent`, drawn: its icon and its actions are already elements. */
 export function DialogContentView({
@@ -107,62 +155,75 @@ export function DialogContentView({
   icon,
   supportingText,
   actions,
+  isFootOpen = false,
   children,
   className,
   classNames,
 }: DialogContentViewProps) {
+  const [foot, setFoot] = useState<HTMLElement | null>(null);
   const recipe = useRecipe("dialogContent", DialogContentRecipeContext, dialogContentRecipe);
   const s = recipe({ hasIcon: !!icon });
 
   return (
-    <div data-slot="dialog-content" className={s.base({ className })}>
-      {children !== undefined && !actions ? (
-        children
-      ) : (
-        <>
-          <div
-            data-slot="dialog-content-header"
-            className={s.header({ className: classNames?.header })}
-          >
-            {icon && (
-              <div
-                data-slot="dialog-content-icon"
-                className={s.icon({ className: classNames?.icon })}
+    // Given by every dialog, or one inside another would hand its content's
+    // actions to the foot of the dialog around it.
+    <DialogFootContext.Provider value={isFootOpen ? foot : undefined}>
+      <div data-slot="dialog-content" className={s.base({ className })}>
+        {children !== undefined && !actions && !isFootOpen ? (
+          children
+        ) : (
+          <>
+            <div
+              data-slot="dialog-content-header"
+              className={s.header({ className: classNames?.header })}
+            >
+              {icon && (
+                <div
+                  data-slot="dialog-content-icon"
+                  className={s.icon({ className: classNames?.icon })}
+                >
+                  {icon}
+                </div>
+              )}
+              <Headline
+                size="medium"
+                data-slot="dialog-content-title"
+                className={s.title({ className: classNames?.title })}
               >
-                {icon}
+                {title}
+              </Headline>
+            </div>
+            {supportingText && (
+              <Body
+                data-slot="dialog-content-supporting-text"
+                className={s.supportingText({ className: classNames?.supportingText })}
+              >
+                {supportingText}
+              </Body>
+            )}
+            {children !== undefined && (
+              <div data-slot="dialog-body" className={s.body({ className: classNames?.body })}>
+                {children}
               </div>
             )}
-            <Headline
-              size="medium"
-              data-slot="dialog-content-title"
-              className={s.title({ className: classNames?.title })}
-            >
-              {title}
-            </Headline>
-          </div>
-          {supportingText && (
-            <Body
-              data-slot="dialog-content-supporting-text"
-              className={s.supportingText({ className: classNames?.supportingText })}
-            >
-              {supportingText}
-            </Body>
-          )}
-          {children !== undefined && (
-            <div data-slot="dialog-body" className={s.body({ className: classNames?.body })}>
-              {children}
-            </div>
-          )}
-          {actions && (
-            <div
-              data-slot="dialog-content-actions"
-              className={s.actions({ className: classNames?.actions })}
-            >
-              {actions}
-            </div>
-          )}
-        </>
-      )}
-    </div>
+            {isFootOpen && (
+              <div
+                ref={setFoot}
+                data-slot="dialog-content-actions"
+                className={s.actions({ className: ["empty:hidden", classNames?.actions] })}
+              />
+            )}
+            {actions && (
+              <div
+                data-slot="dialog-content-actions"
+                className={s.actions({ className: classNames?.actions })}
+              >
+                {actions}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </DialogFootContext.Provider>
   );
 }

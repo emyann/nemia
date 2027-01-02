@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext } from "react";
+import { type ComponentProps, createContext } from "react";
 import {
   Link as AriaLink,
   type LinkProps as AriaLinkProps,
@@ -122,7 +122,22 @@ export type LinkProps = AriaLinkProps & {
    *  the only cue. Or one the project named. Left out, it is the recipe's
    *  default: `always` in the kit's. */
   underline?: LinkUnderline;
+  /** The browser's own tooltip, as on any link. A pointer alone shows it: say
+   *  nothing there that the link's text does not. */
+  title?: string;
 };
+
+/** React Aria's `Link` drops a `title`: this puts it on the element, drawn by
+    the caller's `render` where there is one. A disabled link is a `span`, as
+    React Aria draws it, though the props it hands over still hold the `href`. */
+const titled =
+  (title: string, render: AriaLinkProps["render"]): NonNullable<AriaLinkProps["render"]> =>
+  (props, state) => {
+    if (render) return render({ ...props, title }, state);
+    if ("href" in props && !state.isDisabled) return <a {...props} title={title} />;
+    const spanProps = { ...(props as ComponentProps<"span">), href: undefined };
+    return <span {...spanProps} title={title} />;
+  };
 
 /**
  * A text link: a word or a phrase that goes somewhere, in a sentence or in a
@@ -135,8 +150,9 @@ export type LinkProps = AriaLinkProps & {
  *   <Link isDisabled>Not available yet</Link>
  *
  * It takes React Aria's `Link` props (`href`, `target`, `rel`, `download`,
- * `routerOptions`, `onPress`, `isDisabled`, `aria-current`) with `color`
- * and `underline`. It sets no type: it takes the size and the weight of the
+ * `routerOptions`, `onPress`, `isDisabled`, `aria-current`) with `color`,
+ * `underline` and `title`, which stays on the link where it has no `href`, is
+ * disabled, or is drawn by your own `render`. It sets no type: it takes the size and the weight of the
  * text it sits in, so put a link that stands alone inside a type primitive
  * (`<Body>`, `<Label>`). For a link that should look like a button, use
  * `Button` with `href`.
@@ -165,13 +181,14 @@ export type LinkProps = AriaLinkProps & {
  * line of text is not held to the 48dp target, which is for controls that
  * stand alone.
  */
-export function Link({ color, underline, className, ...props }: LinkProps) {
+export function Link({ color, underline, title, render, className, ...props }: LinkProps) {
   const recipe = useRecipe("link", LinkRecipeContext, linkRecipe);
   sayUnknownNames("Link", recipe, { color, underline });
   return (
     <AriaLink
       data-slot="link"
       {...props}
+      render={title === undefined ? render : titled(title, render)}
       className={composeTailwindRenderProps(
         className,
         recipe({ color, underline } as Parameters<LinkRecipe>[0]).base(),

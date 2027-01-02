@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useId, type ReactNode } from "react";
+import { createContext, useCallback, useId, useRef, type ReactNode, type Ref } from "react";
 import {
   composeRenderProps,
   Switch as AriaSwitch,
@@ -11,6 +11,7 @@ import { CheckIcon, XIcon } from "../icons";
 import { configOf, extendRecipe, type RecipeExtension } from "../recipe";
 import { useRecipe } from "../recipes-provider";
 import { tv } from "../utils";
+import { LoadingGlyph, useLoadingPress } from "./loading-button";
 
 /**
  * Material's switch, as a recipe: its parts (`slots`), what `selection` makes
@@ -181,6 +182,21 @@ export type SwitchProps = Omit<AriaSwitchProps, "className" | "children"> & {
    * anywhere. Left out, it is the recipe's default: `"end"` in Material's.
    */
   labelPosition?: SwitchLabelPosition;
+  /** The change this switch asked for is running: a round arc, or the glyph
+   *  the project chose, stands on the handle, and the switch refuses every
+   *  press until it is false again: the pointer, the keyboard and a click from
+   *  code. It keeps its value, its look, its place in the tab order and the
+   *  focus, and `isDisabled` is ignored meanwhile. The value it shows is the
+   *  one you give (`isSelected`): the new one, or the old one until it is
+   *  saved. The glyph and its words are the loading buttons', chosen once with
+   *  `extendLoadingButtonRecipe`. */
+  isLoading?: boolean;
+  /** What a screen reader hears when the wait starts while the switch holds
+   *  the focus: the project's words (`extendLoadingButtonRecipe`), or
+   *  "Loading". */
+  loadingLabel?: string;
+  /** The switch's root, its `<label>`. */
+  ref?: Ref<HTMLLabelElement>;
   className?: string;
   /** Classes for the named parts. */
   classNames?: Partial<Record<SwitchPart, string>>;
@@ -203,6 +219,11 @@ export type SwitchProps = Omit<AriaSwitchProps, "className" | "children"> & {
  * guidelines give switches for "standalone or more verbose options in a
  * list, like settings", and describe no row; this one is the kit's.
  *
+ * `isLoading` waits for the change to be saved as a loading `Button` does: every
+ * press is refused, and the glyph of the project's loading buttons stands on
+ * the handle, in the place of the check and the cross (the part `icon`). A
+ * screen reader reads the switch as read-only meanwhile.
+ *
  * The look is a recipe (`switchRecipe`, `extendSwitchRecipe`). Parts, each with
  * its key in `classNames`: `track` (`data-slot="switch-track"`), `target`
  * (`switch-target`), `stateLayer` (`state-layer`), `handle`
@@ -212,18 +233,34 @@ export type SwitchProps = Omit<AriaSwitchProps, "className" | "children"> & {
  * (`supporting-text`).
  *
  * Spec: https://m3.material.io/components/switch/{overview,specs,guidelines,accessibility}
- * Deviation: the spec lists Enter as a toggle key; React Aria's switch (a
- * native checkbox input) toggles with Space only.
+ * Deviations: the spec lists Enter as a toggle key; React Aria's switch (a
+ * native checkbox input) toggles with Space only. And the guidelines ask that
+ * the icon on the handle always say the selection: while it waits, the glyph
+ * there does not, and the handle's place and the track's colour still do.
  */
 export function Switch({
   children,
   icons = false,
   supportingText,
   labelPosition: labelPositionProp,
+  isLoading = false,
+  loadingLabel,
+  ref,
   className,
   classNames,
   ...props
 }: SwitchProps) {
+  // Held here too, and by one callback, as `Button` holds its own.
+  const own = useRef<HTMLLabelElement | null>(null);
+  const hold = useCallback(
+    (node: HTMLLabelElement | null) => {
+      own.current = node;
+      if (typeof ref === "function") return ref(node);
+      if (ref) ref.current = node;
+    },
+    [ref],
+  );
+  const waiting = useLoadingPress(own, isLoading, loadingLabel);
   const recipe = useRecipe("switch", SwitchRecipeContext, switchRecipe);
   const labelPosition =
     labelPositionProp ?? (configOf(recipe).defaultVariants.labelPosition as SwitchLabelPosition);
@@ -231,7 +268,7 @@ export function Switch({
     recipe({
       selection: isSelected ? "selected" : "unselected",
       labelPosition,
-      hasIcons: icons === true,
+      hasIcons: icons === true || isLoading,
       hasSupportingText: !!supportingText,
     });
   const descriptionId = useId();
@@ -247,6 +284,15 @@ export function Switch({
       data-slot="switch"
       data-label-position={labelPosition}
       {...props}
+      {...waiting}
+      ref={hold}
+      isReadOnly={isLoading || props.isReadOnly}
+      onMouseDown={(event) => {
+        props.onMouseDown?.(event);
+        // A press on the label would take the focus off the input, which
+        // React Aria is not there to give back.
+        if (isLoading) event.preventDefault();
+      }}
       aria-describedby={describedBy}
       aria-labelledby={
         props["aria-labelledby"] ?? (supportingText ? titleId : undefined)
@@ -271,12 +317,16 @@ export function Switch({
                   data-slot="switch-handle"
                   className={s.handle({ className: classNames?.handle })}
                 >
-                  {(icons === true || (icons && isSelected)) && (
-                    <Mark
-                      data-slot="switch-icon"
-                      size={16}
-                      className={s.icon({ className: classNames?.icon })}
-                    />
+                  {isLoading ? (
+                    <LoadingGlyph size={16} className={s.icon({ className: classNames?.icon })} />
+                  ) : (
+                    (icons === true || (icons && isSelected)) && (
+                      <Mark
+                        data-slot="switch-icon"
+                        size={16}
+                        className={s.icon({ className: classNames?.icon })}
+                      />
+                    )
                   )}
                 </span>
               </span>

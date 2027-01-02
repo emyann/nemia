@@ -40,7 +40,9 @@ export const gridListRecipe = tv({
     // row's content, by a pseudo-element: an outline of the row itself would
     // lie under what the row holds, a selected item's colour for one.
     item: [
-      "relative outline-none",
+      // Square unless a project gives it corners, which then wear the shape its
+      // DESIGN.md gives (`--md3-corner-shape`), the ring too.
+      "relative outline-none [corner-shape:var(--md3-corner-shape)]",
       "data-focus-visible:after:pointer-events-none data-focus-visible:after:absolute data-focus-visible:after:inset-0 data-focus-visible:after:z-10 data-focus-visible:after:rounded-[inherit] data-focus-visible:after:[corner-shape:inherit] data-focus-visible:after:outline-3 data-focus-visible:after:-outline-offset-3 data-focus-visible:after:outline-ring data-focus-visible:after:outline-solid data-focus-visible:after:content-['']",
       "group/grid-list-item",
       droppedOnto,

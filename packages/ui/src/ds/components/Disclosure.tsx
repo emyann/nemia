@@ -3,6 +3,9 @@
 import {
   createContext,
   useContext,
+  useEffect,
+  useRef,
+  useState,
   type ReactNode,
 } from "react";
 import {
@@ -10,6 +13,7 @@ import {
   Disclosure as AriaDisclosure,
   DisclosureGroup as AriaDisclosureGroup,
   DisclosurePanel as AriaDisclosurePanel,
+  DisclosureStateContext,
   Heading,
   type DisclosureGroupProps as AriaDisclosureGroupProps,
   type DisclosurePanelProps as AriaDisclosurePanelProps,
@@ -20,7 +24,7 @@ import { ChevronDownIcon, renderIcon, type IconProp } from "../icons";
 import { configOf, extendRecipe, type RecipeExtension, sayUnknownNames } from "../recipe";
 import { useRecipe } from "../recipes-provider";
 import { composeTailwindRenderProps } from "../render-props";
-import { focusRing, tv } from "../utils";
+import { cn, focusRing, tv } from "../utils";
 
 /* -------------------------------------------------------------------------
    The recipe
@@ -55,8 +59,15 @@ export const disclosureRecipe = tv({
       "group-data-expanded/disclosure:rotate-180",
       "group-disabled/disclosure-trigger:text-on-surface/38",
     ],
-    panel:
-      "h-(--disclosure-panel-height) overflow-hidden motion-safe:transition-[height] motion-safe:duration-medium-2 motion-safe:ease-standard",
+    // It clips while it opens, while it closes and while it is closed, by its
+    // own `aria-hidden`: one inside an open one is closed by itself. The clip
+    // goes when the height's time has passed, and comes at once. `flow-root`
+    // keeps the margins of what it holds inside it, clipped or not.
+    panel: [
+      "flow-root h-(--disclosure-panel-height) overflow-visible aria-hidden:overflow-clip",
+      "motion-safe:transition-[height,overflow] motion-safe:transition-discrete motion-safe:ease-standard",
+      "motion-safe:duration-[var(--md3-duration-medium-2),0s] motion-safe:delay-[0s,var(--md3-duration-medium-2)] motion-safe:aria-hidden:delay-0",
+    ],
     panelContent: "px-4 pt-1 pb-4 text-body-medium font-body-medium text-on-surface-variant",
   },
   variants: {
@@ -274,7 +285,9 @@ export type DisclosureProps = AriaDisclosureProps & {
  * lives in), and the panel animates height only where the reader allows
  * motion — React Aria measures the panel and publishes
  * `--disclosure-panel-height`, which is what the transition reads, and the
- * whole transition is behind `motion-safe:`.
+ * whole transition is behind `motion-safe:`. The panel clips only as it moves
+ * and while it is closed: a menu, a ring or a shadow reaches out of an open
+ * one. An `outlined` section still clips, at its rounded box.
  *
  * Its look is a recipe (`disclosureRecipe`), its group's, header's and panel's
  * too: a project adds a variant of its own, or changes the default, with
@@ -406,7 +419,41 @@ export type DisclosurePanelProps = AriaDisclosurePanelProps & {
   /** Drop the panel's own 16dp padding when the content brings its own. */
   isUnstyled?: boolean;
   contentClassName?: string;
+  /**
+   * Takes the content off the page while the section is closed: it is mounted
+   * as the section opens, and unmounted once it has closed. For content that
+   * is heavy, or that must not run unseen. What it held is lost with it: what
+   * was typed there, its fields in a form, and the browser's find in page,
+   * which opens the section that holds the words. Default `false`: closed
+   * content stays, hidden.
+   */
+  unmountOnClose?: boolean;
 };
+
+/** Whether a panel that unmounts its content (`isOn`) draws it: while the
+    section is open and, after that, until React Aria marks the panel `hidden`,
+    as the closing ends. */
+function useMountedContent(isOn: boolean) {
+  const isExpanded = useContext(DisclosureStateContext)?.isExpanded ?? true;
+  const [isDrawn, setDrawn] = useState(isExpanded);
+  // In the render that opens the panel, which React Aria then measures.
+  if (isExpanded && !isDrawn) setDrawn(true);
+  const content = useRef<HTMLDivElement>(null);
+  const isClosing = isOn && isDrawn && !isExpanded;
+  useEffect(() => {
+    const panel = content.current?.parentElement;
+    if (!isClosing || !panel) return;
+    const look = () => {
+      if (panel.hasAttribute("hidden")) setDrawn(false);
+    };
+    const observer = new MutationObserver(look);
+    observer.observe(panel, { attributeFilter: ["hidden"] });
+    // It may have closed already, where nothing moves.
+    look();
+    return () => observer.disconnect();
+  }, [isClosing]);
+  return { content, isDrawn: !isOn || isDrawn };
+}
 
 /**
  * The content of a `Disclosure`, shown while it is expanded: React Aria's
@@ -414,7 +461,9 @@ export type DisclosurePanelProps = AriaDisclosurePanelProps & {
  * 16dp at the sides and sets it in `body-medium`, `on-surface-variant`;
  * `isUnstyled` drops that for content that brings its own, and
  * `contentClassName` styles the box inside either way. Its height animates
- * open and closed only where the reader allows motion.
+ * open and closed only where the reader allows motion, and it clips its content
+ * only meanwhile and while closed. Closed content stays on the page, hidden;
+ * `unmountOnClose` takes it off.
  *
  * Material 3 does not describe this component; `Disclosure` says what it is
  * built from instead.
@@ -423,10 +472,12 @@ export function DisclosurePanel({
   isUnstyled = false,
   className,
   contentClassName,
+  unmountOnClose = false,
   children,
   ...props
 }: DisclosurePanelProps) {
   const { s } = useDisclosure();
+  const { content, isDrawn } = useMountedContent(unmountOnClose);
 
   return (
     <AriaDisclosurePanel
@@ -435,12 +486,16 @@ export function DisclosurePanel({
       className={composeTailwindRenderProps(className, s.panel())}
     >
       <div
+        ref={content}
         data-slot="disclosure-panel-content"
-        className={
-          isUnstyled ? contentClassName : s.panelContent({ className: contentClassName })
-        }
+        // React Aria opens the panel to the height it can scroll, which leaves
+        // out a last margin that is not held inside this box.
+        className={cn(
+          "flow-root",
+          isUnstyled ? contentClassName : s.panelContent({ className: contentClassName }),
+        )}
       >
-        {children}
+        {isDrawn ? children : null}
       </div>
     </AriaDisclosurePanel>
   );

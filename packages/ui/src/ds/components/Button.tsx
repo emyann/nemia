@@ -143,12 +143,17 @@ export const buttonRecipe = tv({
     // shape that names no pressed corners does not move. `fab` is every
     // FAB's, whatever the default, on the corner its size sets. `none` is a
     // button whose corners are its group's or drawn for it alone.
+    // `square` and `fab` wear the corner shape of the project's DESIGN.md
+    // (`--md3-corner-shape`), and a full corner never does: cut, a pill is a
+    // sliver. So `round` does not, nor `square` while it is selected: it is
+    // round at once, and wears the shape again only as its corner gets small
+    // (`--corner-shape-time`, `motion.ts`, `bounceMotion`).
     shape: {
       round:
         "rounded-(--button-corner-full) data-pressed:rounded-(--button-corner-pressed) data-selected:not-data-pressed:rounded-(--button-corner-square)",
       square:
-        "rounded-(--button-corner-square) data-pressed:rounded-(--button-corner-pressed) data-selected:not-data-pressed:rounded-(--button-corner-full)",
-      fab: "rounded-(--fab-corner)",
+        "rounded-(--button-corner-square) [corner-shape:var(--md3-corner-shape)] data-pressed:rounded-(--button-corner-pressed) data-selected:not-data-pressed:rounded-(--button-corner-full) data-selected:not-data-pressed:[corner-shape:round] [--corner-shape-time:var(--md3-duration-short-4)] data-selected:not-data-pressed:[--corner-shape-time:0s]",
+      fab: "rounded-(--fab-corner) [corner-shape:var(--md3-corner-shape)]",
       none: {},
     },
     // What a press does to the whole button. `dip` is the kit's 97 %
@@ -555,7 +560,7 @@ export type ButtonProps = StandardButtonProps | ToggleButtonProps;
 
 /** React Aria's `render` for a link that always has its `href`: the props
  *  are an anchor's, never those of the `<span>` a link with no address is. */
-type LinkRender = (
+export type LinkRender = (
   props: React.DetailedHTMLProps<
     React.AnchorHTMLAttributes<HTMLAnchorElement>,
     HTMLAnchorElement
@@ -609,7 +614,8 @@ type ButtonComponent = {
  * Corners, which bounce from one to the next (`DESIGN.md`, "Motion"):
  * `round` is full; `square` is 12/12/16/28/28dp. Pressed, both
  * shapes take 8/8/12/16/16dp; selected, a round toggle turns square and a
- * square one round. Toggle colours are Material's per style: filled
+ * square one round. `square` and the FAB wear the corner shape the project's
+ * DESIGN.md gives (`--md3-corner-shape`), but never on a full corner. Toggle colours are Material's per style: filled
  * unselected `surface-container` on `on-surface-variant`, selected
  * `primary`; tonal selected `secondary`; outlined selected `inverse-surface`;
  * elevated selected `primary`. Disabled, the content is `on-surface` at

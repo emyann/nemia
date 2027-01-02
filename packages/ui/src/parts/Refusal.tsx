@@ -1,18 +1,14 @@
-import { Body } from '../ds/index.ts';
+import type { ComponentPropsWithRef } from 'react';
+import { FailureBox } from './FailureBox.tsx';
 
 /**
  * The api's refusal of an ask, beside what made it, verbatim: the package's sentence, or the api's own about the request. `not` says what
- * did not happen: `Not asked`, or `Not approved`.
+ * did not happen: `Not asked`, or `Not approved`. What else it is given is its box's: a mark, a role, a motion's style.
  */
-export function Refusal({ error, not = 'Not asked' }: { error: Error; not?: string }) {
-  return (
-    <div data-refused className="space-y-1 border border-failure bg-failure-container px-3 py-2">
-      <Body size="medium" className="font-medium text-on-failure-container">
-        {not}. The api refused it:
-      </Body>
-      <Body size="small" className="font-mono whitespace-pre-wrap break-words text-on-failure-container">
-        {error.message}
-      </Body>
-    </div>
-  );
+export function Refusal({
+  error,
+  not = 'Not asked',
+  ...rest
+}: { error: { readonly message: string }; not?: string } & Omit<ComponentPropsWithRef<typeof FailureBox>, 'title' | 'said' | 'tight'>) {
+  return <FailureBox data-refused {...rest} title={`${not}. The api refused it:`} said={error.message} />;
 }

@@ -10,6 +10,7 @@ import { usePagePlace } from '../nav/useSeat';
 import { definitionLink, workflowLink } from '../../lib/factoryAddress';
 import { AgentFace, FromBadge, RouteLink } from '@/components/look';
 import { Body } from 'ui/ds';
+import { FailureBox } from 'ui/parts';
 
 const LINK = 'underline decoration-outline hover:decoration-on-surface';
 
@@ -202,15 +203,9 @@ export function AgentRefused({
   verb?: string;
 }) {
   return (
-    <div role="alert" data-agent-refused className="space-y-1.5 border border-failure bg-failure-container px-3 py-2">
-      <Body size="medium" className="font-medium text-on-failure-container">
-        {verb}:
-      </Body>
-      <Body size="small" className="font-mono whitespace-pre-wrap break-words text-on-failure-container">
-        {message}
-      </Body>
+    <FailureBox role="alert" data-agent-refused title={`${verb}:`} said={message}>
       {users.length > 0 && (
-        <Body size="small" className="flex flex-wrap gap-x-2 text-on-failure-container">
+        <Body size="small" className="flex flex-wrap gap-x-2">
           <span>Open</span>
           {users.map((user) => {
             if (!user.includes('/')) return <FactoryUserLink key={user} factory={user} />;
@@ -219,22 +214,13 @@ export function AgentRefused({
           })}
         </Body>
       )}
-    </div>
+    </FailureBox>
   );
 }
 
 /** A write of a skill refused, in the package's words. */
 export function SkillRefused({ message }: { message: string }) {
-  return (
-    <div role="alert" data-skill-refused className="space-y-1.5 border border-failure bg-failure-container px-3 py-2">
-      <Body size="medium" className="font-medium text-on-failure-container">
-        Not written:
-      </Body>
-      <Body size="small" className="font-mono whitespace-pre-wrap break-words text-on-failure-container">
-        {message}
-      </Body>
-    </div>
-  );
+  return <FailureBox role="alert" data-skill-refused title="Not written:" said={message} />;
 }
 
 /**

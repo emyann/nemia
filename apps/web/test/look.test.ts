@@ -135,6 +135,18 @@ export const ringedCut = (source: string) =>
 export const handCuts = (source: string) =>
   (source.match(/clipPath|clip-path|corner-shape|cornerShape|polygon\(|\bcut(?:Shape|Ring|Points|Edge|Hold)\(/g) ?? []) satisfies string[];
 
+/** The one file that draws the failure box, by its path from the board's root. */
+const FAILURE_BOX = '../../packages/ui/src/parts/FailureBox.tsx';
+
+/**
+ * Each failure box drawn by hand in `source`, a file's text: the failure's edge and its container's ground written together, in one
+ * class string or in the strings of one call, whichever comes first.
+ */
+export const handFailures = (source: string) =>
+  (source.match(
+    /(?<![\w-])(?:border-failure(?![\w/-])[^<>;]*?(?<![\w-])bg-failure-container|bg-failure-container(?![\w/-])[^<>;]*?(?<![\w-])border-failure)(?![\w/-])/g,
+  ) ?? []) satisfies string[];
+
 /** The files of `src` that may import Motion: the look's motion parts, and the file that loads its features, by their paths from `src`. */
 const MOTION_FILES = ['../../packages/ui/src/parts/Moving.tsx', 'src/components/look/MotionRoot.tsx', 'src/lib/motionFeatures.ts'];
 
@@ -227,6 +239,13 @@ describe("the cut and the grain in the board's source: no ring a clip breaks, th
     assert.ok(sources.includes('components/conversation/Said.tsx'), `the files outside the look are read: ${sources.length}`);
     for (const file of sources)
       assert.deepEqual(handCuts(fs.readFileSync(path.join(SRC, file), 'utf8')), [], `${file} cuts by hand: take the look's part`);
+  });
+  test('REFUSED: a failure box drawn by hand: one part draws its edge over its ground', () => {
+    assert.equal(handFailures('<div className="space-y-1 border border-failure bg-failure-container px-3 py-2">').length, 1);
+    assert.equal(handFailures("cn('bg-failure-container p-2', refused && 'border border-failure')").length, 1, 'in two strings of a call');
+    assert.deepEqual(handFailures('<i className="border-l-2 border-failure" /><b className="bg-failure-container" />'), [], 'two elements');
+    const drawing = boardSources(WEB).filter((file) => handFailures(fs.readFileSync(path.join(WEB, file), 'utf8')).length > 0);
+    assert.deepEqual(drawing, [FAILURE_BOX], 'take FailureBox or Refusal of ui/parts');
   });
   test("REFUSED: a dialog drawn without the look's CutDialog, the board's one dialog", () => {
     assert.deepEqual(kitDialogs("import { Body, ModalDialog } from 'ui/ds';"), ['ModalDialog']);

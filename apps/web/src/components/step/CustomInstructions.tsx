@@ -7,7 +7,7 @@ import {
   type CustomInstructions as Words,
 } from '../../lib/api/agents.ts';
 import { AgentRefused } from '../agent/AgentParts';
-import { Reading } from 'ui/parts';
+import { FailureBox, Reading } from 'ui/parts';
 import { Form, FormField, PendingButton, ReadTrouble } from '@/components/look';
 import { Button, Skeleton } from 'ui/ds';
 
@@ -192,12 +192,7 @@ function CustomForm({
         {custom.file}
         {!held && ' — none yet'}
       </p>
-      {custom.error !== null && (
-        <div data-custom-error className="space-y-1 border border-failure bg-failure-container px-3 py-2">
-          <p className="text-body-medium font-medium text-on-failure-container">{reach.unread(custom.name)}</p>
-          <p className="font-mono text-body-small whitespace-pre-wrap break-words text-on-failure-container">{custom.error}</p>
-        </div>
-      )}
+      {custom.error !== null && <FailureBox data-custom-error title={reach.unread(custom.name)} said={custom.error} />}
       <FormField label="Words" area="medium" value={draft} onChange={setDraft} placeholder={reach.placeholder(custom.name)} />
     </Form>
   );

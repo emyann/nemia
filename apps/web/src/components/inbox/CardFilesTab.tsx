@@ -3,7 +3,7 @@ import { PaperclipIcon } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CARD_FILES_BYTES_MOST, CARD_FILES_MOST, type CardFileStatus } from 'objects';
 import { Body, DropZone, FileTrigger } from 'ui/ds';
-import { FileName, Glyph, Reading, ReadingLines } from 'ui/parts';
+import { FailureBox, FileName, Glyph, Reading, ReadingLines, Refusal } from 'ui/parts';
 import { FileTree, FileView, PendingButton, type FileContent, type FileTreeRow, ReadTrouble } from '@/components/look';
 import { attachToCard, cardFileUrl, cardPreviewUrl, detachFromCard, type InboxCardPage } from '@/lib/api/inbox';
 import { cardFileTextQuery } from '@/lib/cardFileText';
@@ -29,20 +29,6 @@ const aboutOf = (file: CardFileStatus) =>
     file.size === undefined ? null : ByteSize.format(ByteSize.bytes(file.size)),
     file.inText ? 'in its text' : null,
   ].filter((part) => part !== null);
-
-/** The api's refusal of the last change to the card's files, in full. */
-function NotChanged({ message }: { message: string }) {
-  return (
-    <div data-refused className="space-y-1 border border-failure bg-failure-container px-3 py-2">
-      <Body size="medium" className="font-medium text-on-failure-container">
-        Not changed. The api refused it:
-      </Body>
-      <Body size="small" className="font-mono whitespace-pre-wrap break-words text-on-failure-container">
-        {message}
-      </Body>
-    </div>
-  );
-}
 
 /**
  * Where files are dropped or chosen to attach to a card, with what a card carries at most and the api's refusal of the last change. Its
@@ -84,7 +70,7 @@ function AttachZone({
           </PendingButton>
         </FileTrigger>
       </DropZone>
-      {refused !== null && <NotChanged message={refused} />}
+      {refused !== null && <Refusal error={{ message: refused }} not="Not changed" />}
     </div>
   );
 }
@@ -125,11 +111,9 @@ function NotKept({ name, remove }: { name: string; remove: React.ReactNode }) {
         </Body>
         {remove}
       </div>
-      <div className="border border-failure bg-failure-container px-3 py-2">
-        <Body size="medium" className="text-on-failure-container">
-          Let go of: attach it again.
-        </Body>
-      </div>
+      <FailureBox>
+        <Body size="medium">Let go of: attach it again.</Body>
+      </FailureBox>
     </div>
   );
 }

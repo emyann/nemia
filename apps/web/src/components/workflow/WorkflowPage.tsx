@@ -9,7 +9,7 @@ import { Body } from './WorkflowBody';
 import { WorkflowFiles } from './WorkflowFiles';
 import { NoBuilder, Unplaced } from './WorkflowParts';
 import { CutPress, GraphMark, MarkLegend, pressStep, FactoryTags, FromBadge, StripTabList } from '@/components/look';
-import { Glyph } from 'ui/parts';
+import { FailureBox, Glyph } from 'ui/parts';
 import { factoriesQuery, factoryTriggersQuery, type Factory } from '@/lib/api/factories';
 import {
   fromMatches,
@@ -496,12 +496,7 @@ function NotOffered({
 
 /** Why the folder does not read as a workflow, in the loader's words: it cannot start. */
 function Refused({ error }: { error: string }) {
-  return (
-    <div className="space-y-1 border border-failure bg-failure-container px-3 py-2">
-      <p className="text-body-medium font-medium text-on-failure-container">Does not read as a workflow, so it cannot start:</p>
-      <p className="font-mono text-body-small whitespace-pre-wrap break-words text-on-failure-container">{error}</p>
-    </div>
-  );
+  return <FailureBox title="Does not read as a workflow, so it cannot start:" said={error} />;
 }
 
 /** A workflow the api does not list, here or no longer: said so, under where its page is (`WorkflowTrail`). */

@@ -3,7 +3,7 @@ import type { PagePlace } from '@/lib/api/workflows';
 import { seatFactory, seatOf, type Seat } from './nav';
 
 /** Where the page the router shows sits in the frame (`seatOf` of its path): the store's level or one factory's, none for no route. */
-export function useSeat() {
+function useSeat() {
   return seatOf(useRouterState({ select: (state) => state.location.pathname })) satisfies Seat | undefined;
 }
 

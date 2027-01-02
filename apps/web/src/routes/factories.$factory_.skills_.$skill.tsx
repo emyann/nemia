@@ -1,5 +1,4 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { DefinitionTrail } from '../components/agent/AgentParts';
 import { SkillPage } from '../components/agent/SkillPage';
 import { skillQuery } from '../lib/api/skills.ts';
 import { definitionStatsSearch } from '@/lib/routeLoads';
@@ -15,7 +14,7 @@ export const Route = createFileRoute('/factories/$factory_/skills_/$skill')({
   loader: ({ context, deps: { from, repo }, params }) =>
     context.queryClient.ensureQueryData(skillQuery(from, params.skill, { factory: params.factory, ...(repo && { repo }) })),
   component: Page,
-  errorComponent: Failed,
+  errorComponent: ({ error }) => <ReadTrouble what="this skill" error={error} />,
 });
 
 /** The skill's page, read off its address. */
@@ -23,16 +22,4 @@ function Page() {
   const { factory, skill } = Route.useParams();
   const { from, repo, range } = Route.useSearch();
   return <SkillPage from={from ?? 'factory'} name={skill} place={{ factory, ...(repo && { repo }) }} range={range ?? 7} />;
-}
-
-/** That the skill could not be loaded, and why, under where its page is. */
-function Failed({ error }: { error: unknown }) {
-  const { factory, skill } = Route.useParams();
-  const { repo } = Route.useSearch();
-  return (
-    <div className="space-y-3">
-      <DefinitionTrail kind="skill" name={skill} place={{ factory, ...(repo && { repo }) }} />
-      <ReadTrouble what="this skill" error={error} />
-    </div>
-  );
 }

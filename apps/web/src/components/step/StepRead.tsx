@@ -1,29 +1,27 @@
 import { Fragment, type ReactNode } from 'react';
 import { Reading, ReadingLines } from 'ui/parts';
 import { ReadTrouble, RunGone } from '@/components/look';
-import { RunTrail } from '@/components/run/RunPage';
 import { Body } from 'ui/ds';
+import { FRAME_AREA, FRAME_EDGE } from '@/lib/classes';
 import { readGone } from '@/lib/api/gone';
 import { giversOf } from '@/lib/canvas';
-import { titleOf } from '@/lib/factory';
 import { useRunView, useStepsRead, type RunDetail, type StepView } from '@/lib/runView';
 
 /** The step an address names: its run, its name, and whether the address is its session's page rather than its own. */
 type Named = { runId: string; name: string; session?: boolean };
 
-/** What stands where a step's page or its session's would, under where that page is; `title` is what the run is called, once it is read. */
-function Stead({ runId, name, session = false, title, children }: Named & { title?: string; children: ReactNode }) {
+/** What stands where a step's page or its session's would: from the frame's left edge, where either of them starts. */
+function Stead({ children }: { children: ReactNode }) {
   return (
-    <div className="space-y-3 p-4">
-      <RunTrail runId={runId} {...(title !== undefined && { name: title })} step={name} session={session} />
-      {children}
+    <div className={`${FRAME_EDGE} py-5`}>
+      <div className={FRAME_AREA}>{children}</div>
     </div>
   );
 }
 
 /**
  * What the step's page and its session's page both stand on: the step `name` of the run `runId`, read, and handed to `children` with its
- * run. In its place, under the page's own trail: that the store has no such run, as the page loaded (`gone`, `loadRun`) or since, a run
+ * run. In its place: that the store has no such run, as the page loaded (`gone`, `loadRun`) or since, a run
  * removed while the page is open; that the run has no such step; that its read failed; or that it is still being read. What is drawn is
  * keyed by run and step, so one step's page never stands in for another's while that one is read.
  * @param props.runId The run's id.
@@ -35,7 +33,7 @@ function Stead({ runId, name, session = false, title, children }: Named & { titl
 export function StepRead({ gone, children, ...named }: Named & { gone: boolean; children: (run: RunDetail, step: StepView) => ReactNode }) {
   if (gone)
     return (
-      <Stead {...named}>
+      <Stead>
         <RunGone id={named.runId} />
       </Stead>
     );
@@ -51,13 +49,13 @@ function Read({ children, ...named }: Named & { children: (run: RunDetail, step:
   const step = run.steps.find((s) => s.name === name);
   if (readGone(error))
     return (
-      <Stead {...named} title={titleOf(run)}>
+      <Stead>
         <RunGone run={run} />
       </Stead>
     );
   if (!step)
     return (
-      <Stead {...named} title={titleOf(run)}>
+      <Stead>
         <Body size="medium" className="text-failure">
           No step '{name}' in run {run.id}.
         </Body>
@@ -65,7 +63,7 @@ function Read({ children, ...named }: Named & { children: (run: RunDetail, step:
     );
   if (!step.read)
     return (
-      <Stead {...named} title={titleOf(run)}>
+      <Stead>
         {read.error ? (
           <ReadTrouble what={`the step ${name}`} error={read.error} />
         ) : (
@@ -81,15 +79,12 @@ function Read({ children, ...named }: Named & { children: (run: RunDetail, step:
 }
 
 /**
- * That the run could not be loaded, and why, under where its page is: what the routes of a step's page and of its session's draw.
- * @param props.runId The run's id.
- * @param props.name The step's name.
- * @param props.session Whether the page is the step's session's.
+ * That the run could not be loaded, and why: what the routes of a step's page and of its session's draw.
  * @param props.error What the route's loader threw.
  */
-export function StepLoadFailed({ error, ...named }: Named & { error: unknown }) {
+export function StepLoadFailed({ error }: { error: unknown }) {
   return (
-    <Stead {...named}>
+    <Stead>
       <ReadTrouble what="this run" error={error} />
     </Stead>
   );

@@ -1,12 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
-import type { ProductList } from 'objects';
 import { fed, litOf, photograph, runPath, themeOf } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { SHAPED, writeShaped } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
-import { dropStoredRun, OUT, statusPass, storedRuns, store, taskJournalDropped } from '../world.ts';
+import { dropStoredRun, OUT, statusPass, store, taskJournalDropped } from '../world.ts';
 
 /** What the api answers of `route` to `method`, refusing an answer that is not 200. */
 async function asked(page: Page, method: 'GET' | 'DELETE', route: string) {
@@ -95,11 +94,6 @@ export default {
       await expectVisible(page.locator('[data-files-list]:focus, [data-files-list] :focus'), 'the focus on the list');
     } finally {
       await open(page, '/runs');
-      if (!storedRuns().includes(id)) {
-        const left = (await asked(page, 'GET', `/api/products?limit=500&fieldSelector=spec.run=${id}`)) as ProductList;
-        for (const { metadata } of left.items)
-          await asked(page, 'DELETE', `/api/namespaces/${metadata.namespace}/products/${encodeURIComponent(metadata.name)}`);
-      }
       for (const file of written.files) fs.rmSync(file, { recursive: true, force: true });
       for (const task of written.tasks) taskJournalDropped(store!, task);
       dropStoredRun(id);

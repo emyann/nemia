@@ -14,7 +14,7 @@ const fits = (canvasElement: HTMLElement) => {
 };
 
 /**
- * The page that edits a step's file: the trail ending at Edit, the step's name with Discard and Save, where the file comes from, the
+ * The page that edits a step's file: the step's name with Discard and Save, where the file comes from, the
  * markdown editor and Nemia's check beside it. Each pause in typing asks the api's dry run, and Save is offered for text it answered
  * clean. Below 3xl the check sits under the editor.
  */

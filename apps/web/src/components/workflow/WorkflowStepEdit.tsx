@@ -16,7 +16,6 @@ import { StepConflict } from '../step/edit/StepConflict';
 import { rowsOf, useStepEdit } from '../step/edit/useStepEdit';
 import { StepSettings } from '../setting/StepSettings';
 import { agentOf } from '../step/page/StepAgentTab';
-import { WorkflowTrail } from './WorkflowPage';
 
 /** What Read draws of the text: the keys and note the check read, in the file reader; none while a check is out. */
 function readOf(edit: ReturnType<typeof useStepEdit>, page: WorkflowStepPage, written: WorkflowListing, step: string, kind: string) {
@@ -115,7 +114,7 @@ function SavedAs({ factory, proposal }: { factory: string; proposal: string }) {
 }
 
 /**
- * The page that edits one step's file, at …/<step>/edit: its trail ending at Edit, its name with Discard and Save, where the file comes
+ * The page that edits one step's file, at …/<step>/edit: its name with Discard and Save, where the file comes
  * from and why it may not be written, the factory's settings the step reads folded under one line, then the markdown editor with
  * Nemia's check beside it (under it while narrow). The board checks nothing: each pause in typing asks the api's dry run of the write; a
  * problem's fix is written by a press, asked again at once, and the editor takes the focus on its line, since the press goes with it;
@@ -155,7 +154,6 @@ export function WorkflowStepEdit({ from, workflow, step, place }: { from: string
   const staleSave = edit.save.error instanceof WriteRefusal && edit.save.error.status === 409;
   return (
     <article className="min-w-0 space-y-6">
-      <WorkflowTrail from={from} workflow={workflow} step={step} place={place} edit />
       <EditHead
         step={step}
         kind={kind}

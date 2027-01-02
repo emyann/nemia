@@ -13,7 +13,5 @@ export const Route = createFileRoute('/welcome_/volume')({
   loader: ({ context }) =>
     Promise.all([context.queryClient.ensureQueryData(factoryNamesQuery), context.queryClient.ensureQueryData(milestonesQuery)]),
   component: () => <VolumeStep />,
-  errorComponent: ({ error }) => (
-    <ReadTrouble what="this server's factories or milestones" error={error} className="p-4" then="Open the board at /." />
-  ),
+  errorComponent: ({ error }) => <ReadTrouble what="this server's factories or milestones" error={error} then="Open the board at /." />,
 });

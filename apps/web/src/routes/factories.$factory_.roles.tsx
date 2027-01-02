@@ -26,7 +26,7 @@ export const Route = createFileRoute('/factories/$factory_/roles')({
       ]);
   },
   component: FactoryRoles,
-  errorComponent: ({ error }) => <ReadTrouble what="the factories" error={error} className="p-4" />,
+  errorComponent: ({ error }) => <ReadTrouble what="the factories" error={error} />,
 });
 
 /** The factory's roles page, or the line that says there is no such factory, or that the default one keeps none. */

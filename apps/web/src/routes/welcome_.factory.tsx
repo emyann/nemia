@@ -14,7 +14,5 @@ export const Route = createFileRoute('/welcome_/factory')({
   loader: ({ context }) =>
     Promise.all([context.queryClient.ensureQueryData(milestonesQuery), context.queryClient.ensureQueryData(templatesQuery)]),
   component: FactoryStep,
-  errorComponent: ({ error }) => (
-    <ReadTrouble what="this server's milestones or templates" error={error} className="p-4" then="Open the board at /." />
-  ),
+  errorComponent: ({ error }) => <ReadTrouble what="this server's milestones or templates" error={error} then="Open the board at /." />,
 });

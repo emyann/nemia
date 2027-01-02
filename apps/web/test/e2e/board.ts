@@ -133,8 +133,8 @@ export const accountLitOf = (page: Page) => sidebarOf(page).locator('[data-sideb
 export const frameTabsOf = (page: Page, place: string) => page.getByRole('tablist', { name: place, exact: true }) satisfies Locator;
 
 /**
- * A level of a deep page's trail, by its name: a link up to that level's page, or the page itself, the last.
- * @param page The page whose head draws the trail.
+ * A level above the page, by its name: a link in the frame's head up to that level's page. The page itself is not one.
+ * @param page The page whose way there the head draws.
  * @param name The level's name.
  */
 export const trailLevel = (page: Page, name: string) =>

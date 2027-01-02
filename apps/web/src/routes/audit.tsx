@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useInfiniteQuery, type InfiniteData, type UseInfiniteQueryResult } from '@tanstack/react-query';
 import type { AuditEventList } from 'objects';
 import { createFileRoute } from '@tanstack/react-router';
-import { Body, Title } from 'ui/ds';
+import { Body } from 'ui/ds';
 import { AuditReading, AuditFeed } from '@/components/audit/AuditFeed';
 import { CutSelect, CutTextField, Rereading } from '@/components/look';
 import { Refusal } from 'ui/parts';
@@ -31,11 +31,9 @@ function AuditPage() {
   const read = useInfiniteQuery(auditQuery({ user: asked, window }));
   return (
     <article data-audit-page={read.isError ? 'refused' : read.data ? 'loaded' : 'reading'} className="flex flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <Title size="large" component="h1" title="Writes, and edits made outside Nemia. Kept 30 days.">
-          Audit log
-        </Title>
-      </header>
+      <Body size="medium" component="p" colorRole="on-surface-variant">
+        Kept 30 days.
+      </Body>
       <div className="flex flex-wrap items-end gap-4">
         <CutTextField label="Who" value={user} onChange={setUser} placeholder="owner" className="max-w-xs" />
         <CutSelect

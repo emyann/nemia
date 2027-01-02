@@ -18,7 +18,7 @@ export const Route = createFileRoute('/factories/$factory_/permissions')({
       await context.queryClient.ensureQueryData(factoryPermissionsQuery(params.factory));
   },
   component: FactoryPermissionsRoute,
-  errorComponent: ({ error }) => <ReadTrouble what="the permissions" error={error} className="p-4" />,
+  errorComponent: ({ error }) => <ReadTrouble what="the permissions" error={error} />,
 });
 
 /** The factory's Permissions page, or the line that says there is no such factory, or that the default one has no settings of its own. */

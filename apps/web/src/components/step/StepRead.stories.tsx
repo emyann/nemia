@@ -14,20 +14,19 @@ const meta: Meta<typeof StepRead> = {
 };
 export default meta;
 
-/** The run is gone: said under the session's own trail, no page drawn, and nothing asked of the api. */
+/** The run is gone: said where the page would start, no page drawn, and nothing asked of the api. */
 export const RunGone: StoryObj<typeof meta> = {
   beforeEach: () => {
     page.mockClear();
   },
-  play: async ({ canvasElement, canvas }) => {
+  play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-run-gone="r-1"]')).toBeVisible();
-    await expect(canvas.getAllByRole('listitem').map((level) => level.textContent)).toEqual(['Runs', 'r-1', 'design', 'Session']);
     await expect(page).not.toHaveBeenCalled();
   },
 };
 
-/** The run could not be loaded: why, under the same trail. */
+/** The run could not be loaded: why, in the same place. */
 export const LoadFailed: StoryObj<typeof meta> = {
-  render: ({ runId, name }) => <StepLoadFailed runId={runId} name={name} session error={new Error('the api did not answer')} />,
+  render: () => <StepLoadFailed error={new Error('the api did not answer')} />,
   play: async ({ canvasElement }) => expect(canvasElement.querySelector('[data-read-trouble]')).toBeVisible(),
 };

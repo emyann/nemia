@@ -197,7 +197,10 @@ function useAgentReads(agent: Listing, factory: string, idle: boolean) {
   };
 }
 
-/** Who the agent is: its ring, its role with the tag that says it is read only, its description, what it is doing and where its file is. */
+/**
+ * Who the agent is: its ring, its name with the tag that says it is read only, its role, its description, what it is doing and where its
+ * file is.
+ */
 function Who({
   agent,
   factory,
@@ -217,8 +220,8 @@ function Who({
       <Ring name={name} working={activity.kind !== 'none'} />
       <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-2.5">
         <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
-          <Title size="large" component="p" data-agent-role className="m-0 font-sans font-semibold">
-            {agent.role ?? 'No role yet'}
+          <Title size="large" component="h1" className="m-0 min-w-0 break-words">
+            {personOf(name)}
           </Title>
           <Hovered said={`Belongs to factory ${factory}. Read-only.`}>
             <span data-read-only data-way="factory" className="inline-flex">
@@ -230,6 +233,9 @@ function Who({
             </span>
           </Hovered>
         </div>
+        <Title size="medium" component="p" data-agent-role className="m-0 font-sans">
+          {agent.role ?? 'No role yet'}
+        </Title>
         {agent.description && (
           <Body size="large" component="p" className="m-0 max-w-[72ch]">
             {agent.description}

@@ -1,6 +1,21 @@
 import type { GlyphName } from 'ui/parts';
-import { personOf } from '../../lib/agentName.ts';
+import { linkOptions } from '@tanstack/react-router';
+import { sourceParts } from '../../lib/api/catalogSource.ts';
 import { openRunsQuery } from '../../lib/api/runs.ts';
+import { stepLink, workflowLink, workflowsLink } from '../../lib/factoryAddress.ts';
+
+/**
+ * A segment of an address as it is read: decoded, or as it stands where it holds a percent sign that encodes nothing, since an address a
+ * person types may hold one and the frame is drawn from it.
+ * @param segment The segment, as the address writes it.
+ */
+function segmentRead(segment: string) {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
 
 /** Whether `path` is `to` or a page under it: `/agents/new` is under `/agents`, `/agentsx` is not. */
 const under = (to: string) => (path: string) => path === to || path.startsWith(`${to}/`);
@@ -123,7 +138,7 @@ export function seatOf(path: string) {
   const factory = /^\/factories\/([^/]+)(?:\/([^/]+))?/.exec(path);
   if (factory) {
     const place = factory[2] === undefined ? 'runs' : PLACE_OF_SEGMENT[factory[2]];
-    return (place && { level: 'factory', factory: decodeURIComponent(factory[1] ?? ''), place }) satisfies Seat | undefined;
+    return (place && { level: 'factory', factory: segmentRead(factory[1] ?? ''), place }) satisfies Seat | undefined;
   }
   const store = STORE_SEATS.find((seat) => seat.lights(path));
   return (store && { level: 'store', place: store.place }) satisfies Seat | undefined;
@@ -144,7 +159,7 @@ export const seatFactory = (seat: Seat | undefined) => (seat?.level === 'factory
 export function inboxListOf(path: string) {
   const found = /^\/(?:factories\/([^/]+)\/)?inbox\/?$/.exec(path);
   if (!found) return undefined;
-  return found[1] === undefined ? {} : { factory: decodeURIComponent(found[1]) };
+  return found[1] === undefined ? {} : { factory: segmentRead(found[1]) };
 }
 
 /**
@@ -154,7 +169,7 @@ export function inboxListOf(path: string) {
  */
 export function runsListOf(path: string) {
   const found = /^\/factories\/([^/]+)\/runs\/?$/.exec(path);
-  return found === null ? undefined : { factory: decodeURIComponent(found[1] ?? '') };
+  return found === null ? undefined : { factory: segmentRead(found[1] ?? '') };
 }
 
 /**
@@ -173,7 +188,7 @@ export function tokensPageOf(path: string) {
 export function workflowsListOf(path: string) {
   const found = /^\/(?:factories\/([^/]+)\/)?workflows\/?$/.exec(path);
   if (!found) return undefined;
-  return found[1] === undefined ? {} : { factory: decodeURIComponent(found[1]) };
+  return found[1] === undefined ? {} : { factory: segmentRead(found[1]) };
 }
 
 /** A line of the store's level, as the sidebar draws it: its key, its name, where it leads and its glyph. */
@@ -240,20 +255,156 @@ export const placeHref = (place: FactoryPlace, factory: string) => `/factories/$
  */
 export const frameRunsQuery = (path: string) => openRunsQuery(seatFactory(seatOf(path)));
 
+/** Where a level leads, as `linkOptions` gives a link: a route, its params, its search and its hash. */
+type LevelTo = {
+  readonly to: string;
+  readonly params?: Readonly<Record<string, string>>;
+  readonly search?: Readonly<Record<string, unknown>>;
+  readonly hash?: string;
+};
+
 /**
- * The name a page's head gives the page at `path`: under a factory's path its place, at the store's level the page's own, the
- * sidebar's line it sits under holding several (Waiting the runs and the inbox, the Library its three pages); none for an
- * address no route has. A factory's agent's page is named by the agent, as a person's, and a factory's first folder, the second step of
- * making it, as the page that began it.
+ * A level above a page, in its head: its name and where it leads. A `place` has one of the board's own short names, a `thing` one
+ * somebody gave it; a `run` is named by its id here, and by its title where the head has read it.
+ */
+export type Level = { readonly kind: 'place' | 'thing' | 'run'; readonly name: string; readonly to: LevelTo };
+
+/** What a page's head says: the levels above the page, after its factory, and its name where the page is a place. */
+type Head = { readonly levels: readonly Level[]; readonly name?: string };
+
+/** What of a page's search its levels keep: the repository it is read on, and the try each step shows. */
+type Kept = { readonly repo?: string | undefined; readonly tries?: string | undefined };
+
+/** A level that is a place, by its name and where it leads. */
+const placeLevel = (name: string, to: LevelTo) => ({ kind: 'place', name, to }) satisfies Level;
+
+/** The Library, where its line in the sidebar leads. */
+const LIBRARY_LEVEL = placeLevel('Library', linkOptions({ to: '/templates' }));
+
+/** The Library's Catalogs. */
+const CATALOGS_LEVEL = placeLevel('Catalogs', linkOptions({ to: '/catalogs' }));
+
+/** A place of a factory, as a level above a page of it. */
+const factoryPlaceLevel = (factory: string, name: string, one: FactoryPlace) =>
+  placeLevel(name, { to: `/factories/$factory/${one}`, params: { factory } });
+
+/** The list a factory's thing is in, or the store's where there is no factory: its name, and its address at each. */
+const listLevel = (factory: string | undefined, name: string, one: FactoryPlace, store: LevelTo) =>
+  factory === undefined ? placeLevel(name, store) : factoryPlaceLevel(factory, name, one);
+
+/** The levels above a run's page (`[id]`), its step's (`[id, 'steps', step]`) or that step's session's. */
+function runLevels(factory: string | undefined, rest: readonly string[], tries: string | undefined) {
+  const [runId = '', , step, session] = rest;
+  const runs = listLevel(factory, 'Runs', 'runs', linkOptions({ to: '/runs' }));
+  if (step === undefined) return [runs];
+  const run: Level = {
+    kind: 'run',
+    name: runId,
+    to:
+      factory === undefined
+        ? linkOptions({ to: '/runs/$runId', params: { runId } })
+        : linkOptions({ to: '/factories/$factory/runs/$runId', params: { factory, runId } }),
+  };
+  return [runs, run, ...(session === undefined ? [] : [{ kind: 'thing', name: step, to: stepLink(factory, runId, step, tries) } as const])];
+}
+
+/** The levels above a workflow's page (`[from, workflow]`), its step's (`[from, workflow, step]`) or the page that edits that step. */
+function workflowLevels(factory: string | undefined, rest: readonly string[], repo: string | undefined) {
+  const [from = '', workflow = '', step, edit] = rest;
+  const at = { ...(factory !== undefined && { factory }), ...(repo !== undefined && { repo }) };
+  return [
+    ...(factory === undefined ? [LIBRARY_LEVEL] : []),
+    placeLevel('Workflows', workflowsLink(at)),
+    ...(step === undefined ? [] : [{ kind: 'thing', name: workflow, to: workflowLink(at, from, workflow) } as const]),
+    ...(step === undefined || edit === undefined
+      ? []
+      : [{ kind: 'thing', name: step, to: workflowLink(at, from, workflow, step) } as const]),
+  ];
+}
+
+/** The levels above an agent's page or a skill's: the list it is in, under the Library at the store's level. */
+function definitionLevels(factory: string | undefined, kind: 'agents' | 'skills') {
+  const list =
+    kind === 'agents'
+      ? listLevel(factory, 'Agents', 'agents', linkOptions({ to: '/agents' }))
+      : listLevel(factory, 'Skills', 'skills', linkOptions({ to: '/agents', hash: 'skills' }));
+  return factory === undefined ? [LIBRARY_LEVEL, list] : [list];
+}
+
+/** The levels above a template's page: the Library and its Templates, or its Catalogs and the catalog that lists it. */
+function templateLevels(template: string) {
+  const { catalog } = sourceParts(template);
+  if (catalog === undefined) return [LIBRARY_LEVEL, placeLevel('Templates', linkOptions({ to: '/templates' }))];
+  return [
+    LIBRARY_LEVEL,
+    CATALOGS_LEVEL,
+    { kind: 'thing', name: catalog, to: linkOptions({ to: '/catalogs/$catalog', params: { catalog } }) } as const,
+  ];
+}
+
+/** The names of the Library's pages no tab names, by their path. */
+const LIBRARY_PAGE_NAMES: Readonly<Record<string, string>> = { '/workflows': 'Workflows', '/agents': 'Agents' };
+
+/**
+ * The levels above the page of one thing, `rest` the segments of its path below its place's (`runs`, `inbox`, …) first segment; none
+ * for a place's own page.
+ */
+function thingLevels(factory: string | undefined, first: string, rest: readonly string[], { repo, tries }: Kept) {
+  const [one] = rest;
+  if (one === undefined) return undefined;
+  switch (first) {
+    case 'runs':
+      return runLevels(factory, rest, tries);
+    case 'labels':
+      return [placeLevel('Runs', linkOptions({ to: '/runs' }))];
+    case 'inbox':
+      return [listLevel(factory, 'Inbox', 'inbox', linkOptions({ to: '/inbox' }))];
+    case 'proposals':
+      return factory === undefined ? [] : [factoryPlaceLevel(factory, 'Proposals', 'proposals')];
+    case 'workflows':
+      return workflowLevels(factory, rest, repo);
+    case 'agents':
+      return definitionLevels(factory, one === 'skills' && factory === undefined ? 'skills' : 'agents');
+    case 'skills':
+      return definitionLevels(factory, 'skills');
+    case 'templates':
+      return templateLevels(one);
+    case 'add-ons':
+      return [LIBRARY_LEVEL, placeLevel('Add-ons', linkOptions({ to: '/add-ons' }))];
+    case 'catalogs':
+      return [LIBRARY_LEVEL, CATALOGS_LEVEL];
+    default:
+      return [];
+  }
+}
+
+/**
+ * What the head says of the page at `path`: the levels above it, each a link, after its factory, which the head draws first; and its name
+ * where it is a place (a list, a tab, a page of settings), which the page then does not say again. A thing (a run, a card, a workflow, a
+ * form that makes one) has no name here: its page says it, beside its state and its actions. The welcome and a factory's first folder,
+ * which name themselves, have neither, and no more has an address no route has.
  *
  * @param path the address of the page
+ * @param kept the repository and the tries the page's search names, kept in the links they belong to
  */
-export function pageNameOf(path: string) {
+export function headOf(path: string, kept: Kept = {}) {
   const seat = seatOf(path);
-  const agent = /^\/factories\/[^/]+\/agents\/([^/]+)\/?$/.exec(path);
-  if (agent) return personOf(decodeURIComponent(agent[1] ?? ''));
-  if (/^\/factories\/[^/]+\/first-folder\/?$/.test(path)) return pageNameOf('/new-factory');
-  if (seat?.level === 'factory')
-    return seat.place === 'settings' ? 'Settings' : FACTORY_PLACES.find((place) => place.id === seat.place)?.label;
-  return seat && STORE_SEATS.find((one) => one.lights(path))?.name;
+  if (seat === undefined || under('/welcome')(path)) return { levels: [] } satisfies Head as Head;
+  const factory = seatFactory(seat);
+  const segments = path.split('/').filter(Boolean).map(segmentRead);
+  const [first = '', ...rest] = factory === undefined ? segments : segments.slice(2);
+  const above = thingLevels(factory, first, rest, kept);
+  if (above !== undefined) return { levels: above } satisfies Head as Head;
+  if (seat.level === 'factory') {
+    if (first === 'first-folder') return { levels: [] } satisfies Head as Head;
+    const settings = factoryPlaceLevel(seat.factory, 'Settings', 'settings');
+    if (first === 'volume') return { levels: [settings] } satisfies Head as Head;
+    if (first === 'roles') return { levels: [settings], name: 'Roles' } satisfies Head as Head;
+    const name = seat.place === 'settings' ? 'Settings' : FACTORY_PLACES.find((one) => one.id === seat.place)?.label;
+    return { levels: [], ...(name !== undefined && { name }) } satisfies Head as Head;
+  }
+  const inLibrary = LIBRARY_PAGE_NAMES[`/${first}`];
+  if (inLibrary !== undefined) return { levels: [LIBRARY_LEVEL], name: inLibrary } satisfies Head as Head;
+  const name = STORE_SEATS.find((one) => one.lights(path))?.name;
+  return { levels: [], ...(name !== undefined && { name }) } satisfies Head as Head;
 }

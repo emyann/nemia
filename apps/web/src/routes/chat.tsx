@@ -8,6 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ChatPanel } from '@/components/nemia/chat/ChatPanel';
 import { ScanLines } from '@/components/look';
 import { frameRunsQuery } from '@/components/nav/nav';
+import { FRAME_EDGE } from '@/lib/classes';
 import { nemiaQuery } from '@/lib/api/nemia';
 import { presenceOf } from '@/lib/chatFollowing';
 import { atWork } from '@/lib/footer';
@@ -26,7 +27,7 @@ function ChatPage() {
 
   return (
     <ScanLines className="flex min-h-0 flex-1 flex-col">
-      <div data-chat-page className="flex min-h-0 flex-1 flex-col p-4">
+      <div data-chat-page className={`flex min-h-0 flex-1 flex-col py-4 ${FRAME_EDGE}`}>
         <ChatPanel
           chat={chat}
           nemia={nemia}

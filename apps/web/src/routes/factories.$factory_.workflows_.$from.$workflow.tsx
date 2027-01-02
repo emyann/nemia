@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { WorkflowTrail, WorkflowPage } from '../components/workflow/WorkflowPage';
+import { WorkflowPage } from '../components/workflow/WorkflowPage';
 import { prefetchTriggers } from '@/lib/api/factories';
 import { loadWorkflow, workflowSearch } from '@/lib/routeLoads';
 import { ReadTrouble } from '@/components/look';
@@ -20,7 +20,7 @@ export const Route = createFileRoute('/factories/$factory_/workflows_/$from/$wor
       prefetchTriggers(context.queryClient, params.factory),
     ]),
   component: Page,
-  errorComponent: Failed,
+  errorComponent: ({ error }) => <ReadTrouble what="this workflow" error={error} />,
 });
 
 /** The workflow's page, read off its address. */
@@ -35,17 +35,5 @@ function Page() {
       building={build ?? false}
       files={tab === 'files' ? { file, agent, under } : null}
     />
-  );
-}
-
-/** That the workflow could not be loaded, and why, under where its page is. */
-function Failed({ error }: { error: unknown }) {
-  const { factory, from, workflow } = Route.useParams();
-  const { repo } = Route.useSearch();
-  return (
-    <div className="space-y-3">
-      <WorkflowTrail from={from} workflow={workflow} place={{ factory, ...(repo && { repo }) }} />
-      <ReadTrouble what="this workflow" error={error} />
-    </div>
   );
 }

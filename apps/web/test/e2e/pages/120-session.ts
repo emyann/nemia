@@ -24,7 +24,11 @@ export default {
     );
     await expectVisible(top.getByRole('link', { name: 'Open the step', exact: true }), 'a way back to the step');
     await expectCount(stepPageOf(page, SESSION.step), 0, "the step's part is on the step's own page, not here");
-    await expectVisible(top.locator(`a[href="/runs/${FAKE.id}"]`, { hasText: FAKE.title }), 'a link back to the run, by what it asked');
+    const way = page.getByRole('navigation', { name: 'Where you are' });
+    await expectVisible(
+      way.locator(`a[href="/runs/${FAKE.id}"]`, { hasText: FAKE.title }),
+      'the head links back to the run, by what it asked',
+    );
     await expectCount(top.locator('[data-following]'), 0, 'a settled task is read once, not followed');
 
     const talk = page.getByRole('log', { name: "The step's conversation" });

@@ -7,7 +7,7 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import {
   FACTORY_PLACES,
-  pageNameOf,
+  headOf,
   placeHref,
   runsListOf,
   tokensPageOf,
@@ -146,46 +146,111 @@ describe('storeLitOf and placeHref: what the sidebar lights, and where a place l
   });
 });
 
-test("pageNameOf: a page's head names its factory's place, a factory agent's page the agent, else the store's page itself, else nothing", () => {
-  const rows: [string, string | undefined][] = [
-    ['/files', 'Files'],
-    ['/storage', 'Storage'],
-    ['/factories/kit/runs/r-1', 'Runs'],
-    ['/factories/kit', 'Runs'],
-    ['/factories/kit/proposals', 'Proposals'],
-    ['/factories/kit/proposals/p', 'Proposals'],
-    ['/factories/kit/settings', 'Settings'],
-    ['/factories/kit/agents', 'Agents'],
-    ['/factories/kit/agents/note-writer', 'Note writer'],
-    ['/factories/kit/mcp', 'MCP'],
-    ['/factories/kit/stats', 'Stats'],
-    ['/', 'Home'],
-    ['/runs', 'Runs'],
-    ['/labels/k/v', 'Runs'],
-    ['/inbox/card', 'Inbox'],
-    ['/workflows', 'Library'],
-    ['/workflows/repo/dev', 'Library'],
-    ['/agents', 'Library'],
-    ['/agents/user/a', 'Library'],
-    ['/agents/skills/new', 'Library'],
-    ['/library', 'Library'],
-    ['/catalogs', 'Library'],
-    ['/catalogs/my-skills', 'Library'],
-    ['/library/x', 'Library'],
-    ['/templates', 'Library'],
-    ['/templates/sdlc', 'Library'],
-    ['/add-ons', 'Library'],
-    ['/add-ons/security-review', 'Library'],
-    ['/stats', 'Stats'],
-    ['/tokens', 'Settings'],
-    ['/nemia', 'Nemia'],
-    ['/chat', 'Nemia'],
-    ['/new-factory', 'New factory'],
-    ['/factories/kit/first-folder', 'New factory'],
-    ['/factories/kit/volume', 'Settings'],
-    ['/nowhere', undefined],
-  ];
-  for (const [path, name] of rows) assert.equal(pageNameOf(path), name, path);
+/** What the head says at `path`: each level's name and the address the router builds of it, then the page's name, none for a thing. */
+async function headAt(path: string, kept?: Parameters<typeof headOf>[1]) {
+  const { createMemoryHistory, createRootRoute, createRouter } = await import('@tanstack/react-router');
+  const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory({ initialEntries: [path] }) });
+  const { levels, name } = headOf(path, kept);
+  return { levels: levels.map((level) => [level.name, router.buildLocation(level.to).href]), name };
+}
+
+describe("headOf: a place is named in the head, a thing by its page under the levels that lead to it, each a link; the factory's own level is the head's", () => {
+  const library = ['Library', '/templates'];
+  const [runs, inbox, settings] = ['runs', 'inbox', 'settings'].map((one) => [
+    one.charAt(0).toUpperCase() + one.slice(1),
+    `/factories/kit/${one}`,
+  ]);
+
+  test('a place says its own name', async () => {
+    const rows: [string, string, string[][]?][] = [
+      ['/', 'Home'],
+      ['/runs', 'Runs'],
+      ['/inbox', 'Inbox'],
+      ['/files', 'Files'],
+      ['/storage', 'Storage'],
+      ['/stats', 'Stats'],
+      ['/nemia', 'Nemia'],
+      ['/chat', 'Nemia'],
+      ['/new-factory', 'New factory'],
+      ['/templates', 'Library'],
+      ['/add-ons', 'Library'],
+      ['/library', 'Library'],
+      ['/catalogs', 'Library'],
+      ['/settings', 'Settings'],
+      ['/tokens', 'Settings'],
+      ['/roles', 'Settings'],
+      ['/workflows', 'Workflows', [library]],
+      ['/agents', 'Agents', [library]],
+      ['/factories/kit', 'Runs'],
+      ['/factories/kit/runs', 'Runs'],
+      ['/factories/kit/proposals', 'Proposals'],
+      ['/factories/kit/agents', 'Agents'],
+      ['/factories/kit/mcp', 'MCP'],
+      ['/factories/kit/settings', 'Settings'],
+      ['/factories/kit/roles', 'Roles', [settings]],
+    ];
+    for (const [path, name, levels = []] of rows) assert.deepEqual(await headAt(path), { levels, name }, path);
+  });
+
+  test('a thing says the way to it, and no name', async () => {
+    const storeRun = ['r-1', '/runs/r-1'];
+    const run = ['r-1', '/factories/kit/runs/r-1'];
+    const rows: [string, (string[] | undefined)[], Parameters<typeof headOf>[1]?][] = [
+      ['/runs/r-1', [['Runs', '/runs']]],
+      ['/labels/k/v', [['Runs', '/runs']]],
+      ['/runs/r-1/steps/plan', [['Runs', '/runs'], storeRun]],
+      ['/factories/kit/runs/r-1', [runs]],
+      ['/factories/kit/runs/r-1/steps/plan', [runs, run]],
+      [
+        '/factories/kit/runs/r-1/steps/plan/session',
+        [runs, run, ['plan', '/factories/kit/runs/r-1/steps/plan?try=plan%3A2']],
+        { tries: 'plan:2' },
+      ],
+      ['/inbox/card', [['Inbox', '/inbox']]],
+      ['/factories/kit/inbox/card', [inbox]],
+      ['/factories/kit/proposals/p', [['Proposals', '/factories/kit/proposals']]],
+      ['/agents/new', [library, ['Agents', '/agents']]],
+      ['/agents/user/a', [library, ['Agents', '/agents']]],
+      ['/agents/skills/new', [library, ['Skills', '/agents#skills']]],
+      ['/agents/skills/user/s', [library, ['Skills', '/agents#skills']]],
+      ['/factories/kit/agents/note-writer', [['Agents', '/factories/kit/agents']]],
+      ['/factories/kit/skills/s', [['Skills', '/factories/kit/skills']]],
+      ['/workflows/repo/dev', [library, ['Workflows', '/workflows']]],
+      [
+        '/workflows/repo/dev/review',
+        [library, ['Workflows', '/workflows?repo=%2Fsrc'], ['dev', '/workflows/repo/dev?repo=%2Fsrc']],
+        { repo: '/src' },
+      ],
+      [
+        '/factories/kit/workflows/repo/dev/review/edit',
+        [
+          ['Workflows', '/factories/kit/workflows?repo=%2Fsrc'],
+          ['dev', '/factories/kit/workflows/repo/dev?repo=%2Fsrc'],
+          ['review', '/factories/kit/workflows/repo/dev/review?repo=%2Fsrc'],
+        ],
+        { repo: '/src' },
+      ],
+      ['/templates/sdlc', [library, ['Templates', '/templates']]],
+      ['/templates/mill@acme', [library, ['Catalogs', '/catalogs'], ['acme', '/catalogs/acme']]],
+      ['/add-ons/github', [library, ['Add-ons', '/add-ons']]],
+      ['/catalogs/acme', [library, ['Catalogs', '/catalogs']]],
+      ['/factories/kit/volume', [settings]],
+      ['/inbox/100%', [['Inbox', '/inbox']]],
+      [
+        '/runs/100%/steps/plan',
+        [
+          ['Runs', '/runs'],
+          ['100%', '/runs/100%25'],
+        ],
+      ],
+    ];
+    for (const [path, levels, kept] of rows) assert.deepEqual(await headAt(path, kept), { levels, name: undefined }, path);
+  });
+
+  test("the welcome, a factory's first folder and an address no route has: nothing", async () => {
+    for (const path of ['/welcome', '/welcome/card', '/factories/kit/first-folder', '/nowhere'])
+      assert.deepEqual(await headAt(path), { levels: [], name: undefined }, path);
+  });
 });
 
 test("tabsOf: a tab's page has the strip of its place, in its order, and any other page none", () => {

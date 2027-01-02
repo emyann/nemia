@@ -82,16 +82,7 @@ export function StepWhole({ run, step, now: given }: { run: RunDetail; step: Ste
           className={`${FRAME_EDGE} py-5 text-on-surface`}
         >
           <div className={`${FRAME_AREA} flex min-w-0 flex-col gap-6`}>
-            <WholeHead
-              run={run}
-              step={step}
-              head={head}
-              title={title}
-              told={views.told}
-              said={views.report}
-              fields={views.fields}
-              way={way}
-            />
+            <WholeHead step={step} head={head} title={title} told={views.told} said={views.report} fields={views.fields} way={way} />
             <AsksBand run={run} step={step} part={part} asked={asked} />
             <div className="grid min-w-0 grid-cols-1 gap-x-10 gap-y-6 @4xl/page:grid-cols-[minmax(0,1fr)_17.5rem] @4xl/page:grid-rows-[auto_1fr]">
               {!asked && side}

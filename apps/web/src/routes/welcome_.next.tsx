@@ -14,7 +14,5 @@ export const Route = createFileRoute('/welcome_/next')({
   loader: ({ context }) =>
     Promise.all([context.queryClient.ensureQueryData(milestonesQuery), ensured(() => context.queryClient.ensureQueryData(factoriesQuery))]),
   component: YouAreSet,
-  errorComponent: ({ error }) => (
-    <ReadTrouble what="this server's milestones or factories" error={error} className="p-4" then="Open the board at /." />
-  ),
+  errorComponent: ({ error }) => <ReadTrouble what="this server's milestones or factories" error={error} then="Open the board at /." />,
 });

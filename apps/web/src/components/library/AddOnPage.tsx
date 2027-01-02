@@ -137,13 +137,7 @@ export function AddOnPage({ name }: { name: string }) {
   const settings = Object.entries(addOn.spec.settings ?? {});
   return (
     <article className="flex flex-col gap-8" data-add-on-page={name}>
-      <PackageHead
-        back={<TextLink to="/add-ons">Add-ons</TextLink>}
-        mark={<AddOnMark addOn={addOn} />}
-        name={name}
-        version={addOn.spec.version}
-        line={addOn.spec.description}
-      />
+      <PackageHead mark={<AddOnMark addOn={addOn} />} name={name} version={addOn.spec.version} line={addOn.spec.description} />
       <PackageProblems problems={addOn.status.problems} />
       <div className="grid items-start gap-9 @5xl/page:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex min-w-0 flex-col gap-8">

@@ -5,7 +5,7 @@ import { Button, Title } from 'ui/ds';
 import { FailureBox } from 'ui/parts';
 import { AgentFile } from './AgentFile';
 import { AgentForm, GeneratedCard } from './AgentForm';
-import { DefinitionTrail, AgentRefused, GivenSkills, UsedBy } from './AgentParts';
+import { AgentRefused, GivenSkills, UsedBy } from './AgentParts';
 import { personOf } from '@/lib/agentName';
 import { CustomInstructions } from '../step/CustomInstructions';
 import { TryAgent, TryYours } from './TryAgent';
@@ -107,8 +107,6 @@ export function AgentPage({ from, name, place }: { from: string; name: string; p
 
   return (
     <article className="space-y-6">
-      <DefinitionTrail kind="agent" name={name} place={place} />
-
       <AgentHeader agent={agent} mine={mine} />
 
       {agent.error !== null && <Unread error={agent.error} />}

@@ -19,7 +19,7 @@ export const Route = createFileRoute('/new-factory')({
   loader: ({ context: { queryClient } }) =>
     Promise.all([queryClient.ensureQueryData(templatesQuery), queryClient.ensureQueryData(catalogsQuery)]),
   component: Page,
-  errorComponent: ({ error }) => <ReadTrouble what="the templates and catalogs" error={error} className="p-4" />,
+  errorComponent: ({ error }) => <ReadTrouble what="the templates and catalogs" error={error} />,
 });
 
 /** The form, on the template the address asks. */

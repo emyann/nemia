@@ -14,17 +14,11 @@ export const Route = createFileRoute('/factories/$factory_/runs/$runId_/steps/$s
   loader: ({ context, params, location }) => loadStepPage(context.queryClient, params, location.searchStr, 'step'),
   staticData: { frame: 'bleed' },
   component: Page,
-  errorComponent: Failed,
+  errorComponent: ({ error }) => <StepLoadFailed error={error} />,
 });
 
 /** The step's page, read off its address. */
 function Page() {
   const { runId, step } = Route.useParams();
   return <StepPage runId={runId} name={step} gone={Route.useLoaderData().gone} />;
-}
-
-/** That the run could not be loaded, and why. */
-function Failed({ error }: { error: unknown }) {
-  const { runId, step } = Route.useParams();
-  return <StepLoadFailed runId={runId} name={step} error={error} />;
 }

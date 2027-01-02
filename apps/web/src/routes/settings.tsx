@@ -1,7 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { ForgetToken } from '@/components/frame/ForgetToken';
 import { ServerRelease } from '@/components/settings/ServerRelease';
-import { Title } from 'ui/ds';
 import { upgradesQuery } from '@/lib/api/upgrades';
 import { versionQuery } from '@/lib/api/version';
 
@@ -22,11 +21,6 @@ export const Route = createFileRoute('/settings')({
 function SettingsPage() {
   return (
     <article data-settings className="flex flex-col gap-8">
-      <header className="flex flex-col gap-1">
-        <Title size="large" component="h1">
-          Settings
-        </Title>
-      </header>
       <ServerRelease />
       <ForgetToken />
     </article>

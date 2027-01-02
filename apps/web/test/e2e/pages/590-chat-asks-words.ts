@@ -31,7 +31,7 @@ export default {
    * says, nothing of hers waiting on them.
    *
    * Everything here is the real road: the question is written where the keeper writes it, and the words go through
-   * `POST /api/nemia/chat/answer` to her chat's own file, which the stream brings back as the choice on the ask. Her task, her level
+   * `POST /api/nemia/chat/answer` to her chat's record, which the stream brings back as the choice on the ask. Her task, her level
    * and her chat are taken back after.
    */
   name: 'chat-asks-words',

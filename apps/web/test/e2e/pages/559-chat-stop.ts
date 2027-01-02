@@ -43,7 +43,7 @@ export default {
    * quiet `Stopped` marker stands on the record.
    *
    * The stop route is this page's own: ending a turn needs a session attached to the Agent SDK with a holder of its own, which no
-   * seeded store has, so the page answers the route as the api answers it — the stop written on her chat's own file and her session
+   * seeded store has, so the page answers the route as the api answers it — the stop written on her chat's record and her session
    * listed waiting for its next words — and everything the board does with it, the projection and the stream included, is the real one.
    * Her task, her level, the stop and the message the api took are taken back after.
    */

@@ -4,7 +4,7 @@ import type { Page, Route } from 'playwright';
 import { asked, factoryFolder, photograph, sidebarOf, themeOf, widthPast } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled } from '../checks.ts';
 import type { PageSpec } from '../visit.ts';
-import { OUT } from '../world.ts';
+import { OUT, storeReconciled } from '../world.ts';
 
 /** The factory the page makes from sdlc, beside those the seed files, and takes back. */
 const MADE = 'second-factory';
@@ -136,6 +136,7 @@ async function makesASecond(page: Page) {
   const spec = (read.body as { spec?: { template?: { source?: string }; volumes?: unknown[] } } | undefined)?.spec;
   if (read.status !== 200 || !(spec?.template?.source ?? '').includes('sdlc') || (spec?.volumes ?? []).length !== 0)
     throw new Refused(`${MADE} is filed from sdlc with no volume — the api answered ${read.status} ${JSON.stringify(spec)}`);
+  storeReconciled();
   const words = await asked(page, 'GET', `/api/factories/${MADE}/words`);
   const told = (words.body as { instruction?: { words?: string | null } } | undefined)?.instruction?.words ?? '';
   if (!told.startsWith('# Involvement: Exceptions\n'))

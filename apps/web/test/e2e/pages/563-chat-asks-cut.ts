@@ -27,8 +27,8 @@ export default {
   /**
    * A question of hers whose call stopped waiting before anyone answered, beside one that still waits. The cut one says so: its tag
    * reads closed, it draws no choices and no Answer, and it is not the asking tag. The open one is drawn as it always is, with its
-   * Answer, and the composer invites words for it alone. The cut is planted where the orchestrator's keeper writes it (the chat's
-   * `asks-closed.jsonl`), and the board reads it through the api's stream. Her task, her level and her chat's files are taken back after.
+   * Answer, and the composer invites words for it alone. The cut is planted where the orchestrator's keeper writes it (a mark
+   * that closes the ask), and the board reads it through the api's stream. Her task, her level and her chat are taken back after.
    */
   name: 'chat-asks-cut',
   route: '/',

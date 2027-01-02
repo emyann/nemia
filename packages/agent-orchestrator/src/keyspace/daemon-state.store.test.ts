@@ -225,3 +225,11 @@ test('a file reached through a link is imported, stays where it is and is said o
   assert.ok(fs.lstatSync(path.join(home, 'tick-recent.json')).isSymbolicLink());
   assert.ok(said(home)?.[0]?.includes('tick-recent.json'));
 });
+
+test("a store whose imported is a regular file opens, the old file's records taken and the file left and said on the feed", async () => {
+  const home = await left({ 'tick-recent.json': FILES['tick-recent.json'] ?? '', imported: 'a note of mine' });
+  assert.ok((await opens(keyspaceFile(home))).opened);
+  assert.deepEqual([held(home).passes, there(home, 'tick-recent.json')], [[1, 2, 3], true]);
+  assert.equal(fs.readFileSync(path.join(home, 'imported'), 'utf8'), 'a note of mine');
+  assert.ok(said(home)?.[0]?.includes('tick-recent.json'));
+});

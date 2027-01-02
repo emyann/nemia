@@ -38,12 +38,13 @@ import { STATUS } from '../src/nemia/status.verb.ts';
 import { typed } from './typed.ts';
 import { steeredClock } from './steered.ts';
 import { MEMORY } from '../src/nemia/memory.verb.ts';
-import { appendAnswer, appendOutbox, chatDir, readAnswersDone, stopsFile } from '../src/chat/chat.store.ts';
+import { readChat } from '../src/chat/chat.store.ts';
 import { framedFor } from '../src/chat/chat.ts';
 import {
   allowsFile,
   herTasks,
   memoryDir,
+  nemiaChat,
   nemiaChatPlace,
   nemiaDir,
   ownBin,
@@ -65,7 +66,16 @@ import { customInstructionsFile } from '../src/agents/read.store.ts';
 import { AgentDoor } from '../src/agents/agent-door.store.ts';
 import { agentDoorMemory } from '../src/agents/agent-memory.store.ts';
 import { AgentName } from '../src/agents/agents.model.ts';
-import { addFactoryAt, bindNemia, factoryNamesAt, readFactoriesAt, rewriteFactoryAt, unbindNemia } from '../testing.ts';
+import {
+  addFactoryAt,
+  bindNemia,
+  chatDropped,
+  chatPlanted,
+  factoryNamesAt,
+  readFactoriesAt,
+  rewriteFactoryAt,
+  unbindNemia,
+} from '../testing.ts';
 import { DEFAULT_HARNESS } from '../src/harness/harness.ts';
 import { nemiaFence } from '../src/admission/index.ts';
 import { TABLE } from '../src/command/commands.verb.ts';
@@ -115,6 +125,12 @@ const trust = (trusted: boolean) =>
     path.join(CONFIG, `.${DEFAULT_HARNESS}.json`),
     JSON.stringify({ projects: { [nemiaDir(ROOT)]: { hasTrustDialogAccepted: trusted } } }),
   );
+
+/** Nothing kept of her: her folder removed, and her chat with it. */
+const herForgotten = () => {
+  fs.rmSync(nemiaDir(ROOT), { recursive: true, force: true });
+  chatDropped(ROOT);
+};
 
 /** The factory `pipao` in the store and her folder trusted: a story of a binding starts from it. */
 const withPipao = () => {
@@ -196,7 +212,7 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
   s.test('a binding while her folder is not trusted: the keeper trusts it and files her in the same beat, no person asked', async () => {
     const config = path.join(CONFIG, `.${DEFAULT_HARNESS}.json`);
     fs.rmSync(config);
-    fs.rmSync(nemiaDir(ROOT), { recursive: true, force: true });
+    herForgotten();
     turnOn();
     const set = await status();
     assert.equal(set.task, null, 'no task named by the binding: the keeper names her tasks');
@@ -421,14 +437,9 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
           `Edit(/${unkeptFile(ROOT)})`,
           `Edit(/${sessionFile(ROOT)})`,
           `Edit(/${allowsFile(ROOT)})`,
-          `Edit(/${chatDir(nemiaDir(ROOT))}/**)`,
           `Edit(/${path.join(nemiaDir(ROOT), '.claude')}/**)`,
         ],
-        "her memory is denied and asked by no rule, and the person's chat files, their allows and any settings are denied",
-      );
-      assert.ok(
-        stopsFile(nemiaDir(ROOT)).startsWith(`${chatDir(nemiaDir(ROOT))}${path.sep}`),
-        'the stop marker her chat draws is one of those files: the record of a turn the person ended is theirs, never hers to write',
+        "her memory is denied and asked by no rule, and the person's allows and any settings are denied",
       );
       for (const rule of fence.allow) assert.ok((spec.config.allowedTools as string[]).includes(rule), `${rule} allowed`);
       assert.deepEqual(
@@ -584,7 +595,7 @@ describe("Kept, she is told what changed: the person's custom words once, never 
     const b = stage.board();
     const task = await keptAnew();
     const told = b.said.length;
-    appendOutbox(nemiaDir(ROOT), { id: 'kept-o1', at: new Date().toISOString(), text: 'Hi' });
+    chatPlanted(ROOT, { outbox: [{ id: 'kept-o1', at: new Date().toISOString(), text: 'Hi' }] });
     assert.deepEqual(await beat(), [], 'kept, her session not live: kept for later');
     b.settle(task, 'working');
     assert.deepEqual(await beat(), ['sayOutbox']);
@@ -634,7 +645,7 @@ describe("Kept, she is told what changed: the person's custom words once, never 
       assert.deepEqual(listSubscriptions(ROOT), [], 'her operating ended all the same');
       const task = herTask();
       b.settle(task, 'working');
-      appendOutbox(nemiaDir(ROOT), { id: 'unread-o1', at: new Date().toISOString(), text: 'Still with me?' });
+      chatPlanted(ROOT, { outbox: [{ id: 'unread-o1', at: new Date().toISOString(), text: 'Still with me?' }] });
       await assert.rejects(beat(), refusedFor('Invalid', 'FieldValueInvalid', { field: 'customInstructions' }));
       assert.equal(b.said.length, told + 1, 'the message said to her all the same, and nothing else');
       b.settle(task, 'idle');
@@ -732,13 +743,13 @@ describe('She answers her chat with no binding: a message files her, she rests o
     b = stage.board();
     withPipao();
     [factory = ''] = factoryNamesAt(ROOT);
-    fs.rmSync(nemiaDir(ROOT), { recursive: true, force: true });
+    herForgotten();
     unbindNemia(ROOT);
     return t.end;
   });
   const s = story(test);
   const lastSpec = () => b.specs.at(-1) as unknown as { id: string; brief: string; resumeFrom?: string };
-  const say = (id: string, text: string) => appendOutbox(nemiaDir(ROOT), { id, at: new Date().toISOString(), text });
+  const say = (id: string, text: string) => chatPlanted(ROOT, { outbox: [{ id, at: new Date().toISOString(), text }] });
   let [one, two] = ['', ''];
   s.test('a fresh store: a message in her chat files her under a new id, with no binding and no subscription', async () => {
     assert.deepEqual(await beat(), [], 'nobody wants her: nothing runs');
@@ -857,17 +868,17 @@ describe('A prompt answered Always allow is kept by the keeper and holds for her
       permission: { tool: 'Bash', always: true, defaultToNo: false, ...(saves === undefined ? {} : { saves }) },
     }) satisfies NonNullable<TaskView['asks']>[number];
   const answered = (id: string, choice: string) =>
-    appendAnswer(nemiaDir(ROOT), { id, at: new Date().toISOString(), answers: { 'Run command': choice } });
+    chatPlanted(ROOT, { answers: [{ id, at: new Date().toISOString(), answers: { 'Run command': choice } }] });
   const filing = () => {
     const { config } = stage.board().specs.at(-1) as unknown as { config: Record<string, unknown> };
     const { settings } = config[DEFAULT_HARNESS] as { settings: string };
     const { permissions } = JSON.parse(settings) as { permissions: { ask: string[] } };
     return { allowed: config.allowedTools as string[], asked: permissions.ask };
   };
-  const speak = (id: string) => appendOutbox(nemiaDir(ROOT), { id, at: new Date().toISOString(), text: 'Go on.' });
+  const speak = (id: string) => chatPlanted(ROOT, { outbox: [{ id, at: new Date().toISOString(), text: 'Go on.' }] });
   s.test('allowed once, nothing is kept; always allowed, its rules are, less one no session can be filed with', async () => {
     withPipao();
-    fs.rmSync(nemiaDir(ROOT), { recursive: true, force: true });
+    herForgotten();
     turnOff();
     speak('a-1');
     assert.deepEqual(await beats(), ['file']);
@@ -889,7 +900,7 @@ describe('A prompt answered Always allow is kept by the keeper and holds for her
     live = [];
     await beats();
     assert.deepEqual(
-      readAnswersDone(nemiaDir(ROOT)).map((mark) => mark.id),
+      Effect.runSync(readChat(nemiaChat(ROOT))).done.map((mark) => mark.id),
       taken,
     );
     writeAllows(ROOT, [HELD]);
@@ -1065,7 +1076,7 @@ describe('A session filed with another definition than the one built in is rolle
   beforeAll(() => {
     const t = teardowns();
     withPipao();
-    fs.rmSync(nemiaDir(ROOT), { recursive: true, force: true });
+    herForgotten();
     unbindNemia(ROOT);
     fs.rmSync(customInstructionsFile(ROOT, 'nemia'), { force: true });
     return t.end;
@@ -1136,7 +1147,7 @@ describe('A session filed with another definition than the one built in is rolle
     const owed = await beat();
     assert.ok(owed.includes('roll'), String(owed));
     assert.deepEqual(await beat(), [], 'nobody wants her: she rests');
-    appendOutbox(nemiaDir(ROOT), { id: 'roll-o1', at: new Date().toISOString(), text: 'Hello' });
+    chatPlanted(ROOT, { outbox: [{ id: 'roll-o1', at: new Date().toISOString(), text: 'Hello' }] });
     assert.deepEqual(await beat(), ['file']);
     assert.equal(fingerprint(), builtinDefinition());
   });

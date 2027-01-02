@@ -30,6 +30,8 @@ const OWNERS: Readonly<Record<string, readonly string[]>> = {
   card_claims: ['runs'],
   cards: ['cards'],
   proposals: ['proposal'],
+  chat_lines: ['chat'],
+  chat_reads: ['chat'],
   standing_places: ['standing'],
   standing_read: ['standing'],
   passes: ['meter'],

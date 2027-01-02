@@ -12,7 +12,7 @@ What Nemia keeps is of six classes. Who writes a thing decides its class, and it
 | --- | --- | --- | --- |
 | definition | A person, or an agent whose proposal a person approved | A file of its factory’s own files or of a repository, which git can hold. The store keeps an index of it, and a clone of the repository under `clones/`, shared by every run, which has no row. | `definitions` |
 | setting | A person, through the board or a command | A row of the database | `factories`, `access`, `retention`, `servers` |
-| record | Nemia, of what it did and saw | A row of the database | `runs`, `tries`, `checks`, `changes`, `feed`, `frozen`, `strays` |
+| record | Nemia, of what it did and saw | A row of the database | `runs`, `tries`, `checks`, `changes`, `feed`, `frozen`, `strays`, `standing_places`, `standing_read`, `passes`, `schedule_tries`, `program_tasks` |
 | product | A step of a run, for whoever reads its work | A file under `runs/<id>/artifacts/<step>`, with a row | `product_folders`, `products` |
 | byproduct | A step or a tool as it works, for itself alone | A folder of its run, such as its worktrees, its installs, its cache and its check logs, with a row for the folder and none for a file in it. What the runtime keeps of its own has none. | `run_folders` |
 | upload | A person, who hands a file to Nemia | A file under `files/<namespace>/`, by its id, with a row; or a copy in the inputs folder of a run, which has one row | `files`, `run_folders` |
@@ -51,7 +51,7 @@ A file is kept where a person or a tool opens it by its path, where its bytes ar
 | `upload-links/` | record | The links a file is sent by: no table holds them yet |
 | `export-links/` | record | The links a factory is taken out by: no table holds them yet |
 | `agent-sources/` | record | Where each agent copied to the library came from: no table holds it yet |
-| `schedules/` | record | When each schedule last fired: no table holds it yet |
+| `schedules/` | record | When each schedule last fired, as an earlier release kept it: made rows once, as the store is first opened, and moved under `imported/state/`. One that did not read stays, and the feed names it |
 | `factories/<factory>/library.json` | setting | What the factory added of the library: no table holds it yet |
 | `factories/<factory>/skills.json` | setting | The skills the factory added: no table holds it yet |
 | `factories/<factory>/resolutions.json` | record | How each conflict of an upgrade was settled: no table holds it yet |
@@ -61,9 +61,9 @@ A file is kept where a person or a tool opens it by its path, where its bytes ar
 | `store.json` | record | The oldest release that can read the store, read before the database is opened |
 | `tick.json` | record | The last pass: no table holds it yet |
 | `tick-stats.json` | record | What the last pass cost: no table holds it yet |
-| `tick-recent.json` | record | The last passes: no table holds them yet |
-| `standing.json` | record | Where the branches stood when last asked: no table holds it yet |
-| `programs.json` | record | The task of each program: no table holds it yet |
+| `tick-recent.json` | record | The last passes, as an earlier release kept it: made rows once, as the store is first opened, and moved under `imported/state/`. One that did not read stays, and the feed names it |
+| `standing.json` | record | Where the branches stood when last asked, as an earlier release kept it: made rows once, as the store is first opened, and moved under `imported/state/`. One that did not read stays, and the feed names it |
+| `programs.json` | record | The task of each program, as an earlier release kept it: made rows once, as the store is first opened, and moved under `imported/state/`. One that did not read stays, and the feed names it |
 | `nemia/` | record | Nemia’s chat, memory and session, which her harness reads: no table holds them yet |
 | `fixes/` | record | The fixes the board ran: no table holds them yet |
 | `turns/` | record | The checks of a harness’s sign-in: no table holds them yet |
@@ -119,6 +119,7 @@ A file is kept where a person or a tool opens it by its path, where its bytes ar
 | 35 | `files_imported` |
 | 36 | `journals_imported` |
 | 37 | `runs_converted` |
+| 38 | `daemon_state` |
 
 ## access
 
@@ -371,7 +372,7 @@ The roles that hold across the store, one row for each, with who wrote it and it
 
 ## conversions
 
-What is kept of a one-time change of the store, one row for each: when the feed said the folder of old files is to be removed.
+What is kept of a one-time change of the store, one row for each: when the feed said the folder of old files is to be removed, and the old files left where they were until the feed has said them.
 
 ### Columns
 
@@ -607,6 +608,18 @@ Which pack holds the events of each packed task, one row for each, with how many
 | --- | --- | --- | --- |
 | `packed_tasks_pack_index` | `pack` | no |  |
 
+## passes
+
+What the last 150 passes of the tick cost and saw, one row for each.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `id` | INTEGER | no |  | primary key, autoincrement |
+| `at` | TEXT | no |  |  |
+| `doc` | TEXT | no |  |  |
+
 ## product_folders
 
 The files folders of each run’s steps, one row for each: which try and task it was last listed at, whether that try had ended, whether Nemia removed its files, whether its run was deleted and its files kept, the factory it came from where that was deleted too, and when it was listed, empty while it was not yet.
@@ -670,6 +683,17 @@ The files steps left, one row for each file of each folder, named by its step or
 | Name | Columns | Unique | Condition |
 | --- | --- | --- | --- |
 | `products_removing_index` | `folder` | no | `removing = 1` |
+
+## program_tasks
+
+The tasks the programs of factories run as, one row for each, with the factories it serves.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `id` | TEXT | no |  | primary key |
+| `doc` | TEXT | no |  |  |
 
 ## proposal_objects
 
@@ -1015,6 +1039,18 @@ The runs, one row for each: its record, the columns a list reads, its markers, i
 | `runs_state_index` | `state`, `name` | no |  |
 | `runs_teardown_index` | `teardown_due` | no | `teardown_due IS NOT NULL` |
 
+## schedule_tries
+
+The last try to start each scheduled workflow of a factory, one row for each, with the fire it was for.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `factory` | TEXT | no |  | primary key (1) |
+| `workflow` | TEXT | no |  | primary key (2) |
+| `doc` | TEXT | no |  |  |
+
 ## servers
 
 The MCP servers of each factory, one row for each factory.
@@ -1080,6 +1116,29 @@ The tokens of the sessions the store files, found by the digest of the token, ne
 | Name | Columns | Unique | Condition |
 | --- | --- | --- | --- |
 | `session_tokens_task_index` | `task` | no |  |
+
+## standing_places
+
+Where the branches of each repository stood when the tick last asked, one row for each repository and base branch, or why they were not read.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `repo` | TEXT | no |  | primary key (1) |
+| `base` | TEXT | no |  | primary key (2) |
+| `doc` | TEXT | no |  |  |
+
+## standing_read
+
+When the tick last read where the branches stand, one row at most.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `id` | INTEGER | no |  | primary key |
+| `at` | TEXT | no |  |  |
 
 ## standing_tokens
 

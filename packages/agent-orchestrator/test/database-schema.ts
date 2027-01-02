@@ -54,7 +54,7 @@ export const TABLE_ABOUT: Record<string, string> = {
   access: 'The factories’ access modes, one row for each, which only a person writes.',
   applied: 'What the factory controller last observed of each factory, one row for each.',
   conversions:
-    'What is kept of a one-time change of the store, one row for each: when the feed said the folder of old files is to be removed.',
+    'What is kept of a one-time change of the store, one row for each: when the feed said the folder of old files is to be removed, and the old files left where they were until the feed has said them.',
   definitions: 'The index of the workflow and agent definitions found in the files, rebuilt by the store’s sweep.',
   factory_deletions: 'The deletes of factories, one row for each name: whether it goes on, and what was asked, kept, left and waited on.',
   retention: 'How long the finished runs of a factory keep their folders, one row for each factory that set days of its own.',
@@ -70,6 +70,12 @@ export const TABLE_ABOUT: Record<string, string> = {
     'What each definition file of a factory held when Nemia last wrote or looked at it, one row for each file: its digest and, for text, its content.',
   factory_ledger_writes: 'The writes Nemia has open on factories’ files, one row for each, removed as the write ends.',
   card_files: 'The files each inbox card carries, one row for each file of each card.',
+  standing_places:
+    'Where the branches of each repository stood when the tick last asked, one row for each repository and base branch, or why they were not read.',
+  standing_read: 'When the tick last read where the branches stand, one row at most.',
+  passes: 'What the last 150 passes of the tick cost and saw, one row for each.',
+  schedule_tries: 'The last try to start each scheduled workflow of a factory, one row for each, with the fire it was for.',
+  program_tasks: 'The tasks the programs of factories run as, one row for each, with the factories it serves.',
   card_tries: 'The tick’s last try to start each inbox card, one row for each card it tried.',
   cards: 'The inbox cards, one row for each, with when it was filed and its document.',
   catalogs: 'The skill catalogs a factory reads, one row for each, with when each was last read.',

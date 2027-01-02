@@ -37,6 +37,7 @@ import { programRestarted } from '../src/program/restart.verb.ts';
 import { testPlace } from '../place/memory/index.ts';
 import { createFactoryAt, plantFactory, readStatus } from '../testing.ts';
 import { withBuiltins } from './templated.ts';
+import { programsWritten } from '../src/program/record.store.ts';
 
 const HELD = scratch('wf-program-kills-');
 const folder = () => fs.mkdtempSync(path.join(HELD, 'w-'));
@@ -109,7 +110,7 @@ const replaced = (forgetful: boolean) => () => {
     if (state.filedAt && !state.settled && state.stopRequested) stand.settle(old, 'stopped');
   };
   const passes = () => {
-    if (forgetful) fs.writeFileSync(path.join(root, 'programs.json'), '[]');
+    if (forgetful) Effect.runSync(programsWritten(root, []));
     for (const _ of [1, 2, 3]) {
       beat('node after.ts');
       ended();
@@ -301,7 +302,7 @@ const leftAndBack = (forgetful: boolean) => () => {
       passes(true);
     },
     recovery: () => {
-      if (forgetful) fs.writeFileSync(path.join(w.root, 'programs.json'), '[]');
+      if (forgetful) Effect.runSync(programsWritten(w.root, []));
       passes(true);
     },
     invariant: () => {

@@ -245,7 +245,7 @@ const checkFactsOf = (r: RunRead, t: TimelineTry, waits: readonly ConditionWait[
 /**
  * One run that finished, on the UTC day its last task ended. `rounds` holds, for each
  * `loop:` step whose loop ended accepted, how many rounds it ran. `merged` says whether every result branch of the run is on its base, as
- * the tick's last reading of where the branches stand says (`standing.json`): null for a run with no result branch, or where that reading
+ * the tick's last reading of where the branches stand says: null for a run with no result branch, or where that reading
  * does not say. `costUsd` is every
  * session's cost, null unless each was measured; `clock` where its wall time went, read where its work stopped (`clockAtEndOf`), null
  * where nobody measured it. A run counts under every step and agent it has.

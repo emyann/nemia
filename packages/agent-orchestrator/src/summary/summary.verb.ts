@@ -4,7 +4,7 @@
  * (`unjudged`). A run is judged once (`Judgement`) and read through the informer (`informerRead`), which the daemon's pass fills: a run
  * at rest is answered from it while nothing it was judged on has moved, a moving one within the pass that judged it, so a poll reads the
  * journals of the runs still moving and of none other. A verb: it reads the store, the engine's journals and feed through the
- * client, and where branches stand off `standing.json` (`standingSnapshot`).
+ * client, and where branches stand off the store (`standingSnapshot`).
  */
 import path from 'node:path';
 import { holdOf } from '../wait-point/wait-point.ts';

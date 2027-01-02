@@ -314,7 +314,7 @@ export function countsLine(r: Radius) {
 /**
  * Which of a run's result branches its reading asks where they stand (`BranchesAsked`, contracts/branches-asked.contract.ts): every one
  * of a run that cut worktrees of its own, nobody called off, and that is no longer running, whatever its status and whether a step of it
- * merges; none of any other. Exactly the runs the tick's pass asks git of (`asksOwn`), so a branch asked is one `standing.json` holds.
+ * merges; none of any other. Exactly the runs the tick's pass asks git of (`asksOwn`), so a branch asked is one that pass read.
  * Pure: what the judgement, the tick's `withStandings` and `nemia decide` all read a run's standings off.
  */
 export const branchesAsked: BranchesAsked = ({ isolate, cancelled, running, results }) =>

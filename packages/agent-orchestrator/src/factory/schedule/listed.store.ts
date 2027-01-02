@@ -9,7 +9,7 @@ import { listedAt } from '../door/factories.store.ts';
 import type { FactoryListing } from '../factory.ts';
 import type { Factory, Schedule } from '../factory.ts';
 import { schedulesOf } from '../applied/applied.store.ts';
-import { firesOf, readScheduleTry } from './schedule.store.ts';
+import { firesOf, readScheduleTries, type ScheduleTries } from './schedule.store.ts';
 import { scheduleDue, settledFire, type ScheduleTry } from './schedule.ts';
 
 /** What a schedule reads of a run: which fire of which schedule started it, and the run itself, for its last run's line. */
@@ -52,9 +52,16 @@ const lastRun = (runs: readonly ScheduleRun[], factory: string, workflow: string
  * @param listing The store's factories, as the Factory door lists them.
  * @param home The store's root.
  * @param runs The store's runs as a schedule reads them (`ScheduleRun`), whose newest of each schedule is its last run.
+ * @param tries The tick's kept tries (`readScheduleTries`).
  * @param now The time the fires are read around, in milliseconds since the epoch.
  */
-export function schedulesRead(listing: readonly FactoryListing[], home: string, runs: readonly ScheduleRun[], now: number) {
+export function schedulesRead(
+  listing: readonly FactoryListing[],
+  home: string,
+  runs: readonly ScheduleRun[],
+  tries: ScheduleTries,
+  now: number,
+) {
   return listing
     .filter((f): f is Factory & { file: string } => !('error' in f))
     .sort((a, b) => a.name.localeCompare(b.name))
@@ -67,7 +74,7 @@ export function schedulesRead(listing: readonly FactoryListing[], home: string, 
             workflow,
             schedule,
             fires: firesOf(schedule, now),
-            kept: readScheduleTry(home, factory.name, workflow),
+            kept: tries(factory.name, workflow),
             last: lastRun(runs, factory.name, workflow),
           };
         }),
@@ -112,7 +119,7 @@ export const schedulesListed = Effect.fn('schedulesListed')(function* (
   now: number = Date.now(),
 ) {
   const listing = yield* listedAt(home);
-  return schedulesRead(listing, home, runs, now).map((r) => ({
+  return schedulesRead(listing, home, runs, yield* readScheduleTries(home), now).map((r) => ({
     factory: r.factory.name,
     workflow: r.workflow,
     cron: r.schedule.cron,

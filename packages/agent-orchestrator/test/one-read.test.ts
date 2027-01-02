@@ -9,7 +9,7 @@
  * `ENV`. Beside the table: the tables' empty read is `readersOf`'s, and the engine's `needs-human` is compared in `src/views/`
  * alone (`blockedWord`, `harnessBlocked`), so no reader judges a blocked session by a word of its own.
  */
-import { listRuns, runRecord, runsNow } from '../testing.ts';
+import { listRuns, runRecord, runsNow, standingPlanted } from '../testing.ts';
 import { type Env } from '../src/config/config.store.ts';
 import type { Run } from '../src/run.ts';
 import { describe, test } from 'vitest';
@@ -45,7 +45,7 @@ const theRun = (id: string) => files.runs.read(id);
 
 /** One pass of the tick over the run `id`, on the stage's engine. */
 const tick = (id: string) => stage.runWith(stage.board().e, advanceRun(runRecord(ROOT, id)));
-/** A pass's read of where every run's branches stand, written to `standing.json` as the tick writes it: what `nemia get runs` reads. */
+/** A pass's read of where every run's branches stand, written to the store as the tick writes it: what `nemia get runs` reads. */
 const aPass = () => stage.runWith(stage.board().e, passStanding(listRuns(ROOT)));
 
 /**
@@ -363,7 +363,7 @@ describe('one read of a run: the tick, nemia get runs, nemia decide, nemia prune
     const { id, branch } = await worked(folder({ implement: [], review: ['after: implement'] }));
     stage.board().settle(`${id}-review`, 'succeeded', SIGNED);
     await tick(id);
-    fs.rmSync(path.join(ROOT, 'standing.json'), { force: true });
+    standingPlanted(ROOT);
     const said = await readers(id, { pass: false });
     agree(said);
     assert.equal(said.decide?.toDecide, null, 'a branch no pass read decides nothing');

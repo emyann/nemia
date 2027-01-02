@@ -33,6 +33,9 @@ import { addFactoryAt, attachWorkflowAt, setScheduleAt } from '../testing.ts';
 import { told } from './typed.ts';
 import { typed } from './typed.ts';
 import { engineOf } from '../src/runtime-client.ts';
+import { Effect } from 'effect';
+import { readScheduleTries } from '../src/factory/schedule/schedule.store.ts';
+import { storeKeyspace } from '../src/keyspace/keyspace.store.ts';
 
 const ROOT = scratch('wf-schedule-');
 /** The file's store and settings; `aStore` sets the cap on it. */
@@ -95,11 +98,12 @@ const aTeamRepo = () => {
  * repository of its own, attaching the team's `dev`, and the clock at `now`. The cap as given: `undefined` unsets it.
  */
 const aStore = (t: Finishes, now: string, cap?: string) => {
-  for (const dir of ['runs', 'inbox', 'queue', 'schedules', 'nemia', 'cordon', 'tick.json']) {
+  for (const dir of ['runs', 'inbox', 'queue', 'nemia', 'cordon', 'tick.json']) {
     fs.rmSync(path.join(ROOT, dir), { recursive: true, force: true });
   }
   clearFactories(ROOT);
   emptyRuns(ROOT);
+  Effect.runSync(Effect.flatMap(storeKeyspace(ROOT), (ks) => ks.within((tx) => tx.rows.run('DELETE FROM schedule_tries'))));
   ENV.WF_MAX_RUNS = cap;
   vi.useFakeTimers({ toFake: ['Date'], now: Date.parse(now) });
   const repo = aTeamRepo();
@@ -234,8 +238,8 @@ describe('a schedule written after its latest fire waits for its next; refused b
     assert.ok(refused.scheduled && 'refused' in refused.scheduled, JSON.stringify(refused.scheduled));
     why = refused.scheduled.refused;
     assert.match(why, /dev/);
-    const kept = JSON.parse(fs.readFileSync(path.join(ROOT, 'schedules', 'solo', 'dev.json'), 'utf8'));
-    assert.deepEqual([kept.due, kept.refused, kept.why], ['2026-10-19T13:00:00.000Z', true, why]);
+    const kept = Effect.runSync(readScheduleTries(ROOT))('solo', 'dev');
+    assert.deepEqual([kept?.due, kept?.refused, kept?.why], ['2026-10-19T13:00:00.000Z', true, why]);
   });
   s.test('that fire is tried no more and said no more', async () => {
     assert.deepEqual([(await runWith(e, tickRun({ repo }))).scheduled, scheduledDues()], [undefined, ['2026-10-12T13:00:00.000Z']]);

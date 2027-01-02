@@ -14,7 +14,7 @@ export function HiddenText({ text }: { text: string }) {
       <span
         key={at}
         data-hidden-character={part.code}
-        className="mx-px inline-block rounded-shape-extra-small border border-current px-0.5 leading-none whitespace-nowrap"
+        className="mx-px inline-block border border-current px-0.5 leading-none whitespace-nowrap"
       >
         <span className="sr-only">hidden character </span>
         {part.code}

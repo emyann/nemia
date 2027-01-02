@@ -3670,7 +3670,8 @@ what a gate needs — a closeout to read, and a run that files nothing until it 
   access; `unvouched-code`, a user filing what only a person files, or labelling a catalog `official` or `trusted`; `factory-instruction`, any caller
   changing a factory's instruction. `nemia bind own-proposals <user> --factory <factory>` hands one on in a factory, with `--expires` and
   `--off` as above; a catalog's label, which every factory reads, asks a ClusterRoleBinding. Each refusal is `Forbidden`, a cause `Ungranted` naming
-  the role, and the line that hands it on. An approval is judged again as the proposal is written. `docs/architecture.md` says what they do not hold.
+  the role, and the line that hands it on. Confirming a rule for auto that approves proposals asks for the roles it hands on (`ruleAsks`),
+  since an agent's approval asks none. An approval is judged again as the proposal is written. `docs/architecture.md` says what they do not hold.
 - **Where a gate is set.** On a step, `gate: true`, for every run of its workflow, or `gate: { role: <name> }`, which only a holder of
   that role answers (below); `gate: false` and any other word are refused, with the fix. At start, `wf start --gate <step>`, once per step, for this run. On an inbox card, `gate: <step>`, one step, for
   the run the card starts, beside any `--gate` its start gives. The last two freeze into `gates` on the run's record, as the
@@ -4800,7 +4801,7 @@ the change lets through or runs anew. Any agent of a factory proposes in its own
 approves outright, where its roles grant it the approval (`create` on `proposals/approve`) and every change the proposal makes and it
 holds every rule of each Role and RoleBinding the proposal writes (`escalationOf`, refused `escalates`), as Kubernetes holds
 that no one grants what they do not hold, and its own proposal only while it holds `own-proposals`, one that widens access `wider-access`, one
-that carries the factory's instruction `factory-instruction` (refused `Ungranted`; *A gate that names a role*); or, at `auto` alone, an agent on the same terms, and under a rule for auto the person confirmed (`approve-proposal`, `nemia policy confirm`, refused where it reaches past the agent's roles:
+that carries the factory's instruction, or a setting its template writes it from, `factory-instruction` (refused `Ungranted`; *A gate that names a role*); or, at `auto` alone, an agent on the same terms, and under a rule for auto the person confirmed (`approve-proposal`, `nemia policy confirm`, refused where it reaches past the agent's roles:
 `proposalRuleReach`), never its own agent's proposal (`proposalApproval`). An approved proposal applies at approval, or at its run's
 successful end (`applyAt: run-end`), checked again as it applies (`proposalApply`): an object moved makes it stale, a lapsed approval sends
 it back to the person, a run called off drops it, and a failed run, which can be retried, leaves it approved. An apply claims the proposal (`applying`, naming its process as `applyingBy`)

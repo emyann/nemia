@@ -45,12 +45,12 @@ A [gate](/docs/gates/#choose-who-may-answer) can name the role that answers it. 
 A person, or a coding agent you run outside Nemia, can operate your factories as a user with the `admin` role. Four things stay yours until you
 give them, each by a role of its own:
 
-| Role                  | What it lets them do                                                            |
-| --------------------- | ------------------------------------------------------------------------------- |
-| `own-proposals`       | Approve a proposal they filed                                                   |
-| `wider-access`        | Approve a proposal that widens access                                           |
-| `unvouched-code`      | File an upgrade that runs code nobody vouched for, or mark a catalog as trusted |
-| `factory-instruction` | Change a factory's instruction                                                  |
+| Role                  | What it lets them do                                                                                                    |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `own-proposals`       | Approve a proposal they filed                                                                                           |
+| `wider-access`        | Approve a proposal that widens access                                                                                   |
+| `unvouched-code`      | Make or upgrade a factory with code nobody vouched for, or with a role that sets its Secrets; mark a catalog as trusted |
+| `factory-instruction` | Change a factory's instruction                                                                                          |
 
 ```sh
 nemia bind own-proposals sam --factory acme                # until you take it back
@@ -59,13 +59,20 @@ nemia bind own-proposals sam --factory acme --off          # take it back
 ```
 
 Without the role, Nemia refuses, names the role, and gives the command that hands it on. Marking a catalog as trusted applies to every
-factory, so it needs the role in all of them: apply a `ClusterRoleBinding` to `unvouched-code`.
+factory, and a new factory has no roles yet, so both need the role in all of them: apply a `ClusterRoleBinding` to `unvouched-code`.
+
+Confirming a rule that lets an agent approve proposals takes the roles for what the rule allows, so nobody has an agent approve what they
+can't.
 
 These roles don't stop everything. Someone with `admin` can still:
 
 - apply an agent or a workflow that reaches further, directly, without a proposal;
 - approve their own proposal as a second user, if they can sign in as one;
-- change the factory's rules.
+- change the factory's rules;
+- change an instruction kept in the factory's repository, with a commit;
+- delete a factory, and make or import another under its name.
+
+Rules you or they confirmed before stay in force until you [drop them](#let-an-agent-approve) with `nemia policy rm`.
 
 Someone with a shell as the system user that runs Nemia can act as you.
 
@@ -152,6 +159,6 @@ A proposal that gives someone the role a gate names, or takes it from them, need
 The agent approves a proposal only under a rule you confirmed for it, among the rules of its policy. That rule's answer is
 `approve-proposal`. It names the factory, the resources, names, and verbs it covers, whether it accepts a proposal that widens access
 (`widens`), and whose proposals it accepts (`proposedBy`, all agents if empty). You propose and confirm it like any policy rule, with
-`nemia policy propose` and `nemia policy confirm`. The confirm is rejected if the rule reaches beyond the agent's roles, or if they don't
+`nemia policy propose` and `nemia policy confirm`, and drop it with `nemia policy rm`. The confirm is rejected if the rule reaches beyond the agent's roles, or if they don't
 grant it the approval. So an agent approves a proposal only when all of these hold: its roles grant the approval
 and the change, a confirmed rule covers it, and the agent didn't propose it.

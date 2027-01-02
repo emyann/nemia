@@ -1,4 +1,3 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
 import { heldWrite, photograph, themeOf } from '../board.ts';
@@ -7,11 +6,13 @@ import { FACTORIES, FOLDER, WORKFLOWS } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
 import { fireWord } from '../../../src/lib/schedules.ts';
 import { cronWords } from '../../../src/lib/triggers.ts';
-import { OUT, photographing, store, storeFactory, storedFactory } from '../world.ts';
+import { OUT, photographing, storeFactory, storedFactory, storeScheduleTry } from '../world.ts';
 
 /** The factory the page schedules a workflow in, and the workflow attached to it that it schedules. */
 const FACTORY = FACTORIES.hiring.name;
 const WORKFLOW = WORKFLOWS.good.name;
+/** Its schedule, whose try the tick keeps. */
+const TRIED = { factory: FACTORY, workflow: WORKFLOW };
 /** A factory the seed gives no schedule. */
 const NONE = FACTORIES.bare;
 /** Once a year, on the first of January at 9 in UTC: no fire falls between the page's write and its end, so the tick starts nothing. */
@@ -139,14 +140,14 @@ async function expectRefused(page: Page, why: string) {
  * Detach WORKFLOW from FACTORY by hand, keeping its schedule, and keep the tick's refusal of the cron's latest fire, in the words the
  * package refuses such a start with. Returns those words.
  */
-function refuseLatest(factoryName: string, factory: Record<string, unknown>, schedule: object, tries: string) {
+function refuseLatest(factoryName: string, factory: Record<string, unknown>, schedule: object) {
   const workflows = (factory.workflows as string[]).filter((w) => w !== WORKFLOW).sort();
   const offers = workflows.length ? `it offers: ${workflows.join(', ')}` : 'it offers none yet';
   const attach = `nemia edit factories/${FACTORY}`;
   const why = `${WORKFLOW}: the factory ${FACTORY} does not offer this workflow — ${offers}. Attach it: ${attach}. Nothing was started.`;
   storeFactory(factoryName, `${JSON.stringify({ ...factory, workflows, schedules: { [WORKFLOW]: schedule } }, null, 2)}\n`);
   const kept = { due: latestFire(Date.now()), at: new Date().toISOString(), why, refused: true };
-  fs.writeFileSync(path.join(tries, FACTORY, `${WORKFLOW}.json`), `${JSON.stringify(kept, null, 2)}\n`);
+  storeScheduleTry(TRIED, kept);
   return why;
 }
 
@@ -225,9 +226,7 @@ export default {
   route: '/',
   expect: async (page) => {
     const factoryName = FACTORY;
-    const tries = path.join(store!, 'schedules');
     const factoryText = storedFactory(factoryName);
-    if (fs.existsSync(tries)) throw new Refused(`the seed keeps no schedule's try — ${tries} is there`);
     const since = new Date().toISOString();
     const factory = JSON.parse(factoryText) as Record<string, unknown>;
     const schedule = { cron: CRON, brief: BRIEF, tz: 'UTC', since };
@@ -235,16 +234,15 @@ export default {
       await addAndRemove(page);
       storeFactory(factoryName, factoryText);
       storeFactory(factoryName, `${JSON.stringify({ ...factory, schedules: { [WORKFLOW]: schedule } }, null, 2)}\n`);
-      fs.mkdirSync(path.join(tries, FACTORY), { recursive: true });
       const kept = { due: '2026-01-01T09:00:00.000Z', at: '2026-01-01T09:00:03.000Z', run: FOLDER.id };
-      fs.writeFileSync(path.join(tries, FACTORY, `${WORKFLOW}.json`), `${JSON.stringify(kept, null, 2)}\n`);
+      storeScheduleTry(TRIED, kept);
       await settingsOf(page, FACTORY);
       await expectScheduled(page);
       await expectNone(page);
-      await expectRefused(page, refuseLatest(factoryName, factory, schedule, tries));
+      await expectRefused(page, refuseLatest(factoryName, factory, schedule));
     } finally {
       storeFactory(factoryName, factoryText);
-      fs.rmSync(tries, { recursive: true, force: true });
+      storeScheduleTry(TRIED);
     }
   },
 } satisfies PageSpec;

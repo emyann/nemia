@@ -254,6 +254,15 @@ export function taskJournalsHeld(root: string) {
 }
 
 /**
+ * The tick's last try of the schedule of `workflow` in `factory`, at the store the api serves, as the tick keeps it, or taken out.
+ * @param schedule The schedule's factory and the workflow it starts.
+ * @param tried The try: the fire it was for, when, and the run it started or why it was refused; absent to take it out.
+ */
+export function storeScheduleTry(schedule: { factory: string; workflow: string }, tried?: object) {
+  inApi('t.scheduleTryPlanted(root, input.schedule, input.tried);', { schedule, tried });
+}
+
+/**
  * The task `taskId` taken out of the store at `root` with its events, there or not.
  * @param root The store's root folder.
  * @param taskId The task.

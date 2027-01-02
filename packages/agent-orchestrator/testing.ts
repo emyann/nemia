@@ -108,6 +108,8 @@ import { thawed } from './src/runs/kept-runs.store.ts';
 import { taskDocs } from './src/task-events/packs.store.ts';
 import { journalsPackedOnce } from './src/task-events/pack.verb.ts';
 import { taskEntriesInserted, taskEventRows } from './src/task-events/task-events.store.ts';
+import { putScheduleTry } from './src/factory/schedule/schedule.store.ts';
+import type { ScheduleTry } from './src/factory/schedule/schedule.ts';
 export { taskStoreOps } from './src/runtime-client.ts';
 
 /** A run's id as the Run door takes it. */
@@ -977,6 +979,20 @@ export const standingPlanted = (root: string, at?: string) => {
     keyspaceNow(root).within((tx) => Effect.andThen(tx.rows.run('DELETE FROM standing_places'), tx.rows.run('DELETE FROM standing_read'))),
   );
   if (at !== undefined) Effect.runSync(writeStanding(root, at, []));
+};
+
+/**
+ * The tick's last try of a schedule at the store `root` made `tried`, or taken out, as if the tick had tried none.
+ * @param root The store's root folder.
+ * @param schedule The schedule's factory and the workflow it starts.
+ * @param tried The try to keep; absent for none.
+ */
+export const scheduleTryPlanted = (root: string, schedule: { factory: string; workflow: string }, tried?: ScheduleTry) => {
+  const { factory, workflow } = schedule;
+  Effect.runSync(
+    keyspaceNow(root).within((tx) => tx.rows.run('DELETE FROM schedule_tries WHERE factory = ? AND workflow = ?', [factory, workflow])),
+  );
+  if (tried !== undefined) Effect.runSync(putScheduleTry(root, factory, workflow, tried));
 };
 
 /**

@@ -30,7 +30,7 @@ const meta: Meta<typeof FactorySettings> = {
   parameters: { layout: 'fullscreen', msw: [storageAnswer] },
   render: (args) => (
     <QueryClientProvider client={settingsSeeded(settingsFactory())}>
-      <div className="@container/page" style={{ maxWidth: 1100, minHeight: '100vh' }}>
+      <div className="@container/page" style={{ width: 1100 }}>
         <FactorySettings {...args} />
       </div>
       <SnackbarRegion />

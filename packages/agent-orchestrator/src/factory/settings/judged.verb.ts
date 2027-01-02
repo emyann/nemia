@@ -15,6 +15,7 @@ import { WorkflowDoor } from '../../workflows/workflows.store.ts';
 import { factoryDraftIn } from '../../workflows/workflows.verb.ts';
 import { renderedAt, renderedOrNot, type RenderedAt } from '../applied/rendered.verb.ts';
 import type { Unrendered } from '../applied/pins.ts';
+import type { KeySettings } from '../apply/template-keys.ts';
 import { workedOn, type Factory } from '../factory.ts';
 import { declarationsOf, offeredDirs, offeredSettings, type Declarations } from './declared.verb.ts';
 
@@ -81,6 +82,20 @@ const declaredBy = (read: RenderedAt | Unrendered, version: string) => {
   const settings = 'problems' in read ? read.settings : read;
   return settings && { name: read.name, declared: settings.declared, offered: settings.offered };
 };
+
+/**
+ * The settings that write the keys `factory`'s template writes, by the key: none where it has no template, or where the template does not
+ * read at the version the factory is applied at, so that its settings are known only once it is upgraded.
+ * @param home The store's root folder.
+ * @param factory The factory, as filed.
+ */
+export const keySettingsOf = Effect.fn('keySettingsOf')(function* (home: string, factory: Factory) {
+  const { template } = factory;
+  const none: KeySettings = {};
+  if (template === undefined) return none;
+  const read = yield* renderWith(template, factory.settings ?? {}, yield* offeredSettings(factory, home));
+  return read.version === template.version ? (read.keySettings ?? none) : none;
+});
 
 /**
  * The change `asked` of the settings of `factory`, judged: the settings it holds and those it will, each name asked set or taken off and

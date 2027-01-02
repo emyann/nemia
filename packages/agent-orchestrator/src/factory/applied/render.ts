@@ -54,7 +54,7 @@ export type TemplateRead = {
  * its runs follow merged revisions, where the manifest says (`spec.revisions`), and the values each label key it names takes, where the
  * manifest's `spec.labelValues` renders any (`renderedLabelValues`), the label keys every card carries, where `spec.requiredLabels`
  * renders any (`renderedRequiredLabels`), and the workflow its first card runs in, where the
- * manifest names it (`firstWorkflowRendered`).
+ * manifest names it (`renderedFirstWorkflow`).
  */
 export type Wiring = {
   workflows: string[];
@@ -153,11 +153,25 @@ function unreadTriggerRefusal(name: string, selector: string, unread: string, wr
 }
 
 /**
- * The workflow a template's first card runs in as the wiring carries it, its settings rendered: none where the manifest names none.
- * @param manifest The manifest's spec, settings substituted.
+ * The workflow a template's first card runs in as the wiring carries it, its settings rendered: none where it renders empty or the
+ * manifest names none. One that names no workflow of the template is refused naming the settings the manifest's text reads.
+ * @param firstWorkflow The manifest's `firstWorkflow`, settings substituted.
+ * @param written The manifest's `firstWorkflow` as the template writes it, which names the settings it read.
+ * @param workflows The template's workflows, by name.
  */
-const firstWorkflowRendered = ({ firstWorkflow }: Spec) =>
-  typeof firstWorkflow === 'string' && firstWorkflow !== '' ? { firstWorkflow } : {};
+function renderedFirstWorkflow(firstWorkflow: unknown, written: unknown, workflows: readonly string[]) {
+  const named = typeof firstWorkflow === 'string' ? firstWorkflow.trim() : '';
+  const out: { wiring: Pick<Wiring, 'firstWorkflow'>; refused: string[] } = { wiring: {}, refused: [] };
+  if (named === '') return out;
+  if (workflows.includes(named)) return { ...out, wiring: { firstWorkflow: named } };
+  const settings = expressionsIn(typeof written === 'string' ? written : '').map((found) => found.name);
+  const fix = settings.length ? `set ${settings.map((p) => `--set ${p}=<value>`).join(' and ')}` : 'set spec.firstWorkflow in nemia.yaml';
+  const offered = workflows.join(', ') || 'none';
+  out.refused.push(
+    `nemia.yaml: firstWorkflow, as rendered, names ${named}, no workflow of the template: ${fix} to one of ${offered}, and apply again.`,
+  );
+  return out;
+}
 
 /**
  * The values each label key takes that a template's manifest states, its settings rendered (`labelValuesOf`): none where it renders
@@ -206,6 +220,22 @@ function renderedRequiredLabels(requiredLabels: unknown, written: unknown) {
   }
   if (parsed.keys.length) out.wiring = { requiredLabels: parsed.keys };
   return out;
+}
+
+/**
+ * The keys of its own a template's manifest writes into the wiring (`TEMPLATE_KEYS`), its settings rendered, and why each is refused.
+ * @param manifest The manifest's spec, settings substituted.
+ * @param written The manifest's spec as the template writes it, which names the settings each key read.
+ * @param workflows The template's workflows, by name.
+ */
+function renderedKeys(manifest: Spec, written: Spec | undefined, workflows: readonly string[]) {
+  const labelValues = renderedLabelValues(manifest.labelValues, written?.labelValues);
+  const requiredLabels = renderedRequiredLabels(manifest.requiredLabels, written?.requiredLabels);
+  const firstWorkflow = renderedFirstWorkflow(manifest.firstWorkflow, written?.firstWorkflow, workflows);
+  return {
+    wiring: { ...labelValues.wiring, ...requiredLabels.wiring, ...firstWorkflow.wiring },
+    refused: [...labelValues.refused, ...requiredLabels.refused, ...firstWorkflow.refused],
+  };
 }
 
 /**
@@ -479,22 +509,19 @@ export function renderFactory(read: TemplateRead, settings: Settings, builtin: r
   const revisions = REVISIONS_POLICIES.find((p) => p === manifest.revisions);
   const writtenSpec = (read.folder.documents.get('nemia.yaml') as { spec?: Spec } | null)?.spec;
   const triggers = renderedTriggers(manifest.triggers, writtenSpec?.triggers);
-  const labelValues = renderedLabelValues(manifest.labelValues, writtenSpec?.labelValues);
-  const requiredLabels = renderedRequiredLabels(manifest.requiredLabels, writtenSpec?.requiredLabels);
+  const keys = renderedKeys(manifest, writtenSpec, workflows);
   const wiring: Wiring = {
     workflows: [...new Set([...workflows, ...builtin])].sort(),
     hires,
     ...(revisions === undefined ? {} : { revisions }),
     ...triggers.wiring,
-    ...labelValues.wiring,
-    ...requiredLabels.wiring,
-    ...firstWorkflowRendered(manifest),
+    ...keys.wiring,
   };
   const out: Rendered = {
     files: [],
     copies: [],
     wiring,
-    refusals: [...triggers.refused, ...labelValues.refused, ...requiredLabels.refused],
+    refusals: [...triggers.refused, ...keys.refused],
   };
   const programs = renderedPrograms(filled.filter((part) => part.kind === 'program'));
   Object.assign(out.wiring, programs.wiring);

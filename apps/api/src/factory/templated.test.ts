@@ -42,6 +42,7 @@ import { appOf, liveOf } from '../app.ts';
 import { Engine } from '../store.ts';
 import { OBJECT_BODY_LIMIT } from '../objects/serve.ts';
 
+type Factory = import('objects').Factory;
 type FactoryCreated = import('objects').FactoryCreated;
 type Volume = import('objects').Volume;
 type FactoryMade = Required<import('objects').FactoryCreated>;
@@ -318,6 +319,79 @@ describe('a person previews a factory made from a template', () => {
     assert.match(plan.digest, /^sha256:/);
     assert.equal(fileOf('previewed'), null);
     assert.deepEqual(sent(), before, 'a preview keeps none of what it was sent');
+  });
+});
+
+describe('a person writes whole a factory made from a template: the keys the template writes change by their setting, never by the write', () => {
+  const s = story(test);
+  const read = () => answered<Factory>(app().request('/api/factories/keyed'));
+  const put = (served: Factory, change: Partial<Factory['spec']>, query = '') =>
+    send('PUT', `/api/factories/keyed${query}`, {
+      metadata: { resourceVersion: served.metadata.resourceVersion },
+      spec: { ...served.spec, ...change },
+    });
+  const refusalOf = async (change: Partial<Factory['spec']>, query = '') => {
+    const served = await read();
+    const before = fileOf('keyed');
+    const { reason, details } = await answered<Status>(put(served, change, query), 422);
+    assert.equal(fileOf('keyed'), before);
+    assert.deepEqual((await read()).spec, served.spec);
+    return [reason, details?.kind, details?.name, details?.causes?.map((cause) => [cause.reason, cause.field])];
+  };
+  const refusedAt = (...fields: string[]) => ['Invalid', 'Factory', 'keyed', fields.map((field) => ['FieldValueInvalid', field])];
+
+  s.test('the factory is made, and serves the three keys as its template renders them', async () => {
+    const folder = template(scratch('nemia-api-templated-keyed-'), 'keyed');
+    write(path.join(folder, 'workflows', 'trim', 'WORKFLOW.md'), '---\ndescription: Trim a draft.\n---\nTrim a draft.\n');
+    write(path.join(folder, 'workflows', 'trim', 'cut.md'), '---\nkind: step\nplace: git\n---\nCut the page.\n');
+    fs.appendFileSync(
+      path.join(folder, 'nemia.yaml'),
+      [
+        '    trim/cut: drafter',
+        '  settings:',
+        '    labels: { type: string, description: The values of each label., default: work=fix }',
+        '    first: { type: string, description: Where a first card runs., default: press }',
+        "  labelValues: '${{ settings.labels }}'",
+        '  requiredLabels: work',
+        "  firstWorkflow: '${{ settings.first }}'",
+        '',
+      ].join('\n'),
+    );
+    await answered<FactoryMade>(
+      send('POST', '/api/factories', { name: 'keyed', template: { path: folder }, volumes: [`${repo}:rw`], noTrust: true }),
+    );
+    await reconciled();
+    const { labelValues, requiredLabels, firstWorkflow } = (await read()).spec;
+    assert.deepEqual([labelValues, requiredLabels, firstWorkflow], [{ work: ['fix'] }, ['work'], 'press']);
+  });
+  s.test('the factory read back and written again unchanged is taken', async () => {
+    const served = await read();
+    assert.deepEqual((await answered<Factory>(put(served, {}))).spec, served.spec);
+  });
+  for (const [what, change, field] of [
+    ['label values changed', { labelValues: { work: ['fix', 'feature'] } }, 'spec.labelValues'],
+    ['required labels changed', { requiredLabels: ['work', 'area'] }, 'spec.requiredLabels'],
+    ['a first workflow changed', { firstWorkflow: 'trim' }, 'spec.firstWorkflow'],
+    ['a first workflow left out', { firstWorkflow: undefined }, 'spec.firstWorkflow'],
+  ] as const)
+    s.test(`REFUSED: ${what} is a 422 naming the field, on a dry run too, and nothing is written`, async () => {
+      assert.deepEqual(await refusalOf(change), refusedAt(field));
+      assert.deepEqual(await refusalOf(change, '?dryRun=All'), refusedAt(field));
+    });
+  s.test('REFUSED: the three changed at once are named together', async () => {
+    assert.deepEqual(
+      await refusalOf({ labelValues: {}, requiredLabels: [], firstWorkflow: 'trim' }),
+      refusedAt('spec.labelValues', 'spec.requiredLabels', 'spec.firstWorkflow'),
+    );
+  });
+  s.test('REFUSED: a setting that names no workflow of the template as the first is a 422 at that setting', async () => {
+    assert.deepEqual(await refusalOf({ settings: { ...(await read()).spec.settings, first: 'nope' } }), refusedAt('spec.settings.first'));
+  });
+  s.test('the setting changed by a write changes the first workflow, once the controller has rendered it', async () => {
+    const served = await read();
+    await answered<Factory>(put(served, { settings: { ...served.spec.settings, first: 'trim' } }));
+    await reconciled();
+    assert.equal((await read()).spec.firstWorkflow, 'trim');
   });
 });
 

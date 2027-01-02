@@ -118,7 +118,7 @@ export const programLog = Effect.fn('programLog')(function* (
   name: string,
   query: ProgramLogQuery,
 ) {
-  const { id, shared } = yield* programStandAt(e, programsKept(home), yield* declaredProgram(home, namespace, name));
+  const { id, shared } = yield* programStandAt(e, yield* programsKept(home), yield* declaredProgram(home, namespace, name));
   const filing = programFilingOf(id);
   const from = positionOf('from', query, filing);
   if (from instanceof Invalid) return yield* Effect.fail(from);

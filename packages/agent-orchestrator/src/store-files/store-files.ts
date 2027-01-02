@@ -30,7 +30,20 @@ export const FILE_CLASSES: Readonly<Record<FileClass, ClassRule>> = {
   record: {
     writer: 'Nemia, of what it did and saw',
     lives: 'A row of the database',
-    tables: ['runs', 'tries', 'checks', 'changes', 'feed', 'frozen', 'strays'],
+    tables: [
+      'runs',
+      'tries',
+      'checks',
+      'changes',
+      'feed',
+      'frozen',
+      'strays',
+      'standing_places',
+      'standing_read',
+      'passes',
+      'schedule_tries',
+      'program_tasks',
+    ],
   },
   product: {
     writer: 'A step of a run, for whoever reads its work',
@@ -52,6 +65,10 @@ export const FILE_CLASSES: Readonly<Record<FileClass, ClassRule>> = {
 
 /** What stays a file: its class, and why it is no row. */
 type FileStays = { readonly is: FileClass; readonly why: string };
+
+/** Why a file an earlier release kept may still be met, now that its records are rows. */
+const BEFORE_ROWS =
+  'as an earlier release kept it: made rows once, as the store is first opened, and moved under `imported/state/`. One that did not read stays, and the feed names it';
 
 /**
  * What the store keeps in files, each path from the store's root, a folder said with all it holds. Every name the code joins to the
@@ -89,7 +106,7 @@ export const STORE_FILES: Readonly<Record<string, FileStays>> = {
   'upload-links/': { is: 'record', why: 'The links a file is sent by: no table holds them yet' },
   'export-links/': { is: 'record', why: 'The links a factory is taken out by: no table holds them yet' },
   'agent-sources/': { is: 'record', why: 'Where each agent copied to the library came from: no table holds it yet' },
-  'schedules/': { is: 'record', why: 'When each schedule last fired: no table holds it yet' },
+  'schedules/': { is: 'record', why: `When each schedule last fired, ${BEFORE_ROWS}` },
   'factories/<factory>/library.json': { is: 'setting', why: 'What the factory added of the library: no table holds it yet' },
   'factories/<factory>/skills.json': { is: 'setting', why: 'The skills the factory added: no table holds it yet' },
   'factories/<factory>/resolutions.json': { is: 'record', why: 'How each conflict of an upgrade was settled: no table holds it yet' },
@@ -99,9 +116,9 @@ export const STORE_FILES: Readonly<Record<string, FileStays>> = {
   'store.json': { is: 'record', why: 'The oldest release that can read the store, read before the database is opened' },
   'tick.json': { is: 'record', why: 'The last pass: no table holds it yet' },
   'tick-stats.json': { is: 'record', why: 'What the last pass cost: no table holds it yet' },
-  'tick-recent.json': { is: 'record', why: 'The last passes: no table holds them yet' },
-  'standing.json': { is: 'record', why: 'Where the branches stood when last asked: no table holds it yet' },
-  'programs.json': { is: 'record', why: 'The task of each program: no table holds it yet' },
+  'tick-recent.json': { is: 'record', why: `The last passes, ${BEFORE_ROWS}` },
+  'standing.json': { is: 'record', why: `Where the branches stood when last asked, ${BEFORE_ROWS}` },
+  'programs.json': { is: 'record', why: `The task of each program, ${BEFORE_ROWS}` },
   'nemia/': { is: 'record', why: 'Nemia’s chat, memory and session, which her harness reads: no table holds them yet' },
   'fixes/': { is: 'record', why: 'The fixes the board ran: no table holds them yet' },
   'turns/': { is: 'record', why: 'The checks of a harness’s sign-in: no table holds them yet' },

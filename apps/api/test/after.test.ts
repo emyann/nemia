@@ -11,7 +11,7 @@
  * `j-asking-parent`; and `i-started`, a child that started, whose parents are never read again. Their tasks' journals,
  * which the engine's views read, say `b-running` and `i-started` were filed an hour and more after they were created, as a run started
  * `--after` runs is once they land, and `a-done` and `x-failed` when they were created; the engine's feed holds none of it. A pass has
- * read where their branches stand (`passStanding`), which the list reads off `standing.json`.
+ * read where their branches stand (`passStanding`), which the list reads off the store.
  */
 import { root } from './harness.ts';
 import { passing } from './passed.ts';

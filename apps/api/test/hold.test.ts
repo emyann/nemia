@@ -9,7 +9,7 @@
  *
  * The runs held on: `p-live`, still working, which may succeed yet; `p-done`, signed off, its branch merged into main (merged or
  * not, it has succeeded); `p-cancelled`, called off before anything of it was filed; `p-failed`, whose one step failed. A pass has read
- * where their branches stand (`passStanding`), which the list reads off `standing.json`.
+ * where their branches stand (`passStanding`), which the list reads off the store.
  */
 import { causeOf, root, SEATED } from './harness.ts';
 import { passing } from './passed.ts';

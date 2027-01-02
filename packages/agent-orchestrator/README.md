@@ -292,7 +292,7 @@ wf stats --json                            # what GET /api/stats answers
 - **A try falls on the UTC day it ended, a run on the day it finished**: every step's current try done and none in flight. A run waiting
   on a person — a check refused or unfinished, a session failed or blocked, a loop that asked for another round nobody accepted — has not
   finished, nor has a cancelled one. A run is merged when every result branch is on the base branch, read from the branch standing
-  (`standing.json`); a run whose branches were not read is not counted as merged.
+  (the `standing_places` table); a run whose branches were not read is not counted as merged.
 - **Rounds count only a loop that ended accepted**: its reviewer signed `again: false`, or a person
   approved it out of rounds (`nemia approve --message`).
 - **A check is passed, refused or unfinished**: refused only when it ran to its end and exited
@@ -3510,9 +3510,9 @@ merged — so a workflow that wants one makes it a step of its own, in a worktre
   when a gate on a last step has nobody's approval, or when every step finished and a result branch is ahead of the base branch and not
   gone. Level-triggered: the branches are read off git on the pass that asks and nothing is stored, so a run whose branch a person merged
   by hand stops being one to decide without anybody telling the run. Every reader of a run — `wf decide`, the api's decision, the run
-  object, `wf get runs` and the board — reads where its branches stand off the tick's last pass (`standing.json`), one judgement for all: a hand
+  object, `wf get runs` and the board — reads where its branches stand off the tick's last pass (`standing_places`), one judgement for all: a hand
   merge shows on each after the next pass, and before any pass a branch reads unread.
-- **A run is merged when every result branch is on the base branch** (`mergedRun`): `wf stats` counts it so, off the same file, and a run
+- **A run is merged when every result branch is on the base branch** (`mergedRun`): `wf stats` counts it so, off the same rows, and a run
   whose branches were not read, or hold no work past the base, is counted as none of them.
 - **A run stored as working on the base branch itself** (`isolate` false, which no start writes any more) has no result branch to decide.
 
@@ -4864,7 +4864,7 @@ nemia delete schedules/stats-review -n nemia
 - **Level-triggered.** A schedule is due when its latest fire is later than its `since`, than the fire its newest run was started for, and
   than the fire its kept try settled (`scheduleDue`). Only the latest fire is compared, so a daemon down across three fires starts one run.
   The run carries `scheduled: { factory, workflow, due }` on its record, which is how its last run is read; and the tick keeps its last try
-  in `$WF_ROOT/schedules/<factory>/<workflow>.json`, the tick's file, so a run removed from the store does not bring its fire back.
+  in its row of the `schedule_tries` table, the tick's to write, so a run removed from the store does not bring its fire back.
 - **A refusal waits for the next fire**: a start refused (exit 2: the workflow detached, a step no agent fills) is kept for its fire, said
   once by `nemia up` with the line that fixes it, and not tried again until the next fire; any other failure is tried again on the next
   pass, and said again only when it fails otherwise. `nemia pause` holds scheduled starts as it holds the queue's.
@@ -5329,11 +5329,11 @@ written to `$WF_ROOT/tick-stats.json`, over the last pass's. Nothing decides on 
   and said as `measuring`. On a copy of a working store's 191 run records (2026-09-25, a fake engine), a pass took 470 to 600 ms and
   measuring it 1.8 to 2.9 ms, under half a percent; git took 400 to 480 ms of the pass, in 233 processes, and the records 13 to 28 ms for
   their 2.8 MB. Outside a pass the readers count nothing, at the price of one comparison. The api serves the last pass beside the ceilings (`/api/daemon?include=ceilings`), and the Factory's header says `a pass takes N ms`.
-- **The last 150 passes are kept** in `$WF_ROOT/tick-recent.json`, oldest first (`RECENT_KEPT`, `src/meter/meter.ts`): each pass's
+- **The last 150 passes are kept** in the `passes` table, a row each (`RECENT_KEPT`, `src/meter/meter.ts`): each pass's
   time and its phases' times, the run records it read and those answered from rest, the journals it read, and what it saw — the runs
-  the store listed, the tasks not settled, the sessions queued and admitted (`Seen`). The tick alone writes it, through a hidden file and a
-  rename (`recordRecentPass`, `src/daemon/daemon.store.ts`); an entry that does not read is left out, and a restarted daemon goes on from
-  the file. `wf passes [--last <n>] [--json]` (`nemia daemon --include passes`, `src/meter/passes.verb.ts`) reads it: the passes counted in a histogram
+  the store listed, the tasks not settled, the sessions queued and admitted (`Seen`). The tick alone writes it, one row added a pass and those past the
+  last 150 removed (`recordRecentPass`, `src/meter/passes.store.ts`); a row that does not read is left out, and a restarted daemon goes on
+  from the rows. `wf passes [--last <n>] [--json]` (`nemia daemon --include passes`, `src/meter/passes.verb.ts`) reads it: the passes counted in a histogram
   over `PASS_BOUNDS` (10 ms to 5 s, and one bucket past the last), what the time went to, phase by phase on average and heaviest first,
   and the median, the slowest, the journal reads and what the last pass saw (`passHistogram`, `passParts`, `passSummary`); `--last` takes
   a whole number from 1, and anything else is refused as `Invalid`. The api serves the same at `GET /api/daemon?include=passes` (`&last=<n>`).
@@ -5625,7 +5625,7 @@ What is under `WF_ROOT` (`~/.agent-workflows` by default), and what `wf rm` does
 | `checks/<id>-<step>[-try<n>]-check.stderr`, `.stdout` | a check's streams, from before the runtime kept them | the check | removed |
 | `worktrees/<id>/run/` (`worktrees/<id>/<step>/` for a fork) | the run's line of work, or a fork's, with its own `node_modules` | the tick (`git worktree add`) | committed, then removed through git |
 | `tick-stats.json` | what the last pass cost, phase by phase, the tick's to write (`src/meter/meter.ts`): what `wf up --stats`, the api and the Factory's header read |
-| `tick-recent.json` | the last 150 passes, oldest first, each its time, phases and what it saw (`RecentPass`): what `wf passes` and the api's `GET /api/daemon?include=passes` read | the tick (`recordRecentPass`), through a hidden file and a rename, the oldest dropped past 150 | not touched |
+| `passes` table (`db/state.db`) | the last 150 passes, a row each: its time, phases and what it saw (`RecentPass`), what `wf passes` and the api's `GET /api/daemon?include=passes` read | the tick (`recordRecentPass`), the oldest removed past 150 | not touched |
 | `models.json` | the models each harness lists, by canonical id, as the harness answered the daemon (`recordedModels`): what a load, a start, a retry and the template lint judge a model by, and what `GET /api/models` serves | the daemon, at its start and every hour (`askedModels`), a harness's answer replacing its own entry whole | not touched |
 | `feed` table (`db/state.db`) | what the tick judged of each run and step, a line each time it changed, and a line each time a daemon takes the store (`nemia watch`) | the daemon: its tick, and `up`'s start | kept: the run's lines stay, and the next pass writes its one `removed` |
 | `forgetting/<id>.json` | the engine's tasks of a run `wf rm` removed, until the engine forgets them | `wf rm`; the tick lifts it | written, then lifted once each task is forgotten |
@@ -6065,7 +6065,7 @@ holding a concurrency slot forever.
 | `src/agents/beside/beside.ts` | the files written beside an agent's, its result schema and its two views — pure: each by its key (`BESIDE`), read off an agent (`besideOf`), and the views checked against the schema the agent has (`viewsJudged`) |
 | `src/agents/agents.store.ts` | a run's agent files: where a step's rendered agent is kept in the frozen store (`agentFilesAt`), the render at `wf start` (`agentFilesOf`), and what the board's Agents page writes: an agent and its files (`writeAgent`, `removeAgent`, refused as `NotFound`, `Conflict` — with the steps that still name the agent as `details.users` — or `Invalid`), and the agents it lists (`agentPlaces`, `listAgents`, `findAgent`) |
 | `src/agents/read.store.ts` | the agents read: every agent a workflow's steps may name, in its own folder and its places (`agentsFor`), the agents of one folder (`loadAgents`) and an agent's version (`agentVersion`), with a person's custom instructions for each (`customInstructionsFile`, `readCustomInstructions`); one level above the bottom of the store's tree, on the skills read alone |
-| `src/daemon/daemon.store.ts` | `tick.json` (the two ceilings, `ceilings` and `lastCeilings`), `tick-stats.json` (what the last pass cost, `recordPassCost` and `lastPassCost`), `tick-recent.json` (the recent passes, `recordRecentPass` and `recentPasses`) and `daemon.json` read, judged by `src/daemon/daemon.ts`, and written: the store taken, held, beaten and let go (`takeStore`, `beat`, `releaseStore`), each stamp with its monotonic reading (`instantNow`) |
+| `src/daemon/daemon.store.ts` | `tick.json` (the two ceilings, `ceilings` and `lastCeilings`), `tick-stats.json` (what the last pass cost, `recordPassCost` and `lastPassCost`) and `daemon.json` read, judged by `src/daemon/daemon.ts`, and written: the store taken, held, beaten and let go (`takeStore`, `beat`, `releaseStore`), each stamp with its monotonic reading (`instantNow`) |
 | `src/feed/feed.store.ts` | the feed's table: its rows read and appended to through the Feed door (`FeedDoor`, `feedDoorAt`), a cursor refused where it is no row id, a feed file of before the table imported once (`feedImported`), and this process's one fold of it (`feedPass`) |
 | `src/feed/asked.ts` | what a step's line that waits on a person says of the wait — pure: what blocks it and its two counts (`askedOf`, `askedIn`), and the end of the line as it is printed (`blockersLine`) |
 | `src/feed/line-owed.ts` | whether the feed owes a line, by the word and its codes, the note and what blocks (`lineOwed`, proved by `contracts/line-owed.contract.ts`; `owed`) |
@@ -6082,7 +6082,9 @@ holding a concurrency slot forever.
 | `src/workspace/worktree.store.ts` | git and a repository run's worktrees: the `git` helpers, a step's worktree cut and merged (`workspaceFor`), what `.worktreeinclude` copies into it, its `node_modules` (`provisionDeps`), and the hand-off commit |
 | `src/branches/branches.store.ts` | where a run's result branches stand, read off a `BranchReader` over the place's `standing`: whether each is merged and where it stands (`standingsOf`, `branchStandings`, `resultBranches`), and a parent run as its record and the standing say it (`parentRecord`) |
 | `src/standing/standing.verb.ts` | where a pass's repositories stand, read once a pass (`passStanding`): one `standing` of the run's place for each repository, place and base branch, of the result branches of every run waited on there, within 15 s (`STANDING_DEADLINE_MS`); the reader the pass's `parentOf`, `runReady` and holds ask through (`standingReader`), and the heads its memo of runs at rest, its tips and a filed run's base are read from (`headsFor`), read afresh for a run that handed off on the pass. An unread `standing` reads as not merged, which `nemia decide` says; a wait reads none of it |
-| `src/standing/standing.store.ts` | `standing.json`, what the last pass read of where the branches stand, written whole by the tick alone (`writeStanding`), and decoded by its schema, a file that does not decode refused (`Invalid`) naming it (`readStanding`) |
+| `src/standing/standing.store.ts` | what the last pass read of where the branches stand, a row of `standing_places` for each repository and base branch, and in `standing_read` when: written by the tick alone, the rows that moved and no other (`writeStanding`, by `rowsMoved`), and decoded by its schema, a row that does not decode refused (`Invalid`) naming the repository (`readStanding`) |
+| `src/meter/passes.store.ts` | the recent passes, the `passes` table: one added a pass (`recordRecentPass`) and read oldest first (`recentPasses`) |
+| `src/keyspace/daemon-state.store.ts` | the migration that makes the tables of what the daemon keeps for itself, and makes rows once of the files an earlier release kept it in |
 | `src/branches/merges.verb.ts` | whether each branch ahead of a run's base still merges onto it, by the place's trial merges (`mergesOf`): what a run's decision says under each branch ahead |
 | `src/branches/changes.store.ts` | what a repository run's branches changed, as its place's `report` says on each read: with a decision's diffs (`changesOf`), or with none, its files and what they touched, a branch git no longer has read by its recorded tip (`branchesChanged`): nothing kept between reads, and an answer the place does not give said as not known |
 | `src/object/changed.verb.ts` | what a run changed, merged or not (`runChangedOf`): each branch its decision shows (`branchesOf`) in counts and groups, with the commit it is at, the commit it is measured from and the pictures it changed, which the run's record read answers as its `changed` part |
@@ -6166,14 +6168,14 @@ for the same reason, and so does the `wf` command.
 | path | |
 |---|---|
 | `db/state.db` | the store's keyspace: a run's record, the tick's to write — `slotHeldAt` among it, once the cap on runs in flight held the run, and `gates` from its start; beside it the claim it holds on its card and a person's asks — retry and round asks, approvals at a gate, and acceptances of a loop out of rounds; a person's markers are records beside it, in the run's row of the `runs` table (`cancelled`, `pruned`, `hold`, `unheld`, `lifted`, `assignee`, `unassigned`, `labels`, `refresh`), its words in `run_said`, and `nemia delete runs`'s in `run_forgetting`; the factories, their access, servers and status are rows of tables of their own (`factories`, `access`, `servers`, `applied`), as the frozen store's, the conversions' marks and the definition index are |
-| `imported/` | the old files earlier releases moved aside as their records became rows. No release reads them again. The daemon's disk sweep says the folder on the feed once, with its size and its date, and removes it seven days later; an empty file `imported/keep` keeps it, and `nemia doctor` names it and its date. `docs/database.md`, *What stays in files*, says what the store keeps in files and why |
+| `imported/` | the old files earlier releases moved aside as their records became rows. No release reads them again, but that an open cut short as it moved `imported/state/` is finished by the next. The daemon's disk sweep says the folder on the feed once, with its size and its date, and removes it seven days later; an empty file `imported/keep` keeps it, and `nemia doctor` names it and its date. `docs/database.md`, *What stays in files*, says what the store keeps in files and why |
 | `runs/<id>/` | the run's own files, outside every git workspace: `inputs/` (`wf start --input`, and `inputs/cards/` for `--card`) and `artifacts/<step>/`, each mounted read-only on the steps of a run handed this one (`--from`); a folder run's (`place: folder`) steps work here too, in `work/<step>/`, each given a copy of what its brief names in `work/<step>/given/` |
 | `frozen/<hex>/` | what runs froze, kept once under the digest of its content and read-only (`FrozenDoor`); its row is `<hex>` of the `frozen` table, which the records of the runs that name it point to. The daemon's sweep removes it once no run names it and a day has passed since it was last kept |
 | `inbox/` | the workflow folders a card names. Cards are rows of the `cards` table: a Markdown file put here is not read and not removed, and `nemia doctor` counts such files and says that `nemia inbox add` files one as a card |
 | `factories/` | a factory each, the row `<name>` of the `factories` table holding `{ "repos": [...], "workflows": [...], "hires": {...} }`, `wf factory add`, `attach`, `detach`, `hire` and `fire`'s to write and `nemia delete factories/<name>`'s to remove; the default factory is no file |
 | `daemon.json` | the store taken by one `wf up`, its to write alone: pid, start, cwd, interval, last completed pass, `stoppedAt` once it stopped, and what its engine holds and serves (`holder`, never a secret) (`src/daemon/daemon.ts`) |
 | `tick.json` | the ceilings the last pass ran with, the tick's to write: what `wf get runs` and `wf decide` judge the cap on runs in flight by |
-| `standing.json` | where the result branches stood on the last pass, the tick's to write (`src/standing/standing.store.ts`): for each repository, place and base branch, the place's `standing` answer or the words it was not read with, and when |
+| `standing_places`, `standing_read`, `passes`, `schedule_tries` and `program_tasks` tables (`db/state.db`) | what the daemon keeps for itself, each written by it alone: for each repository and base branch, the place's `standing` answer on the last pass or the words it was not read with, and when; the last 150 passes; each schedule's last try; and the task of each program. A release before kept them in `standing.json`, `tick-recent.json`, `schedules/` and `programs.json`, made rows once as the store is first opened and moved under `imported/state/`; one that did not read stays where it is, and the feed names it once |
 | `feed` table (`db/state.db`) | what the tick judged of each run and each step, a line each time it changed, and a line each time a daemon takes the store, one for each pause of the store put and lifted, the daemon's to append (`src/feed/feed.ts`, `src/feed/feed.store.ts`): what `nemia watch` reads and follows, and nothing decides on |
 | `worktrees/<id>/run/` (`worktrees/<id>/<step>/` for a fork) | the run's line of work, or a fork's |
 | `checks/` | each check's stderr |

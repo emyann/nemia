@@ -19,6 +19,7 @@ import { RunDoor } from '../runs/runs.store.ts';
 import { formerRecordsLeft, importedBy, kindsFound } from './former-records.store.ts';
 import { keyspaceFile, keyspaceIn, type Keyspace } from './keyspace.store.ts';
 import { FILES_IMPORTED } from './schema.store.ts';
+import { NO_DAEMON_STATE } from '../../test/daemon-state-before.ts';
 
 const ROOT = scratch('wf-former-records-');
 
@@ -80,7 +81,7 @@ const openedBefore = async (at: number, files: Readonly<Record<string, string>>)
   );
   assert.ok(Exit.isSuccess(filed));
   const db = new DatabaseSync(keyspaceFile(home));
-  db.exec(`DELETE FROM effect_sql_migrations WHERE migration_id > ${at}`);
+  db.exec(`${NO_DAEMON_STATE} DELETE FROM effect_sql_migrations WHERE migration_id > ${at}`);
   db.close();
   for (const [name, text] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(home, name)), { recursive: true });

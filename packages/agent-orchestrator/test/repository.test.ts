@@ -30,6 +30,11 @@ const OWNERS: Readonly<Record<string, readonly string[]>> = {
   card_claims: ['runs'],
   cards: ['cards'],
   proposals: ['proposal'],
+  standing_places: ['standing'],
+  standing_read: ['standing'],
+  passes: ['meter'],
+  schedule_tries: ['factory'],
+  program_tasks: ['program'],
 };
 
 /** The queries outside their table's owner, by file. */

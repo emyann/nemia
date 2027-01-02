@@ -528,7 +528,7 @@ const workFiled = (run: Run) =>
  *
  * A branch known to be on the base is answered `on` without being read again. A folder run has no branch, and stands nowhere.
  *
- * `git` is the request's reader (`standingReader`, off `standing.json`). `asked`, where given, is told what was read of — the branches not
+ * `git` is the request's reader (`standingReader`, off the store). `asked`, where given, is told what was read of — the branches not
  * on the base, which only their tips can move, a branch on the base staying there as `onTheBase` has it; and whether a branch was unread or
  * the read failed (`failed`) — which is what the informer of each run's judgement watches (`InformerMemo`).
  * @param run The run whose branches are asked of.

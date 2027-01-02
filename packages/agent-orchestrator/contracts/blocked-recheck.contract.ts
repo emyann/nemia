@@ -16,7 +16,7 @@
  *   (`sameTask`: a recheck of this very task, not a session after the check), the phase of that check's task, and the commit the step's
  *   branch was at when the run filed that check (`CheckTask.tip`, written by the pass from `Filing.heads`; null on a record written
  *   before the field, or where the pass read no heads); null where there is no try behind, or it carries no check;
- * - `tipNow`: the commit the step's branch is at now, as the caller read it (the pass's heads, `standing.json` for `nemia decide`, the
+ * - `tipNow`: the commit the step's branch is at now, as the caller read it (the pass's heads, the store's rows for `nemia decide`, the
  *   place asked live for `nemia retry`); null where it was not read — a folder run has no branch, and none is ever read.
  *
  * `BlockedRecheck` is what `retryable` reads to add `recheck` to a blocked step's ways, and what `retryRefusal` words a refusal from: each

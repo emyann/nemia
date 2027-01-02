@@ -6,7 +6,7 @@
  * approved first that never ran, whose work a person merged by hand, was `approve` on the board and nothing to approve on `nemia decide`.
  *
  * The pass asks git of exactly the runs that cut worktrees and were not called off (`asksOwn`, src/standing/standing.verb.ts), so a
- * branch asked here is one `standing.json` holds: a run that worked on its base branch itself is never asked of, as a branch the pass did
+ * branch asked here is one that pass read: a run that worked on its base branch itself is never asked of, as a branch the pass did
  * not read would read unread and keep the run's judgement from resting.
  */
 import { type Implementation, spec } from '@emyann/tsverify';

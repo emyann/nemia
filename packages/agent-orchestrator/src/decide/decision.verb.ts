@@ -116,7 +116,7 @@ const answered = (read: DecisionRead | DecisionUnjudged) => read;
 
 /**
  * A run's decision, in one order, off its one reading (`stepsReading`): the judgement the run object, the runs list and the tick's informer
- * read, where its branches stand as the tick's last pass read them (`standing.json`), never git asked now. A run whose unfrozen folder or a
+ * read, where its branches stand as the tick's last pass read them, never git asked now. A run whose unfrozen folder or a
  * task journal of which does not read is answered unjudged (`DecisionUnjudged`), as its object is, called off or not. Called off is
  * `nothing`. Then the runs it waits on and is held until, as the judgement read them: a run whose roots wait on runs that have not
  * succeeded or been released is `waiting` — with its hold beside it — and one a person holds is `holding`, with what is in flight

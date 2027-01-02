@@ -190,7 +190,7 @@ test('on a host with no memory limit set, a program starts bare, where a limited
   await beatOn(root, e, [listed('mill')]);
   await Effect.runPromise(e.tick());
   await Effect.runPromise(e.tick());
-  const [id] = programsKept(root).map((one) => one.id);
+  const [id] = Effect.runSync(programsKept(root)).map((one) => one.id);
   assert.ok(id);
   const view = await Effect.runPromise(e.view(id));
   assert.deepEqual(view.state.resources, PROGRAM_RESOURCES);
@@ -288,7 +288,7 @@ test(
     const [first, second] = await startsAt(1, 2);
     const upgraded = await startsAt(2, 3);
     assert.deepEqual(upgraded.slice(0, 2), [first, second], 'the upgrade kept what the starts before it wrote');
-    const filed = programsKept(root).map((one) => one.id);
+    const filed = Effect.runSync(programsKept(root)).map((one) => one.id);
     assert.equal(filed.includes(declaredPrograms([at(1)], root)[0]?.id ?? ''), false, 'it runs under a new id');
     await beatOn(root, e, []);
     await until(
@@ -385,7 +385,7 @@ test(
     const asked = await over(programRestarted(e, root, 'mill', 'reader', { kind: 'user', name: 'owner' }));
     assert.equal(asked.status?.phase, 'Waiting');
     assert.deepEqual(await says(2), ['first alone', 'second alone']);
-    const [task] = programsKept(root);
+    const [task] = Effect.runSync(programsKept(root));
     await over(e.stop(task?.id ?? ''));
     await until(
       t,
@@ -424,7 +424,7 @@ test('a program gets the variables it declares and those let through, and no oth
     asked.filter((name) => given.includes(name)),
     asked.slice(0, -1),
   );
-  const [task] = programsKept(root);
+  const [task] = Effect.runSync(programsKept(root));
   await beatOn(root, e, []);
   await until(
     t,

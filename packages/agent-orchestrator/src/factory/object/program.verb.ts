@@ -13,7 +13,7 @@ import { NotFound, type Invalid } from '../../refusal/refusal.ts';
 import { objectsListed, type ObjectQuery } from '../../object/listed.verb.ts';
 import { valueVersion } from '../../digest/digest.ts';
 import { declaredPrograms, programStandAt, type Declared } from '../../program/program.verb.ts';
-import { programsKept } from '../../program/record.store.ts';
+import { programsKept, type KeptProgram } from '../../program/record.store.ts';
 import { programSpecOf } from '../../program/index.ts';
 import { factoryFiled } from './factory.verb.ts';
 
@@ -24,9 +24,13 @@ const declaredBy = Effect.fn('declaredBy')(function* (home: string, namespace: s
   return declared.map((d) => ({ ...d, filedAt: factory.metadata.creationTimestamp }));
 });
 
-/** The declared program `d` as an object, its status read against the engine. */
-const objectOf = Effect.fn('programObjectOf')(function* (e: Engine, home: string, d: Declared & { readonly filedAt: string }) {
-  const { status } = yield* programStandAt(e, programsKept(home), d);
+/** The declared program `d` as an object, its status read against the engine, its task found among those the controller keeps (`kept`). */
+const objectOf = Effect.fn('programObjectOf')(function* (
+  e: Engine,
+  kept: readonly KeptProgram[],
+  d: Declared & { readonly filedAt: string },
+) {
+  const { status } = yield* programStandAt(e, kept, d);
   const spec = programSpecOf(d.program);
   return {
     apiVersion: API_VERSION,
@@ -64,7 +68,8 @@ export const declaredProgram = Effect.fn('declaredProgram')(function* (home: str
  * @param query The list's query: its limit, its continue token and its label selectors.
  */
 export const programList = Effect.fn('programList')(function* (e: Engine, home: string, namespace: string, query: ObjectQuery) {
-  const objects = yield* Effect.forEach(yield* declaredBy(home, namespace), (d) => objectOf(e, home, d));
+  const kept = yield* programsKept(home);
+  const objects = yield* Effect.forEach(yield* declaredBy(home, namespace), (d) => objectOf(e, kept, d));
   const listed: ProgramList = yield* objectsListed('Program', objects, query, 'program');
   return listed;
 });
@@ -77,5 +82,6 @@ export const programList = Effect.fn('programList')(function* (e: Engine, home: 
  * @param name The program's name.
  */
 export const programObject = Effect.fn('programObject')(function* (e: Engine, home: string, namespace: string, name: string) {
-  return yield* objectOf(e, home, yield* declaredProgram(home, namespace, name));
+  const declared = yield* declaredProgram(home, namespace, name);
+  return yield* objectOf(e, yield* programsKept(home), declared);
 });

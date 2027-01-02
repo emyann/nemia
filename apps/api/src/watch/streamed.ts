@@ -73,17 +73,19 @@ const leftOf = (c: RequestContext<ApiEnv>) => {
   if (caller?.kind !== 'agent' || caller.shared === undefined || namespace === undefined) return undefined;
   const { agent, shared } = caller;
   if (!shared.serves.includes(namespace)) return undefined;
-  return Effect.map(StoreRoot, (home) =>
-    factoriesServed(home, shared.task).includes(namespace)
-      ? undefined
-      : new WatchRefused({
-          status: statusOfRefused(
-            new Forbidden({
-              message: `the program ${agent} no longer serves the factory ${namespace}, so this watch of it ends: serve the factories RUNTIME_DIRECTORY/factories.json names now, and open a watch in those.`,
-              details: { causes: [{ reason: 'Ungranted' }] },
-            }),
-          ),
-        }),
+  return Effect.map(
+    Effect.flatMap(StoreRoot, (home) => factoriesServed(home, shared.task)),
+    (served) =>
+      served.includes(namespace)
+        ? undefined
+        : new WatchRefused({
+            status: statusOfRefused(
+              new Forbidden({
+                message: `the program ${agent} no longer serves the factory ${namespace}, so this watch of it ends: serve the factories RUNTIME_DIRECTORY/factories.json names now, and open a watch in those.`,
+                details: { causes: [{ reason: 'Ungranted' }] },
+              }),
+            ),
+          }),
   );
 };
 

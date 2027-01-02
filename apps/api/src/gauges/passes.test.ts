@@ -3,20 +3,17 @@
  * (`passesNow`);
  * and GET /api/metrics, the api process's metrics (`metricsOf`), where each request `served` counts the files the runtime read for it
  * under its route's pattern (`api.poll.reads`). In the harness's scratch store
- * (`root`), whose `tick-recent.json` is written here as the tick writes it.
+ * (`root`), whose recent passes are written here as the tick writes them.
  */
 import { root } from '../../test/harness.ts';
 import { describe, test } from 'vitest';
 import { story } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
 import { app } from '../app.ts';
 import { Effect, Metric } from 'effect';
 import { PHASES, type PassesRead, type RecentPass } from 'agent-orchestrator';
+import { passesPlanted } from 'agent-orchestrator/testing';
 import { metricsOf, type MetricRead } from './ceilings.ts';
-
-const RECENT = path.join(root, 'tick-recent.json');
 
 /** A pass of `ms` at the `k`th second, all of it in `git`, that saw `runs` runs. */
 const recent = (k: number, ms: number, runs: number) => ({
@@ -42,10 +39,9 @@ describe('The board reads the passes the tick kept and the api process metrics: 
   s.test(
     'GET /api/daemon?include=passes answers the recent passes kept, oldest first, their histogram, parts and summary; ?last=n the last n',
     async () => {
-      fs.rmSync(RECENT, { force: true });
       const none = (await passes()).body as PassesRead;
       assert.deepEqual([none.recent, none.summary, none.parts], [[], null, []], 'no pass kept, none answered');
-      fs.writeFileSync(RECENT, JSON.stringify([recent(1, 12, 5), recent(2, 300, 6), recent(3, 40, 7)]));
+      passesPlanted(root, [recent(1, 12, 5), recent(2, 300, 6), recent(3, 40, 7)]);
       const all = await passes();
       assert.equal(all.status, 200);
       const read = all.body as PassesRead;

@@ -50,7 +50,7 @@ export const programRestarted = Effect.fn('programRestarted')(function* (
   caller: ProposalCaller,
 ) {
   const d = yield* declaredProgram(home, namespace, name);
-  const { id, shared, ahead, without } = taskOf(programsKept(home), d);
+  const { id, shared, ahead, without } = taskOf(yield* programsKept(home), d);
   if (shared) yield* everywhereAllowed(caller, name);
   if (ahead || without) return yield* programObject(e, home, namespace, name);
   const { state } = yield* asked('view', e.view(id));

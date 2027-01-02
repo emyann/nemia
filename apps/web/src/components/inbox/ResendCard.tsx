@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Body, Radio, RadioGroup } from 'ui/ds';
+import { FailureBox } from 'ui/parts';
 import { Form } from '@/components/look';
 import { resendCard, type InboxEntry } from '@/lib/api/inbox';
 import { pickOf, type Refusal, refusalOf } from '@/lib/refusal';
@@ -91,9 +92,9 @@ function Resent({ answer }: { answer: CardResent }) {
       </p>
       {answer.cancelled !== undefined && <p>Run {from.run} called off.</p>}
       {answer.cancelLeft !== undefined && (
-        <p data-cancel-left className="border border-failure bg-failure-container px-2 py-1 text-on-failure-container">
+        <FailureBox tight data-cancel-left>
           Run {from.run} not called off: {answer.cancelLeft}
-        </p>
+        </FailureBox>
       )}
     </Body>
   );

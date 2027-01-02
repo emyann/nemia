@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { Button, Title } from 'ui/ds';
+import { FailureBox } from 'ui/parts';
 import { AgentFile } from './AgentFile';
 import { AgentForm, GeneratedCard } from './AgentForm';
 import { DefinitionTrail, AgentRefused, FromBadge, GivenSkills, UsedBy } from './AgentParts';
@@ -147,12 +148,7 @@ function RepoAgentFile({ agent, keyForm }: { agent: AgentListing; keyForm: Param
 
 /** Why the agent's file does not read as an agent, in the parser's words: no run can start a node that names it. */
 function Unread({ error }: { error: string }) {
-  return (
-    <div data-agent-error className="space-y-1 border border-failure bg-failure-container px-3 py-2">
-      <p className="text-body-medium font-medium text-on-failure-container">Unreadable, so no step can use it:</p>
-      <p className="font-mono text-body-small whitespace-pre-wrap break-words text-on-failure-container">{error}</p>
-    </div>
-  );
+  return <FailureBox data-agent-error title="Unreadable, so no step can use it:" said={error} />;
 }
 
 /**

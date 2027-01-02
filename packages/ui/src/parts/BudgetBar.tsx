@@ -1,16 +1,11 @@
-'use client';
-
-import { Meter } from 'react-aria-components';
 import { Body } from '../ds/index.ts';
-import { cn } from '../ds/utils.ts';
 import { amountPlace, budgetScale } from '../facts/budgetBar.ts';
 import { dollars, millionthsOf } from '../facts/money.ts';
+import { percent } from '../facts/percent.ts';
+import { LimitMark, LimitMeter } from './LimitMeter.tsx';
 
 /** What recent runs measured of a step: the median and the 90th percentile of what it cost them, in dollars. */
 type Measured = { readonly median: number; readonly p90: number };
-
-/** A place on the track, in whole thousandths, as CSS writes it. */
-const percent = (place: number) => `${place / 10}%`;
 
 /** The row's amounts in words, for whoever hears the bar. */
 const saidOf = (cap: number, spent: number, measured: Measured | null) =>
@@ -19,16 +14,8 @@ const saidOf = (cap: number, spent: number, measured: Measured | null) =>
     ...(measured ? [`median ${dollars(measured.median)}`, `p90 ${dollars(measured.p90)}`] : []),
   ].join(', ');
 
-/** The upright mark of an amount on the track: thick for the cap, thin for a measured figure. */
-function Mark({ of, at }: { of: 'cap' | 'median' | 'p90'; at: number }) {
-  return (
-    <span
-      data-mark={of}
-      className={cn('absolute -translate-x-1/2', of === 'cap' ? 'inset-y-0 w-0.5 bg-on-surface' : 'inset-y-0.5 w-px bg-on-surface-variant')}
-      style={{ left: percent(at) }}
-    />
-  );
-}
+/** The thin, quiet mark of a measured figure, a little short of the cap's. */
+const MEASURED = 'inset-y-0.5 w-px bg-on-surface-variant';
 
 /**
  * The words of the two measured figures under their marks: the median's end at its mark and the p90's start at theirs. The room between
@@ -49,10 +36,10 @@ function Words({ measured, median, p90 }: { measured: Measured; median: number; 
 }
 
 /**
- * A step's budget on one bar: the fill is what the step has spent, the thick mark its cap, and the two thin ones the median and the 90th
- * percentile of what recent runs cost, each said under its own. The row has a scale of its own (`budgetScale`), whose largest amount stands
- * at nine tenths, so none runs off, whichever it is. The fill is ink, and the failure colour once past the cap. It is as wide as its place,
- * and moves nothing: a cap typed is drawn at once.
+ * A step's budget on one bar, the one meter (`LimitMeter`): the fill is what the step has spent, the thick mark its cap, and the two thin
+ * ones the median and the 90th percentile of what recent runs cost, each said under its own. The row has a scale of its own
+ * (`budgetScale`), whose largest amount stands at nine tenths, so none runs off, whichever it is. It moves nothing: a cap typed is drawn
+ * at once.
  * @param props.step The step the budget is for.
  * @param props.cap Its cap, in dollars, above zero.
  * @param props.spent What it has spent, in dollars.
@@ -67,31 +54,21 @@ export function BudgetBar({ step, cap, spent, measured }: { step: string; cap: n
   const scale = budgetScale(amounts);
   const placeOf = (amount: number) => amountPlace(amount, scale);
   const places = amounts.measured && { median: placeOf(amounts.measured.median), p90: placeOf(amounts.measured.p90) };
-  const over = amounts.spent > amounts.cap;
   return (
     <div className="min-w-0 space-y-1">
-      <Meter
-        aria-label={`Spent of the budget of ${step}`}
+      <LimitMeter
+        label={`Spent of the budget of ${step}`}
+        said={saidOf(cap, spent, measured)}
         value={amounts.spent}
-        maxValue={amounts.cap}
-        valueLabel={saidOf(cap, spent, measured)}
-        data-budget-bar={over ? 'over' : 'within'}
-        className="relative block h-4 w-full min-w-0"
-        render={(props) => <div {...props} role="meter" aria-valuenow={props['aria-valuenow']} />}
+        limit={amounts.cap}
+        fill={placeOf(amounts.spent)}
+        stands={amounts.spent > amounts.cap ? 'over' : 'within'}
+        className="h-4"
       >
-        <span aria-hidden="true">
-          <span className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 bg-surface-container-highest">
-            <span
-              data-fill
-              className={cn('absolute inset-y-0 left-0', over ? 'bg-failure' : 'bg-on-surface')}
-              style={{ width: percent(placeOf(amounts.spent)) }}
-            />
-          </span>
-          {places && <Mark of="median" at={places.median} />}
-          {places && <Mark of="p90" at={places.p90} />}
-          <Mark of="cap" at={placeOf(amounts.cap)} />
-        </span>
-      </Meter>
+        {places && <LimitMark of="median" at={places.median} className={MEASURED} />}
+        {places && <LimitMark of="p90" at={places.p90} className={MEASURED} />}
+        <LimitMark of="cap" at={placeOf(amounts.cap)} className="inset-y-0 w-0.5 bg-on-surface" />
+      </LimitMeter>
       {measured && places && <Words measured={measured} {...places} />}
     </div>
   );

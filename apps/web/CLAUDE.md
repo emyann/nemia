@@ -212,7 +212,7 @@ scale, flat pips before its word (`rungOf` and `levelOf`, `packages/ui/src/facts
 `packages/ui/contracts/rank.contract.ts`; `packages/ui/DESIGN.md`, *A rank*; an effort or a permission mode is drawn by `agent/RankWord.tsx`, which reads its
 scale from the key form and the models and draws `Level`, so no page works one out, and a story that draws it holds `scales` or `Scaled`
 of `.storybook/scales.tsx`), and `LimitBar` for an amount against its limit, a step's spend and memory, its tick at four fifths and room
-past it (a step's budget at a gate, with its median and p90, is `BudgetBar`'s, `packages/ui/src/parts/BudgetBar.tsx`) (`limitFillOf`, `lib/limitBar.ts`, proved by `contracts/limit-bar.contract.ts` for whole figures: dollars go in as millionths,
+past it (a step's budget at a gate, with its median and p90, is `BudgetBar`'s, `packages/ui/src/parts/BudgetBar.tsx`; both draw the one track and fill, `LimitMeter` of `ui/parts`) (`limitFillOf`, `lib/limitBar.ts`, proved by `contracts/limit-bar.contract.ts` for whole figures: dollars go in as millionths,
 `millionthsOf`);
 `Glyph` for one of the navigation's glyphs by its `GlyphName` (with `folder`, `schema`, braces for a schema file, `picture`, `doc` and
 `code` for a file's row, `template` and `program` for those two kinds, `packet`, a page with a folded corner, for a handoff's chip, and
@@ -227,7 +227,8 @@ changed inside a line on a stronger band, the mark in a column of its own, both 
 `packages/ui/src/facts/diffRows.ts` for a file's unified diff and `fieldChanges` of `objects` for a proposal's fields), with `DiffItem` for one item of a list beside the list it replaces, `DiffCount` for its `+n −n` and
 `DiffBar` for its bar and `DiffSquares` for its five squares (`squaresOf`, `packages/ui/src/facts/diffSquares.ts`, proved by `packages/ui/contracts/diff-squares.contract.ts`); `FenceCount` for a fence's rules counted, a check and the allowed in green, a ban and the denied in rose, and `FigureMove` for a measure's move, its arrow and words green or rose by the way that is good for the figure (`good`), ink when neither (`packages/ui/DESIGN.md`, *For and against*); `ObjectChip` for one object a proposal touches (its kind's glyph, name, counts and squares, NEW or REMOVED, WIDENS yellow while the proposal waits and grey after, NARROWS), `WidensMark` for that WIDENS mark on its own (the chip, the proposal's page and its chat draw this one), `OutcomeTag` for a proposal's phase as a cut tag (applied ✓ in sage, declined ✕ in a hairline outline, failed ! in the failure hue), `CutTag`'s `edge` for a tag with no ground, its line along its whole cut: `"solid"` and `"dashed"` for a rank's two lowest rungs (`RankTag`), `MeaningTag`'s `ink` form for ink with no ground, and the `step` glyph;
 `ReadTrouble` for the line that says why a read failed, `Unread` for a side panel's body while its run is read or could not be,
-`RunGone` in place of a run the store no longer has, and `Refusal` for the api's refusal of an ask, in its words (one with ways out is
+`RunGone` in place of a run the store no longer has, `FailureBox` (`ui/parts`) for every failure said in a box, its `title`, the words `said` verbatim and what stands under them
+(`tight` inside a panel), the one file that writes its edge over its ground (`test/look.test.ts`), and `Refusal`, drawn by it, for the api's refusal of an ask, in its words (one with ways out is
 `RefusalBox`'s, below);
 `SentAsk` for an ask sent and not picked up yet, on its step's own surface, and `SentWord` for its one word in a row or a card;
 `RouteLink` for a link to a route in the ink of the text around it, its underline the caller's (`TextLink` brings its own), and `ToChip`

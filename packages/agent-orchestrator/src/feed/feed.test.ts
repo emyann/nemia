@@ -1232,12 +1232,23 @@ describe('foldFeed keeps the last word of each run and step, forgets a removed r
       [upgraded({ at, run: 'r-2', word: 'removed' })],
       'a run gone from the store is removed, at rest or not',
     );
-    const pruned = { word: 'succeeded (pruned)', reason: 'Succeeded' as const };
+    const failed = { word: 'failed', reason: 'Failed' as const };
     assert.deepEqual(
-      feedChanges(fold, new Map([['r-1', { run: pruned, steps: [], atRest: true as const }]]), at),
-      [upgraded({ at, run: 'r-1', ...pruned })],
-      "a run's word that moved is said at rest, though its reason stands",
+      feedChanges(fold, new Map([['r-1', { run: failed, steps: [], atRest: true as const }]]), at),
+      [upgraded({ at, run: 'r-1', ...failed })],
+      "a run's word that moved is said at rest",
     );
+  });
+  test('REFUSED: a run pruned, or brought back from a prune the feed once said, owes no line for it, though the run is not at rest', () => {
+    const at = '2027-01-01T01:21:00.000Z';
+    const failed = { word: 'failed', reason: 'Failed' as const };
+    const pruned = { ...failed, word: 'failed (pruned)' };
+    const owes = (last: string, note: string | undefined, now: FeedWords) =>
+      feedChanges(foldFeed(freshFold(), [{ at, run: 'r-1', word: last, ...(note ? { note } : {}) }]), new Map([['r-1', now]]), at);
+    assert.deepEqual(owes('failed', 'waiting on you: plan', { run: pruned, steps: [], pruned: true }), [], 'pruned');
+    assert.deepEqual(owes('failed (pruned)', undefined, { run: pruned, steps: [], pruned: true }), [], 'said pruned by an older feed');
+    assert.deepEqual(owes('failed (pruned)', undefined, { run: failed, steps: [] }), [], 'brought back');
+    assert.equal(owes('running', undefined, { run: pruned, steps: [], pruned: true }).length, 1, 'a status that moved is still said');
   });
 });
 

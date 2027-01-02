@@ -5,7 +5,7 @@
 import type { EventBlocker } from 'objects';
 import type { LineOwed } from '../../contracts/line-owed.contract.ts';
 import type { AnswerVia, WaitOn } from '../phase/phase.ts';
-import type { Reason } from './reason.ts';
+import { unpruned, type Reason } from './reason.ts';
 
 /**
  * Whether a line is owed: where the word is new, but for a run at rest whose state is the one said last; else by what blocks, where both
@@ -46,9 +46,12 @@ type Said = {
 const codeText = ({ reason, on, via }: Said) =>
   reason === undefined || reason === 'Unknown' ? null : JSON.stringify([reason, on ?? null, via ?? null]);
 
-/** `said` as `lineOwed` compares it. A run's code is left out: its word says more than its reason does, as `(pruned)`. */
+/**
+ * `said` as `lineOwed` compares it. A run's word is compared without its `(pruned)`, since a prune is no news of how the run ended; its
+ * code is left out, its word being its status.
+ */
 const comparedOf = (said: Said, kind: 'Run' | 'Step') => ({
-  word: said.word,
+  word: kind === 'Run' ? unpruned(said.word) : said.word,
   note: said.note ?? null,
   blockers: blockersText(said.blockers),
   code: kind === 'Step' ? codeText(said) : null,

@@ -282,6 +282,12 @@ const DONE_END = `${PART}done`;
 const PRUNED = ' (pruned)';
 
 /**
+ * A run's word without the `(pruned)` beside it: the status it stands for, which a prune does not change.
+ * @param word The run's word, as the feed keeps it.
+ */
+export const unpruned = (word: string) => (word.endsWith(PRUNED) ? word.slice(0, -PRUNED.length) : word);
+
+/**
  * A reason with what qualifies it, as a line carries it: `on`, what a `Waiting` line waits on, and `via`, where an `AwaitingAnswer`
  * line's answer is asked. The feed's loose form of the phases' `QualifiedStep`, since a line of any kind carries it.
  */
@@ -461,7 +467,7 @@ export function codesOf(said: Said, kind: InvolvedKind) {
   if (refused) return codesOfRule(refused) satisfies Codes;
   if (word.endsWith(BLOCKED_END)) return { reason: 'AwaitingAnswer', via: 'closeout' } satisfies Codes;
   const said0 = firstPiece(word, PART);
-  const base = kind === 'Run' && said0.endsWith(PRUNED) ? said0.slice(0, -PRUNED.length) : said0;
+  const base = kind === 'Run' ? unpruned(said0) : said0;
   if (kind === 'Run' && base === 'running' && isHeld(said.note)) return { reason: 'Waiting', on: 'run' } satisfies Codes;
   const found = (kind === 'Run' ? RUN_WORDS : STEP_WORDS).find((rule) => matches(rule, base));
   if (found) return codesOfRule(found) satisfies Codes;

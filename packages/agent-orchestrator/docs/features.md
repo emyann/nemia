@@ -2065,8 +2065,8 @@ Where it departs from the card, and why:
   tick is refused while a daemon ticks the store, and a second `wf up` with it.
 - **`wf watch` with no cursor starts from 0**, where the plan said the end: `ae watch`, which the card asks it to follow as, starts
   from 0, and a read that ends prints as its last line the cursor that starts at the end. A note is printed after `·`, as `wf get runs` prints a step's.
-- **`wf rm` writes nothing to the feed itself**; the next pass sees the record gone and writes `removed`. `wf prune` the same: the run's
-  word gains `(pruned)` on the next pass.
+- **`wf rm` writes nothing to the feed itself**; the next pass sees the record gone and writes `removed`. `wf prune` writes
+  nothing, and neither does the next pass: a run pruned ended as it did before.
 
 Tested in `src/feed/feed.test.ts`: a transition written once over four passes; nothing written across a restart (a fresh fold); a live word
 moving writes nothing; a cancel and a removal each one line; a cursor inside a line refused by the read, `wf feed` and `wf watch` (before it

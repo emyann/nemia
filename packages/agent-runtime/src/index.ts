@@ -279,6 +279,8 @@ export {
   type FolderTrusted,
   type FolderUntrusted,
 } from './harness/trust.ts';
+/** Where each harness keeps its user's own folder, which a scan of the disk leaves out. */
+export { harnessHomes, type HarnessHome } from './harness/harness-homes.ts';
 /** Where each harness keeps its user's own agent files, which the store lists to copy into its library. */
 export { userAgentFolders, type UserAgentFolder } from './harness/user-agents.ts';
 /**

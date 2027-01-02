@@ -161,7 +161,7 @@ export { DAEMON_LOG_WORDS, DAEMON_WORDS } from './commands-daemon.ts';
 export { PROGRAM_WORDS, PROGRAMS_LOG_WORDS, PROGRAMS_RESTART_WORDS } from './commands-programs.ts';
 export { REST_WORDS } from './commands-rest.ts';
 export { LAST_TAKES, LOGS_WORDS, MEMORY_WORDS, RANGE_TAKES, SERIES_WORDS } from './commands-rest-reads.ts';
-export { SERVER_READ_WORDS, SERVER_WORDS } from './commands-rest-server.ts';
+export { SERVER_REST_WORDS, SERVER_SCAN_WORDS, SERVER_WORDS } from './commands-rest-server.ts';
 export { STATUS_WORDS } from './commands-rest-nemia.ts';
 export { OPEN_WORDS, PAIRINGS_APPROVE_WORDS, PAIRINGS_LS_WORDS } from './commands-rest-pairing.ts';
 export { PROPOSALS_APPROVE_WORDS, PROPOSALS_DECLINE_WORDS, REST_PROPOSAL_WORDS } from './commands-rest-proposals.ts';

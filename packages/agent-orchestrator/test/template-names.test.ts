@@ -27,6 +27,7 @@ const KEPT_NAMES: Readonly<Record<string, string>> = {
   door: "the core's own word for the layer in front of a store (a door)",
   labelValues: "the core's own setting, `spec.labelValues`, which a template's parameter is named after",
   requiredLabels: "the core's own setting, `spec.requiredLabels`, which a template's parameter is named after",
+  firstWorkflow: "the core's own setting, `spec.firstWorkflow`, which a template's parameter is named after",
   next: 'plain English: the next step of a list',
 };
 

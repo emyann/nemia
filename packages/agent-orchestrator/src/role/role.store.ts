@@ -116,10 +116,10 @@ const raced = (kind: RoleKind, name: string) => (err: { readonly key: string }) 
     details: { kind, name },
   }) satisfies Refusal as Refusal;
 
-/** The refusal of a person's write or removal over a record the template keeps: its file in the tree is where it changes. */
+/** The refusal of a person's write or removal over a record the template keeps: what they write is one of their own, by another name. */
 const keptByTemplate = (kind: RoleKind, name: string, namespace: string | null) =>
   new Conflict({
-    message: `the ${ROLE_WHAT[kind]} ${name}${namespace === null ? '' : ` of ${namespace}`} is kept by the factory's template, which writes it from the factory's tree on each pass: change its file under roles/, rolebindings/ or clusterrolebindings/ in the tree, and the next pass applies it. Nothing was written.`,
+    message: `the ${ROLE_WHAT[kind]} ${name}${namespace === null ? '' : ` of ${namespace}`} is kept by the factory's template, which writes it again on each pass, so it changes with the template alone: write a ${ROLE_WHAT[kind]} of your own under another name. Nothing was written.`,
     details: { kind, name, causes: [{ reason: 'FieldValueInvalid', field: 'status.origin' }] },
   }) satisfies Refusal as Refusal;
 

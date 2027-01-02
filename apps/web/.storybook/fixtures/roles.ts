@@ -112,7 +112,7 @@ export const FACTORY_BINDINGS: RoleBinding[] = [
 export const CLUSTER_ROLES: ClusterRole[] = [...BUILTIN, clusterRoleOf('operator', [rule(['runs'], ['get'])])];
 
 /** The store-wide bindings: the operator role to an agent of no factory and the built-in admin to a program in one factory. */
-export const CLUSTER_BINDINGS: ClusterRoleBinding[] = [
+const CLUSTER_BINDINGS: ClusterRoleBinding[] = [
   clusterBindingOf('operator', 'operator', [{ kind: 'Agent', name: 'operator' }]),
   clusterBindingOf('admins', 'admin', [{ kind: 'Program', name: 'land', namespace: FACTORY }]),
 ];

@@ -3109,7 +3109,8 @@ removes a record the tree ships no more. A record a person wrote under a shipped
 condition says so (`AccessTaken`); an object that would let someone answer a gate that names a role is left unwritten
 (`AccessHandsAGate`), a holder's to write; a file of the tree that does not read, or that the Role door refuses (a folder named with a leading dot, say), leaves the pass's
 records as they are (`AccessUnread`, naming the file). A factory removed, or filed again with no template, loses the records its template
-wrote on the next pass. A person's write or approved proposal over a template's record is refused: change its file in the tree instead.
+wrote on the next pass. A person's write or approved proposal over a template's record is refused: write a record of the
+factory's own under another name instead.
 
 ## A command node: `run:`
 

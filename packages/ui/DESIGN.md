@@ -449,6 +449,24 @@ beside them, never by a hue, and no `--chart-n` variable is written. A figure a
 chart draws is always said in text beside it, and a move said there takes the
 for-and-against tint by what it means (*For and against*), never the series. Nothing in a chart moves.
 
+### A map of space
+
+What something holds is drawn as blocks, each as large as what it weighs, which
+fill their map whole: an empty place would read as free space. A block's look
+says what becomes of it, never what it is, and the legend names the three in a
+word each:
+
+| Look | Drawn | Says |
+| :--- | :--- | :--- |
+| Solid | `surface-container-high` | Kept |
+| Hatched | the chart's hatch, lines of `outline-variant` 6 pixels apart at 45 degrees, on `surface-container-low` | Leaving |
+| Outlined | a yellow cut edge, no fill and no glow, its words in the same ink | Yours |
+
+The look is never the only sign: a block's name to a screen reader, its tooltip
+and the list under the map say the same in words. A block shows its name, its
+line and its size by its own room, and nothing where it has none. In a narrow
+box the blocks are a list of bars. Nothing in a map moves.
+
 ### A rank
 
 A value that is one of an ordered few (how trusted, how much effort, how wide
@@ -686,8 +704,9 @@ The items of a FAB menu alone are cut twice: at the top right, and by a small
 notch at the bottom left, under their number (*The floating layer*).
 
 A dialog alone has two more marks. Its tab's right edge leans, 16 pixels over
-its 40, and four lines lean beside it: the one slant and the one hatching of
-the board, which say what is decided and are drawn nowhere else. And its three
+its 40, and four lines lean beside it: the one slant of the board, which says
+what is decided and is drawn nowhere else. A ground that is hatched is another
+thing, a chart's or a map's (*A map of space*). And its three
 corners that are not cut each wear a tick in ink, 4 pixels outside the edge.
 
 The cuts of what floats are drawn as a bevelled corner (`corner-shape`), not as

@@ -312,3 +312,11 @@ test('`nemia bind` names the ClusterRole where the factory has no Role of the na
   await typed(['bind', 'view', 'sam', '--factory', 'quarry'], 2);
   assert.deepEqual(await read(), spec, 'left as it was');
 });
+
+test('`nemia server scan` starts a scan and answers it, `nemia server --include scan` reads it, and `--stop` where none runs exits 2', async () => {
+  await typed(['server', 'scan', '--stop'], 2);
+  const started = JSON.parse((await typed(['server', 'scan', '--json'])).out) as { phase: string; startedAt: string };
+  assert.equal(started.phase, 'Running');
+  const read = JSON.parse((await typed(['server', '--include', 'scan', '--json'])).out) as { scan: { startedAt: string } };
+  assert.equal(read.scan.startedAt, started.startedAt);
+});

@@ -9,7 +9,7 @@ import { REST_NEMIA_WORDS } from './commands-rest-nemia.ts';
 import { REST_PAIRING_WORDS } from './commands-rest-pairing.ts';
 import { REST_PROPOSAL_WORDS } from './commands-rest-proposals.ts';
 import { LOGS_WORDS, MEMORY_WORDS, SERIES_WORDS } from './commands-rest-reads.ts';
-import { SERVER_READ_WORDS } from './commands-rest-server.ts';
+import { SERVER_REST_WORDS } from './commands-rest-server.ts';
 import { STATS_WORDS } from './commands-rest-stats.ts';
 import { REST_ACCESS_WORDS } from './commands-rest-access.ts';
 import { RETENTION_WORDS } from './commands-rest-retention.ts';
@@ -21,7 +21,7 @@ export const REST_WORDS = [
   LOGS_WORDS,
   STATS_WORDS,
   SERIES_WORDS,
-  ...SERVER_READ_WORDS,
+  ...SERVER_REST_WORDS,
   ...REST_NEMIA_WORDS,
   MEMORY_WORDS,
   ...REST_PAIRING_WORDS,

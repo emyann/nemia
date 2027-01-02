@@ -19,7 +19,7 @@
     },
     "packages/agent-orchestrator": {
       // The bins, the program the output sweep starts by its path, the worker a preview's check starts by its path, the fixtures and the child its tests spawn by path, and the scripts of the workflow Nemia ships, which a run executes by path from its frozen copy.
-      "entry": ["bin/*.ts", "src/engine-output/compact.verb.ts", "src/view-preview/sample-worker.verb.ts", "test/fixtures/**/*.ts", "test/exporting-child.ts", "workflows/**/*.ts"]
+      "entry": ["bin/*.ts", "src/engine-output/compact.verb.ts", "src/view-preview/sample-worker.verb.ts", "src/scan/scan-worker.verb.ts", "test/fixtures/**/*.ts", "test/exporting-child.ts", "workflows/**/*.ts"]
     },
     "packages/sdk": {
       // The module of an author's, which the README's programs import once a test writes them out.

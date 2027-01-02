@@ -260,6 +260,8 @@ export const REQUEST_ATTRIBUTES: { readonly [K in ApiEndpointName]: RequestAttri
   'server.series': at('get', 'series', null, 'series'),
   'server.metrics': at('get', 'metrics', null, null),
   'server.server': at('get', 'server', null, 'server'),
+  'server.startScan': at('create', 'server', 'scan', 'server scan'),
+  'server.stopScan': at('delete', 'server', 'scan', 'server scan'),
   'server.daemon': at('get', 'daemon', null, 'daemon'),
   'server.daemonLog': at('get', 'daemon', 'log', 'daemon log'),
   'server.models': at('get', 'models', null, null),

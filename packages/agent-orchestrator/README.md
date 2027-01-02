@@ -5531,6 +5531,38 @@ written to the row of `pass_cost`, over the last pass's. Nothing decides on it; 
   and of the files moved aside. A factory whose runs' two endings keep different days says both on its row. With no reading it says so, never
   zero. A name at the root Nemia does not know is `Yours`, and so are `revisions/` and `started/`, which earlier releases left. A pass of
   a newer release whose kinds this one does not know is dropped whole, and refuses nothing.
+- **What Nemia fills outside the store is sized when a person asks** (`scanStarted`, `scanStopped` and `scanNow`, `src/scan/scan.verb.ts`, at
+  `POST` and `DELETE /api/server/scan`, `GET /api/server?include=scan`, and `nemia server scan`): each factory's volumes, the runtime's own
+  store where it is apart, and the command line's cache (`clientCacheIn`), those outside the store. Starting and stopping ask what a write of
+  the server asks (the built-in `edit` and `admin`), reading it what the server's read does. What is in the store is the sweep's, and no scan
+  enters it. A harness's own folder (`harnessHomes`, the runtime's to say) is the person's: it is left out of a volume that holds it, and
+  read only where a person mounted it, or a folder inside it; a home is never walked (`scanReach`, proved by
+  `contracts/scan-folder.contract.ts`). It runs in a thread of its own (`src/scan/scan-worker.verb.ts`), which alone touches the folders, a
+  link's resolution included: `readdir` and `lstat`, no file opened, nothing written, no link followed inside. It reads for 8 ms and rests
+  three times as long as that took, at the lowest priority a thread may have on Linux, so the sessions that share the disk come first. A file of several
+  names counts once, at the first met, and one that has a name in the store too is counted here alone, since the sweep leaves it out. Each
+  row says its fate (`scanFate`): `Yours` where every factory only reads it and it is no repository, `Kept` otherwise; one judged `Yours`
+  with a repository further down says it was judged at its root (`judgedAt`).
+  One scan runs at a time. Its whole state is `storage-scan.json` (`src/scan/scan.store.ts`, its one writer), which the scan's fiber writes
+  once a second and every read answers from, so a second process that serves the store and a daemon started again say the same. Where it
+  stands is read from that file and the process table (`scanPhase`): one with no end whose process is gone, or that said nothing for a
+  minute, has failed. The store asks `scanMove` before each move, and the last whole result goes only when a newer one takes its place. A
+  stop waits for no thread: one held in a read of a dead network mount ends when that read does, and its late answer is not taken.
+
+<!-- diagram:scan:begin — generated, from the repository's root: node -e "import('./packages/agent-orchestrator/src/scan/scan-machine.ts').then((m) => console.log(m.scanDiagram()))" -->
+```mermaid
+stateDiagram-v2
+  [*] --> None
+  None --> Running: a person starts one
+  Running --> Stopped: a person stops it
+  Running --> Succeeded: it read every folder it was asked
+  Running --> Failed: it could not go on, or its process ended
+  Succeeded --> Running: a person starts one
+  Stopped --> Running: a person starts one
+  Failed --> Running: a person starts one
+```
+<!-- diagram:scan:end -->
+
 - **Minute lines are kept 30 days and hour lines until deleted**: `WF_METRICS_MINUTE_DAYS` (a whole number from 2) and
   `WF_METRICS_HOUR_DAYS` (a whole number from 1; unset, every hour is kept) delete the days past them on each pass, and any other value
   is refused by name (`metricsMinuteDays`, `metricsHourDays` in `src/config/config.store.ts`). `nemia series [--range 24h|7d|30d|all]
@@ -6143,6 +6175,8 @@ holding a concurrency slot forever.
 | `src/record/record.store.ts` | the run store under `WF_ROOT`: a run's id (`runId`), its record read and written (`runRecord`, `listRuns`), the files a person owns beside it — a cancellation, a pruning, each ask, approval and acceptance — and where a check's stderr and a run's inputs are kept |
 | `src/view-fill/view-fill.ts` | a closeout's view and its gate's, filled over one output — pure: `viewsOf`, which a served try and a preview both call |
 | `src/view-preview/preview.ts`, `src/view-preview/sample.ts` | a view's preview — pure: what is refused, by its part and its place, and the sizes (`previewRead`, `PREVIEW_SIZES`), the view filled with no run (`previewAnswered`), and the sample made from a schema (`sampleOf`) |
+| `src/scan/scan-machine.ts`, `src/scan/scan-folder.ts` | the scan of what Nemia fills outside the store — pure: where the last one stands and what an event does to it (`scanPhase`, `scanMove`), and which folder it enters and what becomes of each (`scanReach`, `scanFate`) |
+| `src/scan/scan.verb.ts`, `src/scan/scan.store.ts`, `src/scan/scan-worker.verb.ts` | the scan started, stopped and read (`ScanFiber`), its file, and the program its thread runs |
 | `src/view-preview/sample-check.verb.ts`, `src/view-preview/sample-worker.verb.ts` | the sample checked against the schema in a worker thread, with its limits and its turns (`sampleChecked`), and the program that worker runs |
 | `src/agents/beside/beside.ts` | the files written beside an agent's, its result schema and its two views — pure: each by its key (`BESIDE`), read off an agent (`besideOf`), and the views checked against the schema the agent has (`viewsJudged`) |
 | `src/agents/agents.store.ts` | a run's agent files: where a step's rendered agent is kept in the frozen store (`agentFilesAt`), the render at `wf start` (`agentFilesOf`), and what the board's Agents page writes: an agent and its files (`writeAgent`, `removeAgent`, refused as `NotFound`, `Conflict` — with the steps that still name the agent as `details.users` — or `Invalid`), and the agents it lists (`agentPlaces`, `listAgents`, `findAgent`) |

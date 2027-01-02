@@ -1,0 +1,38 @@
+What a scan of what Nemia fills outside the store costs what runs beside it, taken on 2027-01-02.
+
+The folder scanned is a copy of a real store: 2,891,183 names, 11.92 GB. It was read whole in 371 s and 340 s (about 8,000 names a
+second), none unread, the process holding 433 MB at most. The machine has 8 cores and was shared with other runs, so each figure is given
+with what it does from one run to the next.
+
+The daemon's event loop, on a seed of 300 finished runs and 10 open, 30 passes, at commit c863e9c33f, the machine's load 4 to 7:
+
+  node tools/store-measure/loop.ts --from <seed>/wf --engine <seed>/ae --passes 30 [--scan <folder>]
+
+                          without a scan       beside a scan
+  loop's delay, p50       10.1   10.1 ms       10.1   10.1 ms
+  loop's delay, p99       19.9   22.5 ms       30.3   21.9 ms
+  loop's delay, max       27.1   43.3 ms       62.1   52.4 ms
+  a warm pass, p50        64.5   68.6 ms       79.0   64.3 ms
+  GET /api/nemia, p50      7.0    7.2 ms        8.1    6.8 ms
+  GET /api/nemia, p99     15.6   19.0 ms       28.5   21.1 ms
+
+scan1-without.json is the last run without a scan, scan1.json the last beside one.
+
+The first run beside a scan is past both runs without one: its warm pass by 10 ms at p50, the loop's delay by 8 ms at p99 and the read by
+0.9 ms at p50. The second is within them at p50, and past them in the longest delay (by 9 ms) and the read's p99 (by 2 ms). An earlier
+set, before the scan rested at each folder too, had three runs without (a warm pass 61.8, 66.5 and 61.4 ms; the loop's p99 19.6, 31.0 and
+19.8 ms) and two beside (67.4 and 61.2 ms; 23.4 and 19.3 ms). Over both sets a warm pass's p50 has a median of 64.5 ms in the five runs
+without a scan and 65.9 ms in the four beside one, 2 % more, less than runs of one kind differ by. So a cost of a few percent on a pass is
+neither shown nor ruled out, and the loop's own delay does not move at p50.
+
+A check of a run, `npm run check` over this repository, in pairs, one with a scan of the same folder at work and one without, the order
+turned each time, the machine's load 7 to 13. Taken before the scan rested at each folder too, when it read about 10,000 names a second:
+
+  each pair's difference  -16.1 -15.1 -7.5 -5.9 -5.0 +1.2 +7.4 +11.8 +16.1 +20.3 %
+  the median              with 19.1 s, without 19.5 s
+
+The pairs differ by up to 20 % either way, by the other runs of the machine, and show no cost of the scan: they could not show one of a
+few percent. What bounds it is how the scan reads: 8 ms, then a rest of three times what that took, asked at each folder and at every 32nd
+name, so its one thread asks for about a quarter of a core at most, at the lowest priority on Linux. One listing of a very large folder is
+not broken in two: it is read whole, and the rest after it is three times as long. A rest as long as the reading, tried first, showed
++6.9 % on the medians of 5 pairs.

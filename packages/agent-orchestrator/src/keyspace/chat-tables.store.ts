@@ -18,11 +18,11 @@ import type { StateFileLeft } from '../store-files/imported.model.ts';
 import { StoreOpened } from './headers-moved.store.ts';
 import { importEnded, movedAside, oldText, removedEmpty, UNREAD, unreadOf } from './state-files.store.ts';
 
-/** The folder an earlier release kept the chat in, from the store's root, and the name its rows are kept under. */
-const [FOLDER, CHAT] = [path.join('nemia', 'chat'), 'nemia'];
+/** The name the chat's rows are kept under. */
+const CHAT = 'nemia';
 
 /** Where the file `name` of the chat was, from the store's root. */
-const fileOf = (name: string) => path.join(FOLDER, name);
+const fileOf = (name: string) => path.join('nemia', 'chat', name);
 
 /** The lines of the part `part` as its old file holds them: those that read, and why the file is left, undefined where each did. */
 const linesOf = <A>(home: string, part: ChatPart, lineIn: (text: string) => Option.Option<A>) => {
@@ -101,7 +101,7 @@ const imported = Effect.fnUntraced(function* (home: string) {
     { at: fileOf('read.json'), why: (yield* markImported(home)) ?? movedAside(home, fileOf('read.json')) },
     { at: fileOf('speakers.json'), why: movedAside(home, fileOf('speakers.json'), 'nothing reads it') },
   ];
-  removedEmpty(path.join(home, FOLDER));
+  removedEmpty(path.join(home, 'nemia', 'chat'));
   yield* importEnded(
     home,
     files.flatMap<StateFileLeft>(({ at, why }) => (why === undefined ? [] : [{ at, why }])),

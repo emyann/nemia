@@ -30,6 +30,7 @@ export type ChannelMeta = {
   readonly call?: string;
   readonly try?: string;
   readonly lifecycle?: string;
+  readonly decided?: string;
   readonly questions?: string;
   readonly to_do?: string;
 };
@@ -88,6 +89,10 @@ const channelNoticeSpec = spec<(event: Event) => ChannelNotice>({
     itSaysTheVersionOfALifecycleEvent: {
       description: 'The version of its promise is said as the event carries it, and of no other event',
       condition: ({ input: [event], output }) => output.meta.lifecycle === event.lifecycle,
+    },
+    itSaysWhoseDecisionAnAnswerWas: {
+      description: 'Whose decision an answer was is said as the event says it, own or relayed, and of no event that does not say',
+      condition: ({ input: [event], output }) => output.meta.decided === event.decided?.how,
     },
   },
 });

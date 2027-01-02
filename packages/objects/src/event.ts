@@ -29,6 +29,7 @@
 import { Schema } from 'effect';
 import { API_VERSION, ObjectMeta, listOf, describedNumber } from './meta.ts';
 import { Blocker } from './remedy.ts';
+import { Decided } from './decided.ts';
 import { Actor } from './token.ts';
 import { ANSWER_VIA, EVENT_REASONS, EVENT_SOURCES, EVENT_TYPES, EVENT_WAITS, INVOLVED_KINDS, RESOURCE_VERBS, WAIT_ON } from './words.ts';
 import { LIFECYCLE_VERSIONS } from './words-lifecycle.ts';
@@ -152,6 +153,7 @@ export const Event = Schema.Struct({
   questions: Schema.optionalKey(eventQuestions),
   toDo: Schema.optionalKey(eventToDo),
   actor: Schema.optionalKey(Actor),
+  decided: Schema.optionalKey(Decided),
   request: Schema.optionalKey(EventRequest),
 });
 export type Event = typeof Event.Type;

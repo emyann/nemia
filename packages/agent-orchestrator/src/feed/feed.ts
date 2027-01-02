@@ -60,7 +60,7 @@ import {
 } from './reason.ts';
 import { denialOnce, onceInvolved, onceKey, takenBack, type FeedDenial } from './denied-once.ts';
 import { currentOf } from '../former-reason/former-reason.ts';
-import type { Actor, EventRequest, EventWaits, LifecycleVersion, Readiness } from 'objects';
+import type { Actor, Decided, EventRequest, EventWaits, LifecycleVersion, Readiness } from 'objects';
 import { askedIn, askedOf, type Asked, type Waiting } from './asked.ts';
 import { owed } from './line-owed.ts';
 import type { UngrantedRecord } from '../role/ungranted.model.ts';
@@ -123,9 +123,10 @@ type Line = {
 /**
  * A run's line of the feed: when, which run, which step of it (none for the run's own line), the word the tick judged, and the note beside
  * it — and what a v1 line signs it with (`Line`). A line of a person's act — an approval, a call-off, a hold put — carries who acted
- * (`actor`, objects' `Actor`) where the record says, which is no part of what tells one occurrence from another (`onceKey`).
+ * (`actor`, objects' `Actor`) where the record says, and an answer's whose decision they say it was (`decided`), which are no part of
+ * what tells one occurrence from another (`onceKey`).
  */
-export type RunLine = { at: string; run: string; step?: string; word: string; note?: string; actor?: Actor } & Line;
+export type RunLine = { at: string; run: string; step?: string; word: string; note?: string; actor?: Actor; decided?: Decided } & Line;
 
 /** A daemon's line of the feed: when, its pid, that it started, and how the daemon before it ended. */
 export type DaemonLine = { at: string; daemon: number; word: typeof DAEMON_STARTED; note?: string } & Line;
@@ -155,11 +156,12 @@ export type FactoryLine = { at: string; factory: string; word: string; note?: st
 
 /**
  * A proposal's line of the feed: when, which proposal, the word — filed and awaiting approval, approved, declined, applied, not applied, or
- * its approval lapsed — and the note beside it, its title first. An approval's and a decline's say who (`actor`). Labelled with its
+ * its approval lapsed — and the note beside it, its title first. An approval's and a decline's say who (`actor`), and whose decision
+ * it was where they said (`decided`). Labelled with its
  * factory, and with the run, step and agent that proposed it where it has them. Written by the Proposal door alone (`proposalLine`,
  * `src/proposal/news.ts`).
  */
-export type ProposalLine = { at: string; proposal: string; word: string; note?: string; actor?: Actor } & Line;
+export type ProposalLine = { at: string; proposal: string; word: string; note?: string; actor?: Actor; decided?: Decided } & Line;
 
 /**
  * One line of the feed: a run's (`RunLine`), a daemon's (`DaemonLine`), the store's (`StoreLine`), a factory's (`FactoryLine`) or a
@@ -588,7 +590,8 @@ const saidKeys = (said: FeedSaid) => ({
  *
  * What identifies one occurrence is its reason, what it is of, its try and its note (`onceKey`) — and, where several share all four, its
  * place among them: nothing in the runtime's journal stamps a denial, and two attempts of one try lost are told apart only by being two.
- * Who acted (`actor`) rides on the line and is no part of that identity: the same act read with and without its actor is one occurrence.
+ * Who acted (`actor`) and whose decision they say it was (`decided`) ride on the line and are no part of that identity: the same act read
+ * with and without either is one occurrence.
  */
 export type Once = {
   step?: string;
@@ -600,6 +603,7 @@ export type Once = {
   by?: string;
   why?: string;
   actor?: Actor;
+  decided?: Decided;
   request?: EventRequest;
 };
 
@@ -1085,6 +1089,7 @@ function onceLines(fold: FeedFold, at: string, run: string, words: FeedWords) {
         ...(o.try !== undefined ? { try: o.try } : {}),
         ...(o.source !== undefined ? { source: o.source } : {}),
         ...(o.actor !== undefined ? { actor: o.actor } : {}),
+        ...(o.decided !== undefined ? { decided: o.decided } : {}),
       }) as RunLine,
   );
 }

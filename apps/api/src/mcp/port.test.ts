@@ -570,6 +570,7 @@ test('the files a gate shows and does not ask about are read over the port apart
       namespace: 'default',
       name: id,
       step: 'implement',
+      decided: { how: 'relayed', of: 'ann' },
       files: [
         { path: 'docs/a.md', answer: 'accept' },
         { path: 'docs/new.md', answer, content: 'c0ffee', ...(answer === 'decline' && { message: 'say it plainly' }) },
@@ -580,7 +581,9 @@ test('the files a gate shows and does not ask about are read over the port apart
   assert.equal(yes.isError, true, 'a yes to a file nobody is asked about is refused');
   const no = await client.callTool(given('decline'));
   assert.notEqual(no.isError, true, textOf(no));
-  assert.equal((no.structuredContent as { sentBack?: { step: string } }).sentBack?.step, 'implement');
+  const sent = no.structuredContent as { sentBack?: { step: string }; decided?: unknown };
+  assert.equal(sent.sentBack?.step, 'implement');
+  assert.deepEqual(sent.decided, { how: 'relayed', of: 'ann' }, 'the tool takes whose decision it was, and answers it');
   await client.close();
 });
 
@@ -935,7 +938,7 @@ const feedApp = eachTest(() =>
 const runLine = (run: string) =>
   fs.appendFileSync(
     path.join(root, 'feed.jsonl'),
-    `${JSON.stringify({ at: '2026-11-12T10:00:00.000Z', run, word: 'running', labels: { run, factory: 'mill' } })}\n`,
+    `${JSON.stringify({ at: '2026-11-12T10:00:00.000Z', run, word: 'approved', decided: { how: 'own' }, labels: { run, factory: 'mill' } })}\n`,
   );
 
 test('in the modern era the port declares resources.subscribe and lists the feed templates; in the legacy era it declares resources alone', async () => {
@@ -973,10 +976,9 @@ test("subscriptions/listen of nemia:///api/events is acknowledged, told of a new
   const content = read.contents[0];
   assert.ok(content !== undefined && 'text' in content, 'the read answers text');
   const list = Schema.decodeUnknownSync(EventList)(JSON.parse(content.text));
-  assert.ok(
-    list.items.some((e) => e.involved.name === 'r-port-feed'),
-    "the read answers the line's Event",
-  );
+  const event = list.items.find((e) => e.involved.name === 'r-port-feed');
+  assert.ok(event, "the read answers the line's Event");
+  assert.deepEqual(event.decided, { how: 'own' }, 'with whose decision the answer was');
   await listening.close();
   await until(t, () => port.liveViews() === 0, 'the view let go once its listen closed', { everyMs: 20 });
   await client.close();

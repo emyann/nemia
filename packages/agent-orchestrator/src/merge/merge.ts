@@ -13,7 +13,7 @@
  * the merge off, until it ends.
  */
 import { outputFields, type StepSpec } from '../step/step.ts';
-import type { Act, Actor } from 'objects';
+import type { Act, Actor, Decided } from 'objects';
 import { dataBlock, fenced, firstSentence, isRepositoryRun, tryOf, type Run, type StepStatus, type TaskPhase } from '../record/record.ts';
 import { satisfiesAfter, stepMeaningOf, stopsFollowers } from '../step-meaning/step-meaning.ts';
 import { declaredOutput, type Closeout } from '../closeout/index.ts';
@@ -58,8 +58,16 @@ type Trial = { clean: true } | { clean: false; conflicts: readonly string[] } | 
  */
 export type Tried = { readonly trial: Trial; readonly base: string | null; readonly head: string | null };
 
-/** What the asker of a merge said with it: what the work is sent back for, who asks, and the files accepted at the gate it comes from. */
-export type MergeSaid = { readonly message?: string; readonly actor?: Actor; readonly files?: FilesSentBack };
+/**
+ * What the asker of a merge said with it: what the work is sent back for, who asks, whose decision it was, and the files accepted at the
+ * gate it comes from.
+ */
+export type MergeSaid = {
+  readonly message?: string;
+  readonly actor?: Actor;
+  readonly files?: FilesSentBack;
+  readonly decided?: Decided;
+};
 
 /** A merge ask, whole: the looping step and the round it is on, when, and what merges (`MergeOf`). */
 export type MergeAsk = RoundAsk & { merge: MergeOf; actor?: Actor };
@@ -328,7 +336,14 @@ export function mergeAsk(
     ...(said.files === undefined ? {} : { files: said.files }),
   };
   return {
-    ask: { step: looping.name, round: roundOf(run, looping.name), at, merge, ...(said.actor === undefined ? {} : { actor: said.actor }) },
+    ask: {
+      step: looping.name,
+      round: roundOf(run, looping.name),
+      at,
+      merge,
+      ...(said.actor === undefined ? {} : { actor: said.actor }),
+      ...(said.decided === undefined ? {} : { decided: said.decided }),
+    },
   };
 }
 

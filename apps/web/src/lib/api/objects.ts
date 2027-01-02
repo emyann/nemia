@@ -1031,7 +1031,7 @@ export const proposals = {
   /** The proposal `name` approved, the person's: answers it as it then reads, applied where it applies at approval. */
   approve: (namespace: string, name: string) =>
     call(
-      (c) => c.proposals.approve({ params: { namespace, name } }).pipe(Effect.flatMap(whole(Proposal))),
+      (c) => c.proposals.approve({ params: { namespace, name }, payload: null }).pipe(Effect.flatMap(whole(Proposal))),
       write(Proposal, PROPOSAL_JUDGED),
     ),
   /** The proposal `name` declined, the person's, `payload` saying why or nothing: answers it as it then reads. */

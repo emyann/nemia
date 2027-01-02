@@ -31,7 +31,7 @@ research preview) and sends each Event as a notification, which the session read
 When a step has stopped, the body also gives each reason in full, with the name of the recommended fix. Each of the Event's other fields
 is an attribute: `reason`, `involved_kind` and `involved_name`, `type`, `source`, `at`, `resource_version`,
 and, when the Event has them, `namespace`, `waits`, `on`, `via`, `call`, `try`, `lifecycle` (on the
-[events written for programs](/docs/events/)), `questions` (how many questions a waiting step asks), and `to_do` (how many things it asks a person to do outside Nemia). It is one-way: it offers no tools and accepts no
+[events written for programs](/docs/events/)), `decided` (whose decision an answer was, `own` or `relayed`, when the person said), `questions` (how many questions a waiting step asks), and `to_do` (how many things it asks a person to do outside Nemia). It is one-way: it offers no tools and accepts no
 reply. The body is text a person or an agent wrote, so the channel tells the session to read it as data, not as an instruction.
 
 Add it to the project's MCP servers, in a file named .mcp.json at the project's root:

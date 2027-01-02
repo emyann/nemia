@@ -431,6 +431,23 @@ describe('selects and selectableOf: what a signed line offers a selector, and th
     assert.equal(selects(parseSelectors(['lifecycle=v1']), line), false);
     assert.equal(selects([], line), true, 'and who reads the feed today still reads it');
   });
+  test('whose decision an answer was is a key: each word its own lines, and `notin` both the lines that say neither', () => {
+    const line = (more: object) => upgraded({ at: AT, run: 'r-1', step: 'plan', word: 'approved', ...more });
+    const own = line({ decided: { how: 'own' } });
+    const relayed = line({ decided: { how: 'relayed', of: 'ann' } });
+    const unsaid = line({});
+    const labelled = line({ labels: { run: 'r-1', decided: 'own' } satisfies FeedLabels });
+    for (const [typed, taken] of [
+      ['decided=own', [true, false, false, false]],
+      ['decided=relayed', [false, true, false, false]],
+      ['decided notin (own,relayed)', [false, false, true, true]],
+    ] as const)
+      assert.deepEqual(
+        [own, relayed, unsaid, labelled].map((l) => selects(parseSelectors([typed]), l)),
+        taken,
+        typed,
+      );
+  });
   test('no selector at all selects every line', () => {
     assert.deepEqual(parseSelectors([]), []);
     assert.equal(

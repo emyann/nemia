@@ -5,6 +5,7 @@
  * link their endpoint, so the MCP port has their tools and Nemia's shell its allow. Pure.
  */
 import type { Args, CommandWords, Flag, Spec } from './command.ts';
+import { DECIDED_HELP, DECIDED_USAGE, decidedBoth, decidedFlags } from './commands-decided.ts';
 import { DECLINE_WORDS_MOST, declineWordsRefusal } from './proposal.ts';
 
 /** What judges a proposal: approve or decline. */
@@ -12,8 +13,8 @@ type Judgement = 'approve' | 'decline';
 
 /** What each judgement is typed with, after its name: a decline takes the words that say why. */
 const USAGE = {
-  approve: '<name> [-n <factory>]',
-  decline: '<name> [-n <factory>] [--message <words>]',
+  approve: `<name> [-n <factory>] ${DECIDED_USAGE}`,
+  decline: `<name> [-n <factory>] [--message <words>] ${DECIDED_USAGE}`,
 } as const satisfies Record<Judgement, string>;
 
 /** How `nemia proposals <judgement>` is typed, as its refusals end on it. */
@@ -45,6 +46,9 @@ const MESSAGE_FLAG = {
 const messageRefused = ({ message }: Args) =>
   typeof message === 'string' ? (declineWordsRefusal(message, DECLINE_WORDS_MOST) ?? null) : null;
 
+/** `--own` and `--word-of`, whose decision the judgement was, as its refusals say them. */
+const decidedOf = (judgement: Judgement) => decidedFlags(`nemia proposals ${judgement}`, `nemia proposals ${judgement} <name>`);
+
 /** The words a judgement of a proposal parses: its name, the factory it is in, and the flags it takes `besides`. */
 const judgeSpec = (judgement: Judgement, besides: readonly Flag[] = []) =>
   ({
@@ -64,15 +68,20 @@ export const PROPOSALS_APPROVE_WORDS = {
   help: [
     'approve a waiting proposal, where your roles grant it: it applies',
     'once approved, or once its run has succeeded. Prints its name, its phase',
-    'and whether it widens access; nemia get proposals -n <factory> lists them',
+    'and whether it widens access; nemia get proposals -n <factory> lists them.',
+    ...DECIDED_HELP,
   ],
-  spec: judgeSpec('approve'),
+  spec: judgeSpec('approve', decidedOf('approve')),
+  check: decidedBoth,
   writes: true,
   class: 'act',
   served: [{ endpoint: 'proposals.approve' }],
 } as const satisfies CommandWords;
 
-/** `nemia proposals decline <name> [-n <factory>] [--message <words>]`: a waiting proposal declined, nothing of it applied. */
+/**
+ * `nemia proposals decline <name> [-n <factory>] [--message <words>] [--own | --word-of <user>]`: a waiting proposal declined, nothing of
+ * it applied.
+ */
 export const PROPOSALS_DECLINE_WORDS = {
   name: 'proposals decline',
   usage: USAGE.decline,
@@ -80,10 +89,11 @@ export const PROPOSALS_DECLINE_WORDS = {
     'decline a waiting proposal, where your roles grant it: nothing of it is',
     'applied, and who declined it is recorded, with why where --message says',
     'it, which its proposer reads on it and on the feed. Prints its name and',
-    'its phase',
+    'its phase.',
+    ...DECIDED_HELP,
   ],
-  spec: judgeSpec('decline', [MESSAGE_FLAG]),
-  check: messageRefused,
+  spec: judgeSpec('decline', [MESSAGE_FLAG, ...decidedOf('decline')]),
+  check: (args) => messageRefused(args) ?? decidedBoth(args),
   writes: true,
   class: 'act',
   served: [{ endpoint: 'proposals.decline' }],

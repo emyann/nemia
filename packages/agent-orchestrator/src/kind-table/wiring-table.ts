@@ -28,6 +28,8 @@ import {
   type TriggerList,
   type Volume,
   type VolumeList,
+  actorWords,
+  lineDecidedWords,
 } from 'objects';
 import { column, firstLine, tableOf } from './table-of.ts';
 
@@ -277,6 +279,8 @@ const EVENT_COLUMNS: readonly TableColumnDefinition[] = [
   column('Reason', 'The reason a machine selects on.', 0),
   column('Object', 'What it is about, kind/name.', 0),
   column('Message', 'The first line of what happened.', 0),
+  column('By', 'Who acted, where the line says.', 0),
+  column('Decided', 'Whose decision an answer was, as who answered says: a statement, not proof.', 0),
   column('Source', 'Whose deed it is.', 1),
   column('Name', "The event's name.", 1),
 ];
@@ -288,6 +292,8 @@ const eventCells = (event: Event) => [
   event.reason,
   `${event.involved.kind}/${event.involved.name}`,
   firstLine(event.message),
+  event.actor === undefined ? '' : actorWords(event.actor),
+  lineDecidedWords(event) ?? '',
   event.source,
   event.metadata.name,
 ];

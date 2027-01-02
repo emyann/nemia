@@ -25,7 +25,7 @@ const EVERY_LABEL: Record<keyof ClosedFeedLabels, true> = { run: true, factory: 
 export const LABEL_KEYS: readonly (keyof ClosedFeedLabels)[] = Object.keys(EVERY_LABEL) as (keyof ClosedFeedLabels)[];
 
 /** The keys a signed line names of itself, which a selector reads beside the labels: what it is about, and how its writer judged it. */
-export const RESERVED_KEYS: readonly string[] = ['kind', 'reason', 'on', 'via', 'type', 'waits', 'source', 'lifecycle'];
+export const RESERVED_KEYS: readonly string[] = ['kind', 'reason', 'on', 'via', 'type', 'waits', 'source', 'lifecycle', 'decided'];
 
 /** A key's name segment, as Kubernetes spells one: alphanumerics at both ends, `-`, `_` and `.` between. */
 const NAME_SEGMENT = /^[A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?$/;
@@ -132,8 +132,11 @@ function labelValueRefusal(key: string, value: string) {
  */
 export const labelRefusal = (key: string, value: string) => labelKeyRefusal(key) ?? labelValueRefusal(key, value);
 
-/** The keys reserved after a person could already set them: a card, a run, a factory or a workflow written before may name one. */
-const RESERVED_LATE: readonly string[] = ['lifecycle'];
+/**
+ * The keys reserved after a person could already set them: a card, a run, a factory or a workflow written before may name one, which no
+ * line offers a selector (`selectableOf`, src/watch/selector.ts).
+ */
+export const RESERVED_LATE: readonly string[] = ['lifecycle', 'decided'];
 
 /**
  * Why `key=value`, read off what is already written (a card's file, a factory's values, a workflow's `relabel:`), cannot be a label, or

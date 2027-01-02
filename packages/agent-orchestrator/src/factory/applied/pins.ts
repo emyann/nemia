@@ -6,6 +6,7 @@
 import type { AddOnFiles, AddOnsNext, AddOnsNextOf, PinStanding, PinStandingOf } from '../../../contracts/add-on-pins.contract.ts';
 import type { Problem } from '../../template/door/templates.ts';
 import type { SettingsDeclared } from '../../setting/setting.ts';
+import type { KeySettings } from '../apply/template-keys.ts';
 import type { FactoryAddOn } from '../factory.ts';
 import type { SettingRefused } from './settings.ts';
 
@@ -40,7 +41,7 @@ export type AddOnsUnready = { next: Exclude<AddOnsNext, 'Assemble'>; faults: rea
 /**
  * What a render answers where it does not render: every problem a line, with the template's name and version where they were read, the
  * add-ons at fault where they are why, the settings refused where they are, and the settings it and the workflows offered beside it
- * declare, where the template itself reads.
+ * declare, with those that write the factory's own keys (`settingsWriting`), where the template itself reads.
  */
 export type Unrendered = {
   problems: string[];
@@ -49,6 +50,7 @@ export type Unrendered = {
   addOns?: AddOnsUnready;
   settingsRefused?: readonly SettingRefused[];
   settings?: { readonly declared: SettingsDeclared; readonly offered: SettingsDeclared };
+  keySettings?: KeySettings;
 };
 
 /**

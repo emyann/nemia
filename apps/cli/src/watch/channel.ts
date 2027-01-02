@@ -82,6 +82,7 @@ export const channelNotice: ChannelNoticeOf = (event) => {
     ...(event.call === undefined ? {} : { call: event.call }),
     ...(event.try === undefined ? {} : { try: `${event.try}` }),
     ...(event.lifecycle === undefined ? {} : { lifecycle: event.lifecycle }),
+    ...(event.decided === undefined ? {} : { decided: event.decided.how }),
     ...(event.questions === undefined ? {} : { questions: `${event.questions}` }),
     ...(event.toDo === undefined ? {} : { to_do: `${event.toDo}` }),
   };
@@ -142,7 +143,8 @@ function channelInstructions(selectors: readonly string[], namespace: string | u
       'the Store), ' +
       'reason (what happened, the word a selector takes), type (Normal or Warning), source (whose deed it is), at (when it was written), ' +
       'resource_version (the cursor just after it), and where the event carries them namespace, waits (who it waits on: waits="person" ' +
-      'asks a person), on, via, call, try, lifecycle (the version of the promise, on an event written for programs), questions (how many questions a ' +
+      'asks a person), on, via, call, try, lifecycle (the version of the promise, on an event written for programs), decided (whose decision an answer was, as ' +
+      'who answered says: own, or relayed for the word of another), questions (how many questions a ' +
       'waiting step asks) and to_do (how many things to do it asks of a person outside Nemia).',
     'A Proposal is a change of a factory that waits for a yes, was answered, or was applied: nemia get proposals <name> -n <namespace> ' +
       'reads it, and nemia proposals approve (or decline) <name> -n <namespace> answers one that waits for approval. One whose reason is ' +
@@ -321,6 +323,7 @@ const ATTRIBUTES = [
   ['call', ['call']],
   ['try', ['try']],
   ['lifecycle', ['lifecycle']],
+  ['decided', ['decided', 'how']],
 ] as const;
 
 /**

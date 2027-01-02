@@ -62,7 +62,7 @@ export type Asked = { run: Run; ask: RetryAsk; file: string; stopFirst: boolean 
 
 /**
  * The ask `nemia retry` writes for the next try of `stepName`: its way, model, words, cap and the one check a recheck runs again as asked,
- * now, and who asked (`actor`).
+ * now, who asked (`actor`), and whose decision it was where they say.
  */
 const askOf = (run: Run, stepName: string, how: RetryHow, actor: Actor | undefined) => ({
   step: stepName,
@@ -75,6 +75,7 @@ const askOf = (run: Run, stepName: string, how: RetryHow, actor: Actor | undefin
   ...(how.files !== undefined ? { files: how.files } : {}),
   at: new Date().toISOString(),
   ...(actor ? { actor } : {}),
+  ...(how.decided === undefined ? {} : { decided: how.decided }),
 });
 
 /**

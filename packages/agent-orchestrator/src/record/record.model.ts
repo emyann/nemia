@@ -9,6 +9,7 @@ import {
   CARD_ACTS,
   CHECK_UNBLOCKS,
   ConditionReason,
+  Decided,
   Remedies,
   GATE_FILE_ANSWERS,
   GATE_FILE_CHANGES,
@@ -349,6 +350,7 @@ const Approval = Schema.Struct({
   files: Schema.optional(Schema.Array(Schema.Struct({ path: Schema.String, content: Schema.NullOr(Schema.String) }))),
   filesAnswer: Schema.optional(FilesAnswer),
   actor: Schema.optional(Actor),
+  decided: Schema.optional(Decided),
 });
 
 /** A loop a person ended, composed on read (`Acceptance`, record.ts). */
@@ -358,6 +360,7 @@ const Acceptance = Schema.Struct({
   at: Schema.String,
   message: Schema.String,
   actor: Schema.optional(Actor),
+  decided: Schema.optional(Decided),
 });
 
 /** A person's hold on a run, composed on read (`Hold`, record.ts). */

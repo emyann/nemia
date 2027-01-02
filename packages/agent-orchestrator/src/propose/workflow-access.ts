@@ -16,6 +16,7 @@ import { workflowSpecOf } from './workflow-spec.ts';
 /**
  * The scripts beside a workflow's steps a proposal adds or rewrites, by name: every file but those the steps name as data, whatever its
  * name ends in, since a command may run it or a script read it.
+ * @public tsverify proves it through this export.
  * @param before The other text files of the workflow's folder as it stands.
  * @param after The same as the proposal leaves them.
  * @param named The files the steps name as their result schema or a view, once the proposal is applied.

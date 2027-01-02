@@ -30,7 +30,9 @@ export function RefusalBox({
   return (
     <MovingGroup>
       {refusal !== null && refusal.remedies.length === 0 && (
-        <Moving as={SaidRefusal} key="said" moved="row" role="alert" data-refused={of} error={refusal} not={not} />
+        <Moving key="said" moved="row" data-refused={of}>
+          <SaidRefusal role="alert" data-refused={undefined} error={refusal} not={not} />
+        </Moving>
       )}
       {refusal !== null && refusal.remedies.length > 0 && (
         <Moving key="fixes" moved="row" data-refused={of} className="min-w-0 space-y-2 border border-failure px-3 py-3">

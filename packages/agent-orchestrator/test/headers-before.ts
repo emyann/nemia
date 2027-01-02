@@ -23,6 +23,7 @@ import { runWith as runEngine } from '../src/runner.ts';
 import { journalsOfPack } from '../src/task-events/packs.store.ts';
 import { engineOf, taskStoreOps } from '../src/runtime-client.ts';
 import { runOver } from './placed.ts';
+import { NO_DAEMON_STATE } from './daemon-state-before.ts';
 
 /** The factory the store holds. */
 export const FACTORY = 'mill';
@@ -55,7 +56,7 @@ const MOVES = 31;
 export const beforeHeadersMoved = (home: string) => {
   const db = new DatabaseSync(keyspaceFile(home));
   db.exec('DROP TABLE IF EXISTS rebuild_owed; DROP TABLE retention; DROP TABLE strays; DROP INDEX run_folders_transcript_index');
-  db.exec('DROP TABLE factory_deletions');
+  db.exec(`${NO_DAEMON_STATE} DROP TABLE factory_deletions`);
   db.exec('DROP INDEX product_folders_gone_index; DROP INDEX product_folders_former_index');
   db.exec('ALTER TABLE product_folders DROP COLUMN run_gone; ALTER TABLE product_folders DROP COLUMN former_factory');
   db.exec('ALTER TABLE runs DROP COLUMN letGo; ALTER TABLE runs DROP COLUMN folders_not_before');

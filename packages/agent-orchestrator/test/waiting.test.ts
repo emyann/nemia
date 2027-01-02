@@ -84,7 +84,7 @@ const world = () => stage.place().world;
 const board = () => stage.board() satisfies Board;
 /** One pass of the tick over the run `id`, on the stage's engine. */
 const tick = (id: string) => stage.runWith(board().e, advanceRun(runRecord(ROOT, id)));
-/** A pass's read of where every run's branches stand, written to `standing.json` as the tick writes it: what `nemia get runs` reads. */
+/** A pass's read of where every run's branches stand, written to the store as the tick writes it: what `nemia get runs` reads. */
 const aPass = () => stage.runWith(board().e, passStanding(listRuns(ROOT)));
 /** A run as one waiting on it reads it now: its record and where a wait on it stands. */
 const parentNow = (id: string) => stage.runWith(board().e, parentRead(id));

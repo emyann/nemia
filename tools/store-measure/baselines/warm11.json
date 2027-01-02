@@ -1,0 +1,2915 @@
+{
+  "machine": {
+    "cpu": "AMD EPYC-Genoa Processor",
+    "cores": 8,
+    "memoryBytes": 16366510080,
+    "node": "v26.15.1",
+    "platform": "linux",
+    "load": 4.77
+  },
+  "commit": "10be03fb9026cabb890546a415eaf086df98a5cb",
+  "date": "2027-01-01T23:49:12.870Z",
+  "from": "/tmp/xvfv-measure/seed/wf",
+  "engine": "/tmp/xvfv-measure/seed/ae",
+  "node": {
+    "execArgv": [
+      "--max-old-space-size=4096"
+    ],
+    "heapLimitMb": 4395.630592
+  },
+  "counts": {
+    "runs": 310,
+    "finishedRuns": 300,
+    "openRuns": 10,
+    "tasks": 1510
+  },
+  "warmup": 2,
+  "samplingIntervalBytes": 32768,
+  "passes": [
+    {
+      "ms": 74.00315499999988,
+      "bytes": 28566552,
+      "reads": {
+        "readdir": 54,
+        "lstat": 41,
+        "stat": 11
+      },
+      "top": [
+        {
+          "call": "read",
+          "path": "wf/bare.json",
+          "count": 21
+        },
+        {
+          "call": "read",
+          "path": "wf/cordon",
+          "count": 15
+        },
+        {
+          "call": "read",
+          "path": "/tmp/xvfv-measure/seed/volume/workflows/measure-seed/WORKFLOW.md",
+          "count": 7
+        },
+        {
+          "call": "lstat",
+          "path": "/tmp/xvfv-measure/seed/volume/workflows/agents/measurer.md",
+          "count": 5
+        },
+        {
+          "call": "lstat",
+          "path": "wf/factories/measure/RULES.md",
+          "count": 4
+        },
+        {
+          "call": "read",
+          "path": "/tmp/xvfv-measure/seed/volume/workflows/agents/measurer.md",
+          "count": 4
+        },
+        {
+          "call": "readdir",
+          "path": "/tmp/xvfv-measure/seed/volume/workflows/skills",
+          "count": 4
+        },
+        {
+          "call": "readdir",
+          "path": "wf/workflows/skills",
+          "count": 4
+        },
+        {
+          "call": "readdir",
+          "path": "/tmp/xvfv-measure/seed/volume/workflows/measure-seed",
+          "count": 4
+        },
+        {
+          "call": "stat",
+          "path": "wf/feed.jsonl.importing",
+          "count": 3
+        }
+      ],
+      "spawned": {},
+      "kinds": {
+        "reads": 167,
+        "byCall": {
+          "read": 58,
+          "readdir": 54,
+          "lstat": 41,
+          "stat": 11,
+          "open": 3
+        },
+        "repeated": {
+          "paths": 38,
+          "most": {
+            "exists wf/db/state.db": 125,
+            "read wf/bare.json": 21,
+            "read wf/cordon": 15,
+            "realpath wf/releases": 10,
+            "read /tmp/xvfv-measure/seed/volume/workflows/measure-seed/WORKFLOW.md": 7,
+            "lstat /tmp/xvfv-measure/seed/volume/workflows/agents/measurer.md": 5,
+            "lstat wf/factories/measure/RULES.md": 4,
+            "read /tmp/xvfv-measure/seed/volume/workflows/agents/measurer.md": 4,
+            "readdir /tmp/xvfv-measure/seed/volume/workflows/measure-seed": 4,
+            "readdir /tmp/xvfv-measure/seed/volume/workflows/skills": 4,
+            "readdir wf/workflows/skills": 4,
+            "read /tmp/xvfv-measure/seed/volume/workflows/measure-seed/hold.md": 3,
+            "readdir /tmp/xvfv-measure/seed/volume/.claude/skills": 3,
+            "readdir /tmp/xvfv-measure/seed/volume/workflows/agents": 3,
+            "stat wf/feed.jsonl": 3,
+            "stat wf/feed.jsonl.importing": 3,
+            "exists /tmp/xvfv-measure/seed/volume/workflows/measure-seed": 2,
+            "lstat wf/custom-instructions/measurer.md": 2,
+            "read wf/factories/default/library.json": 2,
+            "read wf/factories/measure/library.json": 2,
+            "read wf/models.json": 2,
+            "readdir wf/metrics/hour": 2,
+            "readdir wf/metrics/minute": 2,
+            "readdir wf/runs/measure-open-01/artifacts": 2,
+            "readdir wf/runs/measure-open-02/artifacts": 2,
+            "readdir wf/runs/measure-open-03/artifacts": 2,
+            "readdir wf/runs/measure-open-04/artifacts": 2,
+            "readdir wf/runs/measure-open-05/artifacts": 2,
+            "readdir wf/runs/measure-open-06/artifacts": 2,
+            "readdir wf/runs/measure-open-07/artifacts": 2,
+            "readdir wf/runs/measure-open-08/artifacts": 2,
+            "readdir wf/runs/measure-open-09/artifacts": 2,
+            "readdir wf/runs/measure-open-10/artifacts": 2,
+            "readdir wf/workflows/agents": 2,
+            "realpath /tmp/xvfv-measure/seed/volume/workflows": 2,
+            "realpath /tmp/xvfv-measure/seed/volume/workflows/agents": 2,
+            "realpath /tmp/xvfv-measure/seed/volume/workflows/measure-probe": 2,
+            "realpath /tmp/xvfv-measure/seed/volume/workflows/measure-seed": 2
+          }
+        },
+        "byKind": {
+          "outside the store": 48,
+          "<store>/bare.json": 21,
+          "step files: folders": 20,
+          "the code running": 18,
+          "<store>/cordon": 15,
+          "work folders": 10,
+          "factory folders: the rest": 9,
+          "<store>/workflows/…": 6,
+          "<store>/metrics/…": 5,
+          "<store>/feed.jsonl": 3,
+          "<store>/feed.jsonl.importing": 3,
+          "<store>/custom-instructions/…": 2,
+          "<store>/models.json": 2,
+          "<store>/.tick-stats.json.28059.f7983ca4": 1,
+          "<store>/cordon.lifted": 1,
+          "<store>/tick.json": 1,
+          "<store>/workflows": 1,
+          "runtime sessions-drain": 1
+        },
+        "most": {
+          "outside the store": {
+            "read /tmp/xvfv-measure/seed/volume/workflows/measure-seed/WORKFLOW.md": 7,
+            "lstat /tmp/xvfv-measure/seed/volume/workflows/agents/measurer.md": 5,
+            "read /tmp/xvfv-measure/seed/volume/workflows/agents/measurer.md": 4,
+            "readdir /tmp/xvfv-measure/seed/volume/workflows/measure-seed": 4,
+            "readdir /tmp/xvfv-measure/seed/volume/workflows/skills": 4,
+            "read /tmp/xvfv-measure/seed/volume/workflows/measure-seed/hold.md": 3
+          },
+          "<store>/bare.json": {
+            "read wf/bare.json": 21
+          },
+          "step files: folders": {
+            "readdir wf/runs/measure-open-01/artifacts": 2,
+            "readdir wf/runs/measure-open-02/artifacts": 2,
+            "readdir wf/runs/measure-open-03/artifacts": 2,
+            "readdir wf/runs/measure-open-04/artifacts": 2,
+            "readdir wf/runs/measure-open-05/artifacts": 2,
+            "readdir wf/runs/measure-open-06/artifacts": 2
+          },
+          "the code running": {
+            "lstat <checkout>/packages/agent-orchestrator/skills/adapt-a-skill": 1,
+            "lstat <checkout>/packages/agent-orchestrator/skills/build-a-step": 1,
+            "lstat <checkout>/packages/agent-orchestrator/skills/create-an-agent": 1,
+            "lstat <checkout>/packages/agent-orchestrator/skills/grill-me": 1,
+            "lstat <checkout>/packages/agent-orchestrator/skills/grilling": 1,
+            "readdir <checkout>/packages/agent-orchestrator/skills": 1
+          },
+          "<store>/cordon": {
+            "read wf/cordon": 15
+          },
+          "work folders": {
+            "lstat wf/runs/measure-open-01/work": 1,
+            "lstat wf/runs/measure-open-02/work": 1,
+            "lstat wf/runs/measure-open-03/work": 1,
+            "lstat wf/runs/measure-open-04/work": 1,
+            "lstat wf/runs/measure-open-05/work": 1,
+            "lstat wf/runs/measure-open-06/work": 1
+          },
+          "factory folders: the rest": {
+            "lstat wf/factories/measure/RULES.md": 4,
+            "read wf/factories/default/library.json": 2,
+            "read wf/factories/measure/library.json": 2,
+            "lstat wf/factories/measure/NEMIA.md": 1
+          },
+          "<store>/workflows/…": {
+            "readdir wf/workflows/skills": 4,
+            "readdir wf/workflows/agents": 2
+          }
+        },
+        "looks": 149,
+        "looksByKind": {
+          "<store>/db/…": 126,
+          "outside the store": 12,
+          "<store>/releases": 10,
+          "<store>/cordon": 1
+        },
+        "rows": 206,
+        "byTable": {
+          "runs": 70,
+          "store_revision": 38,
+          "factories": 22,
+          "tries": 20,
+          "definitions": 15,
+          "packed_tasks": 10,
+          "products": 10,
+          "run_events": 10,
+          "activity_spans": 2,
+          "feed_folded": 2,
+          "sqlite_sequence": 2,
+          "standing_read": 2,
+          "task_packs": 2,
+          "ungranted_calls": 1
+        }
+      }
+    },
+    {
+      "ms": 75.16437600000017,
+      "bytes": 28137136,
+      "reads": {
+        "readdir": 54,
+        "lstat": 41,
+        "stat": 11
+      },
+      "top": [
+        {
+          "call": "read",
+          "path": "wf/bare.json",
+          "count": 21
+        },
+        {
+          "call": "read",
+          "path": "wf/cordon",
+          "count": 15
+        },
+        {
+          "call": "read",
+          "path": "/tmp/xvfv-measure/seed/volume/workflows/measure-seed/WORKFLOW.md",
+          "count": 7
+        },
+        {
+          "call": "lstat",
+          "path": "/tmp/xvfv-measure/seed/volume/workflows/agents/measurer.md",
+          "count": 5
+        },
+        {
+          "call": "lstat",
+          "path": "wf/factories/measure/RULES.md",
+          "count": 4
+        },
+        {
+          "call": "read",
+          "path": "/tmp/xvfv-measure/seed/volume/workflows/agents/measurer.md",
+          "count": 4
+        },
+        {
+          "call": "readdir",
+          "path": "/tmp/xvfv-measure/seed/volume/workflows/skills",
+          "count": 4
+        },
+        {
+          "call": "readdir",
+          "path": "wf/workflows/skills",
+          "count": 4
+        },
+        {
+          "call": "readdir",
+          "path": "/tmp/xvfv-measure/seed/volume/workflows/measure-seed",
+          "count": 4
+        },
+        {
+          "call": "stat",
+          "path": "wf/feed.jsonl.importing",
+          "count": 3
+        }
+      ],
+      "spawned": {},
+      "kinds": {
+        "reads": 167,
+        "byCall": {
+          "read": 58,
+          "readdir": 54,
+          "lstat": 41,
+          "stat": 11,
+          "open": 3
+        },
+        "repeated": {
+          "paths": 38,
+          "most": {
+            "exists wf/db/state.db": 125,
+            "read wf/bare.json": 21,
+            "read wf/cordon": 15,
+            "realpath wf/releases": 10,
+            "read /tmp/xvfv-measure/seed/volume/workflows/measure-seed/WORKFLOW.md": 7,
+            "lstat /tmp/xvfv-measure/seed/volume/workflows/agents/measurer.md": 5,
+            "lstat wf/factories/measure/RULES.md": 4,
+            "read /tmp/xvfv-measure/seed/volume/workflows/agents/measurer.md": 4,
+            "readdir /tmp/xvfv-measure/seed/volume/workflows/measure-seed": 4,
+            "readdir /tmp/xvfv-measure/seed/volume/workflows/skills": 4,
+            "readdir wf/workflows/skills": 4,
+            "read /tmp/xvfv-measure/seed/volume/workflows/measure-seed/hold.md": 3,
+            "readdir /tmp/xvfv-measure/seed/volume/.claude/skills": 3,
+            "readdir /tmp/xvfv-measure/seed/volume/workflows/agents": 3,
+            "stat wf/feed.jsonl": 3,
+            "stat wf/feed.jsonl.importing": 3,
+            "exists /tmp/xvfv-measure/seed/volume/workflows/measure-seed": 2,
+            "lstat wf/custom-instructions/measurer.md": 2,
+            "read wf/factories/default/library.json": 2,
+            "read wf/factories/measure/library.json": 2,
+            "read wf/models.json": 2,
+            "readdir wf/metrics/hour": 2,
+            "readdir wf/metrics/minute": 2,
+            "readdir wf/runs/measure-open-01/artifacts": 2,
+            "readdir wf/runs/measure-open-02/artifacts": 2,
+            "readdir wf/runs/measure-open-03/artifacts": 2,
+            "readdir wf/runs/measure-open-04/artifacts": 2,
+            "readdir wf/runs/measure-open-05/artifacts": 2,
+            "readdir wf/runs/measure-open-06/artifacts": 2,
+            "readdir wf/runs/measure-open-07/artifacts": 2,
+            "readdir wf/runs/measure-open-08/artifacts": 2,
+            "readdir wf/runs/measure-open-09/artifacts": 2,
+            "readdir wf/runs/measure-open-10/artifacts": 2,
+            "readdir wf/workflows/agents": 2,
+            "realpath /tmp/xvfv-measure/seed/volume/workflows": 2,
+            "realpath /tmp/xvfv-measure/seed/volume/workflows/agents": 2,
+            "realpath /tmp/xvfv-measure/seed/volume/workflows/measure-probe": 2,
+            "realpath /tmp/xvfv-measure/seed/volume/workflows/measure-seed": 2
+          }
+        },
+        "byKind": {
+          "outside the store": 48,
+          "<store>/bare.json": 21,
+          "step files: folders": 20,
+          "the code running": 18,
+          "<store>/cordon": 15,
+          "work folders": 10,
+          "factory folders: the rest": 9,
+          "<store>/workflows/…": 6,
+          "<store>/metrics/…": 5,
+          "<store>/feed.jsonl": 3,
+          "<store>/feed.jsonl.importing": 3,
+          "<store>/custom-instructions/…": 2,
+          "<store>/models.json": 2,
+          "<store>/.tick-stats.json.28059.68f73189": 1,
+          "<store>/cordon.lifted": 1,
+          "<store>/tick.json": 1,
+          "<store>/workflows": 1,
+          "runtime sessions-drain": 1
+        },
+        "most": {
+          "outside the store": {
+            "read /tmp/xvfv-measure/seed/volume/workflows/measure-seed/WORKFLOW.md": 7,
+            "lstat /tmp/xvfv-measure/seed/volume/workflows/agents/measurer.md": 5,
+            "read /tmp/xvfv-measure/seed/volume/workflows/agents/measurer.md": 4,
+            "readdir /tmp/xvfv-measure/seed/volume/workflows/measure-seed": 4,
+            "readdir /tmp/xvfv-measure/seed/volume/workflows/skills": 4,
+            "read /tmp/xvfv-measure/seed/volume/workflows/measure-seed/hold.md": 3
+          },
+          "<store>/bare.json": {
+            "read wf/bare.json": 21
+          },
+          "step files: folders": {
+            "readdir wf/runs/measure-open-01/artifacts": 2,
+            "readdir wf/runs/measure-open-02/artifacts": 2,
+            "readdir wf/runs/measure-open-03/artifacts": 2,
+            "readdir wf/runs/measure-open-04/artifacts": 2,
+            "readdir wf/runs/measure-open-05/artifacts": 2,
+            "readdir wf/runs/measure-open-06/artifacts": 2
+          },
+          "the code running": {
+            "lstat <checkout>/packages/agent-orchestrator/skills/adapt-a-skill": 1,
+            "lstat <checkout>/packages/agent-orchestrator/skills/build-a-step": 1,
+            "lstat <checkout>/packages/agent-orchestrator/skills/create-an-agent": 1,
+            "lstat <checkout>/packages/agent-orchestrator/skills/grill-me": 1,
+            "lstat <checkout>/packages/agent-orchestrator/skills/grilling": 1,
+            "readdir <checkout>/packages/agent-orchestrator/skills": 1
+          },
+          "<store>/cordon": {
+            "read wf/cordon": 15
+          },
+          "work folders": {
+            "lstat wf/runs/measure-open-01/work": 1,
+            "lstat wf/runs/measure-open-02/work": 1,
+            "lstat wf/runs/measure-open-03/work": 1,
+            "lstat wf/runs/measure-open-04/work": 1,
+            "lstat wf/runs/measure-open-05/work": 1,
+            "lstat wf/runs/measure-open-06/work": 1
+          },
+          "factory folders: the rest": {
+            "lstat wf/factories/measure/RULES.md": 4,
+            "read wf/factories/default/library.json": 2,
+            "read wf/factories/measure/library.json": 2,
+            "lstat wf/factories/measure/NEMIA.md": 1
+          },
+          "<store>/workflows/…": {
+            "readdir wf/workflows/skills": 4,
+            "readdir wf/workflows/agents": 2
+          }
+        },
+        "looks": 149,
+        "looksByKind": {
+          "<store>/db/…": 126,
+          "outside the store": 12,
+          "<store>/releases": 10,
+          "<store>/cordon": 1
+        },
+        "rows": 206,
+        "byTable": {
+          "runs": 70,
+          "store_revision": 38,
+          "factories": 22,
+          "tries": 20,
+          "definitions": 15,
+          "packed_tasks": 10,
+          "products": 10,
+          "run_events": 10,
+          "activity_spans": 2,
+          "feed_folded": 2,
+          "sqlite_sequence": 2,
+          "standing_read": 2,
+          "task_packs": 2,
+          "ungranted_calls": 1
+        }
+      }
+    },
+    {
+      "ms": 71.1447790000002,
+      "bytes": 25816920,
+      "reads": {
+        "readdir": 54,
+        "lstat": 41,
+        "stat": 11
+      },
+      "top": [
+        {
+          "call": "read",
+          "path": "wf/bare.json",
+          "count": 21
+        },
+        {
+          "call": "read",
+          "path": "wf/cordon",
+          "count": 15
+        },
+        {
+          "call": "read",
+          "path": "/tmp/xvfv-measure/seed/volume/workflows/measure-seed/WORKFLOW.md",
+          "count": 7
+        },
+        {
+          "call": "lstat",
+          "path": "/tmp/xvfv-measure/seed/volume/workflows/agents/measurer.md",
+          "count": 5
+        },
+        {
+          "call": "lstat",
+          "path": "wf/factories/measure/RULES.md",
+          "count": 4
+        },
+        {
+          "call": "read",
+          "path": "/tmp/xvfv-measure/seed/volume/workflows/agents/measurer.md",
+          "count": 4
+        },
+        {
+          "call": "readdir",
+          "path": "/tmp/xvfv-measure/seed/volume/workflows/skills",
+          "count": 4
+        },
+        {
+          "call": "readdir",
+          "path": "wf/workflows/skills",
+          "count": 4
+        },
+        {
+          "call": "readdir",
+          "path": "/tmp/xvfv-measure/seed/volume/workflows/measure-seed",
+          "count": 4
+        },
+        {
+          "call": "stat",
+          "path": "wf/feed.jsonl.importing",
+          "count": 3
+        }
+      ],
+      "spawned": {},
+      "kinds": {
+        "reads": 167,
+        "byCall": {
+          "read": 58,
+          "readdir": 54,
+          "lstat": 41,
+          "stat": 11,
+          "open": 3
+        },
+        "repeated": {
+          "paths": 38,
+          "most": {
+            "exists wf/db/state.db": 125,
+            "read wf/bare.json": 21,
+            "read wf/cordon": 15,
+            "realpath wf/releases": 10,
+            "read /tmp/xvfv-measure/seed/volume/workflows/measure-seed/WORKFLOW.md": 7,
+            "lstat /tmp/xvfv-measure/seed/volume/workflows/agents/measurer.md": 5,
+            "lstat wf/factories/measure/RULES.md": 4,
+            "read /tmp/xvfv-measure/seed/volume/workflows/agents/measurer.md": 4,
+            "readdir /tmp/xvfv-measure/seed/volume/workflows/measure-seed": 4,
+            "readdir /tmp/xvfv-measure/seed/volume/workflows/skills": 4,
+            "readdir wf/workflows/skills": 4,
+            "read /tmp/xvfv-measure/seed/volume/workflows/measure-seed/hold.md": 3,
+            "readdir /tmp/xvfv-measure/seed/volume/.claude/skills": 3,
+            "readdir /tmp/xvfv-measure/seed/volume/workflows/agents": 3,
+            "stat wf/feed.jsonl": 3,
+            "stat wf/feed.jsonl.importing": 3,
+            "exists /tmp/xvfv-measure/seed/volume/workflows/measure-seed": 2,
+            "lstat wf/custom-instructions/measurer.md": 2,
+            "read wf/factories/default/library.json": 2,
+            "read wf/factories/measure/library.json": 2,
+            "read wf/models.json": 2,
+            "readdir wf/metrics/hour": 2,
+            "readdir wf/metrics/minute": 2,
+            "readdir wf/runs/measure-open-01/artifacts": 2,
+            "readdir wf/runs/measure-open-02/artifacts": 2,
+            "readdir wf/runs/measure-open-03/artifacts": 2,
+            "readdir wf/runs/measure-open-04/artifacts": 2,
+            "readdir wf/runs/measure-open-05/artifacts": 2,
+            "readdir wf/runs/measure-open-06/artifacts": 2,
+            "readdir wf/runs/measure-open-07/artifacts": 2,
+            "readdir wf/runs/measure-open-08/artifacts": 2,
+            "readdir wf/runs/measure-open-09/artifacts": 2,
+            "readdir wf/runs/measure-open-10/artifacts": 2,
+            "readdir wf/workflows/agents": 2,
+            "realpath /tmp/xvfv-measure/seed/volume/workflows": 2,
+            "realpath /tmp/xvfv-measure/seed/volume/workflows/agents": 2,
+            "realpath /tmp/xvfv-measure/seed/volume/workflows/measure-probe": 2,
+            "realpath /tmp/xvfv-measure/seed/volume/workflows/measure-seed": 2
+          }
+        },
+        "byKind": {
+          "outside the store": 48,
+          "<store>/bare.json": 21,
+          "step files: folders": 20,
+          "the code running": 18,
+          "<store>/cordon": 15,
+          "work folders": 10,
+          "factory folders: the rest": 9,
+          "<store>/workflows/…": 6,
+          "<store>/metrics/…": 5,
+          "<store>/feed.jsonl": 3,
+          "<store>/feed.jsonl.importing": 3,
+          "<store>/custom-instructions/…": 2,
+          "<store>/models.json": 2,
+          "<store>/.tick-stats.json.28059.1722f560": 1,
+          "<store>/cordon.lifted": 1,
+          "<store>/tick.json": 1,
+          "<store>/workflows": 1,
+          "runtime sessions-drain": 1
+        },
+        "most": {
+          "outside the store": {
+            "read /tmp/xvfv-measure/seed/volume/workflows/measure-seed/WORKFLOW.md": 7,
+            "lstat /tmp/xvfv-measure/seed/volume/workflows/agents/measurer.md": 5,
+            "read /tmp/xvfv-measure/seed/volume/workflows/agents/measurer.md": 4,
+            "readdir /tmp/xvfv-measure/seed/volume/workflows/measure-seed": 4,
+            "readdir /tmp/xvfv-measure/seed/volume/workflows/skills": 4,
+            "read /tmp/xvfv-measure/seed/volume/workflows/measure-seed/hold.md": 3
+          },
+          "<store>/bare.json": {
+            "read wf/bare.json": 21
+          },
+          "step files: folders": {
+            "readdir wf/runs/measure-open-01/artifacts": 2,
+            "readdir wf/runs/measure-open-02/artifacts": 2,
+            "readdir wf/runs/measure-open-03/artifacts": 2,
+            "readdir wf/runs/measure-open-04/artifacts": 2,
+            "readdir wf/runs/measure-open-05/artifacts": 2,
+            "readdir wf/runs/measure-open-06/artifacts": 2
+          },
+          "the code running": {
+            "lstat <checkout>/packages/agent-orchestrator/skills/adapt-a-skill": 1,
+            "lstat <checkout>/packages/agent-orchestrator/skills/build-a-step": 1,
+            "lstat <checkout>/packages/agent-orchestrator/skills/create-an-agent": 1,
+            "lstat <checkout>/packages/agent-orchestrator/skills/grill-me": 1,
+            "lstat <checkout>/packages/agent-orchestrator/skills/grilling": 1,
+            "readdir <checkout>/packages/agent-orchestrator/skills": 1
+          },
+          "<store>/cordon": {
+            "read wf/cordon": 15
+          },
+          "work folders": {
+            "lstat wf/runs/measure-open-01/work": 1,
+            "lstat wf/runs/measure-open-02/work": 1,
+            "lstat wf/runs/measure-open-03/work": 1,
+            "lstat wf/runs/measure-open-04/work": 1,
+            "lstat wf/runs/measure-open-05/work": 1,
+            "lstat wf/runs/measure-open-06/work": 1
+          },
+          "factory folders: the rest": {
+            "lstat wf/factories/measure/RULES.md": 4,
+            "read wf/factories/default/library.json": 2,
+            "read wf/factories/measure/library.json": 2,
+            "lstat wf/factories/measure/NEMIA.md": 1
+          },
+          "<store>/workflows/…": {
+            "readdir wf/workflows/skills": 4,
+            "readdir wf/workflows/agents": 2
+          }
+        },
+        "looks": 149,
+        "looksByKind": {
+          "<store>/db/…": 126,
+          "outside the store": 12,
+          "<store>/releases": 10,
+          "<store>/cordon": 1
+        },
+        "rows": 206,
+        "byTable": {
+          "runs": 70,
+          "store_revision": 38,
+          "factories": 22,
+          "tries": 20,
+          "definitions": 15,
+          "packed_tasks": 10,
+          "products": 10,
+          "run_events": 10,
+          "activity_spans": 2,
+          "feed_folded": 2,
+          "sqlite_sequence": 2,
+          "standing_read": 2,
+          "task_packs": 2,
+          "ungranted_calls": 1
+        }
+      }
+    },
+    {
+      "ms": 74.23728600000004,
+      "bytes": 30281192,
+      "reads": {
+        "readdir": 54,
+        "lstat": 41,
+        "stat": 11
+      },
+      "top": [
+        {
+          "call": "read",
+          "path": "wf/bare.json",
+          "count": 21
+        },
+        {
+          "call": "read",
+          "path": "wf/cordon",
+          "count": 15
+        },
+        {
+          "call": "read",
+          "path": "/tmp/xvfv-measure/seed/volume/workflows/measure-seed/WORKFLOW.md",
+          "count": 7
+        },
+        {
+          "call": "lstat",
+          "path": "/tmp/xvfv-measure/seed/volume/workflows/agents/measurer.md",
+          "count": 5
+        },
+        {
+          "call": "lstat",
+          "path": "wf/factories/measure/RULES.md",
+          "count": 4
+        },
+        {
+          "call": "read",
+          "path": "/tmp/xvfv-measure/seed/volume/workflows/agents/measurer.md",
+          "count": 4
+        },
+        {
+          "call": "readdir",
+          "path": "/tmp/xvfv-measure/seed/volume/workflows/skills",
+          "count": 4
+        },
+        {
+          "call": "readdir",
+          "path": "wf/workflows/skills",
+          "count": 4
+        },
+        {
+          "call": "readdir",
+          "path": "/tmp/xvfv-measure/seed/volume/workflows/measure-seed",
+          "count": 4
+        },
+        {
+          "call": "stat",
+          "path": "wf/feed.jsonl.importing",
+          "count": 3
+        }
+      ],
+      "spawned": {},
+      "kinds": {
+        "reads": 167,
+        "byCall": {
+          "read": 58,
+          "readdir": 54,
+          "lstat": 41,
+          "stat": 11,
+          "open": 3
+        },
+        "repeated": {
+          "paths": 38,
+          "most": {
+            "exists wf/db/state.db": 125,
+            "read wf/bare.json": 21,
+            "read wf/cordon": 15,
+            "realpath wf/releases": 10,
+            "read /tmp/xvfv-measure/seed/volume/workflows/measure-seed/WORKFLOW.md": 7,
+            "lstat /tmp/xvfv-measure/seed/volume/workflows/agents/measurer.md": 5,
+            "lstat wf/factories/measure/RULES.md": 4,
+            "read /tmp/xvfv-measure/seed/volume/workflows/agents/measurer.md": 4,
+            "readdir /tmp/xvfv-measure/seed/volume/workflows/measure-seed": 4,
+            "readdir /tmp/xvfv-measure/seed/volume/workflows/skills": 4,
+            "readdir wf/workflows/skills": 4,
+            "read /tmp/xvfv-measure/seed/volume/workflows/measure-seed/hold.md": 3,
+            "readdir /tmp/xvfv-measure/seed/volume/.claude/skills": 3,
+            "readdir /tmp/xvfv-measure/seed/volume/workflows/agents": 3,
+            "stat wf/feed.jsonl": 3,
+            "stat wf/feed.jsonl.importing": 3,
+            "exists /tmp/xvfv-measure/seed/volume/workflows/measure-seed": 2,
+            "lstat wf/custom-instructions/measurer.md": 2,
+            "read wf/factories/default/library.json": 2,
+            "read wf/factories/measure/library.json": 2,
+            "read wf/models.json": 2,
+            "readdir wf/metrics/hour": 2,
+            "readdir wf/metrics/minute": 2,
+            "readdir wf/runs/measure-open-01/artifacts": 2,
+            "readdir wf/runs/measure-open-02/artifacts": 2,
+            "readdir wf/runs/measure-open-03/artifacts": 2,
+            "readdir wf/runs/measure-open-04/artifacts": 2,
+            "readdir wf/runs/measure-open-05/artifacts": 2,
+            "readdir wf/runs/measure-open-06/artifacts": 2,
+            "readdir wf/runs/measure-open-07/artifacts": 2,
+            "readdir wf/runs/measure-open-08/artifacts": 2,
+            "readdir wf/runs/measure-open-09/artifacts": 2,
+            "readdir wf/runs/measure-open-10/artifacts": 2,
+            "readdir wf/workflows/agents": 2,
+            "realpath /tmp/xvfv-measure/seed/volume/workflows": 2,
+            "realpath /tmp/xvfv-measure/seed/volume/workflows/agents": 2,
+            "realpath /tmp/xvfv-measure/seed/volume/workflows/measure-probe": 2,
+            "realpath /tmp/xvfv-measure/seed/volume/workflows/measure-seed": 2
+          }
+        },
+        "byKind": {
+          "outside the store": 48,
+          "<store>/bare.json": 21,
+          "step files: folders": 20,
+          "the code running": 18,
+          "<store>/cordon": 15,
+          "work folders": 10,
+          "factory folders: the rest": 9,
+          "<store>/workflows/…": 6,
+          "<store>/metrics/…": 5,
+          "<store>/feed.jsonl": 3,
+          "<store>/feed.jsonl.importing": 3,
+          "<store>/custom-instructions/…": 2,
+          "<store>/models.json": 2,
+          "<store>/.tick-stats.json.28059.7bd23ff5": 1,
+          "<store>/cordon.lifted": 1,
+          "<store>/tick.json": 1,
+          "<store>/workflows": 1,
+          "runtime sessions-drain": 1
+        },
+        "most": {
+          "outside the store": {
+            "read /tmp/xvfv-measure/seed/volume/workflows/measure-seed/WORKFLOW.md": 7,
+            "lstat /tmp/xvfv-measure/seed/volume/workflows/agents/measurer.md": 5,
+            "read /tmp/xvfv-measure/seed/volume/workflows/agents/measurer.md": 4,
+            "readdir /tmp/xvfv-measure/seed/volume/workflows/measure-seed": 4,
+            "readdir /tmp/xvfv-measure/seed/volume/workflows/skills": 4,
+            "read /tmp/xvfv-measure/seed/volume/workflows/measure-seed/hold.md": 3
+          },
+          "<store>/bare.json": {
+            "read wf/bare.json": 21
+          },
+          "step files: folders": {
+            "readdir wf/runs/measure-open-01/artifacts": 2,
+            "readdir wf/runs/measure-open-02/artifacts": 2,
+            "readdir wf/runs/measure-open-03/artifacts": 2,
+            "readdir wf/runs/measure-open-04/artifacts": 2,
+            "readdir wf/runs/measure-open-05/artifacts": 2,
+            "readdir wf/runs/measure-open-06/artifacts": 2
+          },
+          "the code running": {
+            "lstat <checkout>/packages/agent-orchestrator/skills/adapt-a-skill": 1,
+            "lstat <checkout>/packages/agent-orchestrator/skills/build-a-step": 1,
+            "lstat <checkout>/packages/agent-orchestrator/skills/create-an-agent": 1,
+            "lstat <checkout>/packages/agent-orchestrator/skills/grill-me": 1,
+            "lstat <checkout>/packages/agent-orchestrator/skills/grilling": 1,
+            "readdir <checkout>/packages/agent-orchestrator/skills": 1
+          },
+          "<store>/cordon": {
+            "read wf/cordon": 15
+          },
+          "work folders": {
+            "lstat wf/runs/measure-open-01/work": 1,
+            "lstat wf/runs/measure-open-02/work": 1,
+            "lstat wf/runs/measure-open-03/work": 1,
+            "lstat wf/runs/measure-open-04/work": 1,
+            "lstat wf/runs/measure-open-05/work": 1,
+            "lstat wf/runs/measure-open-06/work": 1
+          },
+          "factory folders: the rest": {
+            "lstat wf/factories/measure/RULES.md": 4,
+            "read wf/factories/default/library.json": 2,
+            "read wf/factories/measure/library.json": 2,
+            "lstat wf/factories/measure/NEMIA.md": 1
+          },
+          "<store>/workflows/…": {
+            "readdir wf/workflows/skills": 4,
+            "readdir wf/workflows/agents": 2
+          }
+        },
+        "looks": 149,
+        "looksByKind": {
+          "<store>/db/…": 126,
+          "outside the store": 12,
+          "<store>/releases": 10,
+          "<store>/cordon": 1
+        },
+        "rows": 206,
+        "byTable": {
+          "runs": 70,
+          "store_revision": 38,
+          "factories": 22,
+          "tries": 20,
+          "definitions": 15,
+          "packed_tasks": 10,
+          "products": 10,
+          "run_events": 10,
+          "activity_spans": 2,
+          "feed_folded": 2,
+          "sqlite_sequence": 2,
+          "standing_read": 2,
+          "task_packs": 2,
+          "ungranted_calls": 1
+        }
+      }
+    },
+    {
+      "ms": 76.44929199999979,
+      "bytes": 29714848,
+      "reads": {
+        "readdir": 54,
+        "lstat": 41,
+        "stat": 11
+      },
+      "top": [
+        {
+          "call": "read",
+          "path": "wf/bare.json",
+          "count": 21
+        },
+        {
+          "call": "read",
+          "path": "wf/cordon",
+          "count": 15
+        },
+        {
+          "call": "read",
+          "path": "/tmp/xvfv-measure/seed/volume/workflows/measure-seed/WORKFLOW.md",
+          "count": 7
+        },
+        {
+          "call": "lstat",
+          "path": "/tmp/xvfv-measure/seed/volume/workflows/agents/measurer.md",
+          "count": 5
+        },
+        {
+          "call": "lstat",
+          "path": "wf/factories/measure/RULES.md",
+          "count": 4
+        },
+        {
+          "call": "read",
+          "path": "/tmp/xvfv-measure/seed/volume/workflows/agents/measurer.md",
+          "count": 4
+        },
+        {
+          "call": "readdir",
+          "path": "/tmp/xvfv-measure/seed/volume/workflows/skills",
+          "count": 4
+        },
+        {
+          "call": "readdir",
+          "path": "wf/workflows/skills",
+          "count": 4
+        },
+        {
+          "call": "readdir",
+          "path": "/tmp/xvfv-measure/seed/volume/workflows/measure-seed",
+          "count": 4
+        },
+        {
+          "call": "stat",
+          "path": "wf/feed.jsonl.importing",
+          "count": 3
+        }
+      ],
+      "spawned": {},
+      "kinds": {
+        "reads": 167,
+        "byCall": {
+          "read": 58,
+          "readdir": 54,
+          "lstat": 41,
+          "stat": 11,
+          "open": 3
+        },
+        "repeated": {
+          "paths": 38,
+          "most": {
+            "exists wf/db/state.db": 125,
+            "read wf/bare.json": 21,
+            "read wf/cordon": 15,
+            "realpath wf/releases": 10,
+            "read /tmp/xvfv-measure/seed/volume/workflows/measure-seed/WORKFLOW.md": 7,
+            "lstat /tmp/xvfv-measure/seed/volume/workflows/agents/measurer.md": 5,
+            "lstat wf/factories/measure/RULES.md": 4,
+            "read /tmp/xvfv-measure/seed/volume/workflows/agents/measurer.md": 4,
+            "readdir /tmp/xvfv-measure/seed/volume/workflows/measure-seed": 4,
+            "readdir /tmp/xvfv-measure/seed/volume/workflows/skills": 4,
+            "readdir wf/workflows/skills": 4,
+            "read /tmp/xvfv-measure/seed/volume/workflows/measure-seed/hold.md": 3,
+            "readdir /tmp/xvfv-measure/seed/volume/.claude/skills": 3,
+            "readdir /tmp/xvfv-measure/seed/volume/workflows/agents": 3,
+            "stat wf/feed.jsonl": 3,
+            "stat wf/feed.jsonl.importing": 3,
+            "exists /tmp/xvfv-measure/seed/volume/workflows/measure-seed": 2,
+            "lstat wf/custom-instructions/measurer.md": 2,
+            "read wf/factories/default/library.json": 2,
+            "read wf/factories/measure/library.json": 2,
+            "read wf/models.json": 2,
+            "readdir wf/metrics/hour": 2,
+            "readdir wf/metrics/minute": 2,
+            "readdir wf/runs/measure-open-01/artifacts": 2,
+            "readdir wf/runs/measure-open-02/artifacts": 2,
+            "readdir wf/runs/measure-open-03/artifacts": 2,
+            "readdir wf/runs/measure-open-04/artifacts": 2,
+            "readdir wf/runs/measure-open-05/artifacts": 2,
+            "readdir wf/runs/measure-open-06/artifacts": 2,
+            "readdir wf/runs/measure-open-07/artifacts": 2,
+            "readdir wf/runs/measure-open-08/artifacts": 2,
+            "readdir wf/runs/measure-open-09/artifacts": 2,
+            "readdir wf/runs/measure-open-10/artifacts": 2,
+            "readdir wf/workflows/agents": 2,
+            "realpath /tmp/xvfv-measure/seed/volume/workflows": 2,
+            "realpath /tmp/xvfv-measure/seed/volume/workflows/agents": 2,
+            "realpath /tmp/xvfv-measure/seed/volume/workflows/measure-probe": 2,
+            "realpath /tmp/xvfv-measure/seed/volume/workflows/measure-seed": 2
+          }
+        },
+        "byKind": {
+          "outside the store": 48,
+          "<store>/bare.json": 21,
+          "step files: folders": 20,
+          "the code running": 18,
+          "<store>/cordon": 15,
+          "work folders": 10,
+          "factory folders: the rest": 9,
+          "<store>/workflows/…": 6,
+          "<store>/metrics/…": 5,
+          "<store>/feed.jsonl": 3,
+          "<store>/feed.jsonl.importing": 3,
+          "<store>/custom-instructions/…": 2,
+          "<store>/models.json": 2,
+          "<store>/.tick-stats.json.28059.913e8c73": 1,
+          "<store>/cordon.lifted": 1,
+          "<store>/tick.json": 1,
+          "<store>/workflows": 1,
+          "runtime sessions-drain": 1
+        },
+        "most": {
+          "outside the store": {
+            "read /tmp/xvfv-measure/seed/volume/workflows/measure-seed/WORKFLOW.md": 7,
+            "lstat /tmp/xvfv-measure/seed/volume/workflows/agents/measurer.md": 5,
+            "read /tmp/xvfv-measure/seed/volume/workflows/agents/measurer.md": 4,
+            "readdir /tmp/xvfv-measure/seed/volume/workflows/measure-seed": 4,
+            "readdir /tmp/xvfv-measure/seed/volume/workflows/skills": 4,
+            "read /tmp/xvfv-measure/seed/volume/workflows/measure-seed/hold.md": 3
+          },
+          "<store>/bare.json": {
+            "read wf/bare.json": 21
+          },
+          "step files: folders": {
+            "readdir wf/runs/measure-open-01/artifacts": 2,
+            "readdir wf/runs/measure-open-02/artifacts": 2,
+            "readdir wf/runs/measure-open-03/artifacts": 2,
+            "readdir wf/runs/measure-open-04/artifacts": 2,
+            "readdir wf/runs/measure-open-05/artifacts": 2,
+            "readdir wf/runs/measure-open-06/artifacts": 2
+          },
+          "the code running": {
+            "lstat <checkout>/packages/agent-orchestrator/skills/adapt-a-skill": 1,
+            "lstat <checkout>/packages/agent-orchestrator/skills/build-a-step": 1,
+            "lstat <checkout>/packages/agent-orchestrator/skills/create-an-agent": 1,
+            "lstat <checkout>/packages/agent-orchestrator/skills/grill-me": 1,
+            "lstat <checkout>/packages/agent-orchestrator/skills/grilling": 1,
+            "readdir <checkout>/packages/agent-orchestrator/skills": 1
+          },
+          "<store>/cordon": {
+            "read wf/cordon": 15
+          },
+          "work folders": {
+            "lstat wf/runs/measure-open-01/work": 1,
+            "lstat wf/runs/measure-open-02/work": 1,
+            "lstat wf/runs/measure-open-03/work": 1,
+            "lstat wf/runs/measure-open-04/work": 1,
+            "lstat wf/runs/measure-open-05/work": 1,
+            "lstat wf/runs/measure-open-06/work": 1
+          },
+          "factory folders: the rest": {
+            "lstat wf/factories/measure/RULES.md": 4,
+            "read wf/factories/default/library.json": 2,
+            "read wf/factories/measure/library.json": 2,
+            "lstat wf/factories/measure/NEMIA.md": 1
+          },
+          "<store>/workflows/…": {
+            "readdir wf/workflows/skills": 4,
+            "readdir wf/workflows/agents": 2
+          }
+        },
+        "looks": 149,
+        "looksByKind": {
+          "<store>/db/…": 126,
+          "outside the store": 12,
+          "<store>/releases": 10,
+          "<store>/cordon": 1
+        },
+        "rows": 206,
+        "byTable": {
+          "runs": 70,
+          "store_revision": 38,
+          "factories": 22,
+          "tries": 20,
+          "definitions": 15,
+          "packed_tasks": 10,
+          "products": 10,
+          "run_events": 10,
+          "activity_spans": 2,
+          "feed_folded": 2,
+          "sqlite_sequence": 2,
+          "standing_read": 2,
+          "task_packs": 2,
+          "ungranted_calls": 1
+        }
+      }
+    }
+  ],
+  "pass": {
+    "ms": {
+      "p50": 74.23728600000004,
+      "p95": 76.44929199999979,
+      "p99": 76.44929199999979,
+      "max": 76.44929199999979,
+      "count": 5
+    },
+    "bytes": {
+      "p50": 28566552,
+      "p95": 30281192,
+      "p99": 30281192,
+      "max": 30281192,
+      "count": 5
+    }
+  },
+  "perRun": {
+    "bytes": 92150.16774193548,
+    "ms": 0.23947511612903238
+  },
+  "statusStep": {
+    "p50": 15.196793,
+    "p95": 17.862699,
+    "p99": 17.862699,
+    "max": 17.862699,
+    "count": 5
+  },
+  "judgedInFull": {
+    "runs": 10,
+    "byClause": {
+      "status": [
+        "measure-open-01",
+        "measure-open-02",
+        "measure-open-03",
+        "measure-open-04",
+        "measure-open-05",
+        "measure-open-06",
+        "measure-open-07",
+        "measure-open-08",
+        "measure-open-09",
+        "measure-open-10"
+      ],
+      "settled": [
+        "measure-open-01",
+        "measure-open-02",
+        "measure-open-03",
+        "measure-open-04",
+        "measure-open-05",
+        "measure-open-06",
+        "measure-open-07",
+        "measure-open-08",
+        "measure-open-09",
+        "measure-open-10"
+      ],
+      "inFlight": [
+        "measure-open-01",
+        "measure-open-02",
+        "measure-open-03",
+        "measure-open-04",
+        "measure-open-05",
+        "measure-open-06",
+        "measure-open-07",
+        "measure-open-08",
+        "measure-open-09",
+        "measure-open-10"
+      ]
+    }
+  },
+  "logBytes": 1989992,
+  "sites": [
+    {
+      "functionName": "next",
+      "at": "(native)",
+      "bytes": 18867216,
+      "share": 0.13238604938280615
+    },
+    {
+      "functionName": "buildEnvTrie",
+      "at": "node_modules/effect/dist/ConfigProvider.js:742",
+      "bytes": 10515624,
+      "share": 0.07378523244526491
+    },
+    {
+      "functionName": "set",
+      "at": "(native)",
+      "bytes": 8221848,
+      "share": 0.05769043908470258
+    },
+    {
+      "functionName": "read",
+      "at": "packages/agent-orchestrator/src/config/config.store.ts:194",
+      "bytes": 3995608,
+      "share": 0.028036078984961812
+    },
+    {
+      "functionName": "resolve",
+      "at": "node:path:1252",
+      "bytes": 3443856,
+      "share": 0.024164587424200433
+    },
+    {
+      "functionName": "create",
+      "at": "(native)",
+      "bytes": 3382736,
+      "share": 0.023735725246639257
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "node_modules/effect/dist/Function.js:77",
+      "bytes": 3253016,
+      "share": 0.02282551579517924
+    },
+    {
+      "functionName": "entries",
+      "at": "(native)",
+      "bytes": 2725560,
+      "share": 0.019124502563377718
+    },
+    {
+      "functionName": "split",
+      "at": "(native)",
+      "bytes": 2688952,
+      "share": 0.018867634327184007
+    },
+    {
+      "functionName": "values",
+      "at": "(native)",
+      "bytes": 2622912,
+      "share": 0.01840424986700501
+    },
+    {
+      "functionName": "productMethods",
+      "at": "packages/agent-orchestrator/src/store-files/products.store.ts:988",
+      "bytes": 2067520,
+      "share": 0.014507217430485735
+    },
+    {
+      "functionName": "Map",
+      "at": "(native)",
+      "bytes": 2038280,
+      "share": 0.014302048417529438
+    },
+    {
+      "functionName": "normalizeString",
+      "at": "node:path:97",
+      "bytes": 2000352,
+      "share": 0.014035918105511434
+    },
+    {
+      "functionName": "join",
+      "at": "node:path:1338",
+      "bytes": 1739488,
+      "share": 0.012205507387459744
+    },
+    {
+      "functionName": "Set",
+      "at": "(native)",
+      "bytes": 1509880,
+      "share": 0.010594411398168725
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "node_modules/effect/dist/internal/effect.js:1354",
+      "bytes": 1475816,
+      "share": 0.010355393708109105
+    },
+    {
+      "functionName": "markerMethods",
+      "at": "packages/agent-orchestrator/src/runs/marks.store.ts:580",
+      "bytes": 1443264,
+      "share": 0.010126985304902764
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "packages/agent-orchestrator/src/run-status/run-status.ts:118",
+      "bytes": 1377264,
+      "share": 0.009663881513688142
+    },
+    {
+      "functionName": "setContext",
+      "at": "node_modules/effect/dist/internal/effect.js:574",
+      "bytes": 1246944,
+      "share": 0.008749462027762538
+    },
+    {
+      "functionName": "makePrimitiveProto",
+      "at": "node_modules/effect/dist/internal/effect.js:1934",
+      "bytes": 1181816,
+      "share": 0.008292476819971237
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "node_modules/effect/dist/internal/effect.js:969",
+      "bytes": 1148728,
+      "share": 0.008060307452642305
+    },
+    {
+      "functionName": "post",
+      "at": "node:inspector:115",
+      "bytes": 1010152,
+      "share": 0.007087957892470219
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "node_modules/effect/dist/Function.js:86",
+      "bytes": 918256,
+      "share": 0.006443149013720839
+    },
+    {
+      "functionName": "provideServiceImpl",
+      "at": "node_modules/effect/dist/internal/effect.js:1411",
+      "bytes": 886408,
+      "share": 0.006219680384287455
+    },
+    {
+      "functionName": "runRecords",
+      "at": "packages/agent-orchestrator/src/runs/records.store.ts:853",
+      "bytes": 854536,
+      "share": 0.005996043353475448
+    }
+  ],
+  "nemiaSites": [
+    {
+      "functionName": "(no frame of ours)",
+      "at": "(none)",
+      "bytes": 43492288,
+      "share": 0.3051733857787618
+    },
+    {
+      "functionName": "read",
+      "at": "packages/agent-orchestrator/src/config/config.store.ts:194",
+      "bytes": 30426400,
+      "share": 0.21349365443958518
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "packages/agent-orchestrator/src/meter/tally.store.ts:268",
+      "bytes": 3622208,
+      "share": 0.025416034202544534
+    },
+    {
+      "functionName": "parsed",
+      "at": "packages/agent-orchestrator/src/frontmatter/frontmatter.ts:96",
+      "bytes": 3347760,
+      "share": 0.023490308304191944
+    },
+    {
+      "functionName": "productMethods",
+      "at": "packages/agent-orchestrator/src/store-files/products.store.ts:988",
+      "bytes": 2067520,
+      "share": 0.014507217430485735
+    },
+    {
+      "functionName": "sortedText",
+      "at": "packages/agent-orchestrator/src/run-status/run-status.ts:113",
+      "bytes": 2049184,
+      "share": 0.014378558777217382
+    },
+    {
+      "functionName": "all",
+      "at": "packages/agent-orchestrator/src/keyspace/keyspace.store.ts:592",
+      "bytes": 2035512,
+      "share": 0.014282626125194861
+    },
+    {
+      "functionName": "storeKeyspace",
+      "at": "packages/agent-orchestrator/src/keyspace/keyspace.store.ts:751",
+      "bytes": 1443480,
+      "share": 0.010128500917310376
+    },
+    {
+      "functionName": "markerMethods",
+      "at": "packages/agent-orchestrator/src/runs/marks.store.ts:580",
+      "bytes": 1443264,
+      "share": 0.010126985304902764
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "packages/agent-orchestrator/src/run-status/run-status.ts:118",
+      "bytes": 1377264,
+      "share": 0.009663881513688142
+    },
+    {
+      "functionName": "through",
+      "at": "packages/agent-orchestrator/src/file-reads/file-reads.store.ts:283",
+      "bytes": 1148016,
+      "share": 0.008055311545076474
+    },
+    {
+      "functionName": "Effect.fn.advanced.pipe.Effect.annotateLogs.run",
+      "at": "packages/agent-orchestrator/src/tick/advance.verb.ts:232",
+      "bytes": 984320,
+      "share": 0.0069067018752784586
+    },
+    {
+      "functionName": "keyspaceDoor",
+      "at": "packages/agent-orchestrator/src/runs/runs.store.ts:82",
+      "bytes": 919360,
+      "share": 0.00645089547713752
+    },
+    {
+      "functionName": "runRecords",
+      "at": "packages/agent-orchestrator/src/runs/records.store.ts:853",
+      "bytes": 854536,
+      "share": 0.005996043353475448
+    },
+    {
+      "functionName": "runListsOf",
+      "at": "packages/agent-orchestrator/src/runs/run-lists.store.ts:244",
+      "bytes": 820424,
+      "share": 0.005756688860658581
+    },
+    {
+      "functionName": "assess",
+      "at": "packages/agent-orchestrator/src/tick/assess.ts:173",
+      "bytes": 755336,
+      "share": 0.0052999843218316505
+    },
+    {
+      "functionName": "runReads",
+      "at": "packages/agent-orchestrator/src/runs/records.store.ts:463",
+      "bytes": 754512,
+      "share": 0.005294202541165576
+    },
+    {
+      "functionName": "factoryFile",
+      "at": "packages/agent-orchestrator/src/factory/factory.store.ts:183",
+      "bytes": 723776,
+      "share": 0.005078536508941748
+    },
+    {
+      "functionName": "frontmatterValues",
+      "at": "packages/agent-orchestrator/src/frontmatter/frontmatter.ts:301",
+      "bytes": 656304,
+      "share": 0.004605104099838217
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "packages/agent-orchestrator/src/frontmatter/frontmatter.ts:196",
+      "bytes": 590624,
+      "share": 0.004144245660338573
+    },
+    {
+      "functionName": "keyspaceFile",
+      "at": "packages/agent-orchestrator/src/keyspace/keyspace.store.ts:745",
+      "bytes": 557744,
+      "share": 0.003913535771624379
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "packages/agent-orchestrator/src/tick/file.verb.ts:862",
+      "bytes": 492464,
+      "share": 0.0034554840217684603
+    },
+    {
+      "functionName": "readFileSync",
+      "at": "packages/agent-orchestrator/src/file-reads/file-reads.store.ts:301",
+      "bytes": 460256,
+      "share": 0.003229489371655724
+    },
+    {
+      "functionName": "smallMethods",
+      "at": "packages/agent-orchestrator/src/runs/marks.store.ts:426",
+      "bytes": 460120,
+      "share": 0.0032285350971768575
+    },
+    {
+      "functionName": "folders",
+      "at": "packages/agent-orchestrator/src/store-files/paths.store.ts:503",
+      "bytes": 459296,
+      "share": 0.0032227533165107842
+    }
+  ],
+  "daemon": {
+    "ended": "answered",
+    "completed": true,
+    "exit": {
+      "code": 0,
+      "signal": null
+    },
+    "failed": null,
+    "heapLimitMb": 4395.630592,
+    "firstAnswerMs": 22.709616000000096,
+    "startReads": {
+      "finished": {
+        "reads": 0,
+        "rows": 0
+      },
+      "journal": {
+        "reads": 0,
+        "rows": 0
+      },
+      "status": {
+        "reads": 0,
+        "rows": 0
+      },
+      "keys": {
+        "reads": 0,
+        "rows": 3
+      },
+      "open": {
+        "reads": 0,
+        "rows": 0
+      },
+      "probe": {
+        "reads": 0,
+        "rows": 0
+      },
+      "store": {
+        "reads": 24,
+        "rows": 5
+      }
+    },
+    "boards": {
+      "reads": {},
+      "unanswered": []
+    },
+    "counts": {
+      "runs": 310,
+      "finishedRuns": 300,
+      "openRuns": 10,
+      "tasks": 1510
+    },
+    "peak": {
+      "heapMb": 229.131096,
+      "rssMb": 399.70816,
+      "rssAtMs": 39598.128677
+    },
+    "resident": {
+      "rssMb": {
+        "p50": 293.953536,
+        "peak": 399.70816
+      },
+      "heapMb": {
+        "p50": 140.624888,
+        "peak": 229.131096
+      }
+    },
+    "samples": {
+      "count": 1818,
+      "blindMs": 1869.3712699999999
+    },
+    "sessions": {
+      "kind": "sessions",
+      "ms": null,
+      "spawned": 0,
+      "wanted": 10,
+      "why": "hold: failed (unstartable)"
+    },
+    "idle": {
+      "seconds": 30,
+      "cpuShare": 0.030509733333333344,
+      "rssMb": {
+        "p50": 257.683456,
+        "peak": 283.979776
+      },
+      "perSecond": [
+        {
+          "cpuMs": 271.25,
+          "rssMb": 283.848704,
+          "reads": {
+            "finished": {
+              "reads": 0,
+              "rows": 0
+            },
+            "journal": {
+              "reads": 0,
+              "rows": 0
+            },
+            "status": {
+              "reads": 0,
+              "rows": 0
+            },
+            "keys": {
+              "reads": 0,
+              "rows": 300
+            },
+            "open": {
+              "reads": 0,
+              "rows": 10
+            },
+            "probe": {
+              "reads": 0,
+              "rows": 0
+            },
+            "store": {
+              "reads": 28,
+              "rows": 21
+            }
+          }
+        },
+        {
+          "cpuMs": 14.940999999999804,
+          "rssMb": 283.979776,
+          "reads": {
+            "finished": {
+              "reads": 0,
+              "rows": 0
+            },
+            "journal": {
+              "reads": 0,
+              "rows": 0
+            },
+            "status": {
+              "reads": 0,
+              "rows": 0
+            },
+            "keys": {
+              "reads": 0,
+              "rows": 0
+            },
+            "open": {
+              "reads": 0,
+              "rows": 0
+            },
+            "probe": {
+              "reads": 0,
+              "rows": 0
+            },
+            "store": {
+              "reads": 1,
+              "rows": 0
+            }
+          }
+        },
+        {
+          "cpuMs": 10.583999999999833,
+          "rssMb": 283.979776,
+          "reads": {
+            "finished": {
+              "reads": 0,
+              "rows": 0
+            },
+            "journal": {
+              "reads": 0,
+              "rows": 0
+            },
+            "status": {
+              "reads": 0,
+              "rows": 0
+            },
+            "keys": {
+              "reads": 0,
+              "rows": 0
+            },
+            "open": {
+              "reads": 0,
+              "rows": 0
+            },
+            "probe": {
+              "reads": 0,
+              "rows": 0
+            },
+            "store": {
+              "reads": 5,
+              "rows": 18
+            }
+          }
+        },
+        {
+          "cpuMs": 7.486000000000786,
+          "rssMb": 283.979776,
+          "reads": {
+            "finished": {
+              "reads": 0,
+              "rows": 0
+            },
+            "journal": {
+              "reads": 0,
+              "rows": 0
+            },
+            "status": {
+              "reads": 0,
+              "rows": 0
+            },
+            "keys": {
+              "reads": 0,
+              "rows": 0
+            },
+            "open": {
+              "reads": 0,
+              "rows": 0
+            },
+            "probe": {
+              "reads": 0,
+              "rows": 0
+            },
+            "store": {
+              "reads": 2,
+              "rows": 0
+            }
+          }
+        },
+        {
+          "cpuMs": 22.787999999999556,
+          "rssMb": 283.979776,
+          "reads": {
+            "finished": {
+              "reads": 0,
+              "rows": 0
+            },
+            "journal": {
+              "reads": 0,
+              "rows": 0
+            },
+            "status": {
+              "reads": 0,
+              "rows": 0
+            },
+            "keys": {
+              "reads": 0,
+              "rows": 0
+            },
+            "open": {
+              "reads": 0,
+              "rows": 0
+            },
+            "probe": {
+              "reads": 0,
+              "rows": 0
+            },
+            "store": {
+              "reads": 25,
+              "rows": 21
+            }
+          }
+        },
+        {
+          "cpuMs": 8.600999999999658,
+          "rssMb": 283.979776,
+          "reads": {
+            "finished": {
+              "reads": 0,
+              "rows": 0
+            },
+            "journal": {
+              "reads": 0,
+              "rows": 0
+            },
+            "status": {
+              "reads": 0,
+              "rows": 0
+            },
+            "keys": {
+              "reads": 0,
+              "rows": 0
+            },
+            "open": {
+              "reads": 0,
+              "rows": 0
+            },
+            "probe": {
+              "reads": 0,
+              "rows": 0
+            },
+            "store": {
+              "reads": 0,
+              "rows": 0
+            }
+          }
+        },
+        {
+          "cpuMs": 15.09900000000016,
+          "rssMb": 283.979776,
+          "reads": {
+            "finished": {
+              "reads": 0,
+              "rows": 0
+            },
+            "journal": {
+              "reads": 0,
+              "rows": 0
+            },
+            "status": {
+              "reads": 0,
+              "rows": 0
+            },
+            "keys": {
+              "reads": 0,
+              "rows": 0
+            },
+            "open": {
+              "reads": 0,
+              "rows": 0
+            },
+            "probe": {
+              "reads": 0,
+              "rows": 0
+            },
+            "store": {
+              "reads": 6,
+              "rows": 18
+            }
+          }
+        },
+        {
+          "cpuMs": 9.577000000000226,
+          "rssMb": 283.979776,
+          "reads": {
+            "finished": {
+              "reads": 0,
+              "rows": 0
+            },
+            "journal": {
+              "reads": 0,
+              "rows": 0
+            },
+            "status": {
+              "reads": 0,
+              "rows": 0
+            },
+            "keys": {
+              "reads": 0,
+              "rows": 0
+            },
+            "open": {
+              "reads": 0,
+              "rows": 0
+            },
+            "probe": {
+              "reads": 0,
+              "rows": 0
+            },
+            "store": {
+              "reads": 2,
+              "rows": 0
+            }
+          }
+        },
+        {
+          "cpuMs": 231.625,
+          "rssMb": 255.848448,
+          "reads": {
+            "finished": {
+              "reads": 0,
+              "rows": 0
+            },
+            "journal": {
+              "reads": 0,
+              "rows": 0
+            },
+            "status": {
+              "reads": 0,
+              "rows": 0
+            },
+            "keys": {
+              "reads": 0,
+              "rows": 0
+            },
+            "open": {
+              "reads": 0,
+              "rows": 0
+            },
+            "probe": {
+              "reads": 0,
+              "rows": 0
+            },
+            "store": {
+              "reads": 5,
+              "rows": 18
+            }
+          }
+        },
+        {
+          "cpuMs": 27.912999999999556,
+          "rssMb": 256.897024,
+          "reads": {
+            "finished": {
+              "reads": 0,
+              "rows": 0
+            },
+            "journal": {
+              "reads": 0,
+              "rows": 0
+            },
+            "status": {
+              "reads": 0,
+              "rows": 0
+            },
+            "keys": {
+              "reads": 0,
+              "rows": 0
+            },
+            "open": {
+              "reads": 0,
+              "rows": 0
+            },
+            "probe": {
+              "reads": 0,
+              "rows": 0
+            },
+            "store": {
+              "reads": 23,
+              "rows": 4
+            }
+          }
+        },
+        {
+          "cpuMs": 16.890000000000327,
+          "rssMb": 257.028096,
+          "reads": {
+            "finished": {
+              "reads": 0,
+              "rows": 0
+            },
+            "journal": {
+              "reads": 0,
+              "rows": 0
+            },
+            "status": {
+              "reads": 0,
+              "rows": 0
+            },
+            "keys": {
+              "reads": 0,
+              "rows": 0
+            },
+            "open": {
+              "reads": 0,
+              "rows": 0
+            },
+            "probe": {
+              "reads": 0,
+              "rows": 0
+            },
+            "store": {
+              "reads": 5,
+              "rows": 18
+            }
+          }
+        },
+        {
+          "cpuMs": 12.372000000000298,
+          "rssMb": 257.552384,
+          "reads": {
+            "finished": {
+              "reads": 0,
+              "rows": 0
+            },
+            "journal": {
+              "reads": 0,
+              "rows": 0
+            },
+            "status": {
+              "reads": 0,
+              "rows": 0
+            },
+            "keys": {
+              "reads": 0,
+              "rows": 0
+            },
+            "open": {
+              "reads": 0,
+              "rows": 0
+            },
+            "probe": {
+              "reads": 0,
+              "rows": 0
+            },
+            "store": {
+              "reads": 3,
+              "rows": 0
+            }
+          }
+        },
+        {
+          "cpuMs": 12.381999999999607,
+          "rssMb": 257.683456,
+          "reads": {
+            "finished": {
+              "reads": 0,
+              "rows": 0
+            },
+            "journal": {
+              "reads": 0,
+              "rows": 0
+            },
+            "status": {
+              "reads": 0,
+              "rows": 0
+            },
+            "keys": {
+              "reads": 0,
+              "rows": 0
+            },
+            "open": {
+              "reads": 0,
+              "rows": 0
+            },
+            "probe": {
+              "reads": 0,
+              "rows": 0
+            },
+            "store": {
+              "reads": 5,
+              "rows": 18
+            }
+          }
+        },
+        {
+          "cpuMs": 7.582000000000335,
+          "rssMb": 257.683456,
+          "reads": {
+            "finished": {
+              "reads": 0,
+              "rows": 0
+            },
+            "journal": {
+              "reads": 0,
+              "rows": 0
+            },
+            "status": {
+              "reads": 0,
+              "rows": 0
+            },
+            "keys": {
+              "reads": 0,
+              "rows": 0
+            },
+            "open": {
+              "reads": 0,
+              "rows": 0
+            },
+            "probe": {
+              "reads": 0,
+              "rows": 0
+            },
+            "store": {
+              "reads": 0,
+              "rows": 0
+            }
+          }
+        },
+        {
+          "cpuMs": 21.376999999999498,
+          "rssMb": 257.29024,
+          "reads": {
+            "finished": {
+              "reads": 0,
+              "rows": 0
+            },
+            "journal": {
+              "reads": 0,
+              "rows": 0
+            },
+            "status": {
+              "reads": 0,
+              "rows": 0
+            },
+            "keys": {
+              "reads": 0,
+              "rows": 0
+            },
+            "open": {
+              "reads": 0,
+              "rows": 0
+            },
+            "probe": {
+              "reads": 0,
+              "rows": 0
+            },
+            "store": {
+              "reads": 25,
+              "rows": 21
+            }
+          }
+        },
+        {
+          "cpuMs": 9.4950000000008,
+          "rssMb": 257.29024,
+          "reads": {
+            "finished": {
+              "reads": 0,
+              "rows": 0
+            },
+            "journal": {
+              "reads": 0,
+              "rows": 0
+            },
+            "status": {
+              "reads": 0,
+              "rows": 0
+            },
+            "keys": {
+              "reads": 0,
+              "rows": 0
+            },
+            "open": {
+              "reads": 0,
+              "rows": 0
+            },
+            "probe": {
+              "reads": 0,
+              "rows": 0
+            },
+            "store": {
+              "reads": 2,
+              "rows": 0
+            }
+          }
+        },
+        {
+          "cpuMs": 14.524999999999636,
+          "rssMb": 257.29024,
+          "reads": {
+            "finished": {
+              "reads": 0,
+              "rows": 0
+            },
+            "journal": {
+              "reads": 0,
+              "rows": 0
+            },
+            "status": {
+              "reads": 0,
+              "rows": 0
+            },
+            "keys": {
+              "reads": 0,
+              "rows": 0
+            },
+            "open": {
+              "reads": 0,
+              "rows": 0
+            },
+            "probe": {
+              "reads": 0,
+              "rows": 0
+            },
+            "store": {
+              "reads": 6,
+              "rows": 18
+            }
+          }
+        },
+        {
+          "cpuMs": 7.832000000000335,
+          "rssMb": 257.29024,
+          "reads": {
+            "finished": {
+              "reads": 0,
+              "rows": 0
+            },
+            "journal": {
+              "reads": 0,
+              "rows": 0
+            },
+            "status": {
+              "reads": 0,
+              "rows": 0
+            },
+            "keys": {
+              "reads": 0,
+              "rows": 0
+            },
+            "open": {
+              "reads": 0,
+              "rows": 0
+            },
+            "probe": {
+              "reads": 0,
+              "rows": 0
+            },
+            "store": {
+              "reads": 0,
+              "rows": 0
+            }
+          }
+        },
+        {
+          "cpuMs": 12.173999999999978,
+          "rssMb": 257.29024,
+          "reads": {
+            "finished": {
+              "reads": 0,
+              "rows": 0
+            },
+            "journal": {
+              "reads": 0,
+              "rows": 0
+            },
+            "status": {
+              "reads": 0,
+              "rows": 0
+            },
+            "keys": {
+              "reads": 0,
+              "rows": 0
+            },
+            "open": {
+              "reads": 0,
+              "rows": 0
+            },
+            "probe": {
+              "reads": 0,
+              "rows": 0
+            },
+            "store": {
+              "reads": 5,
+              "rows": 18
+            }
+          }
+        },
+        {
+          "cpuMs": 23.89599999999973,
+          "rssMb": 257.683456,
+          "reads": {
+            "finished": {
+              "reads": 0,
+              "rows": 0
+            },
+            "journal": {
+              "reads": 0,
+              "rows": 0
+            },
+            "status": {
+              "reads": 0,
+              "rows": 0
+            },
+            "keys": {
+              "reads": 0,
+              "rows": 0
+            },
+            "open": {
+              "reads": 0,
+              "rows": 0
+            },
+            "probe": {
+              "reads": 0,
+              "rows": 0
+            },
+            "store": {
+              "reads": 25,
+              "rows": 4
+            }
+          }
+        },
+        {
+          "cpuMs": 12.521999999999935,
+          "rssMb": 257.683456,
+          "reads": {
+            "finished": {
+              "reads": 0,
+              "rows": 0
+            },
+            "journal": {
+              "reads": 0,
+              "rows": 0
+            },
+            "status": {
+              "reads": 0,
+              "rows": 0
+            },
+            "keys": {
+              "reads": 0,
+              "rows": 0
+            },
+            "open": {
+              "reads": 0,
+              "rows": 0
+            },
+            "probe": {
+              "reads": 0,
+              "rows": 0
+            },
+            "store": {
+              "reads": 5,
+              "rows": 18
+            }
+          }
+        },
+        {
+          "cpuMs": 11.697000000000116,
+          "rssMb": 257.683456,
+          "reads": {
+            "finished": {
+              "reads": 0,
+              "rows": 0
+            },
+            "journal": {
+              "reads": 0,
+              "rows": 0
+            },
+            "status": {
+              "reads": 0,
+              "rows": 0
+            },
+            "keys": {
+              "reads": 0,
+              "rows": 0
+            },
+            "open": {
+              "reads": 0,
+              "rows": 0
+            },
+            "probe": {
+              "reads": 0,
+              "rows": 0
+            },
+            "store": {
+              "reads": 1,
+              "rows": 0
+            }
+          }
+        },
+        {
+          "cpuMs": 13.668999999999869,
+          "rssMb": 257.683456,
+          "reads": {
+            "finished": {
+              "reads": 0,
+              "rows": 0
+            },
+            "journal": {
+              "reads": 0,
+              "rows": 0
+            },
+            "status": {
+              "reads": 0,
+              "rows": 0
+            },
+            "keys": {
+              "reads": 0,
+              "rows": 0
+            },
+            "open": {
+              "reads": 0,
+              "rows": 0
+            },
+            "probe": {
+              "reads": 0,
+              "rows": 0
+            },
+            "store": {
+              "reads": 5,
+              "rows": 18
+            }
+          }
+        },
+        {
+          "cpuMs": 9.032000000000153,
+          "rssMb": 257.683456,
+          "reads": {
+            "finished": {
+              "reads": 0,
+              "rows": 0
+            },
+            "journal": {
+              "reads": 0,
+              "rows": 0
+            },
+            "status": {
+              "reads": 0,
+              "rows": 0
+            },
+            "keys": {
+              "reads": 0,
+              "rows": 0
+            },
+            "open": {
+              "reads": 0,
+              "rows": 0
+            },
+            "probe": {
+              "reads": 0,
+              "rows": 0
+            },
+            "store": {
+              "reads": 2,
+              "rows": 0
+            }
+          }
+        },
+        {
+          "cpuMs": 18.425000000000182,
+          "rssMb": 257.683456,
+          "reads": {
+            "finished": {
+              "reads": 0,
+              "rows": 0
+            },
+            "journal": {
+              "reads": 0,
+              "rows": 0
+            },
+            "status": {
+              "reads": 0,
+              "rows": 0
+            },
+            "keys": {
+              "reads": 0,
+              "rows": 0
+            },
+            "open": {
+              "reads": 0,
+              "rows": 0
+            },
+            "probe": {
+              "reads": 0,
+              "rows": 0
+            },
+            "store": {
+              "reads": 25,
+              "rows": 21
+            }
+          }
+        },
+        {
+          "cpuMs": 8.049999999999272,
+          "rssMb": 257.814528,
+          "reads": {
+            "finished": {
+              "reads": 0,
+              "rows": 0
+            },
+            "journal": {
+              "reads": 0,
+              "rows": 0
+            },
+            "status": {
+              "reads": 0,
+              "rows": 0
+            },
+            "keys": {
+              "reads": 0,
+              "rows": 0
+            },
+            "open": {
+              "reads": 0,
+              "rows": 0
+            },
+            "probe": {
+              "reads": 0,
+              "rows": 0
+            },
+            "store": {
+              "reads": 0,
+              "rows": 0
+            }
+          }
+        },
+        {
+          "cpuMs": 15.327000000000226,
+          "rssMb": 257.957888,
+          "reads": {
+            "finished": {
+              "reads": 0,
+              "rows": 0
+            },
+            "journal": {
+              "reads": 0,
+              "rows": 0
+            },
+            "status": {
+              "reads": 0,
+              "rows": 0
+            },
+            "keys": {
+              "reads": 0,
+              "rows": 0
+            },
+            "open": {
+              "reads": 0,
+              "rows": 0
+            },
+            "probe": {
+              "reads": 0,
+              "rows": 0
+            },
+            "store": {
+              "reads": 6,
+              "rows": 18
+            }
+          }
+        },
+        {
+          "cpuMs": 8.609999999999673,
+          "rssMb": 257.957888,
+          "reads": {
+            "finished": {
+              "reads": 0,
+              "rows": 0
+            },
+            "journal": {
+              "reads": 0,
+              "rows": 0
+            },
+            "status": {
+              "reads": 0,
+              "rows": 0
+            },
+            "keys": {
+              "reads": 0,
+              "rows": 0
+            },
+            "open": {
+              "reads": 0,
+              "rows": 0
+            },
+            "probe": {
+              "reads": 0,
+              "rows": 0
+            },
+            "store": {
+              "reads": 2,
+              "rows": 0
+            }
+          }
+        },
+        {
+          "cpuMs": 12.477000000000771,
+          "rssMb": 257.957888,
+          "reads": {
+            "finished": {
+              "reads": 0,
+              "rows": 0
+            },
+            "journal": {
+              "reads": 0,
+              "rows": 0
+            },
+            "status": {
+              "reads": 0,
+              "rows": 0
+            },
+            "keys": {
+              "reads": 0,
+              "rows": 0
+            },
+            "open": {
+              "reads": 0,
+              "rows": 0
+            },
+            "probe": {
+              "reads": 0,
+              "rows": 0
+            },
+            "store": {
+              "reads": 5,
+              "rows": 18
+            }
+          }
+        },
+        {
+          "cpuMs": 47.09400000000005,
+          "rssMb": 260.972544,
+          "reads": {
+            "finished": {
+              "reads": 0,
+              "rows": 0
+            },
+            "journal": {
+              "reads": 0,
+              "rows": 1500
+            },
+            "status": {
+              "reads": 0,
+              "rows": 0
+            },
+            "keys": {
+              "reads": 0,
+              "rows": 0
+            },
+            "open": {
+              "reads": 0,
+              "rows": 10
+            },
+            "probe": {
+              "reads": 0,
+              "rows": 0
+            },
+            "store": {
+              "reads": 51,
+              "rows": 12
+            }
+          }
+        }
+      ],
+      "reads": {
+        "finished": {
+          "reads": 0,
+          "rows": 0
+        },
+        "journal": {
+          "reads": 0,
+          "rows": 1500
+        },
+        "status": {
+          "reads": 0,
+          "rows": 0
+        },
+        "keys": {
+          "reads": 0,
+          "rows": 300
+        },
+        "open": {
+          "reads": 0,
+          "rows": 20
+        },
+        "probe": {
+          "reads": 0,
+          "rows": 0
+        },
+        "store": {
+          "reads": 275,
+          "rows": 302
+        }
+      },
+      "storeReadSeconds": 26,
+      "passes": 1,
+      "kinds": {
+        "reads": 1021,
+        "byCall": {
+          "read": 383,
+          "lstat": 281,
+          "readdir": 195,
+          "open": 100,
+          "stat": 62
+        },
+        "repeated": {
+          "paths": 149,
+          "most": {
+            "exists wf/db/state.db": 166,
+            "realpath /tmp/xvfv-measure/seed/volume/workflows": 30,
+            "realpath /tmp/xvfv-measure/seed/volume/workflows/agents": 30,
+            "realpath /tmp/xvfv-measure/seed/volume/workflows/measure-probe": 30,
+            "realpath /tmp/xvfv-measure/seed/volume/workflows/measure-seed": 30,
+            "lstat wf/factories/measure/RULES.md": 22,
+            "lstat wf/factories/measure/NEMIA.md": 21,
+            "read wf/factories/measure/library.json": 20,
+            "read wf/factories/default/library.json": 19,
+            "readdir /tmp/xvfv-measure/seed/volume/workflows/measure-probe": 17,
+            "readdir /tmp/xvfv-measure/seed/volume/workflows/agents": 16,
+            "lstat /tmp/xvfv-measure/seed/volume/.claude/agents": 15,
+            "lstat /tmp/xvfv-measure/seed/volume/.claude/skills": 15,
+            "lstat /tmp/xvfv-measure/seed/volume/NEMIA.md": 15,
+            "lstat /tmp/xvfv-measure/seed/volume/workflows": 15,
+            "lstat /tmp/xvfv-measure/seed/volume/workflows/agents": 15,
+            "lstat /tmp/xvfv-measure/seed/volume/workflows/agents/measurer.md": 15,
+            "lstat /tmp/xvfv-measure/seed/volume/workflows/measure-probe": 15,
+            "lstat /tmp/xvfv-measure/seed/volume/workflows/measure-probe/probe.md": 15,
+            "lstat /tmp/xvfv-measure/seed/volume/workflows/measure-probe/WORKFLOW.md": 15,
+            "lstat /tmp/xvfv-measure/seed/volume/workflows/measure-seed": 15,
+            "lstat /tmp/xvfv-measure/seed/volume/workflows/measure-seed/hold.md": 15,
+            "lstat /tmp/xvfv-measure/seed/volume/workflows/measure-seed/WORKFLOW.md": 15,
+            "lstat wf/workflows": 15,
+            "read wf/daemon.json": 15,
+            "readdir /tmp/xvfv-measure/seed/volume/workflows": 15,
+            "readdir /tmp/xvfv-measure/seed/volume/workflows/measure-seed": 15,
+            "realpath /tmp/xvfv-measure/seed/volume": 15,
+            "realpath /tmp/xvfv-measure/seed/volume/NEMIA.md": 15,
+            "read wf/nemia/session.json": 13,
+            "read /proc/28080/stat": 12,
+            "read wf/nemia/chat/answers.jsonl": 12,
+            "read wf/nemia/chat/outbox.jsonl": 12,
+            "read claude/.claude.json": 8,
+            "open <checkout>/packages/agent-orchestrator/nemia/.claude-plugin/plugin.json": 7,
+            "open <checkout>/packages/agent-orchestrator/nemia/agents/nemia.md": 7,
+            "open <checkout>/packages/agent-orchestrator/nemia/skills/bring-what-waits/SKILL.md": 7,
+            "open <checkout>/packages/agent-orchestrator/nemia/skills/commission-a-workflow/SKILL.md": 7,
+            "open <checkout>/packages/agent-orchestrator/nemia/skills/create-a-factory/SKILL.md": 7,
+            "open <checkout>/packages/agent-orchestrator/nemia/skills/first-meeting/SKILL.md": 7
+          }
+        },
+        "byKind": {
+          "outside the store": 445,
+          "the code running": 301,
+          "factory folders: the rest": 89,
+          "<store>/nemia/…": 80,
+          "<store>/daemon.json": 15,
+          "<store>/workflows": 15,
+          "beside the copy: claude": 8,
+          "<store>/custom-instructions/…": 7,
+          "factory trees": 6,
+          "worktrees": 6,
+          "<store>/cordon": 5,
+          "<store>/metrics/…": 5,
+          "harness folders: the rest": 4,
+          "<store>/feed.jsonl": 3,
+          "<store>/feed.jsonl.importing": 3,
+          "<store>/tools/…": 3,
+          "<store>/workflows/…": 3,
+          "<store>/bare.json": 2,
+          "<store>/claude-token": 2,
+          "<store>/fixes": 2,
+          "runtime sessions-drain": 2,
+          "<store>/.daemon.json.28080.10cdb34c": 1,
+          "<store>/.daemon.json.28080.1825a1f1": 1,
+          "<store>/.daemon.json.28080.21010d92": 1,
+          "<store>/.daemon.json.28080.476c2624": 1,
+          "<store>/.daemon.json.28080.78644bd1": 1,
+          "<store>/.daemon.json.28080.9f4873fd": 1,
+          "<store>/.daemon.json.28080.bbbdeb18": 1,
+          "<store>/.daemon.json.28080.c4f08865": 1,
+          "<store>/.tick-stats.json.28080.f71560bd": 1,
+          "<store>/cordon.lifted": 1,
+          "<store>/imported": 1,
+          "<store>/models.json": 1,
+          "<store>/tick.json": 1,
+          "<store>/turns": 1,
+          "runtime imported": 1
+        },
+        "most": {
+          "outside the store": {
+            "readdir /tmp/xvfv-measure/seed/volume/workflows/measure-probe": 17,
+            "readdir /tmp/xvfv-measure/seed/volume/workflows/agents": 16,
+            "lstat /tmp/xvfv-measure/seed/volume/.claude/agents": 15,
+            "lstat /tmp/xvfv-measure/seed/volume/.claude/skills": 15,
+            "lstat /tmp/xvfv-measure/seed/volume/NEMIA.md": 15,
+            "lstat /tmp/xvfv-measure/seed/volume/workflows": 15
+          },
+          "the code running": {
+            "open <checkout>/packages/agent-orchestrator/nemia/.claude-plugin/plugin.json": 7,
+            "open <checkout>/packages/agent-orchestrator/nemia/agents/nemia.md": 7,
+            "open <checkout>/packages/agent-orchestrator/nemia/skills/bring-what-waits/SKILL.md": 7,
+            "open <checkout>/packages/agent-orchestrator/nemia/skills/commission-a-workflow/SKILL.md": 7,
+            "open <checkout>/packages/agent-orchestrator/nemia/skills/create-a-factory/SKILL.md": 7,
+            "open <checkout>/packages/agent-orchestrator/nemia/skills/first-meeting/SKILL.md": 7
+          },
+          "factory folders: the rest": {
+            "lstat wf/factories/measure/RULES.md": 22,
+            "lstat wf/factories/measure/NEMIA.md": 21,
+            "read wf/factories/measure/library.json": 20,
+            "read wf/factories/default/library.json": 19,
+            "lstat wf/factories/measure": 6,
+            "read wf/factories/measure/skills.json": 1
+          },
+          "<store>/nemia/…": {
+            "read wf/nemia/session.json": 13,
+            "read wf/nemia/chat/answers.jsonl": 12,
+            "read wf/nemia/chat/outbox.jsonl": 12,
+            "lstat wf/nemia/unkept.json": 6,
+            "lstat wf/nemia/untrusted.json": 6,
+            "read wf/nemia/chat/answers-done.jsonl": 6
+          },
+          "<store>/daemon.json": {
+            "read wf/daemon.json": 15
+          },
+          "<store>/workflows": {
+            "lstat wf/workflows": 15
+          },
+          "beside the copy: claude": {
+            "read claude/.claude.json": 8
+          },
+          "<store>/custom-instructions/…": {
+            "lstat wf/custom-instructions/nemia.md": 6,
+            "lstat wf/custom-instructions/measurer.md": 1
+          }
+        },
+        "looks": 399,
+        "looksByKind": {
+          "outside the store": 205,
+          "<store>/db/…": 167,
+          "<store>/programs": 6,
+          "<store>/runs": 6,
+          "<store>/worktrees": 6,
+          "the code running": 3,
+          "<store>/cordon": 1,
+          "<store>/imported/…": 1,
+          "<store>/inbox": 1,
+          "<store>/tools/…": 1,
+          "runtime claude-login": 1,
+          "runtime codex-login": 1
+        },
+        "rows": 2319,
+        "byTable": {
+          "tasks": 1510,
+          "runs": 311,
+          "definitions": 225,
+          "store_revision": 178,
+          "factories": 76,
+          "factory_ledgers": 6,
+          "activity_spans": 4,
+          "feed_folded": 2,
+          "sqlite_sequence": 2,
+          "task_packs": 2,
+          "audit_events": 1,
+          "conversions": 1,
+          "ungranted_calls": 1
+        }
+      }
+    },
+    "probes": {
+      "queuedToStarted": {
+        "p50": 309,
+        "p95": 426,
+        "p99": 426,
+        "max": 426,
+        "count": 2
+      },
+      "endedToActed": {
+        "p50": 49,
+        "p95": 64,
+        "p99": 64,
+        "max": 64,
+        "count": 2
+      },
+      "move": {
+        "cpuMs": {
+          "p50": 318.2999999999993,
+          "p95": 621.2749999999996,
+          "p99": 621.2749999999996,
+          "max": 621.2749999999996,
+          "count": 2
+        },
+        "reads": {
+          "p50": 6967,
+          "p95": 6973,
+          "p99": 6973,
+          "max": 6973,
+          "count": 2
+        },
+        "wallMs": {
+          "p50": 535,
+          "p95": 626,
+          "p99": 626,
+          "max": 626,
+          "count": 2
+        }
+      },
+      "kept": {
+        "diskBytes": 0,
+        "recordBytes": 869,
+        "names": [
+          "work"
+        ]
+      }
+    },
+    "lists": {
+      "runList": {
+        "ms": {
+          "p50": 26.188151999987895,
+          "p95": 26.188151999987895,
+          "p99": 26.188151999987895,
+          "max": 26.188151999987895,
+          "count": 1
+        },
+        "reads": {
+          "p50": 102,
+          "p95": 102,
+          "p99": 102,
+          "max": 102,
+          "count": 1
+        }
+      },
+      "runFrame": {
+        "ms": {
+          "p50": 4.061950999996043,
+          "p95": 4.061950999996043,
+          "p99": 4.061950999996043,
+          "max": 4.061950999996043,
+          "count": 1
+        },
+        "reads": {
+          "p50": 1,
+          "p95": 1,
+          "p99": 1,
+          "max": 1,
+          "count": 1
+        }
+      }
+    },
+    "logBytes": 4795712,
+    "spawned": {
+      "bwrap --unshare-pid": 1,
+      "git rev-parse": 4,
+      "sh -c": 12,
+      "systemd-run --user": 1,
+      "nice -n": 1,
+      "node ae-worker.ts": 2
+    },
+    "maxRssMb": 381.31640625,
+    "refusals": []
+  },
+  "bars": [
+    {
+      "id": 1,
+      "name": "resident memory, start and warm",
+      "limit": "under 1 GB",
+      "state": "held",
+      "figure": "400 MB peak"
+    },
+    {
+      "id": 2,
+      "name": "idle reads of the store",
+      "limit": "in-flight runs only, nothing else between 30 s backstops",
+      "state": "missed",
+      "figure": "1800 reads of finished runs, store read in 26 of 30 s"
+    },
+    {
+      "id": 3,
+      "name": "one run moving, against the store without finished runs",
+      "limit": "within 10%",
+      "state": "unmeasured",
+      "figure": "—"
+    },
+    {
+      "id": 4,
+      "name": "processor time of the passes, idle",
+      "limit": "under 5% of one core",
+      "state": "held",
+      "figure": "3.1%"
+    },
+    {
+      "id": 5,
+      "name": "queued to started, and ended to acted on, p95",
+      "limit": "each within 1 s",
+      "state": "held",
+      "figure": "426 ms, 64 ms"
+    },
+    {
+      "id": 6,
+      "name": "the runs list's answer, p95",
+      "limit": "under 100 ms",
+      "state": "held",
+      "figure": "26 ms"
+    },
+    {
+      "id": 7,
+      "name": "what a start reads of finished runs",
+      "limit": "none",
+      "state": "held",
+      "figure": "0 reads; apart: 0 journal, 0 status, 3 key rows"
+    },
+    {
+      "id": 8,
+      "name": "what a finished run adds, on disk and in its record",
+      "limit": "under runs/<id>/ apart from artifacts and inputs, at most 16 KB; its record at most 32 KB",
+      "state": "held",
+      "figure": "0.0 KB (work); record 0.8 KB"
+    },
+    {
+      "id": 9,
+      "name": "the store's write-ahead log at rest",
+      "limit": "at most 8 MiB and its header",
+      "state": "held",
+      "figure": "4.6 MiB"
+    }
+  ],
+  "refusals": []
+}

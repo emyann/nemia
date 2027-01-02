@@ -32,7 +32,7 @@ import { attemptsIn, closeoutIn, gateAsksOf, type StepTry, triesOf, unreadableIn
  * What the package judges of `run` (`Judgement`): read through this process's informer, this run's stamp alone, where it keeps
  * one (`Informer`), served from what the tick's pass or an earlier request judged while every input it was judged on holds
  * (`informedJudgements`), and kept on a miss; judged on demand where it keeps none (`judgementsOf`), as an in-process read is. Where its
- * branches stand is read off `standing.json` (`standingSnapshot`), and the reader it was read through is given beside the judgement
+ * branches stand is read off the store (`standingSnapshot`), and the reader it was read through is given beside the judgement
  * (`git`), so a read beside it asks the same reading.
  */
 const judgedOn = Effect.fnUntraced(function* (e: Engine, home: string, run: Run) {
@@ -59,7 +59,7 @@ export type StepsReading = Judgement & {
   /** The store's real releases folder, which a step's attempt is placed under to say the release it ran on (`realReleasesDir`). */
   readonly releases: string;
   /**
-   * The branch reader the run was judged through (`standingReader`, off `standing.json`): what a read beside the judgement — the cap's
+   * The branch reader the run was judged through (`standingReader`, off the store): what a read beside the judgement — the cap's
    * parents, the collisions, the branches a decision shows — asks, so it reads no other reading than the judgement did.
    */
   readonly git: BranchReader;

@@ -23,7 +23,16 @@ import { listedOf as listed, objectOf } from '../../test/run-reads.ts';
 import { app } from '../app.ts';
 import { engine, passStanding } from 'agent-orchestrator';
 import { runWith } from '../../test/builtin-place.ts';
-import { keepSteps, plantAsk, plantMarker, plantRun, runsNow, runText, taskJournalWritten } from 'agent-orchestrator/testing';
+import {
+  keepSteps,
+  plantAsk,
+  plantMarker,
+  plantRun,
+  runsNow,
+  runText,
+  standingPlanted,
+  taskJournalWritten,
+} from 'agent-orchestrator/testing';
 
 /** The real `git`, behind one first on PATH that notes each call in `gitCalls` and runs it: what says which runs the api asks git about. */
 const realGit = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
@@ -65,13 +74,13 @@ function branchOff(repo: string, branch: string, file: string, text: string) {
 }
 
 /**
- * A pass's read of where every run's branches stand, written to `standing.json` as the tick writes it: what the list and a run's page read,
+ * A pass's read of where every run's branches stand, written down as the tick writes it: what the list and a run's page read,
  * with no `git` of their own.
  */
 const aPass = () => runWith(engine(process.env), passStanding(runsNow(root).runs.list()));
 
 /** The tick's last reading, gone: no pass has read where anything stands. */
-const noPass = () => fs.rmSync(path.join(root, 'standing.json'), { force: true });
+const noPass = () => standingPlanted(root);
 
 const at = '2026-09-17T09:00:00.000Z';
 const jsonl = (lines: object[]) => lines.map((line) => `${JSON.stringify(line)}\n`).join('');

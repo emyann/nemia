@@ -5,8 +5,6 @@
  */
 import { test, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
 import { Effect, Fiber, PubSub } from 'effect';
 import { until, WAITED } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
@@ -14,15 +12,13 @@ import { steeredClock } from './steered.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
 import { programController } from '../src/controller/program.verb.ts';
 import { StoreWrites } from '../src/pace/pace.store.ts';
+import { programsWritten } from '../src/program/record.store.ts';
 import { EngineService, type Engine } from '../src/runtime-client.ts';
 
 /** A controller on a steered clock of its own, over a store that records one program filed, and how many beats asked the engine of it. */
 function controlled(t: TestContext) {
   const root = scratch('wf-program-controller-');
-  fs.writeFileSync(
-    path.join(root, 'programs.json'),
-    JSON.stringify([{ id: 'p-1', program: 'p', shared: false, generation: 1, factories: ['mill'], leaving: [] }]),
-  );
+  Effect.runSync(programsWritten(root, [{ id: 'p-1', program: 'p', shared: false, generation: 1, factories: ['mill'], leaving: [] }]));
   let beats = 0;
   const engine = {
     view: (id: string) => {

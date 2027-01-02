@@ -14,6 +14,7 @@ import { scratch } from 'test-kit/scratch';
 import { keyspaceFile, keyspaceIn } from './keyspace.store.ts';
 import { RUNS_CONVERTED } from './schema.store.ts';
 import { convertedBy } from './unconverted-runs.store.ts';
+import { NO_DAEMON_STATE } from '../../test/daemon-state-before.ts';
 
 const ROOT = scratch('wf-unconverted-runs-');
 
@@ -47,7 +48,7 @@ const left = async (runs: Readonly<Record<string, Planted>>, marks: readonly str
   const home = fs.mkdtempSync(path.join(ROOT, 's-'));
   assert.ok(Exit.isSuccess(await opens(home)));
   over(home, (db) => {
-    db.exec(`DELETE FROM effect_sql_migrations WHERE migration_id >= ${RUNS_CONVERTED}`);
+    db.exec(`${NO_DAEMON_STATE} DELETE FROM effect_sql_migrations WHERE migration_id >= ${RUNS_CONVERTED}`);
     const run = db.prepare(
       "INSERT INTO runs (namespace, name, revision, created_revision, doc, run_namespace, stamp_revision, open) VALUES ('', ?, 1, 1, ?, 'default', 1, 0)",
     );

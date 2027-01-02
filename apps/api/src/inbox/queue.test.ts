@@ -467,7 +467,7 @@ const ceilings = async () => {
   return ((await res.json()) as { ceilings: Ceilings }).ceilings;
 };
 
-/** The runs the package's own `runSlots` holds, on the same store, the runs waited on read off `standing.json`, as the api answers them. */
+/** The runs the package's own `runSlots` holds, on the same store, the runs waited on read off the store, as the api answers them. */
 const packageHeld = async () => {
   const held = await runWith(engine(ENV), runSlots(engine(ENV), runsNow(root).runs.list(), settingsOf(ENV), { read: new Map() }));
   return [...held].map(([run, slot]) => ({ run, ...slot, word: slotWord(slot) }));

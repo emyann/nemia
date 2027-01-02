@@ -195,7 +195,7 @@ writeRun({
 });
 
 /**
- * A pass of the tick's over the store, asking the git place where every run's branches stand and writing it to `standing.json`
+ * A pass of the tick's over the store, asking the git place where every run's branches stand and writing it to the store
  * (`passStanding`): what a decision reads, as the board does, and never asks git itself.
  */
 const aPass = () =>
@@ -367,7 +367,7 @@ describe("a finished run's decision: what its branch touched, the diffs cut per 
     async () => {
       const served = countedStanding();
       assert.ok('commands' in (await decisionOf('r-d1', ENV, served.layer)));
-      assert.equal(served.asks(), 0, 'standing.json is read, and the place is not asked');
+      assert.equal(served.asks(), 0, 'the rows are read, and the place is not asked');
     },
   );
   s.test("the run's total reads its peak against the cap of the step that reached it: two steps' caps are not one cap", async () => {

@@ -1019,7 +1019,7 @@ test('the fence counts a read made off the loop with the others, an existence ch
 test("a path of the store is told by what it is: a step's files from its closeout, a run's folders, a transcript, the runtime's own", () => {
   for (const [rel, kind] of [
     ['', 'store root'],
-    ['standing.json', '<store>/standing.json'],
+    ['daemon.json', '<store>/daemon.json'],
     ['metrics/hour/1.json', '<store>/metrics/…'],
     ['runs/r-1.asks/done', 'run marks'],
     ['runs/r-1/steps/x', 'run folders: the rest'],
@@ -1635,10 +1635,10 @@ test("a program at work on the store is neither signalled nor held by the measur
   const command = ['sh', '-c', `echo $$ >> '${starts}'; exec sleep 600`];
   const live = engine(env);
   await Effect.runPromise(live.file({ id, brief: id, cwd: out, harness: 'program', restartPolicy: 'Always', config: { command } }));
-  fs.writeFileSync(
-    path.join(wf, 'programs.json'),
-    JSON.stringify([{ id: id, program: 'p', shared: false, generation: 1, factories: ['mill'], leaving: [] }]),
-  );
+  const db = new DatabaseSync(path.join(wf, 'db', 'state.db'));
+  const doc = JSON.stringify({ id, program: 'p', shared: false, generation: 1, factories: ['mill'], leaving: [] });
+  db.prepare('INSERT INTO program_tasks (id, doc) VALUES (?, ?)').run(id, doc);
+  db.close();
   await Effect.runPromise(live.tick());
   await Effect.runPromise(live.tick());
   const pids = () => (fs.existsSync(starts) ? fs.readFileSync(starts, 'utf8').trim().split('\n').map(Number) : []);

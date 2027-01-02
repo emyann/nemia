@@ -1,43 +1,27 @@
-/**
- * `standing.json` read back (`readStanding`): an answer a former nemia kept, its tips written `heads`, reads as the same answer written
- * `tips`, since the file outlives the rename of the place's words.
- */
+/** Where the branches stood, as rows (`standing.store.ts`): a row that does not read is refused, and the next write mends it. */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
-import { readStanding, standingFile } from './standing.store.ts';
-import { STORE } from '../../test/ambient.ts';
+import { DatabaseSync } from 'node:sqlite';
+import { Effect } from 'effect';
+import { scratch } from 'test-kit/scratch';
+import { refusedFor } from '../../test/assessed.ts';
+import { keyspaceFile } from '../keyspace/keyspace.store.ts';
+import { readStanding, writeStanding, type StoodRead } from './standing.store.ts';
 
-/** `standing.json` holding one read of `repo` whose answer's tips are under `key`. */
-const kept = (key: 'heads' | 'tips') => ({
-  v: 1,
-  at: '2026-10-01T00:00:00.000Z',
-  places: [
-    {
-      repo: '/repo',
-      base: 'main',
-      at: '2026-10-01T00:00:00.000Z',
-      answer: {
-        [key]: { main: 'a'.repeat(40), 'wf/r-1/run': 'b'.repeat(40) },
-        branches: [{ branch: 'wf/r-1/run', tip: 'b'.repeat(40), onBase: 'no', pastBase: null, ahead: 1 }],
-      },
-    },
-  ],
-});
+const AT = '2026-10-01T00:00:00.000Z';
+const unread = (repo: string) => ({ repo, base: 'main', unread: 'the place refused' }) satisfies StoodRead;
 
-/** What `readStanding` reads of `file`, written as the store's own. */
-const readOf = (file: object) => {
-  fs.mkdirSync(path.dirname(standingFile(STORE)), { recursive: true });
-  fs.writeFileSync(standingFile(STORE), JSON.stringify(file));
-  return readStanding(STORE);
-};
-
-test("a kept answer written with a former nemia's `heads` reads as its `tips`, the same as one written `tips`", () => {
-  const now = readOf(kept('tips'));
-  assert.deepEqual(readOf(kept('heads')), now);
-  const [place] = now?.places ?? [];
-  assert.ok(place && 'answer' in place, 'the place answered');
-  assert.deepEqual(Object.keys(place.answer.tips), ['main', 'wf/r-1/run']);
-  assert.ok(!('heads' in place.answer), 'and no `heads` is left on it');
+test('what a pass wrote reads back, one no longer asked of gone; a row that does not read is REFUSED until the next pass', () => {
+  const root = scratch('wf-standing-');
+  assert.equal(Effect.runSync(readStanding(root)), undefined);
+  Effect.runSync(writeStanding(root, AT, [unread('/a'), unread('/b')]));
+  Effect.runSync(writeStanding(root, '2026-10-02T00:00:00.000Z', [unread('/a')]));
+  const kept = { at: '2026-10-02T00:00:00.000Z', places: [unread('/a')] };
+  assert.deepEqual(Effect.runSync(readStanding(root)), kept);
+  const db = new DatabaseSync(keyspaceFile(root));
+  db.exec("UPDATE standing_places SET doc = '{}'");
+  db.close();
+  assert.throws(() => Effect.runSync(readStanding(root)), refusedFor('Invalid', 'FieldValueInvalid', { field: 'standing_places' }));
+  Effect.runSync(writeStanding(root, kept.at, kept.places));
+  assert.deepEqual(Effect.runSync(readStanding(root)), kept);
 });

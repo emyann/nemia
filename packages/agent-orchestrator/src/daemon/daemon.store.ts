@@ -1,7 +1,6 @@
 /**
- * The store's files about the tick itself: `tick.json`, the ceilings the last pass ran with; `tick-stats.json` and `tick-recent.json`,
- * what the last pass and the recent ones cost; and `daemon.json`, who ticks the store — read, judged by `daemon.ts`'s pure half against
- * the process table, and written.
+ * The store's files about the tick itself: `tick.json`, the ceilings the last pass ran with; `tick-stats.json`, what the last pass cost;
+ * and `daemon.json`, who ticks the store — read, judged by `daemon.ts`'s pure half against the process table, and written.
  *
  * Beneath the verbs, beside `record.store.ts`: it imports neither the engine nor a verb, and `runner.ts` re-exports what the
  * package exports of it.
@@ -12,7 +11,7 @@ import path from 'node:path';
 import { Option, Result, Schema } from 'effect';
 import type { Settings } from '../config/config.store.ts';
 import { reservedFor } from '../service/index.ts';
-import { PHASES, RECENT_KEPT, recentOf, type AlsoKept, type PassCost, type Phase, type RecentPass } from '../meter/index.ts';
+import { PHASES, type PassCost, type Phase } from '../meter/index.ts';
 import {
   DAEMON_FILE,
   daemonStanding as standingOf,
@@ -27,7 +26,6 @@ import {
   type LeaseRelease,
 } from './daemon.ts';
 import { Conflict } from '../refusal/refusal.ts';
-import { ALL_KINDS, DISK_PARTS } from '../disk/disk.ts';
 import { writeWhole } from '../whole-file/whole-file.store.ts';
 import { alive } from '../process/alive.store.ts';
 
@@ -560,106 +558,4 @@ export function releaseStore(home: string, held: DaemonFile, at = new Date().toI
 export function storeRefusal(home: string, verb: 'tick', now: Instant = instantNow()) {
   const holder = holderAgainst(daemonStanding(home, now), process.pid);
   return holder ? holdRefusal(holder, verb, home, now.at) : undefined;
-}
-
-/**
- * The recent passes, oldest first: `$WF_ROOT/tick-recent.json`, the tick's alone to write (`recordRecentPass`), at most `RECENT_KEPT` of
- * them, and read by `nemia daemon --include passes` and the api. Kept on disk, so a restarted daemon and the command line read what the
- * daemon's passes
- * cost; nothing reads it to decide.
- * @param home The store's directory (`WF_ROOT`).
- */
-export const recentFile = (home: string) => path.join(home, 'tick-recent.json');
-
-/** A pass as `recordRecentPass` keeps it (`RecentPass`): a key it does not name is kept, as a newer `nemia` may write one. */
-const isRecentPass = Schema.is(
-  Schema.StructWithRest(
-    Schema.Struct({
-      at: Schema.String,
-      ms: Count,
-      runs: Count,
-      tasks: Count,
-      queued: Count,
-      admitted: Count,
-      records: Count,
-      reads: Count,
-      phases: Schema.Struct(Object.fromEntries(PHASES.map((p) => [p, Count])) as Record<Phase, typeof Count>),
-      waitMs: Schema.optionalKey(Count),
-      load: Schema.optionalKey(Count),
-      quota: Schema.optionalKey(Schema.Record(Schema.String, Schema.Record(Schema.String, Schema.Finite))),
-      checks: Schema.optionalKey(
-        Schema.Array(Schema.Struct({ factory: Schema.String, workflow: Schema.String, step: Schema.String, agent: Schema.String })),
-      ),
-      disk: Schema.optionalKey(
-        Schema.Struct({
-          at: Schema.String,
-          free: Count,
-          size: Count,
-          entries: Schema.Array(
-            Schema.Struct({
-              part: Schema.Literals(DISK_PARTS),
-              kind: Schema.optionalKey(Schema.Literals(ALL_KINDS)),
-              factory: Schema.optionalKey(Schema.String),
-              bytes: Schema.optionalKey(Count),
-              unread: Count,
-            }),
-          ),
-        }),
-      ),
-    }),
-    Rest,
-  ),
-);
-
-/**
- * The recent passes as `text` holds them, and how many of its entries do not read as one; none of either for a text that is no list.
- * @param text The file's text.
- */
-export const parseRecentPasses = (text: string) => {
-  const list = jsonOr(text);
-  if (!Array.isArray(list)) return { passes: [], unread: 0 };
-  const passes = list.filter((entry): entry is RecentPass => isRecentPass(entry));
-  return { passes, unread: list.length - passes.length };
-};
-
-/** The file's text, or undefined where there is none yet. */
-const recentText = (home: string) => {
-  try {
-    return fs.readFileSync(recentFile(home), 'utf8');
-  } catch {
-    return undefined;
-  }
-};
-
-/**
- * The recent passes (`recentFile`), oldest first: none before any pass kept one, or for a file that is not a list. An entry that does not
- * read as a pass is left out, and the file named once on stderr with how many; the next pass writes the file without them.
- * @param home The store's directory (`WF_ROOT`).
- */
-export function recentPasses(home: string) {
-  const text = recentText(home);
-  if (text === undefined) return [];
-  const { passes, unread } = parseRecentPasses(text);
-  if (unread) process.stderr.write(`${recentFile(home)}: ${unread} of its passes did not read as one and were left out.\n`);
-  return passes;
-}
-
-/**
- * The pass whose cost is `cost` kept among the recent (`recentOf`, with what it is kept with, `also`), after those
- * the file holds and the oldest left out past `keep`, written through a hidden file renamed over the last, as `recordPassCost` writes. A
- * store that cannot be written loses only this. Answers with the time it took, which is measuring's, and the passes kept, oldest first.
- * @param home The store's directory (`WF_ROOT`).
- * @param cost The pass's cost, phase by phase.
- * @param keep The most passes kept, the oldest left out past it; `RECENT_KEPT` by default.
- * @param also What the pass is kept with besides its cost: the quota read, the checks at work and the disk reading; none by default.
- */
-export function recordRecentPass(home: string, cost: PassCost, keep = RECENT_KEPT, also: AlsoKept = {}) {
-  const t0 = performance.now();
-  const text = recentText(home);
-  const kept = [...(text === undefined ? [] : parseRecentPasses(text).passes), recentOf(cost, also)].slice(-keep);
-  try {
-    fs.mkdirSync(home, { recursive: true });
-    writeWhole(recentFile(home), JSON.stringify(kept));
-  } catch {}
-  return { ms: performance.now() - t0, kept };
 }

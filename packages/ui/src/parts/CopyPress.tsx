@@ -8,7 +8,7 @@ import { useCopy, type CopySaid } from './useCopy.ts';
 const SAID: Record<CopySaid, string> = { copy: '', copied: 'Copied', failed: 'Could not copy: select it and copy it' };
 
 /** What is copied, as the control's label says it. */
-const NOUN = {
+export const NOUN = {
   run: 'run id',
   card: 'card name',
   file: 'file path',

@@ -26,6 +26,7 @@ const meta: Meta<Args> = {
   play: async ({ canvasElement, args }) => {
     const box = canvasElement.querySelector('[data-box]')!;
     await expect(box.querySelector('code')!.innerText).toBe(args.text);
+    if (args.boxed === 'line') await expect(box.querySelector('code')).toHaveAccessibleName('The command');
     const edge = box.getBoundingClientRect().right;
     for (const one of box.querySelectorAll('code, button')) await expect(one.getBoundingClientRect().right).toBeLessThanOrEqual(edge);
   },

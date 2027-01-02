@@ -9,16 +9,14 @@
  */
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { Ellipsis } from 'lucide-react';
 import { ScanLines, FrameGrid, StripTabList } from '@/components/look';
 import { factoryLevel, Trail } from '@/components/nav/Trail';
-import { Body, IconButton, Menu, Tab, TabPanel, Tabs, Title } from 'ui/ds';
+import { Body, Tab, TabPanel, Tabs, Title } from 'ui/ds';
 import { factoriesQuery, factoryRulesQuery, factoryStorageQuery, factoryTriggersQuery } from '@/lib/api/factories';
 import { factoryProgramsQuery } from '@/lib/api/programs';
 import { nemiaQuery } from '@/lib/api/nemia';
 import { settingsTabs, type SettingsTab } from '@/lib/factorySettings';
 import { itemsOf, outlineOf } from '@/lib/outline';
-import { useCopy } from 'ui/parts';
 import { AccessCard } from './AccessCard';
 import { AutomationTab } from './AutomationTab';
 import { DeleteFactory, GoneFactory } from './DeleteFactory';
@@ -28,21 +26,10 @@ import { NemiaCard } from './NemiaCard';
 import { ProgramsCard } from './ProgramsCard';
 import { SecretsCard } from './SecretsCard';
 import { RulesTab } from './RulesTab';
+import { SessionMenu } from './SessionMenu';
 import { SettingsGlance } from './SettingsGlance';
 import { SettingsWaits } from './SettingsWaits';
 import { TemplateTab } from './template/TemplateTab';
-
-/** The ⋯ beside the name: the session command, copied. */
-function HeadMenu({ line }: { line: string }) {
-  const { copy } = useCopy(line);
-  return (
-    <Menu
-      placement="bottom end"
-      triggerButton={<IconButton variant="standard" size="small" icon={Ellipsis} aria-label="More about this factory" data-settings-menu />}
-      items={[{ id: 'session', label: 'Copy session command', onAction: copy }]}
-    />
-  );
-}
 
 /** The page's frame: the scan lines, the wide grid and the article marked with the factory's name. */
 function Page({ name, gap, children }: { name: string; gap: string; children: React.ReactNode }) {
@@ -135,7 +122,7 @@ export function FactorySettings({
         <Title component="h1" size="large">
           {name}
         </Title>
-        {factory?.commands.home != null && <HeadMenu line={factory.commands.home} />}
+        {factory?.commands.home != null && <SessionMenu line={factory.commands.home} />}
       </div>
     </header>
   );

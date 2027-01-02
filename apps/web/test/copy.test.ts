@@ -169,8 +169,8 @@ describe('every place of the board that copies goes through copyAndSay', () => {
       .map((file) => path.relative(web, file));
     assert.deepEqual(others, []);
   });
-  test("the card menu's Copy its name goes through copyAndSay", () => {
+  test("the card menu's Copy its name goes through copyAndTell, which says what came of it", () => {
     const menu = readFileSync(path.join(web, 'src', 'components', 'inbox', 'CardActions.tsx'), 'utf8');
-    assert.match(menu, /label: 'Copy its name',\s*onAction: \(\) =>\s*copyAndSay\(entry\.name/);
+    assert.match(menu, /label: 'Copy its name',\s*onAction: \(\) =>\s*copyAndTell\(entry\.name\)/);
   });
 });

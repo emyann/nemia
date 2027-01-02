@@ -4,7 +4,7 @@ import { Body, Focusable, TooltipTrigger } from '../ds/index.ts';
 import { HeldTooltip } from './HeldTooltip.tsx';
 import { cn, focusRing } from '../ds/utils.ts';
 import { ink } from '../facts/meaning.ts';
-import { CopyHeld, type CopyOf } from './CopyPress.tsx';
+import { CopyHeld, type CopyOf, NOUN } from './CopyPress.tsx';
 import { useCopy } from './useCopy.ts';
 
 /** How an id is drawn: the mono face, quiet, on one line (`WRAPPED_ID`, where the id may break). */
@@ -109,7 +109,7 @@ export function CopyText({
       {box ? (
         <Body size={box.size} component="span" className="contents">
           <code
-            {...(box.scrolls ? { role: 'group', 'aria-label': 'Its text' } : {})}
+            {...(box.scrolls ? { role: 'group', 'aria-label': `The ${NOUN[of]}` } : {})}
             // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a box that scrolls is reached by the keyboard
             tabIndex={box.scrolls ? 0 : undefined}
             className={cn(box.text, box.scrolls && focusRing())}

@@ -539,7 +539,7 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   for none; a budget as its author writes it is `budgetWord` (`$16`, `$2.50`). How a run ended, its word, sentence and hue, is `ENDED`.
 - What this browser keeps (the open runs, the chat's unsent message) goes through `lib/stored.ts`
   (`readStored`, `store`, `forgetStored`), never `localStorage` by hand. A copy control's copied or failed moment, 1500 ms, is `useCopy`
-  (`packages/ui/src/parts/useCopy.ts`); a media query is `useMedia` (`lib/useMedia.ts`), which `useIsMobile` and `useReducedMotion`
+  (`packages/ui/src/parts/useCopy.ts`), and a menu's item copies by `copyAndTell` (`lib/written.ts`), which says it in the snackbar; a media query is `useMedia` (`lib/useMedia.ts`), which `useIsMobile` and `useReducedMotion`
   read; a frame's size is `useFrameSize`, never a ResizeObserver by hand.
 - A page lays out by its column, never by the window: the frame's `<main data-frame-page>` is the named container `@container/page`
   (`routes/__root.tsx`), narrower than the window beside her docked sheet. A page's or a part's layout variant is `@<size>/page:` by the

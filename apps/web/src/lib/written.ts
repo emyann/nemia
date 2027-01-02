@@ -29,6 +29,17 @@ export function sayWritten(written: Written, name: string, open?: () => void, no
 }
 
 /**
+ * Copy `text` from a press that leaves nothing on the page to say so, a menu's item, and say in the snackbar what came of it: that it
+ * copied, or that it could not, so a person selects it there instead. The rest after it says nothing.
+ * @param text The text to copy, short enough to be said whole: a card's name, a command.
+ */
+export const copyAndTell = (text: string) =>
+  copyAndSay(text, (said) => {
+    if (said === 'copied') snackbar(`Copied ${text}`);
+    if (said === 'failed') snackbar(`Could not copy ${text}: select it and copy it`);
+  });
+
+/**
  * Say that a run was removed, and how many transcripts stay where they are, as one in the person's own harness folder does: said until it
  * is put away, with a press that copies their paths.
  * @param id The run's id.

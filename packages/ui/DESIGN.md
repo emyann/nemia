@@ -512,7 +512,8 @@ ink fill, and a tick at the limit, at four fifths of the track, so there is room
 to pass it. The fill turns to the failure hue once it is over the limit, or near
 it where the page has a rule that says near; at the limit exactly it is ink. Its
 figures stand in words beside it. The kit's `Meter` ends at its limit, so the
-board does not use it, and `RuleBar` is a chart's.
+board does not use it, and `RuleBar` is a chart's: a figure on an axis, with no
+limit to pass and no meter to hear.
 
 A step's budget at a gate is read against what recent runs cost too, so it has
 a bar of its own, `BudgetBar`: the fill is what was spent, a thick ink mark the
@@ -520,6 +521,9 @@ cap, and two thin quiet ones the median and the p90, each said under its own
 mark. Each row has a scale of its own, whose largest amount stands at nine
 tenths of the track, so none runs off. The fill turns to the failure hue past
 the cap. It moves nothing: a cap typed is drawn at once.
+
+Both are one part, `LimitMeter`, which draws the track, the fill and its hue;
+each gives it a scale and marks of its own.
 
 ### The names the board writes
 

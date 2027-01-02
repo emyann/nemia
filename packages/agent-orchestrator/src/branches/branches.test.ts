@@ -10,9 +10,13 @@ import type { StepSpec } from '../step/step.ts';
 
 const step = (name: string, after: string[] = [], kind: StepSpec['kind'] = 'step') => ({ name, kind, after, body: '' }) as StepSpec;
 
-/** A run whose record has each step named with the branch given, or none. */
+/** A run whose record has each step named with the branch given and the workspace it is checked out in, or neither. */
 const ran = (branches: Record<string, string | undefined>) =>
-  ({ steps: Object.fromEntries(Object.entries(branches).map(([name, branch]) => [name, { taskId: null, branch }])) }) as unknown as Run;
+  ({
+    steps: Object.fromEntries(
+      Object.entries(branches).map(([name, branch]) => [name, { taskId: null, branch, workspace: branch && `/worktrees/${branch}` }]),
+    ),
+  }) as unknown as Run;
 
 test("a last step's own branch is the result", () =>
   assert.deepEqual(resultBranchesOf(ran({ work: 'a', review: 'b' }), [step('work'), step('review', ['work'])]), ['b']));
@@ -38,6 +42,49 @@ describe("a command after several lines of work, its record on the first one's b
     ['so does a command after it', [command('more', ['tidy'])], { more: 'a' }, ['a', 'b']],
     ['a session after it holds the first line alone', [step('next', ['tidy'])], { next: 'a' }, ['a', 'b']],
     ['a session that merges both lines after it gives its own', [step('all', ['tidy', 'two'])], { all: 'c' }, ['c']],
+    [
+      'so does one that merges the other line through a fork of it',
+      [step('side', ['two']), step('all', ['tidy', 'side'])],
+      { side: 'd', all: 'c' },
+      ['c'],
+    ],
+    [
+      'and through a fork of that fork',
+      [step('side', ['two']), step('further', ['side']), step('all', ['tidy', 'further'])],
+      { side: 'd', further: 'e', all: 'c' },
+      ['c'],
+    ],
+    [
+      'and through a fork of it cut behind a wait',
+      [step('pause', ['two'], 'wait'), step('side', ['pause']), step('all', ['tidy', 'side'])],
+      { pause: 'b', side: 'd', all: 'c' },
+      ['c'],
+    ],
+    [
+      'a command on a fork of the other line gives the first line and the fork',
+      [step('side', ['two']), command('last', ['side', 'tidy'])],
+      { side: 'd', last: 'd' },
+      ['d', 'a'],
+    ],
+    ['a fork never cut holds nothing', [step('side', ['two']), step('all', ['tidy', 'side'])], { all: 'c' }, ['c', 'b']],
+    [
+      'a fork cut beside a command that works on the other line does not hold what that command wrote',
+      [command('late', ['two']), step('side', ['two']), command('both', ['one', 'late']), step('all', ['both', 'side', 'tidy'])],
+      { late: 'b', side: 'd', both: 'a', all: 'c' },
+      ['c', 'b'],
+    ],
+    [
+      'nor where a wait stands between that command and the next',
+      [
+        command('late', ['two']),
+        step('side', ['two']),
+        step('pause', ['two', 'late'], 'wait'),
+        command('both', ['one', 'pause']),
+        step('all', ['both', 'side', 'tidy']),
+      ],
+      { late: 'b', side: 'd', pause: 'b', both: 'a', all: 'c' },
+      ['c', 'b'],
+    ],
   ] as const)
     test(name, () => assert.deepEqual(resultBranchesOf(ran({ ...on, ...branches }), [...two, ...more]), result));
 });

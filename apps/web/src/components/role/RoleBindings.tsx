@@ -120,9 +120,6 @@ function BindingRow({ binding, ...subjects }: Parameters<typeof Subjects>[0]) {
   );
 }
 
-/** Where no binding may be changed: the store's page. */
-const never = () => false;
-
 /**
  * The bindings in a table framed by the look's cut, one row each: its name, where it reaches, the role it grants (its kind and name) and
  * its subjects in words, one a line. A user `takeBackOffered` names has Take back, which takes them off that binding and reads the
@@ -130,15 +127,15 @@ const never = () => false;
  */
 export function RoleBindings({
   bindings,
-  mayHandOn = never,
+  mayHandOn,
 }: {
   bindings: readonly HeldBinding[];
   /** Whether the viewer may hand on the role a binding grants, by that binding. */
-  mayHandOn?: (binding: HeldBinding) => boolean;
+  mayHandOn: (binding: HeldBinding) => boolean;
 }) {
   const queryClient = useQueryClient();
   const take = useMutation({
-    mutationFn: ({ binding, user }: Asked) => takeBack(binding.namespace ?? '', binding.name, user),
+    mutationFn: ({ binding, user }: Asked) => takeBack(binding.namespace, binding.name, user),
     onSuccess: async (_done, { cell }) => {
       cell?.focus({ preventScroll: true });
       await queryClient.invalidateQueries({ queryKey: ACCESS_KEY });

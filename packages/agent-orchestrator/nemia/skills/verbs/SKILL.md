@@ -978,13 +978,15 @@ Each asks the person at a prompt every time it runs: say what it does before you
   nemia library rm <Agent|McpServer> <name> --factory <factory>
                                take an add off a factory: the item stays in the library
                                on the port: through delete
-  nemia bind <role> <user> --factory <factory> [--expires <when> | --off]
+  nemia bind <role> <user> (--factory <factory> | --all-factories) [--expires <when> | --off]
                                hand a role to a user in a factory, or take it back with --off: the user
                                joins or leaves the RoleBinding named as the role is, and whoever else it
-                               names stays. Only someone who holds the role may, and it holds at once,
-                               for a gate that already waits too. --expires 8h, 2d, YYYY-MM-DD or
-                               YYYY-MM-DDTHH:MM ends it by itself then; with none it lasts until taken
-                               back, and typed again it takes the end given now
+                               names stays. --all-factories hands over a role of the store in every
+                               factory, those made later too, by the ClusterRoleBinding of that name.
+                               Only someone who holds the role may, and it holds at once, for a gate
+                               that already waits too. --expires 8h, 2d, YYYY-MM-DD or YYYY-MM-DDTHH:MM
+                               ends it by itself then; with none it lasts until taken back, and typed
+                               again it takes the end given now
                                on the port: through apply
   nemia edit <resource>[/<name>] [<name>] [-n <namespace>]
                                open one object in your editor, and apply what you leave in it (nemia edit --help)

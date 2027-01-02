@@ -24,6 +24,7 @@ import { Route as RolesRouteImport } from './routes/roles'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as StatsRouteImport } from './routes/stats'
+import { Route as StorageRouteImport } from './routes/storage'
 import { Route as TemplatesRouteImport } from './routes/templates'
 import { Route as TokensRouteImport } from './routes/tokens'
 import { Route as WelcomeRouteImport } from './routes/welcome'
@@ -146,6 +147,11 @@ const SetupRoute = SetupRouteImport.update({
 const StatsRoute = StatsRouteImport.update({
   id: '/stats',
   path: '/stats',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StorageRoute = StorageRouteImport.update({
+  id: '/storage',
+  path: '/storage',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TemplatesRoute = TemplatesRouteImport.update({
@@ -424,6 +430,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/setup': typeof SetupRoute
   '/stats': typeof StatsRoute
+  '/storage': typeof StorageRoute
   '/templates': typeof TemplatesRoute
   '/tokens': typeof TokensRoute
   '/welcome': typeof WelcomeRoute
@@ -489,6 +496,7 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/setup': typeof SetupRoute
   '/stats': typeof StatsRoute
+  '/storage': typeof StorageRoute
   '/templates': typeof TemplatesRoute
   '/tokens': typeof TokensRoute
   '/welcome': typeof WelcomeRoute
@@ -555,6 +563,7 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/setup': typeof SetupRoute
   '/stats': typeof StatsRoute
+  '/storage': typeof StorageRoute
   '/templates': typeof TemplatesRoute
   '/tokens': typeof TokensRoute
   '/welcome': typeof WelcomeRoute
@@ -622,6 +631,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/setup'
     | '/stats'
+    | '/storage'
     | '/templates'
     | '/tokens'
     | '/welcome'
@@ -687,6 +697,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/setup'
     | '/stats'
+    | '/storage'
     | '/templates'
     | '/tokens'
     | '/welcome'
@@ -752,6 +763,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/setup'
     | '/stats'
+    | '/storage'
     | '/templates'
     | '/tokens'
     | '/welcome'
@@ -818,6 +830,7 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   SetupRoute: typeof SetupRoute
   StatsRoute: typeof StatsRoute
+  StorageRoute: typeof StorageRoute
   TemplatesRoute: typeof TemplatesRoute
   TokensRoute: typeof TokensRoute
   WelcomeRoute: typeof WelcomeRoute
@@ -973,6 +986,13 @@ declare module '@tanstack/react-router' {
       path: '/stats'
       fullPath: '/stats'
       preLoaderRoute: typeof StatsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/storage': {
+      id: '/storage'
+      path: '/storage'
+      fullPath: '/storage'
+      preLoaderRoute: typeof StorageRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/templates': {
@@ -1330,6 +1350,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   SetupRoute: SetupRoute,
   StatsRoute: StatsRoute,
+  StorageRoute: StorageRoute,
   TemplatesRoute: TemplatesRoute,
   TokensRoute: TokensRoute,
   WelcomeRoute: WelcomeRoute,

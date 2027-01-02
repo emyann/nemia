@@ -57,7 +57,7 @@ const stepsOf = (spec: Readonly<Record<string, unknown>>) =>
 /** Each expression of a setting in a command's line, its name read: a plain one, a `case` or a block's if. */
 const SETTING_READ = /\$\{\{[^}]*?settings\.(\w+)/g;
 
-/** What writes a command's line of `spec` with the default its page declares for each setting the line reads; the line as it is for none. */
+/** What writes a command's line of `spec` with the default its page declares for each setting the line reads, if any. */
 const defaultsOf = (spec: Readonly<Record<string, unknown>>) => {
   const defaults = new Map(mapsOf(spec.settings).map(({ name, default: given }) => [String(name), given]));
   return (line: string) => {

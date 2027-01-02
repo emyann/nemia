@@ -128,6 +128,7 @@ const STORE_BOTTOM = [
   'src/keyspace/read-indexes.store.ts',
   'src/keyspace/daemon-state.store.ts',
   'src/keyspace/chat-tables.store.ts',
+  'src/keyspace/last-pass.store.ts',
   'src/keyspace/state-files.store.ts',
 ];
 
@@ -166,8 +167,8 @@ const MIGRATION = 'src/keyspace/headers-moved.store.ts';
  * and the packed journals of settled tasks (`packs.store.ts`, on the keyspace), which the rows layer reads with a task's rows; and the
  * migration that takes the headers out of a store of before (`headers-moved.store.ts`), on the stores of each record that held one, none of
  * which opens the keyspace, the one that ends the journals' import beside it (`journals-imported.store.ts`) and the one that
- * makes the daemon's own files rows (`daemon-state.store.ts`) and the one that makes Nemia's chat rows (`chat-tables.store.ts`), which
- * take from it whose store is opened and share their steps (`state-files.store.ts`), and the headers it let go of
+ * makes the daemon's own files rows (`daemon-state.store.ts`), the one that makes Nemia's chat rows (`chat-tables.store.ts`) and the one
+ * that makes rows of what the last pass left (`last-pass.store.ts`), which take from it whose store is opened and share their steps (`state-files.store.ts`), and the headers it let go of
  * (`headers-dropped.store.ts`, on the library's files). No other
  * store file is imported by another but the layer's reader of what runs froze, now and in the layout of before
  * (`store-files/frozen-files.store.ts`, on the frozen folders' files, the skills a folder lists and the kept paths), so the tree has no
@@ -264,6 +265,7 @@ const STORE_SHARED: Record<string, readonly string[]> = {
     'src/keyspace/read-indexes.store.ts',
     'src/keyspace/daemon-state.store.ts',
     'src/keyspace/chat-tables.store.ts',
+    'src/keyspace/last-pass.store.ts',
   ],
   'src/keyspace/deletions.store.ts': [],
   'src/keyspace/folder-retention.store.ts': [],
@@ -273,6 +275,7 @@ const STORE_SHARED: Record<string, readonly string[]> = {
   'src/keyspace/read-indexes.store.ts': [],
   'src/keyspace/daemon-state.store.ts': [MIGRATION, 'src/keyspace/state-files.store.ts'],
   'src/keyspace/chat-tables.store.ts': [MIGRATION, 'src/keyspace/state-files.store.ts'],
+  'src/keyspace/last-pass.store.ts': [MIGRATION, 'src/keyspace/state-files.store.ts'],
   'src/keyspace/state-files.store.ts': [],
   [MIGRATION]: [
     'src/factory/servers/servers.store.ts',

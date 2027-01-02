@@ -15,10 +15,10 @@ import { esbuildBase, pageGlobals, SHARED } from './page.ts';
 import { keyOf, kitSources, seams, sharedNamesOf } from './seams.ts';
 
 /**
- * A board card: its story file, whether the bundle exports a component of its name, from which file of the repository, and whether that
- * file is a door of parts (the look's, or the shared parts').
+ * What a story file of the board gives the bundle: the file, whether the bundle exports a component of its name, from which file of the
+ * repository, and whether that file is a door of parts (the look's, or the shared parts').
  */
-export type BoardCard = BoardStory & { readonly component: boolean; readonly from: string | null; readonly door: boolean };
+export type BoardPart = BoardStory & { readonly component: boolean; readonly from: string | null; readonly door: boolean };
 
 /** The look's door, which exports its parts. */
 const LOOK_DOOR = path.join(SRC, 'components', 'look', 'index.ts');
@@ -61,16 +61,16 @@ const inDoor = (name: string, door: string) =>
   new RegExp(`^export \\{[^}]*(?<![A-Za-z] )\\b${name}\\b(?=[,} ])[^}]*\\} from`, 'm').test(door.replace(/\btype \w+,?/g, ''));
 
 /**
- * Each story file as a card, with the component the bundle exports for it.
+ * Each story file with the component the bundle exports for it.
  * @param stories the board's story files.
  * @param modules the board's modules the stories reach.
  */
-const boardCardsOf = (stories: readonly BoardStory[], modules: readonly string[]) => {
+const boardPartsOf = (stories: readonly BoardStory[], modules: readonly string[]) => {
   const doors = [LOOK_DOOR, PARTS_DOOR].map((file) => ({ file, text: fs.readFileSync(file, 'utf8') }));
   return stories.map((story) => {
     const door = doors.find(({ file, text }) => path.dirname(file) === path.dirname(story.file) && inDoor(story.base, text));
     const from = door?.file ?? namedFor(story, modules);
-    return { ...story, component: from !== null, from: from && path.relative(REPO, from), door: door !== undefined } satisfies BoardCard;
+    return { ...story, component: from !== null, from: from && path.relative(REPO, from), door: door !== undefined } satisfies BoardPart;
   });
 };
 
@@ -99,7 +99,7 @@ export function NemiaRoot({ children, at = '/', marked = true }: { children?: Re
 
 /**
  * Writes the entry, NemiaRoot's module, the icons' module and a module per shared package into the work folder, and says the entry's
- * path, every board card and each shared namespace with the names it holds.
+ * path, what each story file gives the bundle and each shared namespace with the names it holds.
  * @param stories the board's story files.
  * @param inert the module the stories' outside imports resolve to.
  * @param icons the lucide icons the board imports.
@@ -114,12 +114,12 @@ export const writeEntry = async (stories: readonly BoardStory[], inert: string, 
     writeIn(file, names.length ? `export { ${names.join(', ')} } from ${JSON.stringify(name)};\n` : 'export {};\n');
     return { space, from: name, names, file };
   });
-  const cards = boardCardsOf(stories, modules);
+  const parts = boardPartsOf(stories, modules);
   const root = path.join(WORK, 'NemiaRoot.tsx');
   const iconsFile = path.join(WORK, 'icons.ts');
   writeIn(root, ROOT(path.join(STORYBOOK, 'stage.tsx')));
   writeIn(iconsFile, `export { ${icons.join(', ')} } from 'lucide-react';\n`);
-  const named = cards.filter((card) => card.from !== null && !card.door);
+  const named = parts.filter((part) => part.from !== null && !part.door);
   const lines = [
     `export * from ${JSON.stringify(KIT_DOOR)};`,
     ...Object.entries(KIT_MAP.PAST_DOOR).map(
@@ -127,7 +127,7 @@ export const writeEntry = async (stories: readonly BoardStory[], inert: string, 
     ),
     `export * from ${JSON.stringify(LOOK_DOOR)};`,
     `export * from ${JSON.stringify(PARTS_DOOR)};`,
-    ...named.map((card) => `export { ${card.base} } from ${JSON.stringify(path.join(REPO, card.from ?? ''))};`),
+    ...named.map((part) => `export { ${part.base} } from ${JSON.stringify(path.join(REPO, part.from ?? ''))};`),
     `export { NemiaRoot } from ${JSON.stringify(root)};`,
     `export * as Icons from ${JSON.stringify(iconsFile)};`,
     ...shared.map(({ space, file }) => `export * as ${space} from ${JSON.stringify(file)};`),
@@ -139,5 +139,5 @@ export const writeEntry = async (stories: readonly BoardStory[], inert: string, 
   ];
   const entry = path.join(WORK, 'entry.ts');
   writeIn(entry, `${lines.join('\n')}\n`);
-  return { entry, cards, modules, shared };
+  return { entry, parts, modules, shared };
 };

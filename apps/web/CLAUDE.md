@@ -213,7 +213,7 @@ scale, flat pips before its word (`rungOf` and `levelOf`, `packages/ui/src/facts
 `packages/ui/contracts/rank.contract.ts`; `packages/ui/DESIGN.md`, *A rank*; an effort or a permission mode is drawn by `agent/RankWord.tsx`, which reads its
 scale from the key form and the models and draws `Level`, so no page works one out, and a story that draws it holds `scales` or `Scaled`
 of `.storybook/scales.tsx`), and `LimitBar` for an amount against its limit, a step's spend and memory, its tick at four fifths and room
-past it (a step's budget at a gate, with its median and p90, is `BudgetBar`'s, `packages/ui/src/parts/BudgetBar.tsx`) (`limitFillOf`, `lib/limitBar.ts`, proved by `contracts/limit-bar.contract.ts` for whole figures: dollars go in as millionths,
+past it (a step's budget at a gate, with its median and p90, is `BudgetBar`'s, `packages/ui/src/parts/BudgetBar.tsx`; both draw the one track and fill, `LimitMeter` of `ui/parts`) (`limitFillOf`, `lib/limitBar.ts`, proved by `contracts/limit-bar.contract.ts` for whole figures: dollars go in as millionths,
 `millionthsOf`);
 `Glyph` for one of the navigation's glyphs by its `GlyphName` (with `folder`, `schema`, braces for a schema file, `picture`, `doc` and
 `code` for a file's row, `template` and `program` for those two kinds, `packet`, a page with a folded corner, for a handoff's chip, and

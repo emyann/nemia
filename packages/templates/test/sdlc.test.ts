@@ -66,7 +66,14 @@ const TREES = await rendered([
   {
     name: 'own',
     template: COPY,
-    sets: ['implementCheck=echo own', 'lightMemoryRequest=', 'implementMemoryRequest=', 'designMemoryRequest=', 'reviewMemoryRequest='],
+    sets: [
+      'involvement=Exceptions',
+      'implementCheck=echo own',
+      'lightMemoryRequest=',
+      'implementMemoryRequest=',
+      'designMemoryRequest=',
+      'reviewMemoryRequest=',
+    ],
   },
   {
     name: 'emptied',
@@ -165,6 +172,11 @@ function keepsOneWay(tree: string, github: boolean) {
     assert.doesNotMatch(body, github ? opens.checkout : opens.github, `${workflow}/review keeps no passage of the other way`);
   }
 }
+
+test("a factory's instruction opens with the word picked as it was made, Direction where none was", () => {
+  const opens = (name: string) => fs.readFileSync(path.join(treeOf(name), 'NEMIA.md'), 'utf8').split('\n')[0];
+  assert.deepEqual([opens('plain'), opens('own')], ['# Involvement: Direction', '# Involvement: Exceptions']);
+});
 
 test('nemia template lint passes sdlc and prints its digest', () => {
   const env = storeEnv(scratch('nemia-sdlc-lint-'));

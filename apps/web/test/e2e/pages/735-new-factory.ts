@@ -13,7 +13,7 @@ const MADE = 'second-factory';
 const LEFT = 'left-factory';
 
 /** The settings the page changes, as Create sends them: in the order sdlc declares them, not the one they were filled in. */
-const SETS = ['requiredLabels=area work', 'areas=api, web'];
+const SETS = ['involvement=Exceptions', 'requiredLabels=area work', 'areas=api, web'];
 
 /** A template no factory can be made from: Nemia has none of the name. */
 const UNKNOWN = 'loom';
@@ -107,8 +107,11 @@ async function picksAfterUnknown(page: Page) {
   if (await create.isDisabled()) throw new Refused('Create is offered once a template is picked — it waits');
 }
 
-/** Two folded settings filled, the last declared first: what Create then sends is `SETS`. */
+/** The asked word picked among its tiles, then two folded settings filled, the last declared first: what Create then sends is `SETS`. */
 async function setsSettings(page: Page) {
+  const words = formOf(page).getByRole('radiogroup', { name: 'involvement' });
+  if (!(await words.getByRole('radio', { name: 'Direction' }).isChecked())) throw new Refused('the first word is the one chosen');
+  await words.getByText('Exceptions', { exact: true }).click();
   await formOf(page).getByRole('button', { name: 'More settings' }).click();
   await formOf(page).getByRole('textbox', { name: 'areas' }).fill('api, web');
   await formOf(page).getByRole('textbox', { name: 'requiredLabels' }).fill('area work');
@@ -133,6 +136,10 @@ async function makesASecond(page: Page) {
   const spec = (read.body as { spec?: { template?: { source?: string }; volumes?: unknown[] } } | undefined)?.spec;
   if (read.status !== 200 || !(spec?.template?.source ?? '').includes('sdlc') || (spec?.volumes ?? []).length !== 0)
     throw new Refused(`${MADE} is filed from sdlc with no volume — the api answered ${read.status} ${JSON.stringify(spec)}`);
+  const words = await asked(page, 'GET', `/api/factories/${MADE}/words`);
+  const told = (words.body as { instruction?: { words?: string | null } } | undefined)?.instruction?.words ?? '';
+  if (!told.startsWith('# Involvement: Exceptions\n'))
+    throw new Refused(`${MADE}'s instruction opens with the word picked — the api answered ${words.status} ${JSON.stringify(words.body)}`);
   await pictured(page, 'second-step');
   await page.locator('[data-volume-step] [data-welcome-skip]').click();
   await page.waitForURL((url) => url.pathname === `/factories/${MADE}/runs`);

@@ -32,10 +32,13 @@ of its new versions is an upgrade they decide, merged into what they changed, a 
 `bring-what-waits` skill brings one).
 
 Never apply a template unasked. On their yes, read its `settings` with them, each one's description and default, and ask for the
-value of each the default does not fit; then say what the line does and run it, which prompts them:
+value of each the default does not fit. A setting that lists its values (`oneOf`) is a choice: say each value with its description, one
+line each, the default first, and let them pick. Where a template asks how involved they want to be (`involvement`), always ask it, even
+if the default seems right. Then say what the line does and run it, which prompts them:
 `nemia factory add <name> --template <template>`, a `--volume <path|url>:rw` for each repository it works on that they named, as an
 absolute path or a git URL, and `--set <key>=<value>` for each setting they chose. The factory then holds its workflows, attached,
-and its hires: go to the last section, and say what stands.
+and its hires. Once its tree is rendered, `nemia factory words <name>` shows its instruction. Where it gives no involvement word, propose
+one as section 7 says. Then go to the last section, and say what stands.
 
 On their no, where none fits, or where the one that fits lists a problem, say so in a line and go on below: you draft it with them.
 
@@ -96,7 +99,40 @@ instructions and before the step's own policy: the factory's rules and policies,
 frontmatter block is refused. A run freezes them when it starts, so an edit reaches only the runs started after it. A factory with none
 tells nothing.
 
-**Its instruction** is yours: what you are to know about the factory, which wins over your habits there. No step is told it. Draft it
+**Its instruction** is yours: what you are to know about the factory, which wins over your habits there. No step is told it.
+
+It opens with how involved they want to be. Ask them, before you draft, what they want to decide here, and offer the three words, one
+line each, Direction first:
+
+- **Direction**: you decide what gets built. I decide how, and tell you afterwards.
+- **Everything**: you make every decision, except spending within your cost line.
+- **Exceptions**: I decide both, and tell you afterwards. Risky things still wait for you.
+
+Write the word they pick as the first section, and never one they did not pick:
+
+```markdown
+# Involvement: <the word>
+
+This word says what the person decides in this factory, for Nemia or whoever operates it. The person can change it here, or remove this
+section. With no word, Everything holds.
+
+- **Everything**: the person makes every decision, except spending within their cost line.
+- **Direction**: the person decides what gets built. The operator decides how, and tells them afterwards.
+- **Exceptions**: the operator decides both, and tells them afterwards.
+
+Whatever the word, these always wait for the person: anything that weakens security, safety or performance, wider access, anything that
+can't be undone or could lose work, an upgrade of this factory's template, spending past their cost line, and a change to this section.
+The word gives no access.
+
+What this factory's steps ask:
+
+- **About direction**: each step that asks, at its gate, what to build.
+- **Technical**: each step that asks, at its gate, how it is built, or whether it was built as agreed.
+```
+
+Name this factory's own steps in both lists. If they want no word, leave the section out, and say that Everything then holds.
+
+Draft it
 in `memory/drafts/<factory>/NEMIA.md` and show it. The person may keep it in the repository (`NEMIA.md` in its first folder, which they place); or, kept in the store,
 `nemia factory words <factory> --store`, then `nemia factory words <factory> --instruction memory/drafts/<factory>/NEMIA.md`.
 Where the factory's workflows read a card's labels, the values each label key takes are the factory's own (`labelValues`), and
@@ -119,7 +155,7 @@ started it, follow it with `nemia get runs`, and bring what it did.
 
 Say what is in place and what is not, apart:
 
-- **Placed**: the factory, its repositories, the workflows attached, each hire, its instruction — as `nemia get factories` and `nemia get agents -n <factory>` read them now.
+- **Placed**: the factory, its repositories, the workflows attached, each hire, its instruction, with its involvement word — as `nemia get factories` and `nemia get agents -n <factory>` read them now.
 - **Written**: each workflow, agent and skill you wrote into yours, by its file, for the person to read; and each try, with what it did.
 - **Drafted, not placed**: each skill's file that is not text, and an instruction the person keeps in the repository, until it is there.
 - **Next**, in one line: the draft to place first, where one waits; else to give it its first volume, the repository it works on —

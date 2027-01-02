@@ -12,8 +12,8 @@
     "digest": "sha256:e6c14d82df9f45331aa1ee82c9bcd891dbb0dd541b07b0417acc341d4fc31d9c"
   },
   "sdlc": {
-    "version": "23.1.0",
-    "digest": "sha256:b0458520118bca06d071e35230d4c08c489f28fa093445cea34a5550bc210f6a"
+    "version": "23.2.0",
+    "digest": "sha256:f335a8a08c90b23dadd75dda75f304fa8b119c46ac6260123cb0a49985e46403"
   },
   "add-ons/local-landing": {
     "version": "4.5.0",

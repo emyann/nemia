@@ -4,7 +4,7 @@ metadata:
   name: sdlc
   description: "For building software on a repository, each change reviewed before it lands. Five workflows: front-door routes a raw card in the sprint and ready to work (sdlc's own labels, sdlc/stage=sprint and sdlc/state=ready-to-work) to the workflow it needs, intake turns an idea into an intent with the person, build takes an intent through a written spec, the code and its review to the base branch, quick builds a change its card settles with no spec, and research gathers evidence on a question and recommends a decision, changing no code. Nemia's own stats-review workflow is on every factory's list beside them. Six agents fill their steps: a product engineer, an architect, a lead engineer, a code reviewer, a researcher, and an usher, who only routes cards, on a small model. A person decides at intake's end, on build's spec and on research's report, and the front door asks only where it cannot tell; build and quick each land once their review passes, by the landing add-on the factory has (github or local-landing) and with no session. To approve before a landing, gate the review: start the run with --gate review."
 spec:
-  version: 23.2.0
+  version: 23.3.0
   instruction:
     path: NEMIA.md
   rules:
@@ -43,6 +43,10 @@ spec:
       description: The areas a card's title and its area= label name, in the words RULES.md writes them in.
       default: the top-level folders of the repository
       group: Labels
+    firstWorkflow:
+      type: string
+      description: "The workflow the welcome's first card runs in, by its folder's name: one of sdlc's own, build, front-door, intake, quick or research. Any other is refused when the factory is applied. Empty names none, and the person picks one of those the factory offers."
+      default: quick
   labelValues: "${{ settings.labelValues }}"
   requiredLabels: "${{ settings.requiredLabels }}"
   addOns:
@@ -55,7 +59,7 @@ spec:
     removedSettings: [github, storeRoot, radiusAgentFacing, radiusCheckAffecting, radiusLessons]
     removedOutputs: [build/implement.pullRequest, quick/implement.pullRequest]
     countsOnWall: true
-  firstWorkflow: quick
+  firstWorkflow: "${{ settings.firstWorkflow }}"
   triggers:
     front-door:
       selector: "sdlc/stage=sprint,sdlc/state=ready-to-work"

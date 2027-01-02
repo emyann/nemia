@@ -128,7 +128,7 @@
     },
     {
       "term": "First workflow",
-      "meaning": "the workflow a first card on a factory runs in (`firstWorkflow`): kept as the label values are, rendered from the manifest's `spec.firstWorkflow`, which the template's check refuses where it names no workflow of the template (`firstWorkflowRefusals`, in `packages/agent-orchestrator/src/template/check.ts`). Served on the factory's `spec.firstWorkflow`; the board starts its welcome card there and gates it at the step before the workflow's first wait node.",
+      "meaning": "the workflow a first card on a factory runs in (`firstWorkflow`): kept as the label values are, rendered from the manifest's `spec.firstWorkflow`, often a setting's value; one that names no workflow of the template is refused, by the template's check where it is written whole (`firstWorkflowRefusals`, in `packages/agent-orchestrator/src/template/check.ts`) and by the render where a setting writes it. On a factory made from a template, a write of the factory that changes it, its label values or its required labels is refused `Invalid`, naming the setting that writes the key, or an upgrade where none does (`factoryApplyRefusal`, proved by `packages/agent-orchestrator/contracts/factory-apply.contract.ts`). Served on the factory's `spec.firstWorkflow`; the board starts its welcome card there and gates it at the step before the workflow's first wait node.",
       "type": "Factory"
     },
     {

@@ -82,14 +82,20 @@ export const FoldedApplied: Story = {
   },
 };
 
-/** `p` with each of its changes saying what it widens by, as the machinery serves it. */
-const told = (p: Proposal) => ({
+/** What a change of a step's fence widens by. */
+const FENCE = ['implement: allow Bash(curl *)', 'implement: no longer denies Bash(ssh *)'];
+
+/** What a change of the code a workflow runs widens by: a command, a need's fix and a script, whose name hides a character. */
+const CODE = ['implement: its checks command changes', 'need gh: its fix command changes', 'script pictures\u{200B}.ts changes'];
+
+/** `p` with each of its changes saying what it widens by, `lines`, as the machinery serves it. */
+const told = (p: Proposal, lines: readonly string[] = FENCE) => ({
   ...p,
   status: {
     ...p.status,
     changes: p.status.changes.map((change) => ({
       ...change,
-      widenedBy: ['implement: allow Bash(curl *)', 'implement: no longer denies Bash(ssh *)'],
+      widenedBy: lines,
     })),
   },
 });
@@ -115,6 +121,30 @@ export const SettingWidened: Story = {
     const lines = [...canvasElement.querySelectorAll('[data-proposal-widened-by] li')].map((l) => l.textContent);
     await expect(lines).toEqual(['build/implement: its check command changes']);
     await expect(canvasElement.textContent).toContain('settings · testCommand');
+  },
+};
+
+/** Commands and a script a workflow's change moves, each named on a line, in the chat's width; a hidden character of a name is its code. */
+export const CodeChanged: Story = {
+  args: { name: 'person-w14y1' },
+  render: (args) => drawn(told(implementWidened(args.name), CODE), 'chat', 360),
+  play: async ({ canvasElement }) => {
+    const list = canvasElement.querySelector('[data-proposal-widened-by]');
+    await expect([...(list?.querySelectorAll('li') ?? [])].map((line) => line.textContent)).toEqual([
+      'implement: its checks command changes',
+      'need gh: its fix command changes',
+      'script pictureshidden character U+200B.ts changes',
+    ]);
+    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
+  },
+};
+
+/** The same commands and script in the aside's contents, at a wide width. */
+export const CodeChangedWide: Story = {
+  args: { name: 'person-w14y1' },
+  render: (args) => drawn(told(implementWidened(args.name), CODE), 'contents', 900),
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelectorAll('[data-proposal-widened-by] li').length).toBe(6);
   },
 };
 

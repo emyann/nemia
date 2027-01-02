@@ -15,10 +15,11 @@ import { requiredLabelsRefusal } from '../label-spelling/label-spelling.ts';
 import { harnessSettingsRefusal } from '../harness-settings/harness-settings.ts';
 import { costLineRefusal } from './cost-line/cost-line.ts';
 import { factoryObject } from './object/factory.verb.ts';
-import { factoryApplyRefusal } from './apply/factory-apply.ts';
+import { factoryApplyRefusal, heldChanged } from './apply/factory-apply.ts';
+import { TEMPLATE_KEYS, type KeySettings } from './apply/template-keys.ts';
 import { objectServersJudged } from '../workflows/named-servers.verb.ts';
 import { settingAsked, type SettingsHeld } from '../setting/setting.ts';
-import { settingsJudged, type SettingsSent } from './settings/judged.verb.ts';
+import { keySettingsOf, settingsJudged, type SettingsSent } from './settings/judged.verb.ts';
 import { instructionResettled } from './upgrade/index.ts';
 import { keptJudged } from '../role/kept.verb.ts';
 
@@ -32,15 +33,16 @@ export type FactoryPutInput = typeof FactoryPutInput.Type;
 
 /**
  * The refusal of a write of `spec` over the factory `name` as it is served (null when none is), read at `resourceVersion`: NotFound,
- * Invalid or Conflict.
+ * Invalid or Conflict, one of a key its template writes naming the settings `writing` that write it.
  */
 function putRefusal(
   name: string,
   served: { spec: FactorySpec; metadata: { resourceVersion: string } } | null,
   spec: FactorySpec,
   resourceVersion: string | undefined,
+  writing: KeySettings,
 ) {
-  const refusal = factoryApplyRefusal(served === null ? null : served.spec, spec);
+  const refusal = factoryApplyRefusal(served === null ? null : served.spec, spec, writing);
   if (refusal !== null)
     return refusal.kind === 'NotFound'
       ? new NotFound({ message: refusal.message, details: { kind: 'Factory', name } })
@@ -65,6 +67,13 @@ function putRefusal(
     });
   return null;
 }
+
+/** The settings that write the keys the template of the factory `name` writes, read only where the write `spec` changes one `served`. */
+const writingOf = Effect.fnUntraced(function* (home: string, name: string, served: FactorySpec, spec: FactorySpec) {
+  const changed = heldChanged(served, spec);
+  const none: KeySettings = {};
+  return TEMPLATE_KEYS.some((key) => changed[key]) ? yield* keySettingsOf(home, yield* filedFactory(name, 'write')) : none;
+});
 
 /**
  * `was` given the workflows and their repositories `spec` names, each attach or detach checked by the wiring, and the servers an
@@ -133,12 +142,12 @@ const changesJudged = Effect.fnUntraced(function* (home: string, held: SettingsH
 
 /**
  * A factory written whole (`PUT /api/factories/<name>`): its workflows and the repository each works on, its harness settings,
- * revisions policy, cost lines, label values, first workflow and settings, in one write of its record, at the `resourceVersion`
- * it was read at. The settings it adds, changes or leaves out are judged as a proposal's are (`settingsJudged`), over the factory wired as
- * it will be; one it leaves as it is never is; and a change that rewrites the instruction asks for `factory-instruction`. Refused before
- * anything is written: `NotFound` for a name no factory has (`factoryApplyRefusal`), `Invalid` for a change of its hires, volumes or
- * template, or a part the wiring or the settings refuse,
- * `Conflict` for a record that moved since it was read.
+ * revisions policy, cost lines and settings, and, made from no template, its label values, required labels and first workflow, in one
+ * write of its record, at the `resourceVersion` it was read at. The settings it adds, changes or leaves out are judged as a proposal's
+ * are (`settingsJudged`), over the factory wired as it will be; one it leaves as it is never is; and a change that rewrites the
+ * instruction asks for `factory-instruction`. Refused before anything is written: `NotFound` for a name no factory has
+ * (`factoryApplyRefusal`), `Invalid` for a change of its hires, volumes or template, of a key its template writes (`TEMPLATE_KEYS`),
+ * which the write would not save, or a part the wiring or the settings refuse, `Conflict` for a record that moved since it was read.
  */
 export const FACTORY_PUT: Handled<{ file: string; was: RevisionsPolicy | null }, FactoryPutInput> = {
   input: FactoryPutInput,
@@ -149,7 +158,13 @@ export const FACTORY_PUT: Handled<{ file: string; was: RevisionsPolicy | null },
       const served = yield* factoryObject(home, name).pipe(
         Effect.catch((e) => (e instanceof NotFound ? Effect.succeed(null) : Effect.fail(e))),
       );
-      const refusal = putRefusal(name, served, spec, resourceVersion);
+      const refusal = putRefusal(
+        name,
+        served,
+        spec,
+        resourceVersion,
+        served === null ? {} : yield* writingOf(home, name, served.spec, spec),
+      );
       if (refusal !== null) return yield* Effect.fail(refusal);
       const door = yield* FactoryDoor;
       const was = yield* filedFactory(name, 'write');

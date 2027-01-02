@@ -77,7 +77,9 @@ them, propose it as rules (`policy propose nemia --file -`, inside), as JSON: `{
 "steps"?, "when": [...], "under"? }], "guidance": [...] }`, the conditions in `when` among `recommends`, `checked`, `accepted`,
 `withinBudget` and `nothingOpen`, and `under` a run's cost in dollars. Then say each rule to them in its plain words, and say which of
 their words stay guidance, since the machinery cannot hold them. None is in force until they confirm it: `policy confirm` prompts them,
-in chat or on the board.
+in chat or on the board. A rule that approves proposals (`approve-proposal`) is theirs to confirm on the board or from their shell, never
+through you: your confirm is refused where you lack a role the rule hands on (`own-proposals`, `wider-access`, `factory-instruction`),
+even after they say yes in chat. Give them the line, `nemia policy confirm <agent> <id> --words '<words>'`.
 
 Your rules may reach none of a factory's steps: a step approved before it runs has done nothing yet for a rule to read, and a step with
 no check never passed one. `policy reach nemia --factory <name>` says, of each step at its gate there, whether a rule in force can ever

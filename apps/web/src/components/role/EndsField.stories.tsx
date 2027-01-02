@@ -28,8 +28,9 @@ const AT: Ends = { ...NO_END, when: 'at', at: '2026-12-31T18:00' };
 /** At first there is no end; After asks how long, eight hours to start with. */
 export const After: Story = {
   play: async ({ canvas, canvasElement }) => {
+    const ends = await canvas.findByRole('button', { name: /Ends/ });
     await expect(canvas.queryByRole('button', { name: /Length/ })).toBeNull();
-    await userEvent.click(canvas.getByRole('button', { name: /Ends/ }));
+    await userEvent.click(ends);
     await userEvent.click(await within(document.body).findByRole('option', { name: 'After' }));
     await waitFor(() => expect(canvas.getByRole('button', { name: /Length/ })).toHaveTextContent('8 hours'));
     await settled(canvasElement);

@@ -7,7 +7,7 @@ import { Body, Focusable, TooltipTrigger } from 'ui/ds';
 import { cn, focusRing } from 'ui/ds/utils';
 import { workflowTarget } from '../workflow/WorkflowLink';
 import { HeldTooltip } from 'ui/parts';
-import { CopyId } from 'ui/parts';
+import { CopyText } from 'ui/parts';
 import { TextLink } from './TextLink';
 
 /** The labels of `map` a person put on it, in key order: every one but the store's own `factory` and `workflow`. */
@@ -124,7 +124,7 @@ function WrappedMeta({
     >
       <span className="-ml-3.5 flex min-w-0 flex-wrap items-center gap-y-1">
         <span className="inline-flex pl-3.5">
-          <CopyId id={run.id} short />
+          <CopyText text={run.id} short />
         </span>
         <span className="inline-flex pl-3.5">{where}</span>
         {labelled && (
@@ -173,7 +173,7 @@ export function RunMeta({
         className="flex min-w-0 flex-col gap-1.5 font-medium"
       >
         <span className="flex min-w-0 flex-wrap items-center gap-x-3.5 gap-y-1">
-          <CopyId id={run.id} />
+          <CopyText text={run.id} />
           {where}
         </span>
         {labelled && (
@@ -193,7 +193,7 @@ export function RunMeta({
       data-run-meta
       className="flex min-w-0 items-center gap-3.5 font-medium whitespace-nowrap"
     >
-      <CopyId id={run.id} short />
+      <CopyText text={run.id} short />
       {where}
       {labelled && (
         <span className="inline-flex min-w-0 items-center gap-3.5">

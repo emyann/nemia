@@ -2,7 +2,7 @@ import { useState, type CSSProperties } from 'react';
 import { NetworkIcon } from 'lucide-react';
 import { useQueries, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Body, Button, Label, Skeleton, Tag, Title } from 'ui/ds';
-import { CopyId, CutTag, FileName, Level, Reading } from 'ui/parts';
+import { CopyText, CutTag, FileName, Level, Reading } from 'ui/parts';
 import { CutFrame, SectionHead, Sticker, ReadTrouble, AgentFace, RouteLink } from '@/components/look';
 import { agentQuery, readAgent } from '@/lib/api/agents';
 import { openRows } from '@/lib/factory';
@@ -249,7 +249,7 @@ function Who({
           className="flex flex-wrap items-center gap-x-[18px] gap-y-1 text-on-surface-variant"
         >
           <span className="inline-flex items-center gap-1.5">
-            File <CopyId id={`agents/${name}.md`} of="file" />
+            File <CopyText text={`agents/${name}.md`} of="file" />
           </span>
           {agent.keys.output && (
             <span>

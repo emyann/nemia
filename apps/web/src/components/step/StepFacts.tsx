@@ -12,8 +12,8 @@ import { costText, pastBudget } from '../../lib/cost';
 import { collisionFacts, type GateFact } from '../../lib/gate';
 import { durationWords } from '../../lib/duration';
 import { cn } from '../../lib/utils';
-import { CopyButton, Facts, Fold, RouteLink } from '@/components/look';
-import { Instant } from 'ui/parts';
+import { Facts, Fold, RouteLink } from '@/components/look';
+import { CopyPress, Instant } from 'ui/parts';
 import { RankWord } from '../agent/RankWord';
 import type { Frozen } from 'ui/facts/frozen';
 import { focusRing } from 'ui/ds/utils';
@@ -332,7 +332,7 @@ export const pathRow = (at: string | null) =>
       <Body size="small" component="span" className="min-w-0 break-all font-mono">
         {at}
       </Body>
-      <CopyButton text={at} what="the path" />
+      <CopyPress text={at} of="path" />
     </span>
   );
 

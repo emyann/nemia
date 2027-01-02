@@ -15,8 +15,8 @@ import { anyUnnamed, unnamedOf } from '@/lib/stepPart';
 import type { StepView } from '@/lib/runView';
 import { runsMoved } from '@/lib/runWrites';
 import { openRows } from '@/lib/factory';
-import { Reading, ReadingLines } from 'ui/parts';
-import { Form, FormField, RouteLink, CopyButton, StatusChip, ReadTrouble } from '@/components/look';
+import { CopyPress, Reading, ReadingLines } from 'ui/parts';
+import { Form, FormField, RouteLink, StatusChip, ReadTrouble } from '@/components/look';
 
 const code = (text: string) => <code className="font-mono text-body-small break-all">{text}</code>;
 
@@ -167,7 +167,7 @@ function Untried({ untried, yours = false }: { untried: NonNullable<AgentListing
       {untried.copy && (
         <p className="flex flex-wrap items-center gap-2 text-body-small text-on-surface-variant">
           {code(untried.copy)}
-          <CopyButton text={untried.copy} />
+          <CopyPress text={untried.copy} of="command" />
         </p>
       )}
     </section>

@@ -135,7 +135,7 @@ test('the Decide section copies its commands and runs none: a button per command
   assert.equal(buttons.length, commands.length, html);
   for (const [i, button] of buttons.entries()) {
     assert.match(button, /\bdata-copy="true"/);
-    assert.ok(button.includes(`aria-label="Copy: ${commands[i].command}"`), button);
+    assert.ok(button.includes(`aria-label="Copy the command ${commands[i].command}"`), button);
   }
   for (const { command } of commands) assert.ok(html.includes(`>${command}</code>`), command);
   assert.match(

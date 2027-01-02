@@ -2030,7 +2030,7 @@ writes it down as it changes. The README's *Following it: `nemia watch`* is the 
 What was built:
 
 - **`$WF_ROOT/feed.jsonl`**, a line `{at, run, step?, word, note?}` per change: the run's status (`assess`'s, as `wf tick` prints it,
-  `(pruned)` beside it, and what waits on you as its note) and each step's word and note as `wf get runs` says them (`feedWords` in feed/feed.ts,
+  and what waits on you as its note) and each step's word and note as `wf get runs` says them (`feedWords` in feed/feed.ts,
   off the `listing` the pass builds from the reads its judgement already made — the engine is asked nothing more). A run whose record
   is gone gets one `removed`. The tick is the one writer: last in the pass, after the queue, in one append, and a failure to write is the
   pass's `feedError`, which `wf tick` and `wf up` print and nothing else reads.

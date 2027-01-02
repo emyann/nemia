@@ -1180,9 +1180,9 @@ function ungrantedLines(fold: FeedFold, at: string, records: readonly UngrantedR
  * Pure.
  *
  * A run the pass found at rest (`FeedWords.atRest`), or only counted again (`FeedWords.counted`), owes a line only where a word or what
- * blocks moved: a note that moved alone, or a step's word whose codes are those said last, as a new wording of the listing moves every
+ * blocks moved: a note that moved alone, or a word whose codes are those said last, as a new wording of the listing moves every
  * finished run's, is not news of the run, and the feed keeps what it said last. Nor is a prune (`FeedWords.pruned`): a run pruned waits
- * on nobody, so its notes moving are as those of a run at rest.
+ * on nobody and ended as it did before, so it is told as a run at rest.
  *
  * `now` is the runs reconciled since the last emit, as they were read: a run absent from it says nothing, since the working set holds only
  * the runs not finished. A run is removed only where `gone` names it: the store no longer has it. A removed run's steps get no line of
@@ -1232,10 +1232,9 @@ export function feedChanges(
   for (const [id, words] of now) {
     const atRest = words.atRest === true || words.counted === true || words.pruned === true;
     const runLabels = words.labels ?? { run: id };
-    if (owed(fold.said.get(`Run/${id}`), words.run, atRest, 'Run')) out.push(line(id, undefined, words.run, runLabels));
+    if (owed(fold.said.get(`Run/${id}`), words.run, atRest)) out.push(line(id, undefined, words.run, runLabels));
     for (const s of words.steps)
-      if (owed(fold.said.get(`Step/${id}/${s.name}`), s, atRest, 'Step'))
-        out.push(line(id, s.name, s, s.labels ?? { ...runLabels, step: s.name }));
+      if (owed(fold.said.get(`Step/${id}/${s.name}`), s, atRest)) out.push(line(id, s.name, s, s.labels ?? { ...runLabels, step: s.name }));
     out.push(...onceLines(fold, at, id, words));
   }
   for (const id of gone) if (fold.said.has(`Run/${id}`)) out.push(line(id, undefined, { word: REMOVED }, { run: id }));
@@ -1377,7 +1376,7 @@ const holdingOn = (run: Waited, status: Assessment['status']) => {
  * is decided. A step that signed off blocked puts what it needs before that note (`needsNote`); on a cancelled run, a step that would
  * wait on a person says `stopped` instead, with no need (`CALLED_OFF`). The run's word is `assess`'s status —
  * `awaiting approval` at a gate, as `nemia decide` says it, and `failed` only where a step broke —
- * `(pruned)` beside it as `nemia get runs` says it, which alone owes no line (`owed`), and its note who it waits on you for
+ * with no word of a prune, which changes nothing of how the run ended (`pruned` beside the words), and its note who it waits on you for
  * (`onYouWords`) — or, on a held run, what it is held until (`holdWord`), and nobody is waited on; its reason is its status's, `Held`
  * where the hold is its note (`runCodes`).
  *
@@ -1430,7 +1429,7 @@ export function feedWords(
     ...(labelled.closeouts?.length ? { closeouts: labelled.closeouts } : {}),
     ...pairedOf(labelled),
     run: {
-      word: `${status}${run.pruned ? ' (pruned)' : ''}`,
+      word: status,
       ...(held && holdOf(run)
         ? { note: holdWord(l.holding ?? [], holdOf(run)) }
         : waitingWords.length

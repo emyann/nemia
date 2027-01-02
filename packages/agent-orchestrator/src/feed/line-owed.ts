@@ -5,7 +5,7 @@
 import type { EventBlocker } from 'objects';
 import type { LineOwed } from '../../contracts/line-owed.contract.ts';
 import type { AnswerVia, WaitOn } from '../phase/phase.ts';
-import { unpruned, type Reason } from './reason.ts';
+import type { Reason } from './reason.ts';
 
 /**
  * Whether a line is owed: where the word is new, but for a run at rest whose state is the one said last; else by what blocks, where both
@@ -46,15 +46,12 @@ type Said = {
 const codeText = ({ reason, on, via }: Said) =>
   reason === undefined || reason === 'Unknown' ? null : JSON.stringify([reason, on ?? null, via ?? null]);
 
-/**
- * `said` as `lineOwed` compares it. A run's word is compared without its `(pruned)`, since a prune is no news of how the run ended; its
- * code is left out, its word being its status.
- */
-const comparedOf = (said: Said, kind: 'Run' | 'Step') => ({
-  word: kind === 'Run' ? unpruned(said.word) : said.word,
+/** `said` as `lineOwed` compares it. */
+const comparedOf = (said: Said) => ({
+  word: said.word,
   note: said.note ?? null,
   blockers: blockersText(said.blockers),
-  code: kind === 'Step' ? codeText(said) : null,
+  code: codeText(said),
 });
 
 /**
@@ -62,7 +59,6 @@ const comparedOf = (said: Said, kind: 'Run' | 'Step') => ({
  * @param last What the feed keeps of it, or undefined where it has said nothing.
  * @param now What the pass judged of it.
  * @param atRest Whether the pass found the run at rest.
- * @param kind Whether it is said of a run or of a step.
  */
-export const owed = (last: Said | undefined, now: Said, atRest: boolean, kind: 'Run' | 'Step') =>
-  lineOwed(last === undefined ? null : comparedOf(last, kind), comparedOf(now, kind), atRest);
+export const owed = (last: Said | undefined, now: Said, atRest: boolean) =>
+  lineOwed(last === undefined ? null : comparedOf(last), comparedOf(now), atRest);

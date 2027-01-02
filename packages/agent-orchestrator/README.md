@@ -90,9 +90,9 @@ still reads them; a line written before this version has none of the rest, and i
 (`upgraded`, `parseLine`): its run and step become its `involved`, its word its `reason`, its word and
 note its `message`. Nothing on disk is ever rewritten, so every cursor ever handed out still means
 what it meant. The word is the
-run's status (`assess`'s, as `wf tick` prints it, `(pruned)` beside it for a pruned run, and what
-waits on you as its note) and for each step's word and note as `wf get runs` prints them. A prune is no news of how a run ended: `(pruned)`
-beside its word, and the wait on a person it no longer notes, write no line. A run stopped on
+run's status (`assess`'s, as `wf tick` prints it, and what
+waits on you as its note) and for each step's word and note as `wf get runs` prints them. A prune writes no line: the run ended as it did
+before, and waits on nobody. A run stopped on
 a person's word and not on anything that broke says what `wf decide` says of it rather than `failed`:
 `awaiting approval` when every step that stops it waits at its gate and `waiting` otherwise (a step signed off blocked or unsigned, a loop out of
 rounds, a cap reached). `failed` is kept for a run in which a step's task failed or was stopped, or

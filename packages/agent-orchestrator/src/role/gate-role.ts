@@ -54,9 +54,10 @@ export const gateRulesOf = (rules: readonly RoleRule[]) =>
  */
 export const gateReachOf: GateReachOf = (rules) => {
   let reach: GateReach = { every: false, roles: [] };
-  for (const rule of rules)
-    if (answersGates(rule))
-      reach = { every: reach.every || rule.resourceNames.length === 0, roles: [...reach.roles, ...rule.resourceNames] };
+  for (const rule of rules) {
+    if (!answersGates(rule)) continue;
+    reach = { every: reach.every || rule.resourceNames.length === 0, roles: [...reach.roles, ...rule.resourceNames] };
+  }
   return reach;
 };
 

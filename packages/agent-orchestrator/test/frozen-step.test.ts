@@ -15,7 +15,7 @@ import { asNamed, FORMER_KEYS, type StepSpec } from '../src/workflow.ts';
 import { ownDenies } from '../src/workflow/index.ts';
 import { plantStepOutput, TEAM_DEV, teamCopy } from './team.ts';
 
-/** The package's example folders (`wf-examples/`), each a workflow. */
+/** The package's example folders (`wf-examples/`), each a workflow but `agents/`, the agents they name. */
 const EXAMPLES = path.join(import.meta.dirname, '..', 'wf-examples');
 
 /** The tests' team's `dev`, a copy of it whose implement has a closeout schema of its own, and each example. */
@@ -26,7 +26,10 @@ const FOLDERS = [
     plantStepOutput(team);
     return path.join(team, 'dev');
   })(),
-  ...fs.readdirSync(EXAMPLES).map((name) => path.join(EXAMPLES, name)),
+  ...fs
+    .readdirSync(EXAMPLES)
+    .filter((name) => name !== 'agents')
+    .map((name) => path.join(EXAMPLES, name)),
 ];
 
 const decode = Schema.decodeUnknownResult(FrozenStepSchema);

@@ -7,6 +7,7 @@ export {
   downstreamOf,
   givenPlan,
   handOffDue,
+  homeOf,
   inputsGiven,
   inside,
   ranShape,

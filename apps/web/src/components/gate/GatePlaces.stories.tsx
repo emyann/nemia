@@ -91,13 +91,13 @@ export const BudgetsNotMeasured: Story = {
 
 export const BudgetsNotMeasuredNarrow: Story = { ...narrow({ budgets: budgets(false) }), play: BudgetsNotMeasured.play };
 
-/** Try 2, which a person's answer asked for: the answer is one line, and opens whole. */
+/** Try 2, which a person's answer asked for: the answer is one line, and opens whole. Its dialog's title says what is asked. */
 export const EarlierAnswer: Story = {
   args: { answered: ANSWERED },
   play: async ({ canvasElement }) => {
     const fold = gateIn(canvasElement).getByRole('button', { name: /Your answer on try 1/ });
     await expect(fold).toHaveAttribute('aria-expanded', 'false');
-    await expect(canvasElement.querySelector('[data-gate-eyebrow]')).toHaveTextContent('Approve design · try 2');
+    await expect(canvasElement.querySelector('[data-gate-eyebrow]')).toHaveTextContent('Try 2');
   },
 };
 

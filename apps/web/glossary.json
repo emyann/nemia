@@ -451,6 +451,11 @@
       "type": "WallWord"
     },
     {
+      "term": "Dialog kind",
+      "meaning": "what a dialog of the board decides, said by its tab's mark and colour and by the colour of its action: final (it cannot be taken back), yours (your move: a gate's answer, and every form) or plain (any other question, and words to read), from `CutDialog` (`apps/web/src/components/look/CutDialog.tsx`).",
+      "type": "DialogKind"
+    },
+    {
       "term": "Skills page",
       "meaning": "a factory's one list of every skill it uses, once each, with where each is stored, who gets it (every run, the runs in one repository, only where named) and which agents and steps name it (`apps/web/src/components/factory/FactorySkills.tsx`, at `/factories/<factory>/skills`)."
     },

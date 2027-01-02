@@ -298,7 +298,7 @@ test('the Decide section puts the answers first, before what there is to decide,
 
 test("Continue asks the tick for another try of a session the harness blocked: a box for anything to tell it, optional, and the step's retry line", () => {
   const html = withClient(createElement(Answering.Continue, { runId: 'r-1', step: 'review', line: 'nemia retry r-1 review' }));
-  assert.match(html, /^<div data-continue="true"[^>]*><form aria-label="Continue review"/);
+  assert.match(html, /^<div data-continue="true"[^>]*><form [^>]*aria-label="Continue review"/);
   assert.deepEqual(
     kitButtons(html).map(([type, disabled]) => [type, disabled]),
     [['submit', false]],

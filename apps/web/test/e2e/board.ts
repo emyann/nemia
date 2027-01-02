@@ -795,7 +795,7 @@ export async function openFold(scope: Locator, name: string) {
 /**
  * The gate's Send back pressed, and its panel waited for until it is open whole and at rest. The panel opens by growing, and Playwright
  * scrolls a button under its edge into view inside it; each frame it then grows takes that scroll back and moves the button.
- * @param gate The gate whose send-back is closed.
+ * @param gate The gate whose send-back is closed, or the dialog that holds it, whose deck has the press.
  */
 export async function openSendBack(gate: Locator) {
   await press(gate.getByRole('button', { name: 'Send back', exact: true }), 'Send back');

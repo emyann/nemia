@@ -68,6 +68,8 @@ export const KEPT: Kept[] = [
   { file: 'src/components/look/Sticker.tsx', radius: 'rounded-sticker', why: STICKER },
   { file: 'src/components/look/Plate.tsx', radius: 'rounded-sticker', why: STICKER },
   { file: 'src/components/look/StatTile.tsx', radius: 'rounded-sticker', why: STICKER },
+  { file: 'src/components/look/dialog.recipe.ts', radius: 'rounded-tr-[18px]', why: BEVEL },
+  { file: 'src/components/look/dialog.recipe.ts', radius: 'rounded-tr-[11px]', why: BEVEL },
   { file: 'src/components/look/grow.recipe.ts', radius: 'rounded-tr-[16px]', why: BEVEL },
   { file: 'src/components/look/grow.recipe.ts', radius: 'rounded-tr-[12px]', why: BEVEL },
   { file: 'src/components/look/grow.recipe.ts', radius: 'rounded-bl-[8px]', why: BEVEL },

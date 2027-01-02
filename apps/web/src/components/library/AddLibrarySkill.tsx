@@ -4,20 +4,17 @@
  * page. No factory is asked here: each picks the skill from the library on its own Skills page.
  *
  * `AddLibrarySkillForm` is the form alone, drawn from its props, for its stories; `AddLibrarySkill` reads, looks up and writes, and puts
- * the form in a dialog that scrolls inside itself when the window is short or narrow.
+ * the form in a dialog.
  */
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { XIcon } from 'lucide-react';
 import type { Catalog, SkillInstallPlan } from 'objects';
-import { CutFrame, Form, ReadTrouble } from '@/components/look';
+import { CutDialog, Form, ReadTrouble } from '@/components/look';
 import { Reading, ReadingLines, Refusal } from 'ui/parts';
-import { IconButton, ModalDialog, Title } from 'ui/ds';
 import { invalidateSkills } from '@/lib/agentWrites';
 import { catalogsQuery } from '@/lib/api/catalogs';
 import { installSkill, librarySkillChoicesQuery, skillInstallPlanQuery, type InstallSource } from '@/lib/api/skills';
-import { CUT_MODAL } from '@/lib/classes';
 import { definitionLink } from '@/lib/factoryAddress';
 import { CatalogSource, PlanFacts, SourceSwitch, UrlSource, useSourceChoice, type CatalogOption, type PlanState } from './SkillSource';
 
@@ -60,7 +57,6 @@ export function AddLibrarySkillForm({
   const asked = wanted !== null && plan.kind === 'read' ? { ...wanted, commit: plan.plan.installed.commit } : null;
   return (
     <Form
-      data-library-add-skill
       refusal={error && <Refusal error={error} not="Not added" />}
       action={{
         label: 'Add',
@@ -142,38 +138,26 @@ export function AddLibrarySkill({ isOpen, link, onClose }: { isOpen: boolean; li
   };
   const read = library.error ?? catalogs.error;
   return (
-    <ModalDialog isOpen={isOpen} onClose={close} title="Add a skill to your library" className={CUT_MODAL}>
-      {isOpen && (
-        <CutFrame size={24} className="w-[640px] max-w-full">
-          <div className="flex max-h-[calc(100dvh-2rem-2px)] flex-col gap-4 overflow-y-auto p-4">
-            <div className="flex items-center justify-between gap-4">
-              <Title size="medium" component="h2" className="m-0">
-                Add a skill
-              </Title>
-              <IconButton variant="standard" size="xsmall" icon={XIcon} aria-label="Close" onPress={close} className="shrink-0" />
-            </div>
-            {read instanceof Error ? (
-              <ReadTrouble what="your library" error={read} className="text-on-surface-variant" />
-            ) : library.data === undefined || catalogs.data === undefined ? (
-              <Reading label="Reading library…">
-                <ReadingLines widths={['w-40', 'w-2/3', 'w-48']} className="gap-2" />
-              </Reading>
-            ) : (
-              <AddLibrarySkillForm
-                catalogs={optionsOf(catalogs.data)}
-                library={library.data.filter((one) => one.origin === 'user').map((one) => one.name)}
-                link={link}
-                plan={planOf(source, looked)}
-                onSource={setSource}
-                pending={add.isPending}
-                error={add.error}
-                onAdd={(asked) => add.mutate(asked)}
-                onCancel={close}
-              />
-            )}
-          </div>
-        </CutFrame>
+    <CutDialog kind="yours" mark="skills" width={640} isOpen={isOpen} onClose={close} title="Add a skill">
+      {read instanceof Error ? (
+        <ReadTrouble what="your library" error={read} className="text-on-surface-variant" />
+      ) : library.data === undefined || catalogs.data === undefined ? (
+        <Reading label="Reading library…">
+          <ReadingLines widths={['w-40', 'w-2/3', 'w-48']} className="gap-2" />
+        </Reading>
+      ) : (
+        <AddLibrarySkillForm
+          catalogs={optionsOf(catalogs.data)}
+          library={library.data.filter((one) => one.origin === 'user').map((one) => one.name)}
+          link={link}
+          plan={planOf(source, looked)}
+          onSource={setSource}
+          pending={add.isPending}
+          error={add.error}
+          onAdd={(asked) => add.mutate(asked)}
+          onCancel={close}
+        />
       )}
-    </ModalDialog>
+    </CutDialog>
   );
 }

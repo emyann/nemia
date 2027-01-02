@@ -15,7 +15,7 @@ import { Markdown } from 'ui/parts';
 import type { Frozen } from 'ui/facts/frozen';
 import { Body, Button, Radio, RadioGroup, TextField } from 'ui/ds';
 import { Questions } from 'ui/parts';
-import { PendingButton } from '@/components/look';
+import { AskPress } from './AskPress';
 import { Refusal } from 'ui/parts';
 
 /**
@@ -125,6 +125,7 @@ export function QuestionsForm({ runId, offer }: { runId: string; offer: Extract<
         {offer.needs && <span className="text-on-surface-variant">: {offer.needs}</span>}
       </p>
       <form
+        id={`${field}-form`}
         aria-label={OFFERS.answer.form(offer.step)}
         className="space-y-2"
         onSubmit={(event) => {
@@ -143,11 +144,15 @@ export function QuestionsForm({ runId, offer }: { runId: string; offer: Extract<
         />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <ModeChoice name={`${field}-mode`} step={offer.step} mode={mode} onMode={setMode} />
-          <span title={left.length > 0 ? `Not answered: ${left.join(' · ')}` : undefined} className="inline-flex">
-            <PendingButton pending={ask.isPending} variant="outlined" type="submit" isDisabled={left.length > 0}>
-              {ask.isPending ? 'Asking…' : OFFERS.answer.button}
-            </PendingButton>
-          </span>
+          <AskPress
+            form={`${field}-form`}
+            pending={ask.isPending}
+            held={left.length > 0}
+            why={left.length > 0 ? `Not answered: ${left.join(' · ')}` : undefined}
+            quiet={Boolean(offer.blocking)}
+          >
+            {OFFERS.answer.button}
+          </AskPress>
           <RecommendButton questions={offer.questions} draft={draft} onDraft={setDraft} />
         </div>
       </form>

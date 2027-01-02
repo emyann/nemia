@@ -1,11 +1,10 @@
 import type { ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
-import { Button, GrowSurface, GrowTrigger, ModalDialog, Popover, PopoverTrigger, SideSheet, Title } from 'ui/ds';
+import { Button, GrowSurface, GrowTrigger, Popover, PopoverTrigger, SideSheet } from 'ui/ds';
 import { phone } from 'ui/stories/phone';
 import { grown } from 'ui/stories/play';
-import { CUT_MODAL } from '@/lib/classes';
-import { CutFrame } from './CutFrame';
+import { CutDialog } from './CutDialog';
 import { CutTextField } from './CutTextField';
 import { Form, type FormAction, FormFields, FormsFloat } from './Form';
 
@@ -70,23 +69,26 @@ const opened = async () => {
   return dialog;
 };
 
-/** In a dialog, with a note and Discard changes: the note at the left, then Cancel, Discard changes and the action. */
+/** In a dialog, with a note and Discard changes: in its deck, the note after the tab, then Cancel, Discard changes and the action. */
 export const InDialog: Story = {
   args: { action: FULL },
   render: ({ action }) => (
-    <ModalDialog isOpen title={NAME} className={CUT_MODAL}>
-      <CutFrame size={24} className="w-[560px] max-w-full">
-        <div className="flex flex-col gap-4 p-4">
-          <Title size="medium" component="h2" className="m-0">
-            {NAME}
-          </Title>
-          {form(action)}
-        </div>
-      </CutFrame>
-    </ModalDialog>
+    <CutDialog kind="yours" isOpen title={NAME} onClose={fn()}>
+      {form(action)}
+    </CutDialog>
   ),
-  play: async () => {
-    await standsRight(await opened(), ['Cancel', 'Discard changes', 'Add']);
+  play: async ({ args }) => {
+    const dialog = await opened();
+    const deck = dialog.querySelector<HTMLElement>('[data-dialog-deck]')!;
+    const buttons = within(deck).getAllByRole('button');
+    await expect(buttons.map((one) => one.textContent)).toEqual(['Cancel', 'Discard changes', 'Add']);
+    await expect(within(within(dialog).getByRole('form', { name: NAME })).queryAllByRole('button')).toEqual([]);
+    await expect(Math.abs(deck.getBoundingClientRect().right - buttons.at(-1)!.getBoundingClientRect().right)).toBeLessThan(1);
+    await expect(deck.scrollWidth).toBeLessThanOrEqual(deck.clientWidth);
+    await expect(within(deck).getByText('New runs use it.')).toBeVisible();
+    await userEvent.click(buttons.at(-1)!);
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Text' }), '{Enter}');
+    await expect(args.action.onSend).toHaveBeenCalledTimes(2);
   },
 };
 

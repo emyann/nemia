@@ -488,7 +488,7 @@ export default {
     const made = path.join(store!, 'workflows', name);
     try {
       await page.getByRole('button', { name: 'New workflow' }).click();
-      const form = page.getByRole('form', { name: 'New workflow' });
+      const form = page.getByRole('dialog', { name: 'New workflow' });
       await form.getByRole('textbox', { name: 'Workflow name' }).fill(name);
       await form.getByRole('textbox', { name: 'Description' }).fill(DESCRIBED);
       await form.getByRole('textbox', { name: 'First step' }).fill('plan');

@@ -1,7 +1,7 @@
 /**
  * Where a repository's result branches stand, as the place's `standing` says it, one ask for each repository and base branch: every
  * branch of the repository and its commit, and where each branch asked of stands (`PassStanding`). Reached three ways: the tick's pass asks
- * it and writes it to `standing.json` (`passStanding`); a read off the tick — `nemia get runs`, the board — decodes that file, with no
+ * it and writes it to the store's rows (`passStanding`); a read off the tick — `nemia get runs`, the board — reads them, with no
  * process (`standingSnapshot`); a person's one-off verb asks it live and writes nothing (`standingNow`, `standingLive`). One reader
  * answers off any of them (`standingReader`): a question none asked is unread, never asked of git as it goes. A reading the place refused
  * or did not answer is unread too: nothing on it has merged, and the reader says why.
@@ -10,17 +10,16 @@ import { idRefusal } from '../forget/forget.ts';
 import { RunId } from '../record/record.model.ts';
 import path from 'node:path';
 import { Effect } from 'effect';
-import { tried } from '../runtime-client.ts';
 import { PlaceService, type Place } from '../place/place.store.ts';
 import type { BranchStood, KnownStood, PlaceOutcome, PlaceRequests } from '../place/place.ts';
-import { within } from '../meter/tally.store.ts';
+import { withinEffect } from '../meter/tally.store.ts';
 import { isRepositoryRun, type RepositoryRun, type Run } from '../record/record.ts';
 import { hasStarted, waitedOn } from '../wait/wait.ts';
 import { resultBranches, type BranchReader } from '../branches/branches.store.ts';
 import { mergedOver } from '../branches/index.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { stepsOrWhy } from '../steps/steps.verb.ts';
-import { readStanding, writeStanding, type StandingFile, type StoodRead } from './standing.store.ts';
+import { readStanding, writeStanding, type StandingKept, type StoodRead } from './standing.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 
 /** How long a pass waits for one `standing`: past it, the repository reads unread on this pass, and is asked again on the next. */
@@ -28,10 +27,10 @@ const STANDING_DEADLINE_MS = 15_000;
 
 /**
  * What was read of where repositories stand: each repository and base branch asked, when it was read (`at`, absent where nothing was: no
- * `standing.json` yet), the words a question nobody asked is unread with (`unasked`), and, by run id, why a run's own branches were not
+ * pass wrote it yet), the words a question nobody asked is unread with (`unasked`), and, by run id, why a run's own branches were not
  * asked: its steps do not read, an unfrozen folder or the steps it froze (`unloaded`, `UnloadedFolder`'s own words), so it names no
  * branch. Read live alone:
- * `standing.json` keeps the readings, and a snapshot says such a run's branches were not asked.
+ * the store keeps the readings, and a snapshot says such a run's branches were not asked.
  */
 export type PassStanding = {
   readonly read: ReadonlyMap<string, StoodRead>;
@@ -171,9 +170,9 @@ function askedOf(ask: Ask | undefined, run: RepositoryRun, branches: ReadonlyMap
   }
 }
 
-/** What the place answered `ask`, or the words it was not read with, stamped when it was read. */
+/** What the place answered `ask`, or the words it was not read with. */
 const stoodOutcome = (ask: Pick<Ask, 'repo' | 'base'>, outcome: PlaceOutcome<'standing'>) => {
-  const where = { repo: ask.repo, base: ask.base, at: new Date().toISOString() };
+  const where = { repo: ask.repo, base: ask.base };
   if ('answer' in outcome) return { ...where, answer: outcome.answer };
   const unread = 'refused' in outcome ? `the place refused: ${outcome.refused}` : `the place was not heard: ${outcome.unread.said}`;
   return { ...where, unread };
@@ -211,40 +210,40 @@ export const standingNow = Effect.fn('standingNow')(function* (
 });
 
 /**
- * Where the pass's repositories stand (`standingNow`, told what `memo` last read), written to `standing.json` for every read off the tick
- * (`writeStanding`): called by the tick's pass, and by a test standing for one, never by a reader. Fails with a refusal where the file
- * cannot be written.
+ * Where the pass's repositories stand (`standingNow`, told what `memo` last read), written to the store for every read off the tick
+ * (`writeStanding`): called by the tick's pass, and by a test standing for one, never by a reader. Fails with a refusal where the
+ * store's database does not open.
  */
 export const passStanding = Effect.fn('passStanding')(function* (runs: readonly Run[], memo?: StandingMemo) {
   const home = yield* StoreRoot;
   const standing = yield* standingNow(runs, asksOwn, memo);
-  yield* tried(() => within('act', () => writeStanding(home, standing.at, [...standing.read.values()])));
+  yield* withinEffect('act', writeStanding(home, standing.at, [...standing.read.values()]));
   return standing;
 });
 
 /** Where the branches stand where nothing was read: what a reader asks nothing through, all of it unread. */
 export const NOTHING_READ: PassStanding = { read: new Map() };
 
-/** What a read off the tick says of a question no pass asked, with no `standing.json`: no pass has read it yet. */
+/** What a read off the tick says of a question no pass asked, with nothing kept: no pass has read it yet. */
 const NO_SNAPSHOT = 'no pass has read where it stands yet: nemia up reads it';
 
 /**
- * `standing.json` as the tick's last pass wrote it (`file`), as a `PassStanding`, with no process: undefined, nothing read, and every
+ * What the tick's last pass kept (`kept`), as a `PassStanding`, with no process: undefined, nothing read, and every
  * question unread in the words `NO_SNAPSHOT` says.
- * @param file `standing.json` as read (`readStanding`), or undefined where no pass wrote it.
+ * @param kept What the store keeps (`readStanding`), or undefined where no pass wrote it.
  */
-const snapshotStanding = (file: StandingFile | undefined) =>
-  (file
-    ? { read: byKey(file.places), at: file.at, unasked: 'the last pass did not ask it' }
+const snapshotStanding = (kept: StandingKept | undefined) =>
+  (kept
+    ? { read: byKey(kept.places), at: kept.at, unasked: 'the last pass did not ask it' }
     : { read: new Map(), unasked: NO_SNAPSHOT }) satisfies PassStanding as PassStanding;
 
 /**
  * What the tick's last pass read of where the branches stand (`readStanding`, `snapshotStanding`), with no process: what `nemia get
- * runs`, the board's list and a run's page read. Fails with the refusal `readStanding` gives a file that does not read.
+ * runs`, the board's list and a run's page read. Fails with the refusal `readStanding` gives a row that does not read.
  */
 export const standingSnapshot = Effect.fn('standingSnapshot')(function* () {
   const home = yield* StoreRoot;
-  return snapshotStanding(yield* tried(() => readStanding(home)));
+  return snapshotStanding(yield* readStanding(home));
 });
 
 /** The records of `ids` the store has, none of `runs`: a run named that is not there, or that does not read, is left out. */

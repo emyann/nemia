@@ -13,6 +13,7 @@ import { scratch } from 'test-kit/scratch';
 import { importedJournalsSaid } from '../store-files/imported-folder.store.ts';
 import { keyspaceFile, keyspaceIn } from './keyspace.store.ts';
 import { JOURNALS_IMPORTED, KEYSPACE_SCHEMA } from './schema.store.ts';
+import { NO_DAEMON_STATE } from '../../test/daemon-state-before.ts';
 
 const ROOT = scratch('wf-journals-imported-');
 
@@ -52,7 +53,7 @@ const left = async (files: readonly string[]) => {
   const home = fs.mkdtempSync(path.join(ROOT, 's-'));
   assert.ok((await opens(home)).opened);
   over(home, (db) => {
-    db.exec(`DELETE FROM effect_sql_migrations WHERE migration_id >= ${JOURNALS_IMPORTED}`);
+    db.exec(`${NO_DAEMON_STATE} DELETE FROM effect_sql_migrations WHERE migration_id >= ${JOURNALS_IMPORTED}`);
     db.exec('CREATE TABLE task_imports (at TEXT NOT NULL)');
     db.exec("INSERT INTO conversions (namespace, name, revision, created_revision, doc) VALUES ('', 'imported', 1, 1, '{}')");
   });

@@ -1,6 +1,6 @@
 /**
- * `standing.json` has one writer, the tick's pass (`passStanding`, in `src/standing/standing.verb.ts`): no other file of `src` names
- * `writeStanding`, the store's one way to write it, whether it imports it, re-exports it or reaches it through the module.
+ * Where the branches stand has one writer, the tick's pass (`passStanding`, in `src/standing/standing.verb.ts`): no other file of `src`
+ * names `writeStanding`, the store's one way to write it, whether it imports it, re-exports it or reaches it through the module.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -30,6 +30,6 @@ test('REFUSED: a second file that imports writeStanding, across line breaks, is 
   assert.deepEqual(writersIn(sources), ['src/standing/standing.verb.ts', 'src/tick/tick.verb.ts', 'src/views/views.verb.ts']);
 });
 
-test('the pass is the one writer of standing.json: no file of src but standing.verb.ts names writeStanding', () => {
+test('the pass is the one writer of where the branches stand: no file of src but standing.verb.ts names writeStanding', () => {
   assert.deepEqual(writersIn(sourcesUnder(PKG, 'src', [STORE])), [WRITER]);
 });

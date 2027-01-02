@@ -687,7 +687,7 @@ Any other loop is a **sweep**: it keeps the machine or the store in order and ow
 | --- | --- | --- | --- | --- | --- | --- |
 | run | Runs and approved Proposals | each run's row (its record and its observed status), a proposal's phase | each write that names a run (its record, an ask, a marker), one run's key; any other write, the step across runs; the runtime's feed, the runs of the tasks that moved; and again after a second when a step moved something | every run not finished, every 30 s (`RUN_BACKSTOP`); the runs a hold, an assignee or a wait keeps from rest, at the daemon's interval (`nemia up [ms]`) | `src/controller/run.verb.ts` | `tickStep` (`src/tick/tick.verb.ts`: `reconciled` for the runs, `storeStep` for what crosses them), `withProposalsPass` (`src/apply/pass.verb.ts`) |
 | factory | Factories made from a template | base, tree and status: `observedGeneration`, conditions `Applied` and `ConflictsPending` | `/registry/factories/`, `/registry/applied/` | 5 s | `src/controller/factory.verb.ts` | `reconcileOnce` (`src/factory/applied/applied.verb.ts`) |
-| program | Programs a factory's template declares | the task filed for each, or for the factories that share it, whom that task serves (`factories.json`), and its record `programs.json`, which a Program's phase (`Pending`, `Waiting`, `Running`, `Down`) is read off | `/registry/factories/`, `/registry/applied/`, `/secrets/` | 5 s | `src/controller/program.verb.ts` | `programsOnce` (`src/program/program.verb.ts`) |
+| program | Programs a factory's template declares | the task filed for each, or for the factories that share it, whom that task serves (`factories.json`), and its record, the rows of `program_tasks`, which a Program's phase (`Pending`, `Waiting`, `Running`, `Down`) is read off | `/registry/factories/`, `/registry/applied/`, `/secrets/` | 5 s | `src/controller/program.verb.ts` | `programsOnce` (`src/program/program.verb.ts`) |
 | nemia | Nemia's session against the bindings that name her and her chat | her task, her subscription and her record `session.json` | the person's chat words, the `role_bindings` and `cluster_role_bindings` tables, the `subscriptions` table | 5 s | `src/controller/nemia.verb.ts` | `keepOnce` (`src/nemia/keep.verb.ts`) |
 | subscription | Subscriptions | each one's delivery cursor and the words said to its task | the `subscriptions` table | 5 s | `src/controller/subscription.verb.ts` | `subscriptionsOnce` (`src/subscription/deliver.verb.ts`) |
 
@@ -979,7 +979,10 @@ more, for the runtime's journal files alone, which releases up to it still impor
 they kept, `engine/imported/`, to `imported/engine/` (`src/keyspace/journals-imported.store.ts`). The migration `0037_runs_converted`
 asks once whether a run is still as a release before the frozen store wrote it (`unconvertedRuns`, `src/keyspace/unconverted-runs.store.ts`, whose
 judgement of a run is proved by `contracts/unconverted-run.contract.ts`), and refuses the open the same way, naming the release that
-converts. An open after it reads no folder for a
+converts. The migration `0038_daemon_state` makes the tables of what the daemon keeps for itself, where the branches stood, the recent
+passes, each schedule's last try and the programs' tasks, and makes rows once of the files earlier releases kept them in
+(`src/keyspace/daemon-state.store.ts`): it refuses nothing. A file that reads whole is moved to `imported/state/`, and one that does not
+stays, which the disk sweep says on the feed once. An open after it reads no folder for a
 record. What the import had moved aside, `<root>/imported/`, is said on the feed once by the disk sweep, with its size and
 its date, and removed seven days later unless a person keeps it (`importedFate`, `src/store-files/imported.ts`, proved by
 `contracts/imported-folder.contract.ts`). The keyspace is its owner's alone: `db/` is 0700 and `state.db` 0600. A

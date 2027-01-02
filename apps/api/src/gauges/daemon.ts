@@ -16,6 +16,7 @@ import {
   staleAfterMs,
   standingLine,
 } from 'agent-orchestrator';
+import { Effect } from 'effect';
 
 /** How a person starts the store's daemon where none ticks: the api's own process, which serves the board as it ticks. */
 const START = 'npm start in apps/api';
@@ -116,9 +117,9 @@ export function daemonOf(
 /**
  * Whether a daemon ticks the store now: the file read and the process table asked, as `nemia get runs` asks them, the package reading both
  * clocks, with the last pass's cost and when it last read where the branches stand; `now` is the wall time its ages are worded at.
- * Throws what the package throws of a file that is there and cannot be read — a store that cannot be read cannot be said to tick or not.
+ * Dies of what the package throws of a file that is there and cannot be read — a store that cannot be read cannot be said to tick or not.
  * @param home The store's root folder.
  * @param now The wall time, in milliseconds since the epoch, its ages are worded at; the clock's by default.
  */
 export const readDaemon = (home: string, now = Date.now()) =>
-  daemonOf(daemonStanding(home), now, lastPassCost(home) ?? null, listedStanding(home));
+  Effect.map(listedStanding(home), (branches) => daemonOf(daemonStanding(home), now, lastPassCost(home) ?? null, branches));

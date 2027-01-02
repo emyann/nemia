@@ -23,7 +23,7 @@ export {
   type RunFolderState,
 } from './folders.ts';
 export { isLeftBehind, leftDue, type StepAt } from './left.ts';
-export { STATE_LEFT, type StateFileLeft } from './imported.ts';
+export { STATE_LEFT } from './imported.ts';
 export { GIT_NAME, metIn } from './met.ts';
 export {
   foundNote,

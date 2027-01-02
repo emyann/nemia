@@ -101,7 +101,8 @@ test("a script condition is filed as a command task from the frozen workflow fil
   assert.ok(path.isAbsolute(config.env.WF_ANSWER ?? ''));
   const request = JSON.parse(fs.readFileSync(config.env.WF_REQUEST ?? '', 'utf8'));
   assert.deepEqual([request.v, request.step, request.routes, Object.keys(request.closeouts)], [1, 'pick', ['web', 'docs'], ['plan']]);
-  assert.equal(spec.cwd, run.steps.plan?.workspace ?? run.workspace, "its first parent's workspace");
+  assert.ok(run.steps.plan?.workspace);
+  assert.equal(spec.cwd, run.steps.plan.workspace, "its first parent's workspace");
   assert.equal(run.steps.pick?.taskId, `${id}-pick`);
 });
 

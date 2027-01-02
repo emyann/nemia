@@ -375,9 +375,9 @@ scope carry her name, so a factory with no binding naming her is left alone. Wha
 repository's team (`test/nemia-shipped.test.ts`); how her session runs is the runtime's (`restartPolicy: 'Always'`, Remote Control,
 and the attached runner that rule brings).
 Her chat is the orchestrator's too, written over a long-lived task and a folder (`src/chat/`): projected on every read from her
-transcripts across her attempts and the runtime's `said`, never a copy; what the person writes (`outbox.jsonl`) and their read mark
-(`read.json`) are theirs, written by the api's programs alone, and said to her by the keeper's `sayOutbox` act, the one writer of
-`delivered.jsonl`, which reconciles with `said` before it says (`test/chat-writers.test.ts`).
+transcripts across her attempts and the runtime's `said`, never a copy; what nobody else holds of it is rows of `chat_lines` and
+`chat_reads` (`src/chat/chat.store.ts`): what the person writes and their read mark are theirs, written by the api's programs alone, and
+said to her by the keeper's `sayOutbox` act, the one writer of the delivered marks, which reconciles with `said` before it says (`test/chat-writers.test.ts`).
 
 **The library's writers** are the orchestrator's: an agent, a skill or a workflow of yours written, or removed, against the version it
 was read at, and an agent of yours tried on a short brief, each one entry of the command table served on both sides
@@ -987,7 +987,9 @@ judgement of a run is proved by `contracts/unconverted-run.contract.ts`), and re
 converts. The migration `0038_daemon_state` makes the tables of what the daemon keeps for itself, where the branches stood, the recent
 passes, each schedule's last try and the programs' tasks, and makes rows once of the files earlier releases kept them in
 (`src/keyspace/daemon-state.store.ts`): it refuses nothing. A file that reads whole is moved to `imported/state/`, and one that does not
-stays, which the disk sweep says on the feed once. An open after it reads no folder for a
+stays, which the disk sweep says on the feed once. The migration `0039_chat` does the same for Nemia's chat
+(`src/keyspace/chat-tables.store.ts`): a file of marks that does not read whole owes nothing again, what no mark names being taken as
+carried (`contracts/marks-assumed.contract.ts`). An open after it reads no folder for a
 record. What the import had moved aside, `<root>/imported/`, is said on the feed once by the disk sweep, with its size and
 its date, and removed seven days later unless a person keeps it (`importedFate`, `src/store-files/imported.ts`, proved by
 `contracts/imported-folder.contract.ts`). The keyspace is its owner's alone: `db/` is 0700 and `state.db` 0600. A

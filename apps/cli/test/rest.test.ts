@@ -118,7 +118,6 @@ test('REFUSED: the retired `nemia chat speakers|allow|disallow` and `nemia say -
     const { err } = await typed(argv, 2);
     for (const named of ['nemia token add', '--user']) assert.ok(err.includes(named), `nemia ${argv.join(' ')} names ${named}: ${err}`);
   }
-  assert.equal(fs.existsSync(path.join(store.root, 'nemia', 'chat', 'speakers.json')), false, 'no list is written');
 });
 
 test('`nemia status` reads where she is and each binding that names her, and refuses a word after it, exit 2', async () => {

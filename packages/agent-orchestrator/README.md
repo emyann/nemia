@@ -90,8 +90,9 @@ still reads them; a line written before this version has none of the rest, and i
 (`upgraded`, `parseLine`): its run and step become its `involved`, its word its `reason`, its word and
 note its `message`. Nothing on disk is ever rewritten, so every cursor ever handed out still means
 what it meant. The word is the
-run's status (`assess`'s, as `wf tick` prints it, `(pruned)` beside it for a pruned run, and what
-waits on you as its note) and for each step's word and note as `wf get runs` prints them. A run stopped on
+run's status (`assess`'s, as `wf tick` prints it, and what
+waits on you as its note) and for each step's word and note as `wf get runs` prints them. A prune writes no line: the run ended as it did
+before, and waits on nobody. A run stopped on
 a person's word and not on anything that broke says what `wf decide` says of it rather than `failed`:
 `awaiting approval` when every step that stops it waits at its gate and `waiting` otherwise (a step signed off blocked or unsigned, a loop out of
 rounds, a cap reached). `failed` is kept for a run in which a step's task failed or was stopped, or
@@ -2596,8 +2597,10 @@ condition took or, at its gate, proposes, with who answered it (`by`: table, scr
 condition that took another route and which. No reader takes it from the step's sentence.
 
 Any kind may answer `unsure` with its reason instead: the condition reads `blocked`, and a person names the route. A table or a script
-condition names no `agent:`. No condition has a workspace of its own: it cuts no worktree and commits nothing, and a step after it takes
-its workspace as if it followed the condition's first parent; load refuses `workspace:`, `check:`, `retries:` and `resume:` on it.
+condition names no `agent:`. A step after a condition takes its workspace as if it followed the condition's first parent; load refuses `workspace:`, `check:`, `retries:` and `resume:` on it. A script runs where a command node there
+would (`commandHome`, *A command node*, below), its first parent by name asked first, and never in a person's clone. Where no step before
+it stood in a workspace of the run's, it is cut one as a first command is: its record keeps it, what the script leaves there is handed off
+under the condition's name, and the step it starts continues there. `nemia retry` runs the script again, in the same place.
 
 A route names the nodes it starts, so a node needs no key to say which route it runs on: the condition adds itself to the `after:` of
 each node its routes name. `end` is the reserved target: the run ends on that route, which succeeds, and no node is named `end`. Load
@@ -3150,7 +3153,7 @@ reads a step's checks reads these: its row says `checking`, names each undecided
 does), and the same words reach `nemia get runs`, the board and the MCP port.
 
 The node files no task. When its parents have passed, the pass lays its record with its checks and no task (`taskId` is null), in
-the workspace a command there would run in (`commandHome`), or in none where no step before it stood in one, and stands on its checks alone: `pending`, `checking`, `verified`, or `failed (check)` where a condition is
+the workspace a command there would run in (`commandHome`), or in none where no step before it stood in one, and stands on its checks alone, each printed in the node's files folder: `pending`, `checking`, `verified`, or `failed (check)` where a condition is
 written False. A False refuses it as any failed check does and the run waits on a person: `retries:` is refused at load, and
 `nemia retry --recheck` is a new try, whose conditions are written afresh, since a condition belongs to the try it was written for.
 It takes `kind:`, `after:`, `place:` and `waitsFor:`; load refuses any other key, `gate:` and `check:` among them, an instruction, an
@@ -4933,8 +4936,9 @@ roles, as any agent is, never a run:
   of the keeper that fails any other way is said too: her state reads `unkept`, `nemia status` serves the refusal's words and since when
   as `unkept`, her chat's presence carries them as `whyNot`, and the feed gets one `nemia not kept` line where the failing began
   (`reason: "NemiaUnkept"`); the keeper tries again each beat, and the first beat that keeps her clears it.
-- **Her session writes only `memory/`.** The wall holds the rest of `$WF_ROOT/nemia/` read-only to it: her record, her chat, her filed
-  instruction, and any settings there. What she drafts goes in `memory/drafts/`.
+- **Her session writes only `memory/`.** The wall holds the rest of `$WF_ROOT/nemia/` read-only to it: her record, her filed
+  instruction, and any settings there. Of the rest of the store it gives her nothing: the database, her chat in it, is neither read nor
+  written by a file of hers (`test/walled-grants.boundary.test.ts`). What she drafts goes in `memory/drafts/`.
 - **An Always allow is kept by the keeper**, never by her session: it holds at once in the session it was given in, and the keeper writes
   its rules to `$WF_ROOT/nemia/allows.json` (`{ "allow": [...] }`, a rule a line), which each later session of hers is filed with. To take
   one back, delete its line and keep the file valid JSON (no comma after the last rule): one that does not read allows nothing, and the
@@ -4979,9 +4983,11 @@ rest stops it and, where she is wanted, filed again continuing her conversation 
 the board's Nemia page and the feed (`definition behind`, then `definition current`) say it while her session runs the older one; a
 factory's rules are its instruction (above), which she reads before acting in it. Her session is listed that plugin's skills alone (`enabledSkills`, `herSkills`), and none of the skills of a factory's folder mounted for her to read, none of Claude Code's bundled ones and none from `~/.claude/skills`; a harness that cannot close a session's skills refuses her filing. Her machine and what was built: `docs/features.md`, *Nemia, bound by roles*.
 
-Her chat, `src/chat/`, keeps only what nobody else holds, under `$WF_ROOT/nemia/chat/`: the words written to her (`outbox.jsonl`) and
-the person's read mark (`read.json`), written by the api's routes (`chatSay`, `chatRead`), the keeper's marks of what it delivered
-(`delivered.jsonl`); a `speakers.json` an older store holds, the names an agent once spoke under, is left there unread. An outbox
+Her chat, `src/chat/`, keeps only what nobody else holds, as rows of the store's database: a row of `chat_lines` for each line, by the
+chat and the part it is of (`ChatPart`) — the words written to her (`outbox`), the turns the person stopped and their answers, written by
+the api's routes; the keeper's copies of her asks and its marks of what it delivered, what it carried and what became of each call — and
+the person's read mark, the chat's row of `chat_reads` (`chatRead`). `readChat` reads all of it in one query. A release before kept them in
+files under `$WF_ROOT/nemia/chat/`, made rows once as the store is first opened. An outbox
 entry says who wrote it (`from`, a `Speaker`): the caller the send's token says (`stepSpeaker`), the person under any token of theirs,
 the board's cookie included, over plain http as over https, or an agent under its own name, by its session's token or a standing one
 minted for it; a line with none is the person's. A send whose `from` names an agent is refused (`Invalid`, `fromRefusal`, naming
@@ -4990,7 +4996,7 @@ projected on every read (`projectChat`): her words and her tool calls from her t
 her from the runtime's `said`, the entry's where a mark claims it — the person's message, or a `peer`'s under its name — else the
 keeper's quiet marker. The keeper delivers while she is kept and her session live, framed by who wrote it (`framedFor`: the person's as
 they always were, an agent's under its name and never as the person's), and before it says it looks for the same words said since and
-unclaimed, so a restart between the say and the mark never says them twice. Her fence denies the folder.
+unclaimed, so a restart between the say and the mark never says them twice.
 
 ## How much runs at once: `WF_MAX_CONCURRENT` and `WF_MAX_RUNS`
 
@@ -6119,6 +6125,9 @@ holding a concurrency slot forever.
 | `src/standing/standing.store.ts` | what the last pass read of where the branches stand, a row of `standing_places` for each repository and base branch, and in `standing_read` when: written by the tick alone, the rows that moved and no other (`writeStanding`, by `rowsMoved`), and decoded by its schema, a row that does not decode refused (`Invalid`) naming the repository (`readStanding`) |
 | `src/meter/passes.store.ts` | the recent passes, the `passes` table: one added a pass (`recordRecentPass`) and read oldest first (`recentPasses`) |
 | `src/keyspace/daemon-state.store.ts` | the migration that makes the tables of what the daemon keeps for itself, and makes rows once of the files an earlier release kept it in |
+| `src/keyspace/chat-tables.store.ts` | the migration that makes the tables of the chats, and makes rows once of the files an earlier release kept Nemia's chat in; where a file of marks does not read whole, what no mark names is taken as carried (`marksAssumed`, `src/chat/marks-assumed.ts`, proved by `contracts/marks-assumed.contract.ts`) |
+| `src/keyspace/state-files.store.ts` | what those two share: an old file read at its place or where a cut open moved it, moved under `imported/state/` once it read whole, and named for the feed where it did not |
+| `src/chat/chat.store.ts` | a chat's rows, the one reader and writer of `chat_lines` and `chat_reads`: all of a chat in one query (`readChat`), where its record ends (`chatStamp`), and one insert a line; a row that does not decode is refused (`Invalid`), naming it |
 | `src/branches/merges.verb.ts` | whether each branch ahead of a run's base still merges onto it, by the place's trial merges (`mergesOf`): what a run's decision says under each branch ahead |
 | `src/branches/changes.store.ts` | what a repository run's branches changed, as its place's `report` says on each read: with a decision's diffs (`changesOf`), or with none, its files and what they touched, a branch git no longer has read by its recorded tip (`branchesChanged`): nothing kept between reads, and an answer the place does not give said as not known |
 | `src/object/changed.verb.ts` | what a run changed, merged or not (`runChangedOf`): each branch its decision shows (`branchesOf`) in counts and groups, with the commit it is at, the commit it is measured from and the pictures it changed, which the run's record read answers as its `changed` part |
@@ -6210,6 +6219,7 @@ for the same reason, and so does the `wf` command.
 | `daemon.json` | the store taken by one `wf up`, its to write alone: pid, start, cwd, interval, last completed pass, `stoppedAt` once it stopped, and what its engine holds and serves (`holder`, never a secret) (`src/daemon/daemon.ts`) |
 | `tick.json` | the ceilings the last pass ran with, the tick's to write: what `wf get runs` and `wf decide` judge the cap on runs in flight by |
 | `standing_places`, `standing_read`, `passes`, `schedule_tries` and `program_tasks` tables (`db/state.db`) | what the daemon keeps for itself, each written by it alone: for each repository and base branch, the place's `standing` answer on the last pass or the words it was not read with, and when; the last 150 passes; each schedule's last try; and the task of each program. A release before kept them in `standing.json`, `tick-recent.json`, `schedules/` and `programs.json`, made rows once as the store is first opened and moved under `imported/state/`; one that did not read stays where it is, and the feed names it once |
+| `chat_lines` and `chat_reads` tables (`db/state.db`) | a chat with a long-lived agent, under its name (Nemia's is `nemia`): a row for each line, in the order they were written, and how far the person read. A release before kept Nemia's in `nemia/chat/`, made rows once as the store is first opened and moved under `imported/state/`; a file that did not read whole stays where it is |
 | `feed` table (`db/state.db`) | what the tick judged of each run and each step, a line each time it changed, and a line each time a daemon takes the store, one for each pause of the store put and lifted, the daemon's to append (`src/feed/feed.ts`, `src/feed/feed.store.ts`): what `nemia watch` reads and follows, and nothing decides on |
 | `worktrees/<id>/run/` (`worktrees/<id>/<step>/` for a fork) | the run's line of work, or a fork's |
 | `checks/` | each check's stderr |

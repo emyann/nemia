@@ -22,6 +22,7 @@ import { POLICY_FOLDER } from '../auto/index.ts';
 import { Invalid, NotFound } from '../refusal/refusal.ts';
 import { nemiaPrompt, type NemiaSession } from './nemia.ts';
 import { writeWhole } from '../whole-file/whole-file.store.ts';
+import type { ChatAt } from '../chat/chat.model.ts';
 
 /**
  * Her folder in the store: her session's working folder.
@@ -218,7 +219,7 @@ export function ownBin(root: string = PACKAGE) {
  * rules for auto among them whether or not their folder is there yet (`POLICY_FOLDER`), and on her instruction, the record
  * of the custom words she was told (`toldFile`), why her folder could not be trusted (`untrustedFile`), why the keeper's last beat
  * failed (`unkeptFile`), the keeper's record of her session (`sessionFile`) and the rules the person allowed her (`allowsFile`), the six
- * files of her folder she does not own, on her chat's, and on each folder a harness reads as its own configuration (`CONFIG_FOLDERS`).
+ * files of her folder she does not own, and on each folder a harness reads as its own configuration (`CONFIG_FOLDERS`).
  * What holds a program she starts is the wall, which gives her folder read-only but for her memory (`nemiaSpec`); these hold her own
  * edits on a machine with none too. Read at each filing, so a folder the store gains is denied at the next.
  * @param home The store's root folder, whose entries are denied.
@@ -244,7 +245,6 @@ export function storeDenies(home: string) {
     `Edit(/${unkeptFile(home)})`,
     `Edit(/${sessionFile(home)})`,
     `Edit(/${allowsFile(home)})`,
-    `Edit(/${path.join(nemiaDir(home), 'chat')}/**)`,
     ...CONFIG_FOLDERS.map((folder) => `Edit(/${path.join(nemiaDir(home), folder)}/**)`),
   ];
 }
@@ -294,14 +294,20 @@ export function herTasks(home: string) {
 }
 
 /**
- * Her chat as the chat's verbs and its delivery are given it: her tasks, oldest first (`herTasks`), her folder, and whether a message
- * starts her where no task of hers is open (`wakes`) and, where it does not, why (`whyNot`): the keeper's record of why it could not trust
- * her folder, else of why its last beat failed.
+ * Her chat in the store: its rows are kept under her name.
+ * @param home The store's root folder.
+ */
+export const nemiaChat = (home: string) => ({ home, chat: 'nemia' }) satisfies ChatAt;
+
+/**
+ * Her chat as the chat's verbs and its delivery are given it: where it is kept (`nemiaChat`), her tasks, oldest first (`herTasks`), and
+ * whether a message starts her where no task of hers is open (`wakes`) and, where it does not, why (`whyNot`): the keeper's record of
+ * why it could not trust her folder, else of why its last beat failed.
  * @param home The store's root folder.
  */
 export const nemiaChatPlace = (home: string) => {
   const whyNot = readUntrusted(home) ?? readUnkept(home)?.message ?? null;
-  return { tasks: herTasks(home), dir: nemiaDir(home), wakes: whyNot === null, whyNot };
+  return { ...nemiaChat(home), tasks: herTasks(home), wakes: whyNot === null, whyNot };
 };
 
 /**

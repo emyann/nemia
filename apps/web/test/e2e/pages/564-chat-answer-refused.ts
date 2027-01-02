@@ -33,7 +33,7 @@ export default {
    * An answer the api refuses. The Answer shows it is out while the write is held (disabled, with the pending mark), then the api's
    * words stand under the form verbatim, the choice kept and the Answer there to press again; a second press goes to the real api and
    * the ask reads answered. Its one refusal is the point, so its page counts exactly it, in a page of its own. The refusal is this
-   * page's, written in the shape the api writes one, since a real one cannot be staged without racing her stream. Her chat's files are
+   * page's, written in the shape the api writes one, since a real one cannot be staged without racing her stream. Her chat is
    * taken back after.
    */
   name: 'chat-answer-refused',

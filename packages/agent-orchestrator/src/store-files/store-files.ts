@@ -43,6 +43,8 @@ export const FILE_CLASSES: Readonly<Record<FileClass, ClassRule>> = {
       'passes',
       'schedule_tries',
       'program_tasks',
+      'chat_lines',
+      'chat_reads',
     ],
   },
   product: {
@@ -119,7 +121,8 @@ export const STORE_FILES: Readonly<Record<string, FileStays>> = {
   'tick-recent.json': { is: 'record', why: `The last passes, ${BEFORE_ROWS}` },
   'standing.json': { is: 'record', why: `Where the branches stood when last asked, ${BEFORE_ROWS}` },
   'programs.json': { is: 'record', why: `The task of each program, ${BEFORE_ROWS}` },
-  'nemia/': { is: 'record', why: 'Nemia’s chat, memory and session, which her harness reads: no table holds them yet' },
+  'nemia/': { is: 'record', why: 'Nemia’s memory and session, which her harness reads: no table holds them yet' },
+  'nemia/chat/': { is: 'record', why: `What was written in Nemia’s chat, ${BEFORE_ROWS}` },
   'fixes/': { is: 'record', why: 'The fixes the board ran: no table holds them yet' },
   'turns/': { is: 'record', why: 'The checks of a harness’s sign-in: no table holds them yet' },
   'upgrades/': { is: 'record', why: 'Each release upgrade, written while no daemon holds the database' },

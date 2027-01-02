@@ -311,7 +311,7 @@ const readRefusal = (reason: SettingRefusal, name: string, where: string, own: S
   if (reason === 'mistyped')
     return `the factory holds ${name} as ${JSON.stringify(given)}, and ${where} declares it as a ${own?.type}: set it to a ${own?.type} with \`nemia edit factories/<factory>\` (under spec.settings), or remove it.`;
   if (reason === 'unlisted')
-    return `the factory holds ${name} as ${JSON.stringify(given)}, and ${where} lists the values it takes: set it to ${listedWords(own?.oneOf ?? [])} with \`nemia edit factories/<factory>\` (under spec.settings), or remove it.`;
+    return `the factory holds ${name} as ${JSON.stringify(given)}, and ${where} lists the values it takes: set it to ${listedWords(own?.oneOf ?? [])} in the factory's spec.settings, or remove it.`;
   return `${name} has no default in ${where} and the factory holds no value for it: give it a default there, or set it with \`nemia edit factories/<factory>\` (under spec.settings).`;
 };
 

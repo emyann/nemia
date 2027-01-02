@@ -4,7 +4,7 @@
  * both taken once — and a file both sides changed merges by its kind: `factory.json` by key, its `workflows` as a set and its `hires` by
  * step; a markdown file's frontmatter by key, where another spelling of the same value is no change (`sameKey`), and its body by line;
  * any other text by line (`diff3Lines`). The factory's instruction (`NEMIA.md`) is left as the tree holds it, or absent, where the
- * template shipped none when the factory took it (`instructionMerged`). A conflict is named by its address, its id on the command line:
+ * template held none when the factory took it (`instructionMerged`). A conflict is named by its address, its id on the command line:
  * `<path>` for the whole file, `<path>#<key>` for a frontmatter key, `factory.json#hires.<w>/<s>` for a hire, `<path>:<a>-<b>` for base
  * lines. The person's choices are composed into the tree's files (`compose`), and the merge said as `nemia factory upgrade --dry-run`
  * prints it (`planLines`). Pure.
@@ -58,7 +58,7 @@ export type TreeMerge = { base: 'common' | 'none'; files: FileMerge[]; merged: M
  * Whether an upgrade merges a factory's instruction, or leaves the tree's side as it is (`contracts/instruction-merged.contract.ts`).
  * @param held Whether the merge has a common base, and whether that base and the tree each hold an instruction.
  */
-export const instructionMerged: InstructionMergedOf = ({ common, base, ours }) => ((common ? base : ours) ? 'merged' : 'kept');
+export const instructionMerged: InstructionMergedOf = (held) => ((held.common ? held.base : held.ours) ? 'merged' : 'kept');
 
 /** The file of a tree that holds the factory's instruction. */
 const INSTRUCTION = 'NEMIA.md';

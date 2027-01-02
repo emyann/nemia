@@ -442,6 +442,7 @@ const STORE_SHARED: Record<string, readonly string[]> = {
     'src/store-files/products-gone.store.ts',
   ],
   'src/factory/instruction.store.ts': ['src/record/record.store.ts'],
+  'src/factory/own-instruction.store.ts': ['src/factory/door/factories.store.ts'],
   'src/factory/door/folder.store.ts': [],
   'src/folder/known.store.ts': ['src/factory/door/factories.store.ts'],
   'src/factory/door/records.store.ts': [

@@ -4784,7 +4784,7 @@ later changes into it only where the version the factory stands on shipped one t
 with none is given none, with no conflict (`instructionMerged`, `src/factory/upgrade/merge.ts`, proved by
 `contracts/instruction-merged.contract.ts`). A switch to another template adds none either, and asks about the one the tree holds. A
 takeover keeps the factory's own in place of the template's, a file of its repository copied into the tree (`ownInstruction`,
-`src/factory/own-instruction.verb.ts`).
+`src/factory/own-instruction.store.ts`).
 
 **`nemia factory words <name>`** says where the instruction is kept and reads it (with the rules); `--path <path>` points it at a file of the folder, `--store`
 keeps it in the store, and `--clear-place` drops the key, back to `NEMIA.md`. Each writes the whole file through a hidden file renamed onto

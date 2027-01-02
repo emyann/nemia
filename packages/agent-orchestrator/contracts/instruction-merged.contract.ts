@@ -1,7 +1,7 @@
 /**
  * Whether an upgrade merges a factory's instruction (agent-orchestrator, src/factory/upgrade/merge.ts, `instructionMerged`, asked of the
  * tree's `NEMIA.md` alone). An instruction is what a person says of their factory: a template gives one to a factory it makes, and never
- * later to one that was made without it. So where the template shipped none when the factory took it, the tree's side stands, written or
+ * later to one that was made without it. So where the template held none when the factory took it, the tree's side stands, written or
  * absent, and no conflict is asked over it; where the template's own was there to begin from, it merges as any file does. A switch onto
  * another template has no common base: an instruction the tree holds asks the person as today, and one it lacks is not brought.
  */
@@ -18,12 +18,11 @@ const instructionMergedSpec = spec<(held: InstructionHeld) => 'merged' | 'kept'>
   requires: ({ input: [held] }) => held.common || !held.base,
   ensures: {
     neverArrives: {
-      description:
-        'A factory with no instruction, taken from a template that shipped none or another template, is given none by an upgrade',
+      description: 'A factory with no instruction, taken from a template that held none or another template, is given none by an upgrade',
       condition: ({ input: [held], output }) => held.base || held.ours || output === 'kept',
     },
     ownWordsStand: {
-      description: 'An instruction written where the template shipped none stands as it is, with no conflict, once the template ships one',
+      description: 'An instruction written where the template held none stands as it is, with no conflict, once the template holds one',
       condition: ({ input: [held], output }) => !held.common || held.base || output === 'kept',
     },
     shippedMerges: {

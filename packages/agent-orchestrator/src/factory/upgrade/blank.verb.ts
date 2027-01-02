@@ -31,7 +31,7 @@ import { offeredSettings } from '../settings/declared.verb.ts';
 import { appliedDir, digestOf, entriesIn, stageFolder, treeDir, treeWiringOf, type Entry } from '../applied/applied.store.ts';
 import { FactoryDoor } from '../door/factories.store.ts';
 import type { Factory, FactoryTemplate } from '../factory.ts';
-import { ownInstruction } from '../own-instruction.verb.ts';
+import { ownInstruction } from '../own-instruction.store.ts';
 import { FactoryName } from '../factory.model.ts';
 import { BLANK, ownTree, takenWorkflows, wiringWith, wordsOwn, type OwnWords } from './blank.ts';
 import { mergeTrees } from './index.ts';

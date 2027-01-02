@@ -97,6 +97,9 @@ export const ChoiceNarrow: Story = {
   play: async ({ canvasElement }) => {
     const group = within(canvasElement).getByRole('radiogroup', { name: 'shift' });
     await expect(group).toHaveAttribute('aria-invalid', 'true');
-    await expect(group.scrollWidth).toBeLessThanOrEqual(group.clientWidth);
+    const { right } = group.getBoundingClientRect();
+    const tiles = [...group.querySelectorAll('label')].map((one) => one.getBoundingClientRect());
+    await expect(tiles).toHaveLength(3);
+    for (const tile of tiles) await expect([tile.left, tile.right]).toEqual([tiles[0]?.left, right]);
   },
 };

@@ -11,6 +11,8 @@ export {
   CHECK_BLOCKS,
   type CheckBlock,
   CHECK_UNBLOCKS,
+  DECIDED_HOW,
+  type DecidedHow,
   DEFINITION_ORIGINS,
   EDGE_KINDS,
   ENGINE_OUTCOMES,

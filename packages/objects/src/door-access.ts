@@ -1,4 +1,5 @@
 /** Who may do what: proposals, roles, request attributes, pairings and tokens. */
+export { Decided, decidedRefusal, type DecidedRefusal, decidedWords, lineDecidedWords } from './decided.ts';
 export {
   ApprovedByOf,
   DECLINE_WORDS_MOST,
@@ -8,6 +9,7 @@ export {
   PROPOSAL_TITLE_MOST,
   proposalTitleRefusal,
   Proposal,
+  ProposalApprove,
   ProposalChange,
   ProposalCreate,
   ProposalDecline,
@@ -83,7 +85,7 @@ export {
   PairingsGroup,
   TicketClaim,
 } from './pairing.ts';
-export { ACTOR_KINDS, Actor, actorWords, expiresAtOf, Token, TokenList, TokenMint, TokenMinted, TokensGroup, UserRole } from './token.ts';
+export { ACTOR_KINDS, Actor, actorWords, expiresAtOf, Token, TokenList, TokenMint, TokenMinted, TokensGroup, USER_NAME, UserRole } from './token.ts';
 export { UngrantedCall, UngrantedCallList, UngrantedCallStatus, UngrantedCallsGroup, UngrantedRow } from './ungranted.ts';
 export { User, UserList, UserStatus, UserToken, UsersGroup } from './user.ts';
 export {

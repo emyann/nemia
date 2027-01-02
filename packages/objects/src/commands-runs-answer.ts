@@ -5,6 +5,7 @@
  * needs of the orchestrator (a message's or a budget's own refusal) is the handler's to refuse. Pure.
  */
 import { type Args, type CommandWords, commandLine, type Flag } from './command.ts';
+import { DECIDED_HELP, DECIDED_USAGE, decidedBoth, decidedFlags, saysDecided } from './commands-decided.ts';
 import { NAMESPACE_FOUND, RETIRED_KEY, RUN_NAMED } from './commands-flags.ts';
 
 /** What `nemia retry`'s and `nemia approve`'s help say of `--answer`. */
@@ -55,6 +56,18 @@ function roundRefusal(args: Args) {
   return null;
 }
 
+/**
+ * The refusal of `--own` or `--word-of` on a retry that answers nothing: a recheck, a round, or a try asked with no words and no answer.
+ */
+function undecidedRefusal(args: Args) {
+  if (!saysDecided(args)) return null;
+  const answers =
+    args.round !== true && args.mode !== 'recheck' && (textOf(args, 'message') !== undefined || typedOf(args).length > 0);
+  return answers
+    ? decidedBoth(args)
+    : `--own and --word-of say whose decision an answer was, and this retry answers nothing: leave them out, or answer the step, nemia retry <runId> <step> --message "<answer>" ${DECIDED_USAGE}.`;
+}
+
 /** The refusal of `nemia retry` naming no step and no round: the step to try again, or `--round` for a loop's. */
 function stepRefusal(args: Args) {
   if (textOf(args, 'step') !== undefined) return null;
@@ -91,7 +104,8 @@ function offRefusal(args: Args) {
     args.check !== undefined ||
     args.message !== undefined ||
     typedOf(args).length > 0 ||
-    args.budget !== undefined;
+    args.budget !== undefined ||
+    saysDecided(args);
   if (!asks) return null;
   const runId = textOf(args, 'runId') ?? '<runId>';
   const step = textOf(args, 'step');
@@ -99,17 +113,19 @@ function offRefusal(args: Args) {
     args.round === true
       ? `nemia retry ${runId}${step === undefined ? '' : ` ${step}`} --round --off`
       : `nemia retry ${runId} ${step ?? '<step>'} --off`;
-  return `--off takes back an ask and asks nothing, so it takes no --fresh, --model, --recheck, --check, --message, --answer or --budget: ${line}. To ask again once it is taken back, leave --off out.`;
+  return `--off takes back an ask and asks nothing, so it takes no --fresh, --model, --recheck, --check, --message, --answer, --budget, --own or --word-of: ${line}. To ask again once it is taken back, leave --off out.`;
 }
 
 /**
  * The refusal of `nemia retry`'s arguments before anything is read, of what needs nothing of the orchestrator: `--off` beside what asks
  * something; a round given answers, words or a model; no step and no round; answers beside a recheck; `--check` on a try that is no
- * recheck. A message or a budget a try does not take, and a `--check` that names no refused check of the step, is the handler's to refuse.
+ * recheck; `--own` or `--word-of` on a retry that answers nothing, or both. A message or a budget a try does not take, and a `--check` that names no refused check of the step, is the handler's to refuse.
  * @param args The command line's arguments, by key.
  */
 export const retryRefusal = (args: Args) =>
-  offRefusal(args) ?? (args.round === true ? roundRefusal(args) : (stepRefusal(args) ?? recheckAnswerRefusal(args) ?? checkRefusal(args)));
+  offRefusal(args) ??
+  (args.round === true ? roundRefusal(args) : (stepRefusal(args) ?? recheckAnswerRefusal(args) ?? checkRefusal(args))) ??
+  undecidedRefusal(args);
 
 /** `nemia retry`: another try of a step, or with `--round` another round of a loop out of rounds. */
 export const RETRY_WORDS = {
@@ -117,7 +133,7 @@ export const RETRY_WORDS = {
   port: { own: NAMESPACE_FOUND },
   served: [{ endpoint: 'runs.retry' }],
   usage:
-    '<runId> [<step>] [--continue | --fresh | --model <m> | --recheck [--check <name>] | --round] [--answer <n>=<letter>]... [--message "<answer>"] [--budget <amount>] | <runId> <step> --off | <runId> [<step>] --round --off',
+    '<runId> [<step>] [--continue | --fresh | --model <m> | --recheck [--check <name>] | --round] [--answer <n>=<letter>]... [--message "<answer>"] [--own | --word-of <user>] [--budget <amount>] | <runId> <step> --off | <runId> [<step>] --round --off',
   help: [
     'try a step waiting on you again, once, on the next tick:',
     '--continue (default) continues its session, told what happened;',
@@ -136,6 +152,7 @@ export const RETRY_WORDS = {
     '--budget <amount>: for a step with a budget that waits on you, its',
     'cap raised to that many dollars, above its cap and what it has cost;',
     'with --round, the cap of a step of the loop over its budget;',
+    ...DECIDED_HELP,
     ...ANSWER_HELP,
     '--off: take back the try asked of the step and not yet filed, or with',
     '--round the round asked of its loop: the ask is set aside, never',
@@ -174,6 +191,7 @@ export const RETRY_WORDS = {
         twice: 'nemia retry takes --message once: put the whole answer in it, quoted — nemia retry <runId> <step> --message "<answer>".',
       },
       answerFlag('retry'),
+      ...decidedFlags('nemia retry', 'nemia retry <runId> <step> --message "<answer>"'),
       {
         flag: '--budget',
         kind: 'amount',
@@ -185,7 +203,7 @@ export const RETRY_WORDS = {
     ],
     defaults: { mode: 'continue' },
     unknown: (arg) =>
-      `nemia retry does not take ${arg}. It takes one of --continue, --fresh, --model <m>, --recheck, --round, and --check <name>, --message "<answer>" and --budget <amount>, or --off.`,
+      `nemia retry does not take ${arg}. It takes one of --continue, --fresh, --model <m>, --recheck, --round, and --check <name>, --message "<answer>", --own, --word-of <user> and --budget <amount>, or --off.`,
     oneWay: 'nemia retry asks for one try, one way: pick one of --continue, --fresh, --model <m>, --recheck, --round.',
     apart: (flag) =>
       `--message takes what to tell the step, and ${flag} is one of nemia retry's own flags, so the answer was left out: nemia retry <runId> <step> --message "<answer>". If ${flag} is the whole answer, give it as --message=${flag}.`,
@@ -198,28 +216,29 @@ export const RETRY_WORDS = {
 } as const satisfies CommandWords;
 
 /**
- * The refusal of an approval's words before anything is read: `--message` given only blanks.
+ * The refusal of an approval's words before anything is read: `--message` given only blanks, or `--own` beside `--word-of`.
  * @param args The command line's arguments, by key.
  */
 // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
 export const approveRefusal = (args: Args): string | null => {
   const message = textOf(args, 'message');
   if (args.off === true)
-    return message !== undefined ||
+    return saysDecided(args) ||
+      message !== undefined ||
       args.answer !== undefined ||
       args.budget !== undefined ||
       args.decline !== undefined ||
       args.accept !== undefined ||
       args.acceptFile !== undefined ||
       args.declineFile !== undefined
-      ? `--off takes back an approval and gives none, so it takes no --message, --answer, --budget, --accept, --decline, --accept-file or --decline-file: ${commandLine(APPROVE_WORDS, args, { off: true })}.`
+      ? `--off takes back an approval and gives none, so it takes no --message, --answer, --budget, --accept, --decline, --accept-file, --decline-file, --own or --word-of: ${commandLine(APPROVE_WORDS, args, { off: true })}.`
       : null;
   const wordless = message === undefined ? manyOf(args.declineFile).find((typed) => !/=\s*\S/.test(typed)) : undefined;
   if (wordless !== undefined)
     return `--decline-file ${wordless} says nothing of what is wrong, and the work goes back on your words. Say it after the path — ${commandLine(APPROVE_WORDS, args)} --decline-file "<path>=<words>" — or once for every file with --message "<words>".`;
   return message !== undefined && !message.trim()
     ? `--message is empty, and an approval's words are handed to every step after the gate: empty, they tell them nothing. Say what you approve, or on what terms — ${commandLine(APPROVE_WORDS, args)} --message "<words>" — or leave --message out.`
-    : null;
+    : decidedBoth(args);
 };
 
 /**
@@ -242,7 +261,7 @@ export const APPROVE_WORDS = {
   port: { own: NAMESPACE_FOUND },
   served: [{ endpoint: 'runs.approve' }],
   usage:
-    '<runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amount>]... [--accept <node>/<name>]... [--decline <node>/<name>]... [--accept-file <path>]... [--decline-file <path>=<words>]... [--message "<words>"] | <runId> <step> --off',
+    '<runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amount>]... [--accept <node>/<name>]... [--decline <node>/<name>]... [--accept-file <path>]... [--decline-file <path>=<words>]... [--message "<words>"] [--own | --word-of <user>] | <runId> <step> --off',
   help: [
     'let a step waiting at its gate hand on: what waits on it is filed on',
     'the next tick, and every step after the gate is handed your words',
@@ -258,6 +277,7 @@ export const APPROVE_WORDS = {
     'the loop is handed your words and those findings, under the heading',
     'of a loop ended as it stands.',
     'To go round once more instead: nemia retry <runId> [<step>] --round',
+    ...DECIDED_HELP,
     ...ANSWER_HELP,
     '--budget <step>=<amount>: the cap of a step after the gate, in',
     'dollars, over what the step proposed for it; once for each step.',
@@ -350,10 +370,11 @@ export const APPROVE_WORDS = {
         takes: '--message takes the words that go with your approval, quoted: nemia approve <runId> [<step>] --message "<words>".',
         twice: 'nemia approve takes --message once: put all your words in it, quoted — nemia approve <runId> [<step>] --message "<words>".',
       },
+      ...decidedFlags('nemia approve', 'nemia approve <runId> [<step>]'),
       { flag: '--off', kind: 'switch', key: 'off' },
     ],
     unknown: (arg) =>
-      `nemia approve does not take ${arg}. It takes the run, the step, --answer <n>=<letter>, --budget <step>=<amount>, --accept <node>/<name>, --decline <node>/<name>, --accept-file <path>, --decline-file <path>=<words> and --message "<words>", or --off: nemia approve <runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amount>]... [--accept <node>/<name>]... [--decline <node>/<name>]... [--accept-file <path>]... [--decline-file <path>=<words>]... [--message "<words>"], or nemia approve <runId> <step> --off.`,
+      `nemia approve does not take ${arg}. It takes the run, the step, --answer <n>=<letter>, --budget <step>=<amount>, --accept <node>/<name>, --decline <node>/<name>, --accept-file <path>, --decline-file <path>=<words>, --message "<words>", and --own or --word-of <user>, or --off: nemia approve <runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amount>]... [--accept <node>/<name>]... [--decline <node>/<name>]... [--accept-file <path>]... [--decline-file <path>=<words>]... [--message "<words>"] [--own | --word-of <user>], or nemia approve <runId> <step> --off.`,
   },
   check: approveRefusal,
   writes: true,

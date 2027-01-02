@@ -5,7 +5,7 @@
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from 'effect/http-api';
 import { Conflict, dryRunQuery, InternalError, Forbidden, Invalid, listQuery, NotFound, Unauthorized } from './api-errors.ts';
-import { Proposal, ProposalCreate, ProposalDecline, ProposalList, ProposalListed, ProposalUndo } from './proposal.ts';
+import { Proposal, ProposalApprove, ProposalCreate, ProposalDecline, ProposalList, ProposalListed, ProposalUndo } from './proposal.ts';
 import { Table } from './table.ts';
 
 /** An object a namespace holds, by its namespace and its name. */
@@ -93,11 +93,12 @@ export class ProposalsGroup extends HttpApiGroup.make('proposals').add(
   ),
   HttpApiEndpoint.post('approve', '/api/namespaces/:namespace/proposals/:name/approve', {
     params: cardParams,
+    payload: [ProposalApprove, Schema.Null],
     success: ProposalWritten,
     error: proposalErrors,
   }).annotate(
     OpenApi.Description,
-    "Approves a factory's proposal, by the person or by an agent at auto whose roles grant the approval and every change, under a confirmed rule, and applies it at once where it is due. Answers the Proposal as it stands after.",
+    "Approves a factory's proposal, by the person or by an agent at auto whose roles grant the approval and every change, under a confirmed rule, and applies it at once where it is due. The body may be left out, or say in decided whose decision it was, which is the caller's statement and no proof, kept in status.approvedBy.decided and said on the feed. Answers the Proposal as it stands after.",
   ),
   HttpApiEndpoint.post('decline', '/api/namespaces/:namespace/proposals/:name/decline', {
     params: cardParams,
@@ -106,6 +107,6 @@ export class ProposalsGroup extends HttpApiGroup.make('proposals').add(
     error: proposalErrors,
   }).annotate(
     OpenApi.Description,
-    "Declines a factory's proposal, by the person alone. The body may be left out, or say why in message, which is kept in status.declinedBy.message and said on the feed. Answers the Proposal as it stands after.",
+    "Declines a factory's proposal, by the person alone. The body may be left out, or say why in message and whose decision it was in decided, the caller's statement and no proof, each kept in status.declinedBy and said on the feed. Answers the Proposal as it stands after.",
   ),
 ) {}

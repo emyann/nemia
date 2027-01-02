@@ -289,7 +289,7 @@ export class RunsGroup extends HttpApiGroup.make('runs').add(
     error: [...runActionErrors, Forbidden],
   }).annotate(
     OpenApi.Description,
-    "Asks for another try or round of the step, written as a file the next pass acts on. Of a step waiting at a gate that lists files, past a loop, it declines each with the message and sends the loop's work back. Answers RunAsked with a 202: the ask's file and what it asked for.",
+    "Asks for another try or round of the step, written as a file the next pass acts on. Of a step waiting at a gate that lists files, past a loop, it declines each with the message and sends the loop's work back. An answer may say in decided whose decision it was, the caller's statement and no proof. Answers RunAsked with a 202: the ask's file and what it asked for.",
   ),
   HttpApiEndpoint.post('approve', '/api/namespaces/:namespace/runs/:name/steps/:step/approve', {
     params: runStepParams,
@@ -298,7 +298,7 @@ export class RunsGroup extends HttpApiGroup.make('runs').add(
     error: [...runActionErrors, Forbidden],
   }).annotate(
     OpenApi.Description,
-    'Approves the step at its gate, recording who gave the approval, and refused to a caller who does not hold the role the gate names, where it names one; with off, takes the approval back. At a gate that lists files, files answers each by name: any decline approves nothing and sends the work back. Answers RunApproved with a 202: the approval written, its file and what follows it, or where the work was sent back to.',
+    'Approves the step at its gate, recording who gave the approval, and refused to a caller who does not hold the role the gate names, where it names one; with off, takes the approval back. At a gate that lists files, files answers each by name: any decline approves nothing and sends the work back. It may say in decided whose decision it was, a statement by who calls and no proof. Answers RunApproved with a 202: the approval written, its file and what follows it, or where the work was sent back to.',
   ),
   HttpApiEndpoint.post('route', '/api/namespaces/:namespace/runs/:name/steps/:step/route', {
     params: runStepParams,

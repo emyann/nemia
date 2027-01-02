@@ -12,6 +12,7 @@
  * this package is.
  */
 import { Schema, Struct } from 'effect';
+import { Decided } from './decided.ts';
 import type { DeclineWordsRefusal } from '../contracts/decline-words.contract.ts';
 import type { ProposalTitleRefusal } from '../contracts/proposal-title.contract.ts';
 import { API_VERSION, ObjectMeta, describedNumber, describedOne, listOf } from './meta.ts';
@@ -164,7 +165,7 @@ export const ProposedBy = Schema.Struct({
 });
 export type ProposedBy = typeof ProposedBy.Type;
 
-/** Who approved: the person outright, or a user or an agent under the rule named. */
+/** Who approved: the person outright, or a user or an agent under the rule named; and whose decision it was, where they said. */
 export const ApprovedByOf = Schema.Struct({
   by: Schema.Literals(APPROVED_BY).annotate({ description: 'Who approved it: the person, or an agent under a rule.' }),
   user: Schema.optionalKey(
@@ -175,14 +176,16 @@ export const ApprovedByOf = Schema.Struct({
   agent: Schema.optionalKey(Schema.String.annotate({ description: 'The agent that approved it, where one did.' })),
   rule: Schema.optionalKey(Schema.String.annotate({ description: 'The id of the rule the agent approved it under.' })),
   at: Schema.String.annotate({ description: 'When it was approved, as an ISO 8601 time.' }),
+  decided: Schema.optionalKey(Decided),
 });
 export type ApprovedByOf = typeof ApprovedByOf.Type;
 
-/** Who declined: the user or the agent that called, when, and why where they said; a stored message is held to no most. */
+/** Who declined: the user or the agent that called, when, and why and whose decision it was where they said; a stored message is held to no most. */
 export const DeclinedBy = Schema.Struct({
   user: Schema.optionalKey(Schema.String.annotate({ description: 'The user that declined it; absent where an agent did.' })),
   agent: Schema.optionalKey(Schema.String.annotate({ description: 'The agent that declined it, where one did.' })),
   at: Schema.String.annotate({ description: 'When it was declined, as an ISO 8601 time.' }),
+  decided: Schema.optionalKey(Decided),
   message: Schema.optionalKey(
     Schema.String.annotate({ description: 'Why it was declined, in the words of who declined it; absent where they gave none.' }),
   ),
@@ -342,6 +345,13 @@ export const declineWordsRefusal: DeclineWordsRefusal = (words, most) => {
   return undefined;
 };
 
+/** An approval asked (`POST …/proposals/<name>/approve`): whose decision it is, where who approves says it. */
+export const ProposalApprove = Schema.Struct({ decided: Schema.optionalKey(Decided) }).annotate({
+  identifier: 'ProposalApprove',
+  description: 'What an approval says beside the proposal approved: whose decision it was, or nothing.',
+});
+export type ProposalApprove = typeof ProposalApprove.Type;
+
 /** A decline asked (`POST …/proposals/<name>/decline`): why, where who declines says it, held to `DECLINE_WORDS_MOST`. */
 export const ProposalDecline = Schema.Struct({
   message: Schema.optionalKey(
@@ -349,5 +359,9 @@ export const ProposalDecline = Schema.Struct({
       description: `Why it is declined, for whoever proposed it: ${DECLINE_WORDS_MOST} characters at most, and never blank; absent to say nothing.`,
     }).check(Schema.makeFilter((words: string) => declineWordsRefusal(words, DECLINE_WORDS_MOST) ?? true)),
   ),
-}).annotate({ identifier: 'ProposalDecline', description: 'What a decline says beside the proposal declined: why, or nothing.' });
+  decided: Schema.optionalKey(Decided),
+}).annotate({
+  identifier: 'ProposalDecline',
+  description: 'What a decline says beside the proposal declined: why, and whose decision it was, each where who declines says it.',
+});
 export type ProposalDecline = typeof ProposalDecline.Type;

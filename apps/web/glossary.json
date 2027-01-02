@@ -253,7 +253,7 @@
     },
     {
       "term": "Storage page",
-      "meaning": "the page at `/storage` that says what the store takes on the disk: four figures, the store's map, what is the person's to decide, what leaves on its own, and how long finished runs are kept (`StoragePage`, `apps/web/src/components/storage/StoragePage.tsx`). Its blocks are the read's rows sorted by name and fate (`storageBlocks`, `apps/web/src/lib/storage.ts`), the small ones summed as Small parts on the map, and what no run owns is Left behind.",
+      "meaning": "the page at `/storage` that says what the store takes on the disk: four figures, the store's map, what is the person's to decide, what leaves on its own, and how long finished runs are kept (`StoragePage`, `apps/web/src/components/storage/StoragePage.tsx`). Its blocks are the read's rows sorted by name and fate (`storageBlocks`, `apps/web/src/lib/storage.ts`), the small ones summed as Small parts on the map, and what no run owns is Left behind. Beside it is what the last scan found outside the store, on the same scale (`scanBlocks`, `apps/web/src/lib/storageScan.ts`), Not scanned says none has ended whole yet, and Not counted lists what has no size, with why.",
       "type": "StorageBlock"
     },
     {

@@ -1974,7 +1974,9 @@
           "packages/objects/src/words-storage.ts",
           "packages/agent-orchestrator/contracts/scan-machine.contract.ts",
           "packages/agent-orchestrator/src/scan/scan-machine.ts",
-          "packages/agent-orchestrator/src/scan/scan.store.ts"
+          "packages/agent-orchestrator/src/scan/scan.store.ts",
+          "apps/web/contracts/scan-shown.contract.ts",
+          "apps/web/src/lib/storageScan.ts"
         ],
         "move": "scanMove",
         "store": "packages/agent-orchestrator/src/scan/scan.store.ts",

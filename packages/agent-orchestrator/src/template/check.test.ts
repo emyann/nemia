@@ -587,6 +587,37 @@ describe('the check of a template folder: the whole folder passes, and each rule
     assertRefused(refusalsOf(manifest('Checks'), undefined, undefined, apart('')), page, ['settings', 'spend'], 'group');
     assertRefused(refusalsOf(manifest(), undefined, undefined, apart('Landing')), page, ['settings', 'spend'], 'group');
   });
+  test('a manifest setting may list its values, which a person can pick from, and every place that declares it lists the same', () => {
+    const page = 'workflows/dev/WORKFLOW.md';
+    const choices = (...words: string[]) => words.map((word) => ({ const: word, description: `It is ${word}.` }));
+    const voiced =
+      (oneOf?: unknown, more: Record<string, unknown> = {}) =>
+      (d: Record<string, any>) => {
+        d['nemia.yaml'].spec.settings.voice = {
+          type: 'string',
+          description: 'How it speaks.',
+          default: 'Soft',
+          ...(oneOf === undefined ? {} : { oneOf }),
+          ...more,
+        };
+      };
+    const at = ['spec', 'settings', 'voice', 'oneOf'];
+    assert.deepEqual(refusalsOf(voiced(choices('Soft', 'Loud'))), []);
+    assertRefused(refusalsOf(voiced([])), 'nemia.yaml', at, 'oneOf');
+    assertRefused(refusalsOf(voiced(choices('Soft', 'Loud', 'Loud'))), 'nemia.yaml', at, 'Loud');
+    assertRefused(refusalsOf(voiced(choices('Loud'))), 'nemia.yaml', at, 'Soft');
+    assertRefused(refusalsOf(voiced(choices('3'), { type: 'number', default: 3 })), 'nemia.yaml', at, 'oneOf');
+    const apart = (...words: string[]) => {
+      const listed = words.map((word) => `{ const: ${word}, description: It is ${word}. }`).join(', ');
+      const list = words.length ? `, oneOf: [${listed}]` : '';
+      return { [page]: pageDeclaring(`voice: { type: string, description: How it speaks., default: Soft${list} }`) };
+    };
+    const both = voiced(choices('Soft', 'Loud'));
+    assert.deepEqual(refusalsOf(both, undefined, undefined, apart('Soft', 'Loud')), []);
+    assertRefused(refusalsOf(both, undefined, undefined, apart('Soft')), page, ['settings', 'voice'], 'oneOf');
+    assertRefused(refusalsOf(both, undefined, undefined, apart()), page, ['settings', 'voice'], 'oneOf');
+    assertRefused(refusalsOf(voiced(), undefined, undefined, apart('Soft')), page, ['settings', 'voice'], 'oneOf');
+  });
   test("a setting's whenOrigin is a bare lower-case host on a boolean, refused on another type or as a URL", () => {
     const at = ['spec', 'settings', 'follow', 'whenOrigin'];
     const declared = (parameter: Record<string, unknown>) =>

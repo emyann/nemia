@@ -28,6 +28,7 @@ import { FactoryStorage } from './storage.ts';
 import { PackageFrom } from './template.ts';
 import { Unwalled } from './wall.ts';
 import { FactoryWritten } from './written.ts';
+import { SettingChoice } from './workflow-output.ts';
 import { CATALOG_TRUSTS } from './words-catalog.ts';
 import {
   ACCESS_MODES,
@@ -668,6 +669,21 @@ export const FactoryCreate = Schema.Struct({
 });
 export type FactoryCreate = typeof FactoryCreate.Type;
 
+/** A setting the template asks a person who makes a factory, which lists its values: the one taken, and those there are. */
+export const SettingAsked = Schema.Struct({
+  name: Schema.String.annotate({ description: "The setting's name." }),
+  value: Schema.String.annotate({ description: 'The value the factory is made with: the one given, else the default.' }),
+  oneOf: Schema.Array(SettingChoice).annotate({ description: 'Every value it takes, each with what it means.' }),
+});
+export type SettingAsked = typeof SettingAsked.Type;
+
+/** The settings asked, as a filing and its preview answer them. */
+const Asked = Schema.optionalKey(
+  Schema.Array(SettingAsked).annotate({
+    description: 'The settings the template asks that list their values, each with the value taken; absent where it asks none.',
+  }),
+);
+
 /**
  * The preview of a factory made from a template (`?dryRun=All` on `POST /api/factories`): the template and where it is pinned, what it
  * installs on the machine, the trust label of the catalog it comes from, the plan's digest and the line that makes the factory.
@@ -679,6 +695,7 @@ export const FactoryAddPlan = Schema.Struct({
     description: 'The template it is made from: its source, its version and, from a catalog, its commit.',
   }),
   installs: Installs,
+  asked: Asked,
   trust: Schema.optionalKey(
     Schema.Literals(CATALOG_TRUSTS).annotate({
       description: 'The trust label the person gave the catalog the template comes from; absent where it comes from none held.',
@@ -708,6 +725,7 @@ export const FactoryCreated = Schema.Struct({
   ),
   place: Schema.optionalKey(Schema.String.annotate({ description: 'Where the template is read; absent where it was filed by hand.' })),
   tree: Schema.optionalKey(Schema.String.annotate({ description: 'The tree it runs from; absent where it was filed by hand.' })),
+  asked: Asked,
   trusts: Schema.Array(FactoryPlaceTrust).annotate({ description: "What was asked for each of its places' trust." }),
 });
 export type FactoryCreated = typeof FactoryCreated.Type;

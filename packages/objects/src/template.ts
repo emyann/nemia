@@ -12,6 +12,7 @@ import { Schema, Struct } from 'effect';
 import { API_VERSION, ObjectMeta, describedNumber, listOf } from './meta.ts';
 import { CATALOG_TRUSTS } from './words-catalog.ts';
 import { REVISIONS_POLICIES, SETTING_TYPES } from './words.ts';
+import { SettingChoice } from './workflow-output.ts';
 
 /** Text as a template writes it: the words themselves, or a file of the template (`{ path }`). */
 export const TemplateText = Schema.Union([
@@ -26,6 +27,11 @@ export const TemplateSetting = Schema.Struct({
   description: Schema.String.annotate({ description: 'What the setting is for.' }),
   default: Schema.optionalKey(
     Schema.Union([Schema.String, Schema.Number, Schema.Boolean]).annotate({ description: 'The value taken when the person gives none.' }),
+  ),
+  oneOf: Schema.optionalKey(
+    Schema.Array(SettingChoice).annotate({
+      description: 'The values the setting takes, each with what it means, in the order they are offered; absent where it takes any.',
+    }),
   ),
   whenOrigin: Schema.optionalKey(
     Schema.String.annotate({

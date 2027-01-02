@@ -226,6 +226,24 @@ describe("`projectChat`: what the board draws of her sessions, the keeper's word
     const events = projectChat(twoSessions({ outbox: [{ id: 'o2', at: at(30), text: 'Are you there?' }] }));
     assert.deepEqual(events.at(-1), { kind: 'message', id: 'p:o2', at: at(30), from: 'person', text: 'Are you there?', delivered: null });
   });
+  test('a marked entry no said carries stands at its own time, as an import that lost its marks leaves it, and one unmarked stays last', () => {
+    const outbox = [
+      { id: 'o1', at: at(3), text: 'Merge it.' },
+      { id: 'o2', at: at(4), text: 'Are you there?' },
+    ];
+    const said = [{ at: at(5), attempt: 1, text: 'Merge it, framed', after: { kind: 'text' as const, id: 'h1' } }];
+    const events = projectChat(twoSessions({ outbox, said, delivered: [{ id: 'o1', said: at(3), attempt: 1 }] }));
+    assert.deepEqual(shape(events), [
+      'agent:Hello.',
+      'call:done:Bash: nemia get runs',
+      'person:Merge it.',
+      'call:error:Read: /x',
+      'keeper:Merge it, framed',
+      'session',
+      'agent:Back.',
+      'person:Are you there?',
+    ]);
+  });
   test("an agent's entry is a peer's message under its name, delivered or not, and never the person's", () => {
     const from = { kind: 'agent' as const, name: 'operator' };
     const outbox = [{ id: 'o3', at: at(30), text: 'I approved the gate.', from }];

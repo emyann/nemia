@@ -750,6 +750,12 @@ describe('a factory made from no template takes an add-on, and keeps what it had
     const about = { kind: 'Factory', name: 'apart' };
     const dir = notes();
     await assert.rejects(factory('upgrade', 'apart', '--add-on', dir), refusedAbout('Invalid', about, ['Preview it']));
+    const voiced = notes(
+      'notes',
+      'settings:\n  voice: { type: string, description: How it speaks., default: Soft, oneOf: [{ const: Soft, description: Softly. }] }\n',
+    );
+    const unlisted = await refusalOf('upgrade', 'apart', '--add-on', voiced, '--set', 'voice=Loud', '--dry-run');
+    assert.deepEqual([unlisted._tag, causesOf(unlisted)], ['Invalid', ['FieldValueNotSupported settings.voice']]);
     await assert.rejects(
       factory('upgrade', 'apart', '--add-on', dir, '--plan', 'sha256:0'),
       refusedAbout('Conflict', about, ['Preview it']),

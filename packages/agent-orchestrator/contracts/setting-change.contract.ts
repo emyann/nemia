@@ -21,6 +21,10 @@ const comparable = (value: SettingValue | null | undefined) => value === null ||
 /** Whether `out` is a refusal for `reason`. */
 const refuses = (out: SettingChanged, reason: SettingRefusal) => out.kind === 'refused' && out.reason === reason;
 
+/** Whether `declared` takes `value`: any where it lists none, else one it lists. */
+const listed = (declared: SettingDeclared, value: SettingValue) =>
+  declared.oneOf === undefined || declared.oneOf.some((choice) => choice.const === value);
+
 const settingChangeSpec = spec<(declared: SettingDeclared | undefined, asked: SettingValue | null, held: boolean) => SettingChanged>({
   requires: ({ input: [declared, asked] }) => comparable(asked) && (declared === undefined || comparable(declared.default)),
   ensures: {
@@ -35,9 +39,22 @@ const settingChangeSpec = spec<(declared: SettingDeclared | undefined, asked: Se
         declared !== undefined || asked !== null || !held || output.kind === 'cleared',
     },
     typedIsSet: {
-      description: 'A value of the declared type is set as it was asked',
+      description: 'A value of the declared type, listed where the declaration lists any, is set as it was asked',
       condition: ({ input: [declared, asked], output }) =>
-        declared === undefined || asked === null || typeof asked !== declared.type || (output.kind === 'set' && output.value === asked),
+        declared === undefined ||
+        asked === null ||
+        typeof asked !== declared.type ||
+        !listed(declared, asked) ||
+        (output.kind === 'set' && output.value === asked),
+    },
+    unlistedRefused: {
+      description: 'A value of the declared type that the declaration does not list is refused as unlisted, never replaced by the default',
+      condition: ({ input: [declared, asked], output }) =>
+        declared === undefined ||
+        asked === null ||
+        typeof asked !== declared.type ||
+        listed(declared, asked) ||
+        refuses(output, 'unlisted'),
     },
     mistypedRefused: {
       description: 'A value of another type than the declared one is refused as mistyped, never converted or replaced by the default',

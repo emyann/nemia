@@ -1,5 +1,5 @@
 /**
- * Whether an upgrade, a takeover or a change of the settings changes a factory's instruction, its tree's `NEMIA.md`, with nobody asked
+ * Whether an upgrade or a change of the settings changes a factory's instruction, its tree's `NEMIA.md`, with nobody asked
  * again: what its filer then holds `factory-instruction` for. Pure.
  */
 import { DEFAULT_INSTRUCTION } from '../factory.ts';
@@ -18,7 +18,7 @@ const differ = (was: Buffer | null, next: Buffer | null) => (was === null || nex
  * @param merge The upgrade's merge of the factory's tree.
  * @param tree The tree's files now.
  */
-export const instructionMerged = (merge: TreeMerge, tree: readonly TreeFile[]) => {
+export const instructionChanged = (merge: TreeMerge, tree: readonly TreeFile[]) => {
   const file = merge.files.find((one) => one.path === DEFAULT_INSTRUCTION);
   if (file === undefined || file.conflicts.length > 0) return false;
   return differ(instructionIn(tree), file.build(new Map()));
@@ -33,12 +33,3 @@ export const instructionResettled = (
   was: readonly Pick<TreeFile, 'path' | 'bytes'>[] | undefined,
   next: readonly Pick<TreeFile, 'path' | 'bytes'>[],
 ) => differ(instructionIn(was ?? []), instructionIn(next));
-
-/**
- * Whether a takeover by `render` leaves the factory another instruction than the `words` it reads now, blank edges apart: once taken
- * over, its instruction is its tree's.
- * @param words The instruction's words now, null for none.
- * @param render The files the template renders.
- */
-export const instructionTaken = (words: string | null, render: readonly Pick<TreeFile, 'path' | 'bytes'>[]) =>
-  (words ?? '').trim() !== (instructionIn(render)?.toString('utf8') ?? '').trim();

@@ -24,6 +24,7 @@ import { templated as programsAt } from '../../../test/templated.ts';
 import { readFactoriesAt, readFactoryAt } from '../../../testing.ts';
 import { main as cli } from '../../cli/main.ts';
 import { told } from '../../../test/typed.ts';
+import type { StatusDetails } from 'objects';
 import { names, refusedAbout, refusedFor } from '../../../test/assessed.ts';
 import type { PlaceTrust } from '../../trust/trust.ts';
 import { factoryController } from '../../controller/factory.verb.ts';
@@ -114,6 +115,20 @@ function edit(dir: string, file: string, change: (spec: Record<string, any>) => 
   fs.writeFileSync(path.join(dir, file), stringify(doc, { lineWidth: 0 }));
 }
 
+/** The refusal of the factory `refused` for its settings: a cause at the field of each, by its reason, and the ways out named. */
+const unset =
+  (causes: Readonly<Record<string, string>>, fixes: readonly string[]) =>
+  (err: Error & { _tag?: string; exitCode?: number; details?: StatusDetails }) => {
+    const { details } = err;
+    assert.deepEqual([err._tag, err.exitCode, details?.kind, details?.name], ['Invalid', 2, 'Factory', 'refused'], err.message);
+    assert.deepEqual(Object.fromEntries((details?.causes ?? []).map((one) => [one.field, one.reason])), causes);
+    assert.deepEqual(
+      (details?.remedies ?? []).map((one) => one.name),
+      fixes,
+    );
+    return true;
+  };
+
 /** Every file under the factories folder and every factory record with its text, so a refusal is seen to have written nothing. */
 const filed = () =>
   [
@@ -138,13 +153,13 @@ describe('what apply and a start of a templated factory refuse, by kind and exit
     const before = filed();
     await assert.rejects(
       apply('refused', dir, repo, '--set', 'colour=red', '--set', 'model=x'),
-      refusedAbout('Invalid', { kind: 'Factory', name: 'refused' }, ['Leave colour out', 'Set budget']),
+      unset({ 'settings.colour': 'FieldValueNotFound', 'settings.budget': 'FieldValueRequired' }, ['Leave colour out', 'Set budget']),
     );
     await assert.rejects(
       apply('refused', dir, repo, '--set', 'budget=lots'),
-      refusedAbout('Invalid', { kind: 'Factory', name: 'refused' }, ['Set budget']),
+      unset({ 'settings.budget': 'FieldValueInvalid' }, ['Set budget']),
     );
-    await assert.rejects(apply('refused', dir, repo), refusedAbout('Invalid', { kind: 'Factory', name: 'refused' }, ['Set budget']));
+    await assert.rejects(apply('refused', dir, repo), unset({ 'settings.budget': 'FieldValueRequired' }, ['Set budget']));
     fs.writeFileSync(path.join(dir, 'nemia.yaml'), fs.readFileSync(path.join(dir, 'nemia.yaml'), 'utf8').replace('v1alpha1', 'v2'));
     await assert.rejects(
       apply('refused', dir, repo, '--set', 'budget=3'),
@@ -603,6 +618,7 @@ describe('a builtin template, named: applied, recorded by its name, read whereve
     const { dir, repo } = template();
     Object.assign(s, { builtins: path.dirname(dir), repo });
     const done = await applyNamed(s.builtins, 'named', 'team', repo, 'budget=3');
+    assert.ok('place' in done);
     assert.deepEqual([done.template.source, done.template.version, done.place], ['team', '0.1.0', dir]);
     assert.deepEqual(recordOf('named').template, { source: 'team', version: '0.1.0' });
     assert.equal(recordOf('named').settings?.budget, 3);

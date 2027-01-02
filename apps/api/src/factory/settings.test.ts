@@ -46,6 +46,7 @@ test("a factory's settings are answered with their value, their default and who 
           description: 'Dollars.',
           group: null,
           default: 5,
+          oneOf: null,
           value: 7.5,
           readers: [{ kind: 'step', name: 'draft', workflow: 'deliver' }],
         },

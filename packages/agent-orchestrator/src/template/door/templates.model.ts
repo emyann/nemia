@@ -25,6 +25,7 @@ const Setting = Schema.Struct({
   type: Schema.Literals(SETTING_TYPES),
   description: Schema.String,
   default: Schema.optional(Schema.Union([Schema.String, Schema.Number, Schema.Boolean])),
+  oneOf: Schema.optional(Schema.Array(Schema.Struct({ const: Schema.String, description: Schema.String }))),
   whenOrigin: Schema.optional(Schema.String),
   ask: Schema.optional(Schema.Boolean),
   group: Schema.optional(Schema.String),

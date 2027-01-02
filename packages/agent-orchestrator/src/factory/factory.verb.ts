@@ -9,7 +9,7 @@
  * Their handlers answer data, which the api encodes.
  */
 import { Effect, Schema } from 'effect';
-import { DRY_RUN_ALL, FACTORY_ADD_WORDS, HireWrite } from 'objects';
+import { DRY_RUN_ALL, FACTORY_ADD_WORDS, HireWrite, type SettingAsked } from 'objects';
 import { tried } from '../runtime-client.ts';
 import { Invalid, NotFound } from '../refusal/refusal.ts';
 import type { Args } from '../command/command.ts';
@@ -44,7 +44,7 @@ const textOf = (args: Args, key: string) => (typeof args[key] === 'string' ? arg
 
 /**
  * What `nemia factory add` filed: the factory, its volumes, its file and what was asked of each place's trust; where it was made from a
- * template, the template, where it is read and the tree it runs from.
+ * template, the template, where it is read, the settings it asks that list their values, where it asks any, and the tree it runs from.
  */
 type Filed = {
   name: string;
@@ -53,6 +53,7 @@ type Filed = {
   trusts: readonly PlaceTrust[];
   template?: FactoryTemplate;
   place?: string;
+  asked?: readonly SettingAsked[];
   tree?: string;
 };
 

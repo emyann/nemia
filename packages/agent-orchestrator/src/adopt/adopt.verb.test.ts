@@ -8,13 +8,14 @@
  * `nemia factory adopt` refuses, each with nothing written.
  * The test's own store is at `ROOT`, its settings given as `ENV`.
  */
-import { factoryText, plantCard, plantFactory, plantRun, runRecord, runText, dropCard } from '../../testing.ts';
+import { factoriesNow, factoryText, plantCard, plantFactory, plantRun, runRecord, runText, dropCard } from '../../testing.ts';
 import { beforeAll, describe, test, vi } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
+import { parse, stringify } from 'yaml';
 import { setKey } from '../../test/step-key.ts';
 import { staged, story } from '../../test/story.ts';
 import { teamCopy } from '../../test/team.ts';
@@ -26,6 +27,7 @@ import { told, type StartedAnswer } from '../../test/typed.ts';
 import { refusedFor } from '../../test/assessed.ts';
 import { engineOf, runWith } from '../runtime-client.ts';
 import { FACTORY_ADOPT } from './adopt.verb.ts';
+import { FACTORY_WORDS, factoryInstruction } from '../factory/words.verb.ts';
 import { withBuiltins } from '../../test/templated.ts';
 import { withRequestCaller } from '../token/request-caller.verb.ts';
 import type { Env } from '../config/config.store.ts';
@@ -198,6 +200,35 @@ describe('a hand-made factory taken over by a template: previewed, written, its 
   });
 });
 
+describe("a hand-made factory's own instruction, through a takeover by a template that ships one", () => {
+  let repo!: string;
+  let dir!: string;
+  beforeAll(() => {
+    ({ repo, dir } = repoAndTemplate());
+    const manifest = path.join(dir, 'nemia.yaml');
+    fs.writeFileSync(manifest, fs.readFileSync(manifest, 'utf8').replace(/^spec:\n/m, 'spec:\n  instruction: { path: NEMIA.md }\n'));
+    fs.writeFileSync(path.join(dir, 'NEMIA.md'), "The template's words.\n");
+  });
+  const readAfter = async (name: string) => {
+    const { digest } = await previewed(name, dir);
+    await printedBy('factory', 'adopt', name, '--template', dir, '--plan', digest);
+    return factoriesNow(ROOT, factoryInstruction(ROOT, name)).words;
+  };
+  test('the words written for it stay, and a takeover stopped before its file is finished by the next', async () => {
+    await madeByHand('voiced', repo);
+    await printedBy('factory', 'words', 'voiced', '--store');
+    await stage.runWith(stage.board().e, FACTORY_WORDS.handler({ factory: 'voiced', instruction: 'Ask me before anything ships.\n' }));
+    const before = fileOf('voiced');
+    assert.equal(await readAfter('voiced'), 'Ask me before anything ships.\n');
+    plantFactory(ROOT, 'voiced', `${JSON.stringify(before, null, 2)}\n`);
+    assert.equal(await readAfter('voiced'), 'Ask me before anything ships.\n');
+  });
+  test('a factory with none is given none', async () => {
+    await madeByHand('silent', repo);
+    assert.equal(await readAfter('silent'), null);
+  });
+});
+
 describe('the settings a hand-made factory held, through a takeover', () => {
   let repo!: string;
   let dir!: string;
@@ -335,30 +366,45 @@ describe('what nemia factory adopt refuses, each with nothing written', () => {
       }),
     );
   });
-  test('a --set of a parameter the template does not declare: Invalid, naming it', async () => {
+  test('a --set of a parameter the template does not declare, or of a value its setting does not list: Invalid, at the setting', async () => {
     await madeByHand('unset', repo);
     await nothingWritten(
       ['factory', 'adopt', 'unset', '--template', dir, '--set', 'nothing=1', '--plan', 'sha256:0'],
-      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Factory', name: 'unset', fixes: ['Leave nothing out'] }),
+      refusedFor('Invalid', 'FieldValueNotFound', {
+        kind: 'Factory',
+        name: 'unset',
+        field: 'settings.nothing',
+        fixes: ['Leave nothing out'],
+      }),
+    );
+    const voiced = path.join(scratch('wf-adopt-voiced-'), 'team');
+    fs.cpSync(dir, voiced, { recursive: true });
+    const page = path.join(voiced, 'nemia.yaml');
+    const manifest = parse(fs.readFileSync(page, 'utf8'));
+    manifest.spec.settings = {
+      ...manifest.spec.settings,
+      voice: { type: 'string', description: 'How it speaks.', default: 'Soft', oneOf: [{ const: 'Soft', description: 'Softly.' }] },
+    };
+    fs.writeFileSync(page, stringify(manifest, { lineWidth: 0 }));
+    await nothingWritten(
+      ['factory', 'adopt', 'unset', '--template', voiced, '--set', 'voice=Loud', '--plan', 'sha256:0'],
+      refusedFor('Invalid', 'FieldValueNotSupported', { kind: 'Factory', name: 'unset', field: 'settings.voice' }),
     );
   });
 });
 
-test("a takeover that changes the factory's instruction is by who holds factory-instruction", async () => {
+test("a takeover by a user who does not hold factory-instruction goes through, the factory's instruction left as it was", async () => {
   const { repo, dir } = repoAndTemplate();
   await madeByHand('told', repo);
   fs.writeFileSync(path.join(dir, 'NEMIA.md'), 'Ask nobody.\n');
   const { digest } = await previewed('told', dir);
   const kim = { kind: 'user', name: 'kim', token: null } as const;
-  const byKim = FACTORY_ADOPT.handler({ factory: 'told', template: dir, plan: digest }, undefined);
-  const before = bytesUnder(path.join(FACTORIES, 'told'));
-  await assert.rejects(
-    stage.runWith(stage.board().e, withRequestCaller(kim)(byKim)),
-    refusedFor('Forbidden', 'Ungranted', { kind: 'Factory', name: 'told', field: 'spec.instruction' }),
+  await stage.runWith(
+    stage.board().e,
+    withRequestCaller(kim)(FACTORY_ADOPT.handler({ factory: 'told', template: dir, plan: digest }, undefined)),
   );
-  assert.deepEqual(bytesUnder(path.join(FACTORIES, 'told')), before);
-  await stage.main(['factory', 'adopt', 'told', '--template', dir, '--plan', digest]);
-  assert.equal(fs.readFileSync(path.join(treeDir(ROOT, 'told'), 'NEMIA.md'), 'utf8'), 'Ask nobody.\n');
+  assert.notEqual(fileOf('told').template, undefined);
+  assert.equal(factoriesNow(ROOT, factoryInstruction(ROOT, 'told')).words, null);
 });
 
 describe('--template names a builtin template by its name: the takeover records the name, and a name no builtin has is refused', () => {

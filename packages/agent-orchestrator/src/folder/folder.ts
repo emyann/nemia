@@ -33,6 +33,7 @@ import { memoryQuantityRefusal } from 'agent-runtime/vocabulary';
 import { checksOf, checksWritten } from '../check/index.ts';
 import {
   declarationsOf,
+  listRefusal,
   type LoadFacts,
   oneSettingOf,
   SettingError,
@@ -730,9 +731,9 @@ const SETTING_KINDS: readonly unknown[] = ['string', 'number', 'boolean'];
 
 /**
  * The settings a page's `settings:` declares as a list by name, in the page's order, each with the parts a spec carries (type, what it is
- * for, default, group). Only a declaration that reads is listed: a map with a type of string, number or boolean and a default, where it has
- * one, of that kind of value. One that does not read is left out, the page's own loader refusing it (`status.error`), so the spec served
- * for such a folder is still a Workflow's.
+ * for, default, the values it lists, group). Only a declaration that reads is listed: a map with a type of string, number or boolean and a
+ * default, where it has one, of that kind of value, and a list of values, where it has one, that reads (`listRefusal`). One that does not
+ * read is left out, the page's own loader refusing it (`status.error`), so the spec served for such a folder is still a Workflow's.
  * @param settings The page's `settings:` as its frontmatter reads it (`workflowPageParts`), or undefined.
  */
 export function pageSettingsListed(settings: unknown) {
@@ -740,13 +741,14 @@ export function pageSettingsListed(settings: unknown) {
   return Object.entries(settings as Record<string, unknown>).flatMap(([name, value]) => {
     const one = value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
     const scalar = ['string', 'number', 'boolean'].includes(typeof one.default);
-    if (!SETTING_KINDS.includes(one.type) || (one.default !== undefined && !scalar)) return [];
+    if (!SETTING_KINDS.includes(one.type) || (one.default !== undefined && !scalar) || listRefusal(name, one) !== undefined) return [];
     return [
       {
         name,
         type: one.type as PageSetting['type'],
         description: typeof one.description === 'string' ? one.description : '',
         ...(one.default !== undefined && { default: one.default as string | number | boolean }),
+        ...(one.oneOf !== undefined && { oneOf: one.oneOf as NonNullable<PageSetting['oneOf']> }),
         ...(typeof one.group === 'string' && { group: one.group }),
       } satisfies PageSetting,
     ];
@@ -773,9 +775,15 @@ function pageKeys(written: NonNullable<ReturnType<WorkflowPageWrittenOf>>, setti
   if (settings !== undefined) keys.settings = settings;
   else if (written.settings.length > 0) {
     keys.settings = Object.fromEntries(
-      written.settings.map(({ name, type, description, default: given, group }) => [
+      written.settings.map(({ name, type, description, default: given, oneOf, group }) => [
         name,
-        { type, description, ...(given !== undefined && { default: given }), ...(group !== undefined && { group }) },
+        {
+          type,
+          description,
+          ...(given !== undefined && { default: given }),
+          ...(oneOf !== undefined && { oneOf }),
+          ...(group !== undefined && { group }),
+        },
       ]),
     );
   }

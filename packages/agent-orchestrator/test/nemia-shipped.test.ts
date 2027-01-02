@@ -10,8 +10,9 @@
  * server: the store's port serves her skills to a session outside it. Nothing of it hands her a way to the api but a verb: no shell's
  * HTTP client and no fetch (`aroundVerbsIn`). Each `nemia` line her files, the builtin skills (`skills/`) and the reviews' skills that
  * read what was declined give is one its command takes (`refusedLinesIn`), each skill her files read by name is one Nemia ships
- * (`unshippedIn`), and no builtin skill names an agent of the team (`teamIn`). Its wording is judged by a person at the
- * landing step; this holds only what it names.
+ * (`unshippedIn`), each line of hers that answers with words says whose decision it was (`unsaidIn`), and her recap lists the decisions
+ * and the answers that did not say by selectors of the feed, held to lines of it. No builtin skill names an agent of the team
+ * (`teamIn`). Its wording is judged by a person at the landing step; this holds only what it names.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -27,6 +28,7 @@ import { TABLE } from '../src/command/commands.verb.ts';
 import { type CommandWords, CommandRefused, parseArgv, type Spec } from 'objects';
 import { WAITS_ON_PERSON } from '../src/retry/waits.ts';
 import { SHIPPED_NEMIA, nemiaDefinition } from '../src/nemia/nemia.store.ts';
+import { parseSelectors, selects } from '../src/watch/selector.ts';
 import { BUILTIN_WORKFLOWS } from '../src/folder/folder.store.ts';
 
 const SHIPPED = path.join(import.meta.dirname, '..', 'nemia');
@@ -320,7 +322,7 @@ test('each reason a try waits on the person for has a section of bring-what-wait
 const SECTIONS: Record<string, string[]> = {
   'skills/recruit-or-create/SKILL.md': ['When', 'Search', 'Read each against the need', 'Propose', 'Recruit', 'Create'],
   'skills/first-meeting/SKILL.md': ['When', 'Introduce yourself', 'The offer', 'Never unasked'],
-  'agents/nemia.md': ['Who decides', 'What you learn of the person'],
+  'agents/nemia.md': ['Who decides', 'Whose decision it was', 'What you learn of the person'],
   'skills/bring-what-waits/SKILL.md': ["A factory's upgrade", "A factory's takeover"],
   'skills/create-a-factory/SKILL.md': ['1. Ask what it is for', '2. Propose a template, where one fits', '9. Stop, and say what stands'],
   'skills/write-a-card/SKILL.md': ["Read the factory's rules first", 'Its labels'],
@@ -437,6 +439,54 @@ const DENIAL = upgraded({
   labels: { run: 'r-1', step: 'build' },
   call: 'Bash(git push)',
   try: 2,
+});
+
+/** The lines of `files` that answer a step with words or choices and do not say whose decision it was: a line each, `<file>: <line>`. */
+const unsaidIn = (files: Map<string, string>) =>
+  [...files].flatMap(([file, text]) =>
+    linesIn(text)
+      .filter((line) => /^nemia (?:approve|retry) .*--(?:message|answer)\b/.test(line) && !/--(?:own|word-of)\b/.test(line))
+      .map((line) => `${file}: ${line}`),
+  );
+
+test('each line her files give that answers a step says whose decision it was', () => {
+  assert.deepEqual(unsaidIn(written()), []);
+});
+
+test('REFUSED: a line that answers a step and does not say whose decision it was is named; a round, which answers nothing, is not', () => {
+  const files = new Map([
+    [
+      'skills/x/SKILL.md',
+      '`nemia approve <run> <step> --message "go"`, `nemia retry <run> <step> --round`, `nemia retry <run> <step> --answer 1=a --own`',
+    ],
+  ]);
+  assert.deepEqual(unsaidIn(files), ['skills/x/SKILL.md: nemia approve <run> <step> --message "go"']);
+});
+
+/** An answer at a gate as the feed writes one, and whose decision it was where who answered said. */
+const answered = (decided?: { how: 'own' } | { how: 'relayed'; of: string }) =>
+  upgraded({
+    at: '2026-12-05T16:00:00.000Z',
+    run: 'r-1',
+    step: 'plan',
+    word: 'approved',
+    note: 'try 1',
+    reason: 'Approved',
+    involved: { kind: 'Step', name: 'r-1/plan' },
+    labels: { run: 'r-1', step: 'plan' },
+    ...(decided ? { decided } : {}),
+  });
+
+test('her recap reads the feed by two selectors: one takes the decisions of who answered, one the answers that did not say', () => {
+  const lines = [answered({ how: 'own' }), answered({ how: 'relayed', of: 'ann' }), answered(), DENIAL];
+  const taken = linesIn(shipped().get('skills/recap/SKILL.md') ?? '').flatMap((line) => {
+    const selector = / -l (?:'([^']+)'|(\S+))/.exec(line);
+    return selector ? [lines.map((l) => selects(parseSelectors([selector[1] ?? selector[2] ?? '']), l))] : [];
+  });
+  assert.deepEqual(taken, [
+    [true, false, false, false],
+    [false, false, true, false],
+  ]);
 });
 
 /** Each of `said` that `text` does not name in backticks: a line each. */

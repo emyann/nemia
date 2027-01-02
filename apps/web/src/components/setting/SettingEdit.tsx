@@ -133,9 +133,10 @@ function SettingBody({ read, setting, edit }: { read: FactorySettings; setting: 
       <div className="max-w-prose">
         <ValueField
           type={setting.type}
+          choices={setting.oneOf}
           label={setting.name}
           value={draft}
-          description={setting.type === 'string' ? 'Never a secret.' : undefined}
+          description={setting.type === 'string' && setting.oneOf === null ? 'Never a secret.' : undefined}
           long={isLong(current)}
           onChange={edit.change}
           error={outcome?.kind === 'refused' ? outcome.message : undefined}

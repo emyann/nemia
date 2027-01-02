@@ -5,6 +5,7 @@
  */
 import { Schema } from 'effect';
 import { SETTING_READERS, SETTING_TYPES } from './words.ts';
+import { SettingChoice } from './workflow-output.ts';
 
 const settingValue = Schema.Union([Schema.String, Schema.Number, Schema.Boolean]);
 
@@ -26,6 +27,9 @@ export const FactorySetting = Schema.Struct({
   group: Schema.NullOr(Schema.String).annotate({ description: 'The heading it is read under; null where its declaration names none.' }),
   default: Schema.NullOr(settingValue).annotate({
     description: 'The value used where the factory holds none; null where it has no default.',
+  }),
+  oneOf: Schema.NullOr(Schema.Array(SettingChoice)).annotate({
+    description: 'The values it takes, each with what it means; null where it takes any of its type.',
   }),
   value: Schema.NullOr(settingValue).annotate({ description: 'The value the factory holds; null where it holds none.' }),
   readers: Schema.Array(SettingReader).annotate({

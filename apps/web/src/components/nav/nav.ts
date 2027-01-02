@@ -4,6 +4,19 @@ import { sourceParts } from '../../lib/api/catalogSource.ts';
 import { openRunsQuery } from '../../lib/api/runs.ts';
 import { stepLink, workflowLink, workflowsLink } from '../../lib/factoryAddress.ts';
 
+/**
+ * A segment of an address as it is read: decoded, or as it stands where it holds a percent sign that encodes nothing, since an address a
+ * person types may hold one and the frame is drawn from it.
+ * @param segment The segment, as the address writes it.
+ */
+function segmentRead(segment: string) {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
 /** Whether `path` is `to` or a page under it: `/agents/new` is under `/agents`, `/agentsx` is not. */
 const under = (to: string) => (path: string) => path === to || path.startsWith(`${to}/`);
 
@@ -125,7 +138,7 @@ export function seatOf(path: string) {
   const factory = /^\/factories\/([^/]+)(?:\/([^/]+))?/.exec(path);
   if (factory) {
     const place = factory[2] === undefined ? 'runs' : PLACE_OF_SEGMENT[factory[2]];
-    return (place && { level: 'factory', factory: decodeURIComponent(factory[1] ?? ''), place }) satisfies Seat | undefined;
+    return (place && { level: 'factory', factory: segmentRead(factory[1] ?? ''), place }) satisfies Seat | undefined;
   }
   const store = STORE_SEATS.find((seat) => seat.lights(path));
   return (store && { level: 'store', place: store.place }) satisfies Seat | undefined;
@@ -146,7 +159,7 @@ export const seatFactory = (seat: Seat | undefined) => (seat?.level === 'factory
 export function inboxListOf(path: string) {
   const found = /^\/(?:factories\/([^/]+)\/)?inbox\/?$/.exec(path);
   if (!found) return undefined;
-  return found[1] === undefined ? {} : { factory: decodeURIComponent(found[1]) };
+  return found[1] === undefined ? {} : { factory: segmentRead(found[1]) };
 }
 
 /**
@@ -156,7 +169,7 @@ export function inboxListOf(path: string) {
  */
 export function runsListOf(path: string) {
   const found = /^\/factories\/([^/]+)\/runs\/?$/.exec(path);
-  return found === null ? undefined : { factory: decodeURIComponent(found[1] ?? '') };
+  return found === null ? undefined : { factory: segmentRead(found[1] ?? '') };
 }
 
 /**
@@ -175,7 +188,7 @@ export function tokensPageOf(path: string) {
 export function workflowsListOf(path: string) {
   const found = /^\/(?:factories\/([^/]+)\/)?workflows\/?$/.exec(path);
   if (!found) return undefined;
-  return found[1] === undefined ? {} : { factory: decodeURIComponent(found[1]) };
+  return found[1] === undefined ? {} : { factory: segmentRead(found[1]) };
 }
 
 /** A line of the store's level, as the sidebar draws it: its key, its name, where it leads and its glyph. */
@@ -378,7 +391,7 @@ export function headOf(path: string, kept: Kept = {}) {
   const seat = seatOf(path);
   if (seat === undefined || under('/welcome')(path)) return { levels: [] } satisfies Head as Head;
   const factory = seatFactory(seat);
-  const segments = path.split('/').filter(Boolean).map(decodeURIComponent);
+  const segments = path.split('/').filter(Boolean).map(segmentRead);
   const [first = '', ...rest] = factory === undefined ? segments : segments.slice(2);
   const above = thingLevels(factory, first, rest, kept);
   if (above !== undefined) return { levels: above } satisfies Head as Head;

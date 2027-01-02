@@ -235,6 +235,14 @@ describe("headOf: a place is named in the head, a thing by its page under the le
       ['/add-ons/github', [library, ['Add-ons', '/add-ons']]],
       ['/catalogs/acme', [library, ['Catalogs', '/catalogs']]],
       ['/factories/kit/volume', [settings]],
+      ['/inbox/100%', [['Inbox', '/inbox']]],
+      [
+        '/runs/100%/steps/plan',
+        [
+          ['Runs', '/runs'],
+          ['100%', '/runs/100%25'],
+        ],
+      ],
     ];
     for (const [path, levels, kept] of rows) assert.deepEqual(await headAt(path, kept), { levels, name: undefined }, path);
   });

@@ -1,6 +1,6 @@
 import { useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { CHOICE } from '@/lib/classes';
-import { Button, Disclosure, DisclosurePanel, DisclosureTrigger, Radio, RadioGroup, Select, SelectItem } from 'ui/ds';
+import { Button, Disclosure, DisclosurePanel, DisclosureTrigger, Radio, RadioGroup } from 'ui/ds';
 import type { AgentListing, AgentRoleKey } from '../../lib/api/agents.ts';
 import type { KeyForm } from '../../lib/api/builder.ts';
 import type { HarnessModels } from '../../lib/api/models.ts';
@@ -24,7 +24,7 @@ import {
   toolsWithSkill,
   type AgentForm as Draft,
 } from '../../lib/agents';
-import { Form, FormField, FormFields, FormSection } from '@/components/look';
+import { Form, FormField, FormFields, FormSection, SelectField } from '@/components/look';
 import { useDraftCheck } from '@/lib/useDraftCheck';
 import type { DraftChecked, ViewKey } from '@/lib/viewCheck';
 import { useFormPreviews } from '@/lib/useViewPreview';
@@ -379,18 +379,13 @@ function Choice({
 }) {
   const words = value && !choices.includes(value) ? [...choices, value] : choices;
   return (
-    <Select
+    <SelectField
       label={label}
-      supportingText={hint || undefined}
+      hint={hint}
       value={value || UNSET}
-      onChange={(key) => onChange(key === UNSET || key == null ? '' : String(key))}
-      className="w-full"
-    >
-      <SelectItem id={UNSET} label="unset" />
-      {words.map((word) => (
-        <SelectItem key={word} id={word} label={word} />
-      ))}
-    </Select>
+      onChange={(id) => onChange(id === UNSET ? '' : id)}
+      choices={[{ id: UNSET, label: 'unset' }, ...words.map((word) => ({ id: word, label: word }))]}
+    />
   );
 }
 

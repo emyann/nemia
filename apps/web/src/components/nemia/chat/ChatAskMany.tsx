@@ -12,9 +12,9 @@
  */
 import { useState } from 'react';
 import { CheckIcon } from 'lucide-react';
-import { PendingButton } from '@/components/look';
+import { PendingButton, FormField } from '@/components/look';
 import { Refusal } from 'ui/parts';
-import { Button, Radio, RadioGroup, TextField } from 'ui/ds';
+import { Button, Radio, RadioGroup } from 'ui/ds';
 import type { AskPick, AskQuestion } from '@/lib/api/chat';
 import { askAnswered, askLeft, askState, type ChatAsk as Ask } from '@/lib/chatFollowing';
 import type { ChatAnswering } from '@/lib/useNemiaChat';
@@ -87,7 +87,7 @@ function Question({ question, pick, onPick }: { question: AskQuestion; pick: Ask
           <AskOption n={question.options.length + 1} label="Your own words" recommended={false} />
         </Radio>
       </RadioGroup>
-      <TextField
+      <FormField
         label="Your own answer"
         data-chat-own
         placeholder="Type something"

@@ -8,8 +8,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ellipsis } from 'lucide-react';
 import { useState } from 'react';
 import { Reading } from 'ui/parts';
-import { TextLink, PendingButton, PendingIconButton, ReadTrouble } from '@/components/look';
-import { Body, Button, Menu, Skeleton, TextField, Title } from 'ui/ds';
+import { TextLink, PendingButton, PendingIconButton, ReadTrouble, FormField } from '@/components/look';
+import { Body, Button, Menu, Skeleton, Title } from 'ui/ds';
 import {
   clearInstruction,
   factoryInstructionQuery,
@@ -58,22 +58,22 @@ function PathForm({
   return (
     <form
       aria-label="Read it from a file in the folder"
-      className="flex flex-wrap items-center gap-2"
+      className="flex flex-wrap items-start gap-2"
       onSubmit={(event) => {
         event.preventDefault();
         onChange(asked ? { kind: 'path', path: asked } : { kind: 'reset', by: 'form' });
       }}
     >
-      <TextField
+      <FormField
         label="File path"
-        supportingText="From the factory's first folder."
+        hint="From the factory's first folder."
         value={path}
         onChange={setPath}
         placeholder="NEMIA.md"
-        inputClassName="font-mono"
+        mono
         className="min-w-60 flex-1"
       />
-      <PendingButton type="submit" variant="outlined" pending={pending} isDisabled={held}>
+      <PendingButton type="submit" variant="outlined" pending={pending} isDisabled={held} className="mt-6.25">
         Read
       </PendingButton>
     </form>

@@ -2,7 +2,7 @@ import { Ban, Check } from 'lucide-react';
 import { useState } from 'react';
 import { Body, Label } from 'ui/ds';
 import { Choice, ChoiceGroup } from 'ui/parts';
-import { CutTextField, FENCE_EDGE, Note, Pane } from '@/components/look';
+import { FormField, FENCE_EDGE, Note, Pane } from '@/components/look';
 import type { RuleVerdict, WorkflowStepPage } from 'objects';
 import { ruleGroupsOf, ruleShown } from '@/lib/ruleGroups';
 import { cn } from '@/lib/utils';
@@ -109,7 +109,7 @@ export function StepTools({ rules }: { rules: readonly FenceRule[] }) {
   return (
     <Pane title="Tools" note="Added by this step's file. Its agent's are on Agent.">
       <div className="flex flex-col gap-3 @3xl:flex-row @3xl:items-end">
-        <CutTextField
+        <FormField
           label="Filter"
           hideLabel
           placeholder="Filter by tool or rule"

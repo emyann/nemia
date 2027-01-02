@@ -5,7 +5,7 @@ import { Button, GrowSurface, GrowTrigger, Popover, PopoverTrigger, SideSheet } 
 import { phone } from 'ui/stories/phone';
 import { grown } from 'ui/stories/play';
 import { CutDialog } from './CutDialog';
-import { CutTextField } from './CutTextField';
+import { FormField } from './FormField';
 import { Form, type FormAction, FormFields, FormsFloat } from './Form';
 
 /** What a story draws: the action its form is given. */
@@ -25,7 +25,7 @@ const FULL: FormAction = { ...ACTION, onDiscard: fn(), note: 'New runs use it.' 
 const form = (action: FormAction) => (
   <Form label={NAME} action={action}>
     <FormFields>
-      <CutTextField label="Text" value="Bread and lamps" onChange={fn()} />
+      <FormField label="Text" value="Bread and lamps" onChange={fn()} />
     </FormFields>
   </Form>
 );

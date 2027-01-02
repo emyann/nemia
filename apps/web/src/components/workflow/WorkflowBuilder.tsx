@@ -38,7 +38,7 @@ import { FLOOR_BOX } from '../../lib/classes';
 import { cn } from '../../lib/utils';
 import { FailureBox, Reading } from 'ui/parts';
 import { CutPress, Form, FormField, FormFields, PendingButton, ReadTrouble } from '@/components/look';
-import { Button, Skeleton, TextField } from 'ui/ds';
+import { Button, Skeleton } from 'ui/ds';
 import { troubleLine } from '@/lib/api/read';
 
 /** The builder's node types for React Flow, one object for the module's life. */
@@ -447,13 +447,14 @@ function PageField({
           </span>
         )}
       </p>
-      <TextField
-        aria-label={label}
-        multiline={multiline}
+      <FormField
+        label={label}
+        hideLabel
+        mono={multiline ?? false}
+        area={multiline ? 'medium' : undefined}
         value={text}
         onChange={onChange}
         placeholder={help}
-        inputClassName={multiline ? 'font-mono text-body-small' : 'text-body-small'}
       />
     </div>
   );

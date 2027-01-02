@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Button, SideSheet, TextField } from 'ui/ds';
+import { Button, SideSheet } from 'ui/ds';
 import { copySkill, skillsQuery, type SkillPlace, type SkillRow } from '../../lib/api/skills.ts';
 import { type GivenSkill } from '../../lib/api/library.ts';
 import { invalidateSkills } from '../../lib/agentWrites';
@@ -8,7 +8,7 @@ import { skillList, withoutSkill, withSkill } from '../../lib/agents';
 import { costWords, givenRows, lineOf, offerOf, oneLineOf, PLACE_LABELS, withLine } from '../../lib/skills';
 import { GivenSkills, SkillSourceBadge } from './AgentParts';
 import { FailureBox, Reading, ReadingLines } from 'ui/parts';
-import { PendingButton, ReadTrouble } from '@/components/look';
+import { PendingButton, ReadTrouble, FormField } from '@/components/look';
 import { Skeleton } from 'ui/ds';
 
 /**
@@ -316,7 +316,7 @@ function LineOffer({
   const line = (typed ?? offer.line).trim();
   return (
     <div data-line-offer className="space-y-2">
-      <TextField label="Line to add" value={typed ?? offer.line} onChange={setTyped} supportingText="Optional." />
+      <FormField label="Line to add" value={typed ?? offer.line} onChange={setTyped} hint="Optional." />
       <Button
         variant="outlined"
         size="xsmall"

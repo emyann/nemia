@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { CATALOG_TRUSTS, type CatalogTrust } from 'objects';
-import { CutTextField, FloatingAction, Form, TextLink } from '@/components/look';
+import { FormField, FloatingAction, Form, TextLink } from '@/components/look';
 import { RadioTile, RadioTileGroup, Refusal } from 'ui/parts';
 import { Body, Button, GrowSurface, GrowTrigger } from 'ui/ds';
 import { WriteRefusal } from '@/lib/api/read';
@@ -64,7 +64,7 @@ function CatalogForm({
       }}
     >
       {/* oxlint-disable-next-line jsx-a11y/no-autofocus -- the person pressed the FAB to type here */}
-      <CutTextField label="Source" value={source} onChange={setSource} placeholder="owner/repo or a URL" autoFocus />
+      <FormField label="Source" value={source} onChange={setSource} placeholder="owner/repo or a URL" autoFocus />
       <RadioTileGroup
         label="Trust"
         layout="column"

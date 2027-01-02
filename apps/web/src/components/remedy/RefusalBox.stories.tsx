@@ -214,7 +214,7 @@ export const LeadText: Story = {
     for (const width of [360, 1000]) {
       const box = at(canvasElement, width);
       const field = await within(box).findByRole('textbox', { name: 'region' });
-      await expect(box.querySelector('[data-field-lead]')).toHaveTextContent('region=');
+      await expect(box.querySelector('[data-slot=prefix]')).toHaveTextContent('region=');
       await userEvent.type(field, 'eu');
       await expect(box.querySelector('[data-fix-of="Set region"] [data-run-id]')).toHaveTextContent('--set region=eu');
       await expect(box.scrollWidth <= box.clientWidth, 'nothing scrolls sideways').toBe(true);

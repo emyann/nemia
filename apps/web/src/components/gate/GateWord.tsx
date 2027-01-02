@@ -6,8 +6,8 @@
  * deck, whose decision it is at their left.
  */
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { Body, Button, Disclosure, DisclosurePanel, Radio, RadioGroup, TextField } from 'ui/ds';
-import { CutPress, InDeck, PendingButton, useWhose, WhoseDecision, type WhoseHeld } from '@/components/look';
+import { Body, Button, Disclosure, DisclosurePanel, Radio, RadioGroup } from 'ui/ds';
+import { CutPress, InDeck, PendingButton, useWhose, WhoseDecision, type WhoseHeld, FormField } from '@/components/look';
 import { RollingCount, Refusal } from 'ui/parts';
 import type { RetryMode } from '../../lib/api/asks.ts';
 import type { Decided } from 'objects';
@@ -115,18 +115,7 @@ function SendBack({
         onSend();
       }}
     >
-      <div className="space-y-2">
-        <Body size="small" component="div" aria-hidden colorRole="on-surface-variant">
-          What to change
-        </Body>
-        <TextField
-          aria-label="What to change"
-          multiline
-          value={objection}
-          onChange={onObjection}
-          supportingText="Its next try is told it."
-        />
-      </div>
+      <FormField label="What to change" area="medium" value={objection} onChange={onObjection} hint="Its next try is told it." />
       {modes && <TryHow step={step} mode={mode} onMode={onMode} />}
       <PendingButton
         pending={sending.isPending}
@@ -322,7 +311,7 @@ export function GateWord({
           if (whose.decided) onPress(words, whose.decided);
         }}
       >
-        <TextField aria-label={says.box} multiline value={words} onChange={setWords} />
+        <FormField label={says.box} hideLabel area="medium" value={words} onChange={setWords} />
         <Presses
           step={step}
           words={sending.isPending ? says.busy : <PressWords press={press} files={files} />}

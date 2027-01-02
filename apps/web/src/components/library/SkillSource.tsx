@@ -7,7 +7,7 @@ import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import type { CatalogTrust, SkillInstallPlan } from 'objects';
 import type { CatalogChoice } from '../../../contracts/library-skill.contract';
 import { CopyText, RadioTile, RadioTileGroup, Refusal } from 'ui/parts';
-import { CutSelect, CutTextField, FormFields, PendingButton, PendingLine, TextLink, TrustTag } from '@/components/look';
+import { SelectField, FormField, FormFields, PendingButton, PendingLine, TextLink, TrustTag } from '@/components/look';
 import { Body, Label } from 'ui/ds';
 import type { InstallSource } from '@/lib/api/skills';
 import { definitionLink } from '@/lib/factoryAddress';
@@ -82,7 +82,7 @@ export function CatalogSource({
   const plugins = (chosen?.items ?? []).some((one) => one.kind === 'plugin');
   return (
     <div className="flex min-w-0 flex-col gap-3" data-skill-source-catalog>
-      <CutSelect
+      <SelectField
         label="Catalog"
         choices={catalogs.map((one) => ({ id: one.name, label: one.name }))}
         value={catalog ?? ''}
@@ -150,14 +150,14 @@ export function UrlSource({
   return (
     <div className="flex min-w-0 flex-col gap-3" data-skill-source-url>
       <FormFields>
-        <CutTextField
+        <FormField
           label="Source"
-          description="A skills.sh link, owner/repo, a git URL or a local path."
+          hint="A skills.sh link, owner/repo, a git URL or a local path."
           value={source}
           onChange={onSource}
           data-skill-source-text
         />
-        <CutTextField label="Skill (optional)" value={skill} onChange={onSkill} data-skill-source-name />
+        <FormField label="Skill (optional)" value={skill} onChange={onSkill} data-skill-source-name />
       </FormFields>
       <div>
         <PendingButton variant="outlined" data-skill-source-look pending={pending} isDisabled={source.trim() === ''} onPress={onLook}>

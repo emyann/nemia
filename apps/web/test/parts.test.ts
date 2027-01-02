@@ -179,16 +179,6 @@ describe('the cut parts: CutTag, CutFrame, CutField and CutCue, the grain each w
       /<div class="relative" style="clip-path:polygon\(-9999px -9999px, calc\(100% - 10011\.83px\) -9999px, calc\(100% \+ 9999px\) 10011\.83px,/,
       'what it holds is kept two pixels inside each diagonal, its straight sides open',
     );
-    assert.doesNotMatch(html, /data-cut-end/, 'no end unless one is given');
-    const button = createElement('button', { type: 'submit' }, 'Filter');
-    // oxlint-disable-next-line react/no-children-prop -- createElement's type wants `children` in the props; a .ts file has no JSX.
-    const ended = await drawn(createElement(CutField, { end: button, children: field }));
-    assert.match(
-      tagWith(ended, 'data-cut-end'),
-      /style="padding-block:4px;margin-right:16px"/,
-      'the control at its end set in from the right by the cut and the room the row keeps, above and below it too',
-    );
-    assert.ok(ended.indexOf('<input') < ended.indexOf('data-cut-end'), 'what it holds before the control');
   });
   test("the cut bubble: the agent's words on the highest surface, the bubble's own element cut at two corners, its padding its own", async () => {
     const { CutBubble } = await import('../src/components/look/CutBubble.tsx');

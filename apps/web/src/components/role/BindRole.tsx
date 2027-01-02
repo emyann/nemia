@@ -5,7 +5,7 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { CutComboBox, CutDialog, CutSelect, FormFields } from '@/components/look';
+import { SuggestField, CutDialog, SelectField, FormFields } from '@/components/look';
 import { Body } from 'ui/ds';
 import { useNow } from 'ui/parts';
 import { bindRole, usersQuery } from '@/lib/api/roles';
@@ -65,8 +65,8 @@ function BindForm({
   return (
     <RoleForm label="Bind a role" data-bind-role write={write} not="Not bound" verb="Bind" isDisabled={off} onSend={send}>
       <FormFields columns={2}>
-        <CutSelect label="Role" choices={roles.map(({ name }) => ({ id: name, label: name }))} value={picked} onChange={setPicked} />
-        <CutComboBox
+        <SelectField label="Role" choices={roles.map(({ name }) => ({ id: name, label: name }))} value={picked} onChange={setPicked} />
+        <SuggestField
           label="User"
           text={user}
           onText={setUser}

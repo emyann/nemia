@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Body, Tag } from 'ui/ds';
-import { CutField, PendingButton, TextLink } from '@/components/look';
+import { FormField, PendingButton, TextLink } from '@/components/look';
 import { CutTag } from 'ui/parts';
 import { CLOSED_LABEL_KEYS, type Labels as LabelMap } from '@/lib/api/labels';
 
@@ -81,24 +81,19 @@ export function Labels({ labels, edit }: { labels: Readonly<LabelMap>; edit: (ed
           if (typed !== '') send.mutate({ by: 'add', label: typed });
         }}
       >
-        <CutField
+        <FormField
+          label="Add a label"
+          hideLabel
+          name="label"
+          value={text}
+          placeholder="key=value"
+          onChange={setText}
           end={
             <PendingButton type="submit" size="xsmall" variant="tonal" pending={out?.by === 'add'} isDisabled={out !== null}>
               Add
             </PendingButton>
           }
-        >
-          <Body size="medium" component="span" className="contents">
-            <input
-              aria-label="Add a label"
-              name="label"
-              value={text}
-              placeholder="key=value"
-              onChange={(event) => setText(event.target.value)}
-              className="min-w-0 flex-1 bg-transparent py-1.5 pl-3.5 text-on-surface outline-none placeholder:text-on-surface-variant"
-            />
-          </Body>
-        </CutField>
+        />
         {send.error === null ? null : (
           <Body size="small" role="alert" data-labels-refused className="m-0 text-failure">
             {send.error instanceof Error ? send.error.message : String(send.error)}

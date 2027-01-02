@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CutPress, Form } from '@/components/look';
-import { Body, Button, ComboBox, ComboBoxItem } from 'ui/ds';
+import { CutPress, Form, SuggestField } from '@/components/look';
+import { Body, Button } from 'ui/ds';
 import { folderNamesQuery } from '@/lib/api/folders';
 import { troubleOf } from '@/lib/api/read';
 import { useSettled } from '@/lib/useSettled';
@@ -29,7 +29,7 @@ export function FolderPick({
   const settled = useSettled(typed);
   const listed = useQuery(folderNamesQuery(settled));
   const read = settled === typed ? listed.data : undefined;
-  const offered = read === undefined ? [] : read.names.map((name) => ({ id: joined(read.path, name), name }));
+  const offered = read === undefined ? [] : read.names.map((name) => ({ id: joined(read.path, name), label: name }));
   const lookUp = useMutation({
     mutationFn: (asked: string) => queryClient.fetchQuery(folderNamesQuery(asked)),
     onSuccess: (found, asked) => onUse(asked, found.folder ? found.repository : undefined),
@@ -56,30 +56,24 @@ export function FolderPick({
         isDisabled: !path.startsWith('/'),
       }}
     >
-      <ComboBox
+      <SuggestField
         data-folder-field
         label="Folder"
         placeholder="/home/you/code/my-app"
-        supportingText={
+        hint={
           listed.error !== null && listed.error !== undefined
             ? `No help here: ${troubleOf(listed.error).words}`
             : read?.more
               ? 'More than shown. Type more.'
               : 'Its whole path, from /.'
         }
-        items={offered}
-        allowsCustomValue
+        suggestions={offered}
         menuTrigger="input"
-        inputValue={typed}
-        onInputChange={setTyped}
-        onChange={(key) => {
-          if (key !== null) setTyped(String(key));
-        }}
+        text={typed}
+        onText={setTyped}
+        onPick={setTyped}
         isDisabled={pending}
-        className="[--md3-field-notch:var(--md-sys-color-background)]"
-      >
-        {(f) => <ComboBoxItem id={f.id} textValue={f.id} label={f.name} />}
-      </ComboBox>
+      />
     </Form>
   );
 }

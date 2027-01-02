@@ -4,7 +4,7 @@ import type { AuditEventList } from 'objects';
 import { createFileRoute } from '@tanstack/react-router';
 import { Body } from 'ui/ds';
 import { AuditReading, AuditFeed } from '@/components/audit/AuditFeed';
-import { CutSelect, CutTextField, Rereading } from '@/components/look';
+import { SelectField, FormField, Rereading } from '@/components/look';
 import { Refusal } from 'ui/parts';
 import { AUDIT_WINDOWS, auditQuery, type AuditWindow } from '@/lib/api/audit';
 import { readShown } from '@/lib/readShown';
@@ -35,8 +35,8 @@ function AuditPage() {
         Kept 30 days.
       </Body>
       <div className="flex flex-wrap items-end gap-4">
-        <CutTextField label="Who" value={user} onChange={setUser} placeholder="owner" className="max-w-xs" />
-        <CutSelect
+        <FormField label="Who" value={user} onChange={setUser} placeholder="owner" className="max-w-xs" />
+        <SelectField
           label="Since"
           choices={AUDIT_WINDOWS.map((w) => ({ id: w.id, label: w.label }))}
           value={window}

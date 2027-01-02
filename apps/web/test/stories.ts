@@ -2,7 +2,8 @@
  * The rules the board's stories are held to, as pure functions over file lists and sources, which `stories.test.ts` runs on fixtures
  * and on the tree against the baseline, `test/baseline/`: a component or page body with no story beside it (`storyless`), a story
  * given no args (`argless`), a title outside the board's categories (`offCategory`), an import of a second component system
- * (`secondSystem`), a control drawn by hand (`handDrawn`), a form drawn by hand (`ownForms`), a story whose axe only warns
+ * (`secondSystem`), a control drawn by hand (`handDrawn`), a form drawn by hand (`ownForms`), a
+ * form's field taken past the look (`strayFields`), a story whose axe only warns
  * (`a11yTodos`), a play that reads a part visible the moment it is found (`seenOnceFound`), and where the map of destinations
  * (`destinations.ts`) falls short of what the board takes (`mapGaps`). And what a story is for (`apps/web/CLAUDE.md`, *The ladder*): a
  * story file beside a feature that only composes parts (`composed`), a file that holds more stories than a part's states come to
@@ -319,18 +320,8 @@ const typeOf = (element: JsxOpeningElement | JsxSelfClosingElement) => {
 };
 
 /**
- * Whether a JSX element sits inside the look's `CutField`, which draws the frame of a field and leaves its input to the page.
- */
-const framedByCutField = (element: Node) => {
-  for (let at = element.parent; at; at = at.parent)
-    if (isJsxElement(at) && isIdentifier(at.openingElement.tagName) && at.openingElement.tagName.text === 'CutField') return true;
-  return false;
-};
-
-/**
  * Each control `file`'s source draws by hand, once each: a JSX element of `CONTROL_ELEMENTS` (`<button>`), an input whose literal
- * `type` is a checkbox or a radio keyed by it (`<input type="radio">`), since the kit draws each with its own part, an input inside the
- * look's `CutField` keyed by the frame (`<CutField><input>`), since the kit has no field without its own container, and a class string of
+ * `type` is a checkbox or a radio keyed by it (`<input type="radio">`), since the kit draws each with its own part, and a class string of
  * `CONTROL_STRINGS` it imports (`@/lib/classes:BUTTON`). None for a file outside the board, shadcn's own `ui/`, `ai-elements/` or the look.
  * It reads JSX tags and static imports alone: a control made by `createElement`, or a tag held in a variable, escapes it, and none
  * exists.
@@ -344,11 +335,7 @@ export const handDrawn = (file: string, source: string) => {
   const controls: readonly string[] = CONTROL_ELEMENTS;
   const visit = (node: Node) => {
     if ((isJsxOpeningElement(node) || isJsxSelfClosingElement(node)) && isIdentifier(node.tagName) && controls.includes(node.tagName.text))
-      found.add(
-        node.tagName.text === 'input' && framedByCutField(node)
-          ? '<CutField><input>'
-          : `<${node.tagName.text}${node.tagName.text === 'input' ? typeOf(node) : ''}>`,
-      );
+      found.add(`<${node.tagName.text}${node.tagName.text === 'input' ? typeOf(node) : ''}>`);
     node.forEachChild(visit);
   };
   visit(tree);
@@ -357,6 +344,35 @@ export const handDrawn = (file: string, source: string) => {
     if (canonicalOf(file, spec) === '@/lib/classes')
       for (const name of names) if (strings.includes(name)) found.add(`@/lib/classes:${name}`);
   return [...found] satisfies string[];
+};
+
+/** The kit's fields a form takes through the look: `FormField`, `SelectField`, `SuggestField`, and `AmountField` of `ui/parts`. */
+const KIT_FIELDS = ['TextField', 'NumberField', 'PhoneField', 'Select', 'SelectItem', 'ComboBox', 'ComboBoxItem'];
+
+/** React Aria's own fields, which the look would have to draw a second family of. Its search bar's `ComboBox` is no field of a form. */
+const BARE_FIELDS = ['TextField', 'TextArea', 'NumberField', 'Select'];
+
+/**
+ * Each field `file`'s source takes past the board's one family, `<module>:<name>`: outside the look, one of the kit's own
+ * (`KIT_FIELDS`), from its door or its component's; in the look, one of React Aria's (`BARE_FIELDS`), which the kit's stand on. A
+ * component's default export is its part. None for a file outside the board, shadcn's `ui/` or `ai-elements/`. It reads imports alone.
+ * @param file The file, from the workspace root.
+ * @param source Its text.
+ */
+export const strayFields = (file: string, source: string) => {
+  if (!file.startsWith(`${SRC}/`)) return [] satisfies string[];
+  const inLook = file.startsWith(`${SRC}/components/look/`);
+  if (!inLook && ofAnotherSystem(file)) return [] satisfies string[];
+  return importedNames(source).flatMap(({ spec, names }) => {
+    if (inLook)
+      return spec === 'react-aria-components' ? names.filter((name) => BARE_FIELDS.includes(name)).map((name) => `${spec}:${name}`) : [];
+    const part = spec === 'ui/ds' ? null : /^ui\/ds\/components\/(\w+)$/.exec(spec)?.[1];
+    if (part === undefined) return [];
+    return names
+      .map((name) => (name === 'default' && part !== null ? part : name))
+      .filter((name) => KIT_FIELDS.includes(name))
+      .map((name) => `${spec}:${name}`);
+  }) satisfies string[];
 };
 
 /**

@@ -7,14 +7,14 @@
  */
 import { lazy, Suspense, useId, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Select, SelectItem, Skeleton } from 'ui/ds';
+import { Button, Skeleton } from 'ui/ds';
 import { factoriesQuery, type Factory } from '@/lib/api/factories';
 import { factoryWorkflowsQuery, type Place, type WorkflowRow } from '@/lib/api/workflows';
 import { startPlace, startRepo, whyNotStarted } from '@/lib/factories';
 import { workflowKey } from '@/lib/inbox';
 import { useBar } from '@/lib/useBar';
 import { BarPanel } from '../frame/BarPanel';
-import { ReadTrouble } from '@/components/look';
+import { ReadTrouble, SelectField } from '@/components/look';
 import { RadioTile, RadioTileGroup, Reading, ReadingLines } from 'ui/parts';
 
 const StartRun = lazy(() => import('../run/StartRun').then((m) => ({ default: m.StartRun })));
@@ -172,18 +172,15 @@ function Unfixed({ factory, initial }: { factory: Factory; initial?: string }) {
             </p>
           </>
         ) : (
-          <Select
+          <SelectField
             label="Workflow"
             placeholder="Pick a workflow"
-            value={picked}
-            onChange={(key) => setPicked(key === null ? null : String(key))}
+            choices={offered.map((name) => ({ id: name, label: name }))}
+            value={picked ?? ''}
+            onChange={setPicked}
             data-pick-workflow
             className="@md/page:max-w-xs"
-          >
-            {offered.map((name) => (
-              <SelectItem key={name} id={name} label={name} />
-            ))}
-          </Select>
+          />
         )}
       </div>
       {on !== null && 'why' in on && (

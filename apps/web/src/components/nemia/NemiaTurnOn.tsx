@@ -1,7 +1,7 @@
-import { PendingButton } from '@/components/look';
+import { PendingButton, SelectField } from '@/components/look';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Body, Checkbox, Select, SelectItem, Title } from 'ui/ds';
+import { Body, Checkbox, Title } from 'ui/ds';
 import type { TurnOnBinding, TurnOnRole } from '../../../contracts/nemia-turn-on.contract.ts';
 import { bindNemia } from '../../lib/api/nemia.ts';
 import { factoryNamesQuery } from '../../lib/api/factories';
@@ -56,20 +56,17 @@ export function NemiaTurnOn() {
       </Title>
       <FactoryChoices chosen={chosen} onChange={setChosen} />
       <div className="flex flex-wrap items-center gap-2">
-        <Select
-          aria-label="Her role"
+        <SelectField
+          label="Her role"
+          hideLabel
+          choices={TURN_ON_ROLES.map((each) => ({ id: each, label: roleWord(each) }))}
           value={role}
-          onChange={(key) => {
-            const picked = String(key);
+          onChange={(picked) => {
             if (isTurnOnRole(picked)) setRole(picked);
           }}
           data-nemia-role
           className="w-40"
-        >
-          {TURN_ON_ROLES.map((each) => (
-            <SelectItem key={each} id={each} label={roleWord(each)} />
-          ))}
-        </Select>
+        />
         <Body size="small" colorRole="on-surface-variant">
           {roleLine(role)}
         </Body>

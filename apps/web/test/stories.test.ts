@@ -29,6 +29,7 @@ import {
   seenOnceFound,
   storyless,
   storyModuleOf,
+  strayFields,
   teamNamed,
 } from './stories.ts';
 
@@ -192,17 +193,16 @@ test("REFUSED: a part of shadcn's ui/ or React Aria imported outside the kit and
   assert.equal(secondSystem('packages/ui/src/ds/components/X.tsx', source).length, 0, 'so does the kit');
 });
 
-test("REFUSED: a control drawn by hand, by its element, an input by the look's CutField that frames it, or a class string of lib/classes.ts, once each", () => {
+test('REFUSED: a control drawn by hand, by its element, or a class string of lib/classes.ts, once each', () => {
   const file = 'apps/web/src/components/gate/X.tsx';
   const source = [
     `import { BUTTON, FLOOR_BOX } from '../../lib/classes';`,
     `import { Button } from 'ui/ds';`,
     `export const X = () => (<div className={FLOOR_BOX}><button className={BUTTON} /><input type="checkbox"/>`,
     `<input value="x" /><input type="radio" /><input type={'radio'} /><input {...props} />`,
-    `<select><option /></select><select></select><Button>ok</Button><CutField><label><input value="y" /></label></CutField></div>);`,
+    `<select><option /></select><select></select><Button>ok</Button></div>);`,
   ].join('\n');
   assert.deepEqual([...handDrawn(file, source)].sort(), [
-    '<CutField><input>',
     '<button>',
     '<input type="checkbox">',
     '<input type="radio">',
@@ -212,6 +212,26 @@ test("REFUSED: a control drawn by hand, by its element, an input by the look's C
   ]);
   assert.equal(handDrawn('apps/web/src/components/look/X.tsx', source).length, 0, 'the look draws its own');
   assert.equal(handDrawn('packages/ui/src/ds/components/X.tsx', source).length, 0, 'so does the kit');
+});
+
+test("REFUSED: a form's field taken past the board's one family: the kit's own outside the look, React Aria's in it", () => {
+  const taken = [
+    `import { Button, TextField, Select as Pick, DatePicker } from 'ui/ds';`,
+    `import ComboBox, { ComboBoxItem } from 'ui/ds/components/ComboBox';`,
+    `import { TextArea, ComboBox as Bar, Select } from 'react-aria-components';`,
+    `import { FormField } from '@/components/look';`,
+  ].join('\n');
+  assert.deepEqual(strayFields('apps/web/src/components/gate/X.tsx', taken), [
+    'ui/ds:TextField',
+    'ui/ds:Select',
+    'ui/ds/components/ComboBox:ComboBox',
+    'ui/ds/components/ComboBox:ComboBoxItem',
+  ]);
+  assert.deepEqual(strayFields('apps/web/src/components/look/X.tsx', taken), [
+    'react-aria-components:TextArea',
+    'react-aria-components:Select',
+  ]);
+  assert.deepEqual(strayFields('packages/ui/src/parts/X.tsx', taken), [], "the package's parts draw the kit's");
 });
 
 test("REFUSED: a feature that draws a form of its own; the look's Form, and a form the look or a vendored part draws, pass", () => {
@@ -361,6 +381,11 @@ test("the board's stories: every story titled in a category, and each other rule
     sources.flatMap(({ file, source }) => (ownForms(file, source) ? [file.replace('apps/web/src/components/', '')] : [])).sort(),
     Object.keys(OWN_FORMS).sort(),
     "build a form of fields and one action on the look's Form; one that is neither is in OWN_FORMS (test/destinations.ts), with why",
+  );
+  assert.deepEqual(
+    sources.flatMap(({ file, source }) => strayFields(file, source).map((key) => `${file}#${key}`)),
+    [],
+    "take a form's field from the look (FormField, SelectField, SuggestField) or ui/parts (AmountField)",
   );
   const { unmapped, unused } = mapGaps([...new Set([...imported, ...drawn].map(({ key }) => key))], Object.keys(DESTINATIONS));
   assert.deepEqual([...unmapped], [], 'give each of these its destination in test/destinations.ts');

@@ -17,9 +17,9 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Body, TextField } from 'ui/ds';
+import { Body } from 'ui/ds';
 import { TEXT_LINK, Instant } from 'ui/parts';
-import { PendingButton } from '@/components/look';
+import { PendingButton, FormField } from '@/components/look';
 import { SIGN_IN_HELD } from '../../lib/api/signInHeld.ts';
 import {
   completeSignIn,
@@ -67,7 +67,7 @@ const NOT_PASTING: Pasting = { pasted: '', onPasted: () => {}, onComplete: () =>
 function PasteBack({ out, pasting }: { out: SignInOut | null; pasting: Pasting }) {
   return (
     <div data-sign-in-paste className="flex flex-wrap items-start gap-3">
-      <TextField
+      <FormField
         label="Callback address"
         name="callback"
         value={pasting.pasted}
@@ -75,8 +75,8 @@ function PasteBack({ out, pasting }: { out: SignInOut | null; pasting: Pasting }
         placeholder="http://localhost:8791/callback?code=…&state=…"
         autoComplete="off"
         spellCheck="false"
-        supportingText="If the page fails to load, paste its address."
-        inputClassName="font-mono"
+        hint="If the page fails to load, paste its address."
+        mono
         className="min-w-64 flex-1"
       />
       <PendingButton
@@ -85,7 +85,7 @@ function PasteBack({ out, pasting }: { out: SignInOut | null; pasting: Pasting }
         size="xsmall"
         isDisabled={out !== null || pasting.pasted.trim() === ''}
         onPress={pasting.onComplete}
-        className="mt-2"
+        className="mt-7.25"
       >
         Complete
       </PendingButton>

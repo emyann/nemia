@@ -4,8 +4,7 @@ import { ComboBox, ComboBoxStateContext, Input, Popover } from 'react-aria-compo
 import { Body, IconButton } from 'ui/ds';
 import { CutField } from './CutField';
 import { CutTag } from 'ui/parts';
-import { CHOICES } from './CutSelect';
-import { CutSearchPanel, type CutSearchSection } from './CutSearchPanel';
+import { CHOICES, CutSearchPanel, type CutSearchSection } from './CutSearchPanel';
 
 /** A chip of the bar: what was picked, as its words say it, and the key that takes it away. */
 export type CutChip = { id: string; label: string };

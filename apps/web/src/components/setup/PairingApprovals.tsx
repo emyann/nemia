@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { KeyRound } from 'lucide-react';
 import type { Pairing } from 'objects';
-import { CutField, CutFrame, CutPress } from '@/components/look';
+import { CutFrame, CutPress, FormField } from '@/components/look';
 import { Reading, ReadingLines, Instant } from 'ui/parts';
 import { Button, Skeleton } from 'ui/ds';
 import { PAIRING_READ } from '@/lib/pairingRead';
@@ -40,21 +40,18 @@ function PendingPairing({ pairing, approves }: { pairing: Pairing; approves: App
             if (code.trim() !== '') approves.onApprove(pairing.id, code.trim());
           }}
         >
-          <label className="flex min-w-48 flex-1 flex-col gap-1">
-            <span className="text-label-medium text-on-surface-variant">Code</span>
-            <CutField>
-              <input
-                data-pairing-code
-                name="code"
-                autoComplete="off"
-                placeholder="XXXX-XXXX"
-                value={code}
-                disabled={pending}
-                onChange={(event) => setCode(event.target.value)}
-                className="w-full bg-transparent px-3.5 py-2 font-mono text-body-medium tracking-widest text-on-surface uppercase outline-none placeholder:text-on-surface-variant"
-              />
-            </CutField>
-          </label>
+          <FormField
+            label="Code"
+            data-pairing-code
+            name="code"
+            autoComplete="off"
+            placeholder="XXXX-XXXX"
+            mono
+            value={code}
+            isDisabled={pending}
+            onChange={setCode}
+            className="min-w-48 flex-1 [&_input]:tracking-widest [&_input]:uppercase"
+          />
           <CutPress pending={pending} type="submit" isDisabled={code.trim() === ''}>
             {pending ? 'Approving…' : 'Approve'}
           </CutPress>

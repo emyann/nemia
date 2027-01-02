@@ -1,9 +1,9 @@
 /**
  * How a button of the look holds a press that is still out: it takes no second one, keeps its look, its place in the tab order and the
- * focus, and is said to be waiting. For the look's own parts (`CutPress`, `PendingButton`, `PendingIconButton`, `CutSelect`), which a
- * page takes instead. React Aria's own `isPending` is not used: it makes a submit button a plain one, and announces the wait by a node
+ * focus, and is said to be waiting. For the look's own parts (`CutPress`, `PendingButton`, `PendingIconButton`), which a page takes
+ * instead. React Aria's own `isPending` is not used: it makes a submit button a plain one, and announces the wait by a node
  * that names nothing once the button has gone. The saying alone (`useWaitSaid`) serves those that refuse a second change some other way
- * (`PendingSwitch`, `CutComboBox`, `RadioTileGroup`).
+ * (`PendingSwitch`, `SelectField`, `SuggestField`, `RadioTileGroup`).
  */
 'use client';
 

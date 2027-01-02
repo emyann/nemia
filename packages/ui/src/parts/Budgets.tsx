@@ -89,12 +89,11 @@ function Cap({ row, typing }: { row: BudgetRowRead; typing: Typing }) {
   const { typed, onTyped } = typing;
   return (
     <AmountField
-      variant="filled"
       aria-label={`The budget of ${row.step}, in dollars`}
       value={typed === undefined ? row.usd : typed.trim() === '' ? null : Number(typed)}
       onAmount={(amount) => onTyped(amount === null ? '' : String(amount))}
       className="w-28"
-      inputClassName="h-8 min-h-8 px-2 py-1 text-right font-mono text-on-surface"
+      inputClassName="h-8 min-h-8 py-1 pr-3 pl-2 text-right font-mono text-on-surface"
     />
   );
 }

@@ -3,9 +3,13 @@ import { ArrowDown, ArrowUp } from 'lucide-react';
 import { Collection, ComboBoxStateContext, Header, ListBox, ListBoxItem, ListBoxSection } from 'react-aria-components';
 import { Body } from 'ui/ds';
 import { cn } from '@/lib/utils';
-import { CHOICE } from './CutSelect';
 import { ProgressLine } from './ProgressLine';
 import { Reading, ReadingLines } from 'ui/parts';
+
+/** The surface the search bar opens its lines on, and a line in it. */
+export const CHOICES = 'min-w-(--trigger-width) overflow-auto bg-surface-container py-2 shadow-elevation-2';
+const CHOICE =
+  'flex min-h-10 cursor-default items-center gap-2 px-3 py-1.5 text-on-surface outline-none data-focused:bg-on-surface/8 data-selected:bg-secondary-container';
 
 /**
  * One line the search panel offers: the key it is picked by, its words, and what goes with them. `lead` is a mark before the words (a

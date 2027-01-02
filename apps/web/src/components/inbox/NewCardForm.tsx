@@ -7,7 +7,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { X } from 'lucide-react';
 import { CARD_FILES_MOST } from 'objects';
 import { Body, Checkbox, IconButton } from 'ui/ds';
-import { CutComboBox, CutSelect, CutTextArea, CutTextField, Form, FormFields, ReadTrouble } from '@/components/look';
+import { SuggestField, SelectField, FormField, Form, FormFields, ReadTrouble } from '@/components/look';
 import { factoriesQuery, type Factory } from '@/lib/api/factories';
 import { fileCard, inboxPageQuery, queueCard } from '@/lib/api/inbox';
 import { cardFiling, factoriesOffered, factoryPreset, labelsMissingSaid } from '@/lib/inbox';
@@ -49,7 +49,7 @@ function AfterField({ after, onChange }: { after: readonly string[]; onChange: (
   };
   return (
     <div className="flex flex-col gap-2">
-      <CutComboBox
+      <SuggestField
         label="Run it after"
         text={text}
         onText={setText}
@@ -84,7 +84,7 @@ function LabelsField({ labels, onChange }: { labels: readonly string[]; onChange
   };
   return (
     <div className="flex flex-col gap-2">
-      <CutComboBox
+      <SuggestField
         label="Labels"
         text={text}
         onText={setText}
@@ -121,7 +121,7 @@ function PlaceFields({
 }) {
   return (
     <>
-      <CutSelect
+      <SelectField
         label="Factory"
         value={factory?.name ?? ''}
         onChange={onFactory}
@@ -133,7 +133,7 @@ function PlaceFields({
       />
       {read.isError && offered.length === 0 && <ReadTrouble what="the factories" error={read.error} size="small" />}
       {factory && (
-        <CutSelect
+        <SelectField
           label="Workflow"
           value={picked ?? ''}
           onChange={onWorkflow}
@@ -231,8 +231,8 @@ export function NewCardForm({ shown, onDone }: { shown: string | undefined; onDo
         }}
       >
         <FormFields>
-          <CutTextField label="Title" value={title} onChange={setTitle} isRequired />
-          <CutTextArea label="Details" value={details} onChange={setDetails} placeholder="What it is about." />
+          <FormField label="Title" value={title} onChange={setTitle} isRequired />
+          <FormField area="medium" label="Details" value={details} onChange={setDetails} placeholder="What it is about." />
           <PlaceFields
             read={factories}
             offered={offered}

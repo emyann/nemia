@@ -3,9 +3,9 @@
  * else said in her chat is the family's (`conversation/Said`), from which this takes the line that says who said it and when (`Who`).
  */
 import { useState } from 'react';
-import { Button, TextField } from 'ui/ds';
+import { Button } from 'ui/ds';
 import { CutTag } from 'ui/parts';
-import { PendingButton } from '@/components/look';
+import { PendingButton, FormField } from '@/components/look';
 import { Who } from '@/components/conversation/Said';
 import { container, ink } from 'ui/facts/meaning';
 import type { ChatKept } from '@/lib/chatOutbox';
@@ -44,7 +44,7 @@ export function ChatKeptMessage({
           {kept.text}
         </div>
       ) : (
-        <TextField multiline aria-label="Change the message" value={draft} onChange={setDraft} className="w-full" />
+        <FormField label="Change the message" hideLabel area="medium" value={draft} onChange={setDraft} className="w-full" />
       )}
       <span data-chat-kept-why={kept.refused === undefined ? 'lost' : 'refused'} className={`text-body-small ${ink.failure}`}>
         {kept.refused ?? 'The board lost the daemon. Nothing reached her.'}

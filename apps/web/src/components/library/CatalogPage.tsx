@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { CATALOG_SHAPE_WORDS, CATALOG_TRUSTS, type CatalogItem, type CatalogShape } from 'objects';
-import { CutSelect, TextLink, TrustTag } from '@/components/look';
+import { SelectField, TextLink, TrustTag } from '@/components/look';
 import { Refusal, Instant, SideScroll } from 'ui/parts';
 import { Body, Button, Cell, Column, Row, Table, TableBody, TableHeader, Title } from 'ui/ds';
 import { catalogQuery, setCatalogTrust } from '@/lib/api/catalogs';
@@ -143,7 +143,7 @@ export function CatalogPage({ name }: { name: string }) {
       </header>
       <CatalogActions catalog={catalog} grows="down" onRemoved={() => navigate({ to: '/catalogs' })} />
       <div className="flex max-w-xs flex-col gap-2">
-        <CutSelect
+        <SelectField
           label="Trust"
           choices={CHOICES}
           value={catalog.spec.trust}

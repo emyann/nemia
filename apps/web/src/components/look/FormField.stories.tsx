@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { atRest } from 'ui/stories/play';
+import { atRest, fillsItsBox } from 'ui/stories/play';
 import { Form } from './Form';
 import { FormField } from './FormField';
 import { ON_PLAIN } from 'ui/stories/grounds';
@@ -81,3 +81,12 @@ export const Invalid: Story = {
     await expect(field.closest('form')).toHaveAttribute('novalidate');
   },
 };
+
+/** The focus in it: the whole edge lights, its diagonals with its sides, and a click anywhere in the box puts it there. */
+export const Focused: Story = {
+  args: { label: 'Title', placeholder: 'What the card is about' },
+  play: async ({ canvasElement, userEvent }) => fillsItsBox(userEvent, within(canvasElement).getByRole('textbox', { name: 'Title' })),
+};
+
+/** Off: its words sink and it takes none. */
+export const Disabled: Story = { args: { label: 'Title', value: 'Night shift', isDisabled: true } };

@@ -132,9 +132,17 @@ follows the spec.
   and its words are in capitals, as every filled action's are. It stays at
   elevation 3 under the pointer, where Material raises it to 4: what floats
   has one height (*The floating layer*).
-- **A cap in a budget's row** (the gate's Budgets) is the filled field at 32
-  pixels tall with no floating label, where Material's is 56: the bar beside it
-  and its name to a reader say what it is, and a row stays a row.
+- **The field** of a form, every kind of it (a text, an amount, a select, a
+  field that suggests, a date): its label stands above the box, where Material
+  floats it into the box's line, so a long label wraps and a filled field reads
+  as an empty one does. The box is cut at its top right and its bottom left, and
+  38 pixels tall for one line, where Material's is 56: a form is read down, and
+  its fields are not its loudest part. It has one look, where Material has two,
+  outlined and filled. The kit's own fields draw it, from one recipe
+  (`src/parts/field.recipe.ts`).
+- **A cap in a budget's row** (the gate's Budgets) is that field at 32 pixels
+  with no label over it: the bar beside it and its name to a reader say what it
+  is, and a row stays a row.
 - **Secondary and tertiary** are written as neutral ink, not derived from
   accent keys. So selection, state and the kit's tonal parts are ink, and
   colour is kept for the four meanings.
@@ -240,15 +248,17 @@ a box in a box in a box; what would be a third box is a rule or a gap.
 | Well | `surface-container-lowest` | what is sunk into a frame: a block of code, a log, a transcript |
 | Frame | `surface-container-low` | a cut frame: a card, a framed table, a pane |
 | Inset | `surface-container` | a group inside a frame |
-| Raised | `surface-container-high` | what floats over the page: a menu, a popover, a sheet, a hovered row |
-| Control | `surface-container-highest` | the resting fill of a control: a quiet button, a field, a chip, a tag |
+| Raised | `surface-container-high` | what floats over the page: a menu, a popover, a sheet, a hovered row; and a field's box |
+| Control | `surface-container-highest` | the resting fill of a control: a quiet button, a chip, a tag |
 
 `surface`, `surface-dim`, `surface-bright` and `surface-variant` are the
 kit's: the board's own parts write none of them.
 
 Lines are neutral too. `outline-variant` is a hairline: a frame's edge, a
-divider, a row's rule. `outline` is a line that must be seen: a field's
-edge, a control's.
+divider, a row's rule, a field's edge at rest, whose ground already sets it
+off. `outline` is a line that must be seen: a control's edge. A field with the
+focus in it, or its list open, wears an edge of 2 pixels in the focus ring's
+ink.
 
 ### Neutrals: the two inks of text
 
@@ -699,14 +709,16 @@ the kit's shapes keeps that shape's own outline. Each of those is named, with it
 reason, in `apps/web/test/corners.test.ts`, which refuses every other radius.
 
 One shape for one kind of thing, on every page. A cut is always the top
-right corner, on a button, a frame and a tag alike:
+right corner, on a button, a frame and a tag alike, and a field's alone is at
+two:
 
 - what is pressed to act, the filled button, has a cut corner;
 - what holds content, a frame, has a cut corner and a hairline;
 - what is stuck on, a tag, has a cut corner; a sticker that carries a
   number is rounded, and only a sticker is;
-- what is set or typed into (a field, a switch, a box, a tab, an outlined
-  button) is square, but for the one chosen among a few and a switch that is
+- what is typed into, a field, has its top right and its bottom left corners
+  cut by 12 pixels, its edge drawn along both;
+- what is set (a switch, a box, a tab, an outlined button) is square, but for the one chosen among a few and a switch that is
   on, which are cut (*Choices*, *The switch*).
 
 The items of a FAB menu alone are cut twice: at the top right, and by a small
@@ -1073,7 +1085,7 @@ wait, and each is drawn one way.
 | --- | --- | --- |
 | A first read | the shape of what is coming, and no count, no zero and no "nothing" until the read is in | `Reading` |
 | A re-read of content already shown | the old content, in its own ink, under a thin line | `Rereading` |
-| A press still out | its control keeps its look and the focus, draws the wait's glyph and takes no second press | `CutPress`, `CutIconPress`, `PendingButton`, `PendingIconButton` (a menu's own button too), `PendingSwitch`, and `pending` on `CutSelect`, `CutComboBox` and `RadioTile` |
+| A press still out | its control keeps its look and the focus, draws the wait's glyph and takes no second press | `CutPress`, `CutIconPress`, `PendingButton`, `PendingIconButton` (a menu's own button too), `PendingSwitch`, and `pending` on `SelectField`, `SuggestField` and `RadioTile` |
 | A short read: one answered in a line, or one that asks a harness or git | the wait's glyph with its words | `PendingLine` |
 | A picture still loading | its place, held | `Picture` |
 | A result that arrives later | the thing asked for stands in its place at once, with the wait's glyph and a word for what is under way | `Pending` |

@@ -12,7 +12,7 @@ import { keptLacking, proposalApproval } from './approval.ts';
 import type { ProposalPlace } from '../propose/current.verb.ts';
 import type { ProposalCaller } from '../caller/index.ts';
 import { ProposalDoor, type ProposalMade } from '../proposal/proposal.store.ts';
-import { factsOf, standingOf, writesInstruction } from './standing.verb.ts';
+import { factsFor, standingOf, writesInstruction, writesSettings } from './standing.verb.ts';
 import type { KeptApproval } from '../../contracts/proposal-approval.contract.ts';
 
 /**
@@ -39,11 +39,13 @@ export const proposalAt = (factory: string, name: string) =>
  * @param proposal The proposal as the store holds it, or as it is made before it is written.
  */
 const askedFor = (role: KeptApproval, proposal: ProposalMade) => {
+  const { objects } = proposal.spec;
+  const told = objects.findIndex(writesInstruction);
   const at = {
     'own-proposals': { field: 'status.proposedBy', message: 'approving its own proposal takes the role own-proposals' },
     'wider-access': { field: 'status.widens', message: 'approving a proposal that widens access takes the role wider-access' },
     'factory-instruction': {
-      field: `spec.objects[${proposal.spec.objects.findIndex(writesInstruction)}].spec.instruction`,
+      field: told === -1 ? `spec.objects[${objects.findIndex(writesSettings)}].spec.settings` : `spec.objects[${told}].spec.instruction`,
       message: "approving a change of the factory's instruction takes the role factory-instruction",
     },
   } satisfies Record<KeptApproval, { field: string; message: string }>;
@@ -91,7 +93,7 @@ export const approvalJudged = Effect.fn('approvalJudged')(function* (
 ) {
   const factory = proposal.metadata.namespace ?? '';
   const name = proposal.metadata.name;
-  const facts = factsOf(proposal, waiting);
+  const facts = yield* factsFor(place.home, caller, proposal, waiting);
   const standing = yield* standingOf(place.home, caller, facts, proposal);
   const verdict = proposalApproval(caller, facts, standing);
   const [first, ...others] = standing.roles.approval && standing.roles.changes ? keptLacking(caller, facts, standing.kept) : [];

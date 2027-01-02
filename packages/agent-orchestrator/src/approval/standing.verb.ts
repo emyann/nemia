@@ -17,6 +17,8 @@ import { endsWritten, gateAnswerOf, type GrantedRules, type KeptRole } from '../
 import { escalationUntil, gatesHeldBy, grantsAt, recordedGrantsFor } from '../role/grant.verb.ts';
 import { rulesOfRoleRef } from '../role/role-ref.store.ts';
 import { RoleDoor } from '../role/role.store.ts';
+import { filedFactory } from '../factory/door/factories.store.ts';
+import { settingsInstruct, type SettingsSent } from '../factory/settings/judged.verb.ts';
 import { approvalGranted, changesGranted, subjectOf } from './approval.ts';
 
 const roleSpecOf = Schema.decodeUnknownOption(RoleSpec);
@@ -146,11 +148,22 @@ export const writesInstruction = (object: ProposalMade['spec']['objects'][number
   object.kind === 'Factory' && (object.spec as { readonly instruction?: unknown } | undefined)?.instruction !== undefined;
 
 /**
+ * Whether `object` of a proposal writes settings of the Factory, which its template may write the instruction from.
+ * @param object The object the proposal writes.
+ */
+export const writesSettings = (object: ProposalMade['spec']['objects'][number]) =>
+  object.kind === 'Factory' && settingsOf(object) !== undefined;
+
+/** The settings `object`, a Factory, names, undefined for none. */
+const settingsOf = (object: ProposalMade['spec']['objects'][number]) =>
+  (object.spec as { readonly settings?: SettingsSent } | undefined)?.settings;
+
+/**
  * A proposal as approval reads it, waiting or not as `waiting` says.
  * @param proposal The proposal as the store holds it, or as it is made before it is written.
  * @param waiting Whether it waits on an approval.
  */
-export const factsOf = (proposal: ProposalMade, waiting: boolean) => ({
+const factsOf = (proposal: ProposalMade, waiting: boolean) => ({
   factory: proposal.metadata.namespace ?? '',
   name: proposal.metadata.name,
   proposedBy: proposal.status.proposedBy.agent ?? proposal.status.proposedBy.user ?? null,
@@ -159,4 +172,23 @@ export const factsOf = (proposal: ProposalMade, waiting: boolean) => ({
   changes: proposal.status.changes.map(({ resource, name, verb }) => ({ resource, name, verb: writtenAs(resource, verb) })),
   widens: proposal.status.widens,
   instructs: proposal.spec.objects.some(writesInstruction),
+});
+
+/**
+ * `factsOf` as `caller`'s approval is judged: for a user, a proposal that changes a setting the factory's instruction is written from
+ * writes the instruction too, read over the settings the factory holds now (`settingsInstruct`). An agent is judged by its rules, which
+ * ask nothing of it.
+ * @param home The store's root.
+ * @param caller The user or agent that approves.
+ * @param proposal The proposal as the store holds it, or as it is made before it is written.
+ * @param waiting Whether it waits on an approval.
+ */
+export const factsFor = Effect.fnUntraced(function* (home: string, caller: Caller, proposal: ProposalMade, waiting: boolean) {
+  const facts = factsOf(proposal, waiting);
+  const object = proposal.spec.objects.find(writesSettings);
+  const settings = object && settingsOf(object);
+  if (facts.instructs || caller.kind !== 'user' || settings === undefined) return facts;
+  const factory = yield* filedFactory(facts.factory, 'upgrade').pipe(Effect.orElseSucceed(() => undefined));
+  if (factory === undefined) return facts;
+  return { ...facts, instructs: yield* settingsInstruct(home, factory, settings) };
 });

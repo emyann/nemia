@@ -23,6 +23,7 @@ import { cloned } from '../clones/clones.verb.ts';
 import { PlaceService } from '../../place/place.store.ts';
 import { rootOf } from '../../trust/untrusted.verb.ts';
 import { trustPlaces } from '../../trust/trust.verb.ts';
+import { keptJudged } from '../../role/kept.verb.ts';
 import { harnessFolderFor } from '../harness-folder/harness-folder.ts';
 import { EngineService } from '../../runtime-client.ts';
 import { howOf } from '../../summary/how.verb.ts';
@@ -160,6 +161,24 @@ const workedOnStill = Effect.fn('workedOnStill')(function* (factory: Factory, at
     );
 });
 
+/** The repository `factory` reads its instruction in, undefined where the store keeps it or it works on none. */
+const instructionRepo = (factory: Factory) =>
+  factory.tree !== undefined || (factory.instruction !== undefined && 'store' in factory.instruction) ? undefined : workedOn(factory)[0];
+
+/**
+ * A change of `factory`'s volumes to `volumes` refused to who does not hold `factory-instruction` where it changes which repository the
+ * instruction is read in: the first it works on.
+ */
+const instructionJudged = (factory: Factory, volumes: Factory['volumes'], name: string, notDone: string) =>
+  instructionRepo(factory) === instructionRepo({ ...factory, volumes })
+    ? Effect.void
+    : keptJudged('factory-instruction', factory.name, {
+        object: { kind: 'Volume', name },
+        field: 'spec.path',
+        does: 'changing the first repository of a factory, which its instruction is read in,',
+        notDone,
+      });
+
 /**
  * `nemia apply -f volume.yaml -n <factory>`: a folder, or a git URL cloned under the store, given to the factory, read-only
  * (`:ro`) or writable (`:rw`), a
@@ -233,6 +252,7 @@ export const FACTORY_VOLUME_ADD: Handled<Added> = {
       const { volumes, was } = withVolume(factory, volume);
       const named = nameRefusal(volume.path, volumes, args['name']);
       if (named !== undefined) return yield* Effect.fail(named);
+      yield* instructionJudged(factory, volumes, given, 'Nothing was changed.');
       const sets = yield* originSets(factory, volume);
       if (volume.origin === undefined) yield* writableRooted([volume], 'Nothing was changed.');
       const settings = factory.template === undefined || !sets.length ? {} : { settings: withSets(factory.settings, sets) };
@@ -290,6 +310,7 @@ export const FACTORY_VOLUME_RM: Handled<{ file: string; removed: string }> = {
       }
       if (volumes.some((v) => v.path === at && !v.readOnly)) yield* workedOnStill(factory, at, kept, 'removed');
       const left = factory.volumes.filter((v) => path.resolve(v.path) !== at);
+      yield* instructionJudged(factory, left, spelled, 'Nothing was removed.');
       const file = yield* door.factories.rewrite({ ...factory, volumes: left });
       return { file, removed: at };
     });

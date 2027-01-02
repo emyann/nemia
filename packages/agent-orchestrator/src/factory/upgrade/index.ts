@@ -24,7 +24,7 @@ export {
 } from './merge.ts';
 export { choicesApply, sameVersionChange } from './same-version.ts';
 export { crossesMajor, upgradeHolds, upgradePicks } from './picked.ts';
-export { instructionTaken } from './instruction-asked.ts';
+export { instructionResettled, instructionTaken } from './instruction-asked.ts';
 export { vouchAskedOf } from './person-files.ts';
 export { keysOf } from './relied.ts';
 export { addOnHeld, addOnPlace, heldBefore, renamesDue, sidesRenamed, takesOver, unheldPrograms, type AddOnRenamed } from './renamed.ts';

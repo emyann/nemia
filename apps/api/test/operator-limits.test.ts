@@ -15,6 +15,7 @@ import path from 'node:path';
 import { testEngine } from 'agent-runtime/testing';
 import { definitionsIndexed, plantFactory, testPlace } from 'agent-orchestrator/testing';
 import type { Proposal } from 'objects';
+import { scratch } from 'test-kit/scratch';
 import { appOver, eachTest } from './placed.ts';
 
 const stand = eachTest(testPlace);
@@ -209,6 +210,85 @@ describe('REFUSED 403 Ungranted to a user bound to admin, until the owner hands 
     assert.equal((await trust()).status, 200);
     assert.equal((await send('DELETE', '/api/clusterrolebindings/limits-vouches', PERSON_TOKEN)).status, 200);
   });
+});
+
+test('REFUSED 403 Ungranted: a whole write of the factory that changes a setting its instruction is written from, until the role is handed over', async () => {
+  const source = path.join(scratch('limits-template-'), 'limits');
+  fs.mkdirSync(source);
+  const words = { type: 'string', description: 'Who it asks.', default: 'me' };
+  fs.writeFileSync(
+    path.join(source, 'nemia.yaml'),
+    JSON.stringify({
+      apiVersion: 'nemia.dev/v1alpha1',
+      kind: 'FactoryTemplate',
+      metadata: { name: 'limits', description: 'A team.' },
+      spec: { version: '0.1.0', hires: { 'dev/plan': 'planner' }, settings: { asks: words } },
+    }),
+  );
+  const agent = { metadata: { name: 'planner' }, spec: { role: 'Planner', description: 'Plans.', harness: 'claude' } };
+  for (const [file, text] of [
+    ['workflows/dev/WORKFLOW.md', '---\ndescription: Plan.\n---\nPlan.\n'],
+    ['workflows/dev/plan.md', '---\nkind: step\nplace: folder\n---\nPlan the change.\n'],
+    ['agents/planner/agent.yaml', JSON.stringify({ apiVersion: 'nemia.dev/v1alpha1', kind: 'Agent', ...agent })],
+    ['agents/planner/instructions.md', 'You plan.\n'],
+  ] as const) {
+    fs.mkdirSync(path.dirname(path.join(source, file)), { recursive: true });
+    fs.writeFileSync(path.join(source, file), text);
+  }
+  fs.writeFileSync(path.join(source, 'NEMIA.md'), 'Ask ${{ settings.asks }} first.\n');
+  plantFactory(root, 'limits-set', JSON.stringify({ volumes: [], template: { source, version: '0.1.0', params: {} } }));
+  const put = async (asks: string) => {
+    const { spec } = (await (await send('GET', '/api/factories/limits-set', PERSON_TOKEN)).json()) as { spec: object };
+    return send('PUT', '/api/factories/limits-set', OPERATOR, { metadata: { name: 'limits-set' }, spec: { ...spec, settings: { asks } } });
+  };
+  assert.deepEqual(await refusalOf(await put('nobody')), lacks('limits-set', 'factory-instruction', 'spec.settings'));
+  await handed('limits-set', 'factory-instruction');
+  const answered = await put('nobody');
+  assert.equal(answered.status, 200, await answered.clone().text());
+});
+
+test('REFUSED 403 Ungranted: the first repository of a factory made by hand, which its instruction is read in, taken off or made read-only, while a second is taken off', async () => {
+  const elsewhere = scratch('limits-repos-');
+  const repos = ['limits-first', 'limits-second'].map((name) => path.join(elsewhere, name));
+  for (const repo of repos) fs.mkdirSync(repo, { recursive: true });
+  plantFactory(root, 'limits-hand', JSON.stringify({ volumes: repos.map((at) => ({ path: at, readOnly: false })) }));
+  const at = (name: string) => `/api/namespaces/limits-hand/volumes/${name}`;
+  const refused = lacks('limits-hand', 'factory-instruction', 'spec.path');
+  assert.deepEqual(await refusalOf(await send('DELETE', at('limits-first'), OPERATOR)), refused);
+  assert.deepEqual(
+    await refusalOf(
+      await send('PUT', at('limits-first'), OPERATOR, { metadata: { name: 'limits-first' }, spec: { path: repos[0], readOnly: true } }),
+    ),
+    refused,
+  );
+  assert.equal((await send('DELETE', at('limits-second'), OPERATOR)).status, 200);
+  await handed('limits-hand', 'factory-instruction');
+  assert.equal((await send('DELETE', at('limits-first'), OPERATOR)).status, 200);
+});
+
+test('REFUSED 403 Ungranted: a rule that has an agent approve what the user who confirms it may not, until each role it hands on is theirs', async () => {
+  await planted('limits-rule');
+  const bind = { roleRef: { kind: 'ClusterRole', name: 'admin' }, subjects: [{ kind: 'Agent', name: 'nemia' }] };
+  assert.equal((await send('PUT', '/api/namespaces/limits-rule/rolebindings/nemia', PERSON_TOKEN, bind)).status, 200);
+  const rule = {
+    id: 'all',
+    answer: 'approve-proposal',
+    factory: 'limits-rule',
+    resources: ['workflows', 'factories'],
+    resourceNames: [],
+    verbs: ['update'],
+    widens: true,
+    proposedBy: [],
+  };
+  const proposing = await send('PUT', '/api/policy/nemia/proposal', OPERATOR, { words: JSON.stringify({ rules: [rule] }) });
+  assert.equal(proposing.status, 200, await proposing.clone().text());
+  const { proposed } = (await proposing.json()) as { proposed: { proposalRules: { words: string }[] } };
+  const confirmed = () => send('PUT', '/api/policy/nemia/rules/all', OPERATOR, { words: proposed.proposalRules[0]?.words });
+  for (const role of ['own-proposals', 'wider-access', 'factory-instruction']) {
+    assert.deepEqual(await refusalOf(await confirmed()), lacks('limits-rule', role, 'policy.rules[all]'));
+    await handed('limits-rule', role);
+  }
+  assert.equal((await confirmed()).status, 200);
 });
 
 test('each role a proposal lacks is a cause of its own, and one act hands them all over', async () => {

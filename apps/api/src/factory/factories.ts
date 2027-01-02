@@ -384,11 +384,13 @@ export const factoriesHandlers = readsBounded(Api, 'factories', (handlers) =>
           previewedIf(
             query.dryRun,
             Effect.gen(function* () {
-              const { file, was } = yield* FACTORY_PUT.handler({
-                factory: name,
-                spec: payload.spec,
-                resourceVersion: payload.metadata.resourceVersion,
-              });
+              const { file, was } = yield* withRequestCaller(s.caller)(
+                FACTORY_PUT.handler({
+                  factory: name,
+                  spec: payload.spec,
+                  resourceVersion: payload.metadata.resourceVersion,
+                }),
+              );
               return { ...(yield* factoryObject(s.home, name)), written: { file, was } };
             }),
           ),

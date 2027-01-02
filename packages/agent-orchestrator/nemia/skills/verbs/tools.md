@@ -300,7 +300,7 @@ Its arguments:
     its --dry-run printed
 ```
 
-Files a new factory with the volumes the body names, none at all included, each a folder of this machine by its whole path or a git URL it clones, its writable ones trusted unless the body says not to. With a template in the body, makes the factory from it, its settings from the body's sets, the template kept under the store once the factory is filed. Answers FactoryCreated, with the template, where it is read and the tree the factory runs from where it was made from one. A template a catalog lists, <name>@<catalog>, is pinned to the commit the catalog read. It, and any template that brings a role that sets the factory's Secrets, is made only by the plan its preview printed: with ?dryRun=All nothing is filed and nothing sent is kept, and it answers FactoryAddPlan, the template, what it installs, its digest and the line that makes the factory, a read. A plan that says personOnly is refused to an agent's session (Forbidden, reason PersonOnly), and to a user who does not hold unvouched-code there (reason Ungranted).
+Files a new factory with the volumes the body names, none at all included, each a folder of this machine by its whole path or a git URL it clones, its writable ones trusted unless the body says not to. With a template in the body, makes the factory from it, its settings from the body's sets, the template kept under the store once the factory is filed. Answers FactoryCreated, with the template, where it is read and the tree the factory runs from where it was made from one. A template a catalog lists, <name>@<catalog>, is pinned to the commit the catalog read. It, and any template that brings a role that sets the factory's Secrets, is made only by the plan its preview printed: with ?dryRun=All nothing is filed and nothing sent is kept, and it answers FactoryAddPlan, the template, what it installs, its digest and the line that makes the factory, a read. A plan that says personOnly is refused to an agent's session (Forbidden, reason PersonOnly), and to a user who does not hold unvouched-code store-wide, by a ClusterRoleBinding, since the factory is not made yet (reason Ungranted).
 
 Calls `POST /api/factories`.
 
@@ -1493,7 +1493,7 @@ Its arguments:
     keeps the default beside it. Asked of you every time
 ```
 
-Puts in force a rule the agent proposed, as the person read it, by the words the body sends, which must be the rule's. Answers PolicyList as it is after.
+Puts in force a rule the agent proposed, as the person read it, by the words the body sends, which must be the rule's. A rule that approves proposals asks its confirmer for the roles it hands on, in the rule's factory: own-proposals where it takes anyone's proposals or names them, wider-access where it takes a widening, factory-instruction where it updates the Factory (Forbidden, reason Ungranted). Answers PolicyList as it is after.
 
 Calls `PUT /api/policy/:name/rules/:id`.
 
@@ -1979,7 +1979,7 @@ Its arguments:
     and whether it widens access; nemia get proposals -n <factory> lists them
 ```
 
-Approves a factory's proposal, by the person or by an agent at auto whose roles grant the approval and every change, under a confirmed rule, and applies it at once where it is due. A user who does not hold own-proposals, wider-access or factory-instruction is refused its own proposal, one that widens access or one that changes the factory's instruction (Forbidden, reason Ungranted). Answers the Proposal as it stands after.
+Approves a factory's proposal, by the person or by an agent at auto whose roles grant the approval and every change, under a confirmed rule, and applies it at once where it is due. A user who does not hold own-proposals, wider-access or factory-instruction is refused its own proposal, one that widens access or one that changes the factory's instruction, a setting it is written from included (Forbidden, reason Ungranted). Answers the Proposal as it stands after.
 
 Calls `POST /api/namespaces/:namespace/proposals/:name/approve`.
 

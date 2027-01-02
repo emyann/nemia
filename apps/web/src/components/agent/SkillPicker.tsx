@@ -7,7 +7,7 @@ import { invalidateSkills } from '../../lib/agentWrites';
 import { skillList, withoutSkill, withSkill } from '../../lib/agents';
 import { costWords, givenRows, lineOf, offerOf, oneLineOf, PLACE_LABELS, withLine } from '../../lib/skills';
 import { GivenSkills, SkillSourceBadge } from './AgentParts';
-import { Reading, ReadingLines } from 'ui/parts';
+import { FailureBox, Reading, ReadingLines } from 'ui/parts';
 import { PendingButton, ReadTrouble } from '@/components/look';
 import { Skeleton } from 'ui/ds';
 
@@ -186,15 +186,7 @@ function Place({
           </p>
         )}
       </header>
-      {copy.error && (
-        <p
-          role="alert"
-          data-copy-refused
-          className="border border-failure bg-failure-container px-2 py-1 font-mono text-body-small whitespace-pre-wrap break-words text-on-failure-container"
-        >
-          {copy.error.message}
-        </p>
-      )}
+      {copy.error && <FailureBox tight role="alert" data-copy-refused said={copy.error.message} />}
       {place.skills.length === 0 ? (
         <p className="text-body-small text-on-surface-variant">None</p>
       ) : (

@@ -8,7 +8,7 @@ import { triedLine, type CardRefusal } from '../../lib/inbox';
 import { instantWords } from 'ui/facts/instant';
 import { container } from 'ui/facts/meaning';
 import { CARD_WORDS } from '../../lib/words';
-import { useNow } from 'ui/parts';
+import { FailureBox, useNow } from 'ui/parts';
 import { Body } from 'ui/ds';
 import { namespaceOf } from '@/lib/factories';
 import { RefusalBox } from '../remedy/RefusalBox';
@@ -56,13 +56,18 @@ export function SentBackBy({ runs }: { runs: readonly string[] }) {
 export function Tried({ entry }: { entry: InboxEntry & { tried: NonNullable<InboxEntry['tried']> } }) {
   const { refused } = entry.tried;
   const now = useNow(60_000);
+  const line = triedLine(entry, instantWords(new Date(entry.tried.at), new Date(now)));
+  if (refused)
+    return (
+      <FailureBox data-tried="refused">
+        <Body size="small" className="break-words">
+          {line}
+        </Body>
+      </FailureBox>
+    );
   return (
-    <Body
-      size="small"
-      data-tried={refused ? 'refused' : 'failed'}
-      className={`border px-3 py-2 break-words ${refused ? 'border-failure bg-failure-container text-on-failure-container' : 'border-outline-variant text-on-surface-variant'}`}
-    >
-      {triedLine(entry, instantWords(new Date(entry.tried.at), new Date(now)))}
+    <Body size="small" data-tried="failed" className="border border-outline-variant px-3 py-2 break-words text-on-surface-variant">
+      {line}
     </Body>
   );
 }

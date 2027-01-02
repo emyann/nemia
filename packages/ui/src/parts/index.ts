@@ -14,6 +14,7 @@ export { cutEdge, cutFoot, cutHold, cutPoints, cutRing, cutShape, type CutSize }
 export { CutTag } from './CutTag.tsx';
 export { Decision } from './Decision.tsx';
 export { DiffBar, DiffCount, DiffItem, DiffLines } from './Diff.tsx';
+export { FailureBox } from './FailureBox.tsx';
 export { FieldDiff, emptyWords } from './FieldDiff.tsx';
 export { FileLabel, FileName } from './FileName.tsx';
 export { Files, GoneFiles } from './Files.tsx';

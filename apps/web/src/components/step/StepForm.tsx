@@ -21,7 +21,7 @@ import {
 } from '../../lib/builder';
 import { Button, Checkbox, Select, SelectItem } from 'ui/ds';
 import { Markdown } from 'ui/parts';
-import { AmountField } from 'ui/parts';
+import { AmountField, FailureBox } from 'ui/parts';
 import { Form, FormField, FormFields } from '@/components/look';
 import { ViewWithPreview } from '../closeout/ViewWithPreview';
 import { useFormPreviews, type FormPreviews } from '@/lib/useViewPreview';
@@ -167,12 +167,7 @@ function StepHead({
         </Button>
       </div>
 
-      {refused && (
-        <div data-refused-here className="space-y-1 border border-failure bg-failure-container px-2 py-1.5">
-          <p className="text-body-small font-medium text-on-failure-container">The last save was refused for {name}:</p>
-          <p className="font-mono text-body-small whitespace-pre-wrap break-words text-on-failure-container">{refused}</p>
-        </div>
-      )}
+      {refused && <FailureBox tight data-refused-here title={`The last save was refused for ${name}:`} said={refused} />}
     </>
   );
 }

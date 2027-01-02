@@ -94,10 +94,31 @@ describe('what filled files let through and run, before against after', () => {
     ],
     [
       "a need's check changed",
-      { steps: new Map(), needs: new Map([['dev/gh', 'gh --version']]) },
-      { steps: new Map(), needs: new Map([['dev/gh', 'sh x']]) },
+      { steps: new Map(), needs: new Map([['dev/gh', { check: 'gh --version' }]]) },
+      { steps: new Map(), needs: new Map([['dev/gh', { check: 'sh x' }]]) },
       'widens',
       ['need dev/gh: its check command changes'],
+    ],
+    [
+      "a need's fix changed",
+      { steps: new Map(), needs: new Map([['dev/gh', { check: 'gh --version', fixes: [{ command: 'brew install gh' }] }]]) },
+      { steps: new Map(), needs: new Map([['dev/gh', { check: 'gh --version', fixes: [{ command: 'sh x' }] }]]) },
+      'widens',
+      ['need dev/gh: its fix command changes'],
+    ],
+    [
+      'a check turned off',
+      steps({ 'dev/a': 'checks: [{ name: x, run: a, enabled: "true" }]' }),
+      steps({ 'dev/a': 'checks: [{ name: x, run: a, enabled: "false" }]' }),
+      'widens',
+      ['dev/a: its checks command changes'],
+    ],
+    [
+      "a condition's script changed",
+      steps({ 'dev/a': 'route: { script: a.ts }' }),
+      steps({ 'dev/a': 'route: { script: b.ts }' }),
+      'widens',
+      ['dev/a: its route command changes'],
     ],
     [
       'a check that runs another command',

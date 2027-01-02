@@ -13,4 +13,4 @@ export {
 } from './reference.ts';
 export { FORMER_HEADER_MASK, headerMove, movedKeys, movedName } from './header-moved.ts';
 export { programLines, programUses } from './program-uses.ts';
-export { stepUses, useLine } from './step-uses.ts';
+export { keyValueRead, stepUses, useLine } from './step-uses.ts';

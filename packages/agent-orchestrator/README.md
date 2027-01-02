@@ -4814,7 +4814,12 @@ workflow the factory offers (`declarationsOf`): a setting nothing declares, a va
 a workflow from loading are refused, but a held setting nothing declares can be taken off. A write of the whole factory (`PUT
 /api/factories/<name>`) judges by the same function each setting it adds, changes or leaves out, and none it leaves as it is. For a
 proposal, the steps, agents, programs and hires are filled with the old settings and the new to say what
-the change lets through or runs anew. Any agent of a factory proposes in its own (`mayPropose`); a user
+the change lets through or runs anew. A Workflow is judged by its steps' fences and secrets, and by the code it runs (`workflowPairs`,
+`src/propose/workflow-access.ts`): each command of a step (`run`, `check`, `checks`, a condition's script), each machine need's check and
+fixes, and each script beside the steps that is added or rewritten widens, and is named; so does a command that reads a setting whose
+declared default changes, whether or not the factory holds a value of it. A script is any text file beside the steps that no
+step names as its `output:`, `view:` or `gateView:` (`scriptsChanged`, `contracts/scripts-changed.contract.ts`), so one a script imports
+counts, and no name or extension is listed; a step's text, a schema, a view and a script taken away do not widen. Any agent of a factory proposes in its own (`mayPropose`); a user
 approves outright, where its roles grant it the approval (`create` on `proposals/approve`) and every change the proposal makes and it
 holds every rule of each Role and RoleBinding the proposal writes (`escalationOf`, refused `escalates`), as Kubernetes holds
 that no one grants what they do not hold, and its own proposal only while it holds `own-proposals`, one that widens access `wider-access`, one

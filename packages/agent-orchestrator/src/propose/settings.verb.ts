@@ -35,9 +35,9 @@ const stepsFilled = (workflow: string, dir: string, settings: SettingsHeld, repo
   });
 };
 
-/** The command that checks each machine need the page of the workflow `workflow` in `dir` declares, by `<workflow>/<need>`. */
+/** Each machine need the page of the workflow `workflow` in `dir` declares, its check and its fixes, by `<workflow>/<need>`. */
 const needsFilled = (workflow: string, dir: string, settings: SettingsHeld) =>
-  workflowNeedsRead(dir, settings).needs.map(({ name, check }) => [`${workflow}/${name}`, check] as const);
+  workflowNeedsRead(dir, settings).needs.map((need) => [`${workflow}/${need.name}`, need] as const);
 
 /** A render as `settingsPairs` reads it. */
 const renderOf = (render: RenderedAt) => ({ entries: render.entries, programs: programsOf(render.entries), hires: render.hires });

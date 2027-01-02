@@ -324,7 +324,7 @@ describe('a proposal filed by a live session names its agent, run and step; the 
   });
 });
 
-describe("a Workflow proposed as the namespace serves it reports the access of its fence keys alone, its agents' denies and hire never read as a change", () => {
+describe("a Workflow proposed as the namespace serves it reports what its own files change of access, its agents' denies and hire never read as a change", () => {
   const accessOf = async (change: (step: ServedStep) => ServedStep) => {
     const res = await ask(`${ns}/proposals`, 'POST', { title: 'A change', objects: [await fencedChanged(change)] });
     assert.equal(res.status, 201, await res.clone().text());

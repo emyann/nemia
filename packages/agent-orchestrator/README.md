@@ -4815,9 +4815,9 @@ A factory made from a template reads it in its tree, `NEMIA.md` beside its `RULE
 from the day it is made, its `${{ settings.<name> }}` written in, and it is the person's from then on. An upgrade merges the template's
 later changes into it only where the version the factory stands on shipped one too: otherwise the tree's own is kept as it is, and a tree
 with none is given none, with no conflict (`instructionMerged`, `src/factory/upgrade/merge.ts`, proved by
-`contracts/instruction-merged.contract.ts`). Once the factory stands on a version that ships one, a later change of its text, or of a setting
-written in it, is asked about where the factory kept its own or none. A switch to another template adds none either, and asks about the one the tree holds. A
-takeover keeps the factory's own in place of the template's, a file of its repository copied into the tree (`ownInstruction`,
+`contracts/instruction-merged.contract.ts`). Once the factory stands on a version that ships one, a later change
+of its text, or of a setting written in it, is asked about where the factory kept its own or none. A switch to another template adds none
+either, and asks about the one the tree holds. A takeover keeps the factory's own in place of the template's, a file of its repository copied into the tree (`ownInstruction`,
 `src/factory/own-instruction.store.ts`).
 
 **`nemia factory words <name>`** says where the instruction is kept and reads it (with the rules); `--path <path>` points it at a file of the folder, `--store`

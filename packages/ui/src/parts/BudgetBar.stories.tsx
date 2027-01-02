@@ -50,7 +50,7 @@ export const Marks: Story = {
     const apart = canvasElement.querySelector('[data-row="apart"]')!;
     const ends = partOf(apart, '[data-median]')!.right - partOf(apart, '[data-mark="median"]')!.right;
     await expect(Math.abs(ends)).toBeLessThanOrEqual(1);
-    await expect(canvasElement.querySelectorAll('[data-budget-bar="over"]')).toHaveLength(1);
+    await expect(canvasElement.querySelectorAll('[data-limit-bar="over"]')).toHaveLength(1);
     await expect(canvasElement.querySelectorAll('.bg-failure')).toHaveLength(1);
     await expect(canvas.getByRole('meter', { name: 'Spent of the budget of apart' })).toHaveAttribute(
       'aria-valuetext',

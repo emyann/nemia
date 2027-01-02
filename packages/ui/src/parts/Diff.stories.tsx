@@ -99,6 +99,7 @@ export const HiddenCharacters: Story = {
 /** The same lines in a phone's column: a mark wraps with its line and is never cut. */
 export const HiddenCharactersNarrow: Story = {
   ...HiddenCharacters,
+  args: { ...HiddenCharacters.args },
   render: (args) => (
     <Column width={360}>
       <DiffLines {...args} />

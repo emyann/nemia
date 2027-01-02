@@ -97,8 +97,8 @@ export async function openRunsTab(page: Page, name: keyof typeof RUNS_TABS) {
 export const sidebarOf = (page: Page) => page.locator('aside[data-sidebar], [aria-label="Places"]') satisfies Locator;
 
 /**
- * The store line of the sidebar named `name` (Home, Waiting, Library, Files or Stats), by its id, docked or folded, whatever its badge
- * adds.
+ * The store line of the sidebar named `name` (Home, Waiting, Library, Files, Storage or Stats), by its id, docked or folded, whatever its
+ * badge adds.
  */
 export const storeLineOf = (page: Page, name: string) =>
   sidebarOf(page).locator(`a[data-sidebar-line="${name.toLowerCase()}"]`) satisfies Locator;

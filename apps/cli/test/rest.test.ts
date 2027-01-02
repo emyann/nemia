@@ -273,6 +273,32 @@ test('`nemia bind` hands a role to a user and takes it back by the binding named
   assert.deepEqual(await bound(), naming('kim'), 'typed again with none, it lasts until taken back');
 });
 
+test('`nemia bind --all-factories` hands a role over by the store-wide binding named as the role, and takes it back; both reaches, or neither, write nothing', async () => {
+  await typed(['factory', 'add', 'kiln']);
+  const listed = async (...of: string[]) =>
+    (JSON.parse((await typed(['get', ...of, '-o', 'json'])).out) as { items: { metadata: { name: string } }[] }).items
+      .map(({ metadata }) => metadata.name)
+      .filter((name) => name === 'view');
+  for (const reach of [[], ['--factory', 'kiln', '--all-factories']])
+    assert.match((await typed(['bind', 'view', 'sam', ...reach], 2)).err, /--factory[^]*--all-factories/);
+  assert.deepEqual([await listed('clusterrolebindings'), await listed('rolebindings', '-n', 'kiln')], [[], []], 'nothing was written');
+
+  const bound = async () => (JSON.parse((await typed(['get', 'clusterrolebindings', 'view', '-o', 'json'])).out) as { spec: unknown }).spec;
+  const naming = (...users: string[]) => ({
+    roleRef: { kind: 'ClusterRole', name: 'view' },
+    subjects: users.map((name) => ({ kind: 'User', name })),
+  });
+  await typed(['bind', 'view', 'sam', '--all-factories']);
+  await typed(['bind', 'view', 'kim', '--all-factories']);
+  assert.deepEqual(await bound(), naming('sam', 'kim'));
+  assert.deepEqual(await listed('rolebindings', '-n', 'kiln'), [], 'no binding of a factory is written');
+  const off = await typed(['bind', 'view', 'sam', '--all-factories', '--off']);
+  assert.match(off.out, /nemia get clusterrolebindings/, 'it says how to read the others');
+  assert.deepEqual(await bound(), naming('kim'));
+  await typed(['bind', 'view', 'sam', '--all-factories', '--off'], 2);
+  await typed(['bind', 'no-such-role', 'sam', '--all-factories'], 2);
+});
+
 test('`nemia bind` names the ClusterRole where the factory has no Role of the name, and leaves a binding of the name that grants another role', async () => {
   await typed(['factory', 'add', 'quarry']);
   await typed(['bind', 'view', 'sam', '--factory', 'quarry']);

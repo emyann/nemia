@@ -1,6 +1,7 @@
 /**
- * The dialog that creates a role in a factory: its name, then its rules, each a resource found by typing, the verbs it takes to tick, and
- * the names it is limited to. What it offers is the api's own vocabulary (`RULE_VOCABULARY`), so no rule it writes is a wrong one.
+ * The dialog that creates a role in a factory, or for the whole store: its name, then its rules, each a resource found by typing, the verbs
+ * it takes to tick, and the names it is limited to. What it offers is the api's own vocabulary (`RULE_VOCABULARY`), so no rule it writes is
+ * a wrong one.
  */
 import { RULE_VOCABULARY, type ResourceVerb, type RoleRule } from 'objects';
 import { useRef, useState } from 'react';
@@ -173,8 +174,9 @@ export function CreateRole({
   isOpen,
   onClose,
 }: {
-  factory: string;
-  /** The names the factory's roles have. */
+  /** The factory the role is written in, null for the whole store. */
+  factory: string | null;
+  /** The names the roles of the factory, or of the store, have. */
   taken: readonly string[];
   isOpen: boolean;
   onClose: () => void;

@@ -45,8 +45,9 @@ const refusalOf = async (res: Response) => {
   };
 };
 
-/** The command that hands the operator `role` in `factory`. */
-const bindLine = (role: string, factory: string) => `nemia bind ${role} limits-operator --factory ${factory}`;
+/** The command that hands the operator `role` in `factory`, or in every one (null). */
+const bindLine = (role: string, factory: string | null) =>
+  `nemia bind ${role} limits-operator ${factory === null ? '--all-factories' : `--factory ${factory}`}`;
 
 /** The refusal of an act in `factory` whose role is `role`, asked at `field`. */
 const lacks = (factory: string, role: string, field: string) => ({
@@ -107,9 +108,10 @@ const binding = (role: string, held: boolean) => ({
   subjects: held ? [{ kind: 'User', name: 'limits-operator' }] : [],
 });
 
-/** The owner hands the operator `role` in `factory`, or takes it back. */
-async function handed(factory: string, role: string, held = true) {
-  const res = await send('PUT', `/api/namespaces/${factory}/rolebindings/${role}`, PERSON_TOKEN, binding(role, held));
+/** The owner hands the operator `role` in `factory`, or in every one (null), or takes it back. */
+async function handed(factory: string | null, role: string, held = true) {
+  const at = factory === null ? '/api/clusterrolebindings' : `/api/namespaces/${factory}/rolebindings`;
+  const res = await send('PUT', `${at}/${role}`, PERSON_TOKEN, binding(role, held));
   assert.equal(res.status, 200, await res.clone().text());
 }
 
@@ -174,6 +176,21 @@ describe('REFUSED 403 Ungranted to a user bound to admin, until the owner hands 
       assert.deepEqual(await refusalOf(await approved(factory, second)), lacks(factory, role, field));
     });
 
+  for (const [row, factory, role, field, by, change] of approvals)
+    test(`${row}, by one binding for every factory, one made after it included`, async () => {
+      const [before, after] = [`${factory}-before`, `${factory}-after`];
+      await planted(before);
+      await handed(null, role);
+      await planted(after);
+      for (const at of [before, after]) {
+        const answered = await approved(at, await proposed(at, by, [await change(at, 1)]));
+        assert.equal(((await answered.json()) as Proposal).status.phase, 'applied', at);
+      }
+      await handed(null, role, false);
+      for (const at of [before, after])
+        assert.deepEqual(await refusalOf(await approved(at, await proposed(at, by, [await change(at, 2)]))), lacks(at, role, field));
+    });
+
   test("a write of the factory's instruction, and of where it is kept, while the rules are written as before", async () => {
     const tree = await planted('limits-words');
     const words = (body: unknown) => send('PUT', '/api/factories/limits-words/words', OPERATOR, body);
@@ -197,7 +214,7 @@ describe('REFUSED 403 Ungranted to a user bound to admin, until the owner hands 
     stand().world.commit(shelf, 'a skill');
     const add = (trust?: string) =>
       send('POST', '/api/catalogs', OPERATOR, { source: shelf, name: 'limits-shelf', ...(trust === undefined ? {} : { trust }) });
-    const refused = { status: 403, causes: [['Ungranted', 'spec.trust']], lines: [] };
+    const refused = { status: 403, causes: [['Ungranted', 'spec.trust']], lines: [bindLine('unvouched-code', null)] };
     assert.deepEqual(await refusalOf(await add('official')), refused);
     const added = await add();
     assert.equal(added.status, 201, await added.clone().text());

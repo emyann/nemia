@@ -34,9 +34,15 @@ nemia apply -f role.yaml                              # write a role, or a bindi
 nemia bind signer sam --factory acme                  # give a role to a user
 nemia bind signer sam --factory acme --expires 8h     # give it for eight hours
 nemia bind signer sam --factory acme --off            # take it back
+nemia bind edit sam --all-factories                   # give it in every factory
+nemia bind edit sam --all-factories --off             # take that back
 ```
 
-On the board, a factory's Roles page does the same: **+** creates a role or binds one to a user, and **Take back** removes a user.
+`--all-factories` reaches every factory, those you make later too. It takes a role of the whole store, a `ClusterRole`: a role written in
+one factory can only be given there.
+
+On the board, a factory's Roles page does the same: **+** creates a role or binds one to a user, and **Take back** removes a user. In
+Settings, **Roles** does it for the whole store, in every factory.
 
 A [gate](/docs/gates/#choose-who-may-answer) can name the role that answers it. Then only its holders can, and you.
 
@@ -59,7 +65,8 @@ nemia bind own-proposals sam --factory acme --off          # take it back
 ```
 
 Without the role, Nemia refuses, names the role, and gives the command that hands it on. Marking a catalog as trusted applies to every
-factory, and a new factory has no roles yet, so both need the role in all of them: apply a `ClusterRoleBinding` to `unvouched-code`.
+factory, and a new factory has no roles yet, so both need the role in all of them: `nemia bind unvouched-code sam --all-factories`. The other three can be given in every factory the
+same way.
 
 Confirming a rule that lets an agent approve proposals takes the roles for what the rule allows, so nobody has an agent approve what they
 can't.

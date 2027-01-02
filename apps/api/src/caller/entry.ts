@@ -65,7 +65,7 @@ const KEPT_HELD: ReadonlySet<string> = new Set(['proposals.approve', 'proposals.
  * The endpoints `apply` writes that a verb of their own links too, `library add`, `skills use` and `bind`, none of which types a dry
  * run: a request that says one writes nothing, so it is judged a read still, as `apply --dry-run` is, and any other is asked of the person.
  */
-const KEPT_DRY_RUNS: ReadonlySet<string> = new Set(['libraryadds.put', 'skilluses.put', 'rolebindings.put']);
+const KEPT_DRY_RUNS: ReadonlySet<string> = new Set(['libraryadds.put', 'skilluses.put', 'rolebindings.put', 'clusterrolebindings.put']);
 
 /** The class of a write asked of the person that a dry run reads. */
 const ASKED_BUT_DRY = { bare: 'ask', readsUnder: '--dry-run' } as const;

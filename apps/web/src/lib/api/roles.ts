@@ -1,11 +1,11 @@
 /**
  * The roles and bindings the Roles page reads (`GET /api/namespaces/{factory}/roles`, `…/rolebindings`, `/api/clusterroles`,
- * `/api/clusterrolebindings`) and the calls no role granted (`GET /api/ungrantedcalls`, or a factory's), and what a press on an
- * ungranted call writes: the person's own role and binding, since no agent may. And what hands a gate's role over: the binding named as the
- * role is, the users there are, and the one write (`bindRole`). And what the page's own actions write besides: a user taken off a binding
- * by its name (`takeBack`), and a new role (`createRole`). And whether the caller may do calls it is about to be offered
- * (`mayQuery`). Read through the objects' client; read on each visit of the page and after
- * a write, never polled.
+ * `/api/clusterrolebindings`) and the calls no role granted (`GET /api/ungrantedcalls`, or a factory's), and what a press on an ungranted
+ * call writes: the person's own role and binding, since no agent may. And what hands a gate's role over: the binding named as the role is,
+ * the users there are, and the one write (`bindRole`). And what the page's own actions write besides: a user taken off a binding by its
+ * name (`takeBack`), and a new role (`createRole`), each in a factory or, where the factory is null, for the whole store. And whether the
+ * caller may do calls it is about to be offered (`mayQuery`). Read through the objects' client; read on each visit of the page and after a
+ * write, never polled.
  */
 import { queryOptions } from '@tanstack/react-query';
 import { Effect } from 'effect';
@@ -14,6 +14,7 @@ import {
   type BindWay,
   type ResourceAttributes,
   REVIEWED_MOST,
+  type RoleBindingSpec,
   roleBindOf,
   type RoleRule,
   SelfSubjectAccessReview,
@@ -78,18 +79,34 @@ export const usersQuery = queryOptions({
   },
 });
 
-/** What a first binding of `role` names: the factory's Role of that name, else the ClusterRole, else a Role, which the api refuses. */
-const kindOf = async (factory: string, role: string) => {
+/** The binding `name` of `factory`, or the whole store's, as it stands: null where there is none. */
+const standingOf = async (factory: string | null, name: string) => {
+  const found = factory === null ? await orNone(clusterRoleBindings.get(name)) : await orNone(roleBindings.get(factory, name));
+  return found?.spec ?? null;
+};
+
+/** Writes the binding `name` of `factory`, or the whole store's, which grants a ClusterRole always. */
+const writeBinding = async (factory: string | null, name: string, { roleRef, subjects }: RoleBindingSpec) => {
+  if (factory === null) await clusterRoleBindings.put(name, { roleRef: { kind: 'ClusterRole', name: roleRef.name }, subjects });
+  else await roleBindings.put(factory, name, { roleRef, subjects });
+};
+
+/**
+ * What a first binding of `role` names: the factory's Role of that name, else the ClusterRole, else a Role, which the api refuses. For the
+ * whole store, a ClusterRole.
+ */
+const kindOf = async (factory: string | null, role: string) => {
+  if (factory === null) return 'ClusterRole';
   if ((await orNone(roles.get(factory, role))) !== null) return 'Role';
   return (await orNone(clusterRoles.get(role))) === null ? 'Role' : 'ClusterRole';
 };
 
 /**
- * Hands the role `role` to a user in a factory, until an end where one is given, or takes it back, as the command line's `bind` does: the
- * binding named as the role is is read again, what to write is `roleBindOf`'s, and it is written whole. Writes nothing where the user holds
- * it already until that end. Rejects with the api's refusal in full, or in words where the binding does not name the user, or grants
- * another role or one of another kind than `kind`.
- * @param factory The factory the role is handed over in.
+ * Hands the role `role` to a user in a factory, or in every one, until an end where one is given, or takes it back, as the command line's
+ * `bind` does: the binding named as the role is is read again, what to write is `roleBindOf`'s, and it is written whole. Writes nothing
+ * where the user holds it already until that end. Rejects with the api's refusal in full, or in words where the binding does not name the
+ * user, or grants another role or one of another kind than `kind`.
+ * @param factory The factory the role is handed over in, null for the whole store.
  * @param role The role's name.
  * @param user The user's name.
  * @param way Whether the user is handed the role (`on`) or it is taken back (`off`).
@@ -98,47 +115,50 @@ const kindOf = async (factory: string, role: string) => {
  * one a first binding names.
  */
 export const bindRole = async (
-  factory: string,
+  factory: string | null,
   role: string,
   user: string,
   way: BindWay,
   expiresAt: string | null,
   kind?: HeldRole['kind'],
 ) => {
-  const standing = (await orNone(roleBindings.get(factory, role)))?.spec ?? null;
+  const standing = await standingOf(factory, role);
   const granted = standing?.roleRef;
   const act = roleBindOf(way, role, kind ?? granted?.kind ?? (await kindOf(factory, role)), user, standing, expiresAt);
   if (granted && (act.kind === 'another' || granted.kind !== (kind ?? granted.kind)))
     throw new Error(`The binding ${role} grants ${[granted.kind, granted.name].join(' ')}: give it another name`);
   if (act.kind === 'unheld') throw new Error(`Another binding gives ${user} the role: see Roles`);
-  if (act.kind === 'write') await roleBindings.put(factory, role, act.spec);
+  if (act.kind === 'write') await writeBinding(factory, role, act.spec);
 };
 
 /**
  * Takes the user `user` off the binding `binding`, whatever role it grants, the rest of it kept: it is read again first and written whole.
  * Writes nothing where it names the user no more. Rejects with the api's refusal in full.
- * @param factory The factory the binding is in.
+ * @param factory The factory the binding is in, null for a ClusterRoleBinding.
  * @param binding The binding's own name.
  * @param user The user's name.
  */
-export const takeBack = async (factory: string, binding: string, user: string) => {
-  const standing = (await orNone(roleBindings.get(factory, binding)))?.spec;
-  if (standing === undefined) return;
+export const takeBack = async (factory: string | null, binding: string, user: string) => {
+  const standing = await standingOf(factory, binding);
+  if (standing === null) return;
   const act = roleBindOf('off', standing.roleRef.name, standing.roleRef.kind, user, standing, null);
-  if (act.kind === 'write') await roleBindings.put(factory, binding, act.spec);
+  if (act.kind === 'write') await writeBinding(factory, binding, act.spec);
 };
 
 /**
- * Writes the new role `name` of a factory. A write replaces a role whole, so the names are read again just before it and refused, in
- * words, where a role has it by then. Rejects with the api's refusal in full.
- * @param factory The factory the role is written in.
+ * Writes the new role `name` of a factory, or of the store. A write replaces a role whole, so the names are read again just before it and
+ * refused, in words, where a role has it by then. Rejects with the api's refusal in full.
+ * @param factory The factory the role is written in, null for a ClusterRole.
  * @param name The role's name.
  * @param rules What it grants.
  */
-export const createRole = async (factory: string, name: string, rules: readonly RoleRule[]) => {
-  if ((await roles.list(factory)).items.some((role) => role.metadata.name === name))
-    throw new Error(`A role ${name} exists: give this one another name`);
-  await roles.put(factory, name, { rules });
+export const createRole = async (factory: string | null, name: string, rules: readonly RoleRule[]) => {
+  const held =
+    factory === null
+      ? (await clusterRoles.list()).items.map((role) => role.metadata.name)
+      : (await roles.list(factory)).items.map((role) => role.metadata.name);
+  if (held.includes(name)) throw new Error(`A role ${name} exists: give this one another name`);
+  await (factory === null ? clusterRoles.put(name, { rules }) : roles.put(factory, name, { rules }));
 };
 
 /** The ClusterRoles, the built-in view, edit and admin among them, as the api serves them. */

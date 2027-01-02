@@ -1,10 +1,10 @@
 /**
  * What the factory group's runners share: the words a parsed argument holds (`textOf`), a repository as it is sent (`repoSent`: a git
- * URL as typed, a folder through `pathSent`), the trust asked for a factory's places
+ * URL as typed, a folder through `pathSent`), the settings a template asks (`askedLines`), the trust asked for a factory's places
  * (`trustedLines`) as a person reads them. Ported word for word from the orchestrator's printer
  * (`trust/trust.ts`), as the old path printed them. Pure but for `pathSent`.
  */
-import type { Args, FactoryPlaceTrust } from 'objects';
+import type { Args, FactoryPlaceTrust, SettingAsked } from 'objects';
 import { pathSent, textArg } from '../requests.ts';
 
 /**
@@ -53,6 +53,22 @@ export const worksOnLine = (volumes: readonly { readonly path: string; readonly 
  */
 export const startedLines = (addOns: readonly { readonly name: string; readonly version: string }[] | undefined) =>
   addOns === undefined || addOns.length === 0 ? [] : [`with the add-ons ${addOns.map((one) => `${one.name} ${one.version}`).join(', ')}`];
+
+/**
+ * The lines `nemia factory add` prints of the settings its template asks that list their values: each setting with the value taken, a
+ * line for each value with what it means, and how another is taken. None where the template asks none.
+ * @param asked The settings asked, as the api answers them; undefined where there is none.
+ * @param another The words typed before `--set` to take another value: what it does, then the command where it is one of its own.
+ */
+export const askedLines = (asked: readonly SettingAsked[] | undefined, another: string) =>
+  (asked ?? []).flatMap(({ name, value, oneOf }) => {
+    const width = Math.max(...oneOf.map((one) => one.const.length));
+    return [
+      `${name}: ${value}`,
+      ...oneOf.map((one) => `  ${one.const.padEnd(width)}  ${one.description}`),
+      `  ${another} --set ${name}=<value>`,
+    ];
+  });
 
 /** The command that asks the trust of a factory's places again. */
 const trustCommandOf = (factory: string) => `nemia factory trust ${factory}`;

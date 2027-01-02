@@ -30,6 +30,7 @@ import { dropRecord, factoriesNow, recordRevision } from '../../../testing.ts';
 import { appliedKey, factoryKey } from '../door/index.ts';
 import { BUILTIN_WORKFLOW_NAMES } from '../../folder/folder.store.ts';
 import { engineOf } from '../../runtime-client.ts';
+import { factoryInstruction } from '../words.verb.ts';
 import { FACTORY_UPGRADE } from './upgrade.verb.ts';
 import { withBuiltins } from '../../../test/templated.ts';
 import type { Env } from '../../config/config.store.ts';
@@ -77,13 +78,14 @@ function edit(dir: string, file: string, change: (spec: Record<string, any>) => 
 
 /**
  * The tests' team exported as a template at 0.1.0, `budget` a setting of the review step, applied as `name` and rendered once; with
- * `rules`, the template holds them as its `RULES.md`.
+ * `rules`, the template holds them as its `RULES.md`, and with `instruction`, that as its `NEMIA.md`.
  */
-async function applied(name: string, rules?: string) {
+async function applied(name: string, rules?: string, instruction?: string) {
   const repo = repoWithTeam();
   const dir = path.join(scratch('wf-upgrade-template-'), 'team');
   exportTemplate({ dir, from: repo });
   if (rules !== undefined) fs.writeFileSync(path.join(dir, RULES), rules);
+  if (instruction !== undefined) fs.writeFileSync(path.join(dir, 'NEMIA.md'), instruction);
   edit(dir, 'nemia.yaml', (spec) => {
     spec.settings = { budget: { type: 'number', description: 'dollars for a review' } };
   });
@@ -103,6 +105,19 @@ function released(dir: string, version: string, rounds: number) {
     spec.version = version;
   });
   setKey(dir, 'workflows/dev/review.md', 'rounds', String(rounds));
+}
+
+/** The template `dir` given an instruction, its first line the setting `voice`, which lists the values it takes. */
+function voiced(dir: string) {
+  edit(dir, 'nemia.yaml', (spec) => {
+    spec.settings.voice = {
+      type: 'string',
+      description: 'How it speaks.',
+      default: 'Soft',
+      oneOf: ['Soft', 'Loud', 'Plain'].map((word) => ({ const: word, description: `It speaks ${word}.` })),
+    };
+  });
+  fs.writeFileSync(path.join(dir, 'NEMIA.md'), '# Voice: ${{ settings.voice }}\n\nSpeak so.\n');
 }
 
 /** The factory `name`, read as the controller reads it. */
@@ -286,7 +301,7 @@ test('--set at the version applied changes a setting only a step reads as it loa
 
 test("an upgrade that changes the factory's instruction is filed by who holds factory-instruction; one that leaves it alone, by any", async () => {
   vi.spyOn(console, 'log');
-  const { dir } = await applied('instructed');
+  const { dir } = await applied('instructed', undefined, 'Ask me first.\n');
   const kim = { kind: 'user', name: 'kim', token: null } as const;
   const byKim = (to: string) =>
     runWith(noEngine(), withRequestCaller(kim)(FACTORY_UPGRADE.handler({ factory: 'instructed', to, template: dir }, undefined)));
@@ -538,6 +553,87 @@ describe("a factory's rules carried by an upgrade: taken where the tree has none
       textIn(treeDir(ROOT, 'lined'), RULES),
       ['Never push on a Friday, nor on a Monday.', '', 'Write the tests first.', '', 'Ask before any migration.', ''].join('\n'),
     );
+  });
+});
+
+describe("a factory's own instruction, through an upgrade to a template that ships one", () => {
+  const wordsOf = (name: string) => factoriesNow(ROOT, factoryInstruction(ROOT, name)).words;
+
+  const shipsOne = (dir: string) => {
+    released(dir, '0.2.0', 5);
+    voiced(dir);
+    fs.writeFileSync(path.join(dir, RULES), 'Never push on a Friday.\n');
+  };
+  const rows = [
+    { name: 'spoken', own: 'Ask me before anything ships.\n', say: 'the words written by hand stay' },
+    { name: 'silent', own: null, say: 'a factory with none is given none' },
+  ];
+  for (const { name, own, say } of rows)
+    test(`${say}, with no conflict, where the template's rules do arrive`, async () => {
+      vi.spyOn(console, 'log');
+      const { dir } = await applied(name);
+      if (own !== null) await runWith(noEngine(), FACTORY_WORDS.handler({ factory: name, instruction: own }));
+      shipsOne(dir);
+      await main(['factory', 'upgrade', name, '--to', '0.2.0'], noEngine());
+      const status = await reconciled(templated(name));
+      assert.deepEqual([status.version, status.upgrade], ['0.2.0', undefined]);
+      assert.equal(wordsOf(name), own);
+      assert.equal(textIn(treeDir(ROOT, name), RULES), 'Never push on a Friday.\n');
+      released(dir, '0.3.0', 6);
+      await main(['factory', 'upgrade', name, '--to', '0.3.0'], noEngine());
+      assert.deepEqual([(await reconciled(templated(name))).version, wordsOf(name)], ['0.3.0', own], 'nor where the text stays');
+      released(dir, '0.4.0', 7);
+      fs.writeFileSync(path.join(dir, 'NEMIA.md'), '# Voice: ${{ settings.voice }}\n\nSpeak otherwise.\n');
+      await main(['factory', 'upgrade', name, '--to', '0.4.0'], noEngine());
+      const asked = await reconciled(templated(name));
+      assert.deepEqual([asked.version, asked.upgrade?.conflicts.map((one) => one.ours)], ['0.3.0', [own]], 'a later text is asked');
+      assert.equal(wordsOf(name), own, 'and nothing is written meanwhile');
+    });
+
+  test('a line changed in the instruction is what is read, whatever the setting it was made from comes to hold; a line removed stays so', async () => {
+    vi.spyOn(console, 'log');
+    const { dir, repo } = await applied('before');
+    voiced(dir);
+    await main(['factory', 'add', 'heard', '--template', dir, '--volume', `${repo}:rw`, '--set', 'budget=7'], noEngine());
+    await reconciled(templated('heard'));
+    assert.equal(wordsOf('heard'), '# Voice: Soft\n\nSpeak so.\n');
+    await runWith(noEngine(), FACTORY_WORDS.handler({ factory: 'heard', instruction: '# Voice: Loud\n\nSpeak so.\n' }));
+    const { digest } = (await previewOf('heard', '--set', 'voice=Plain')).next;
+    await main(['factory', 'upgrade', 'heard', '--set', 'voice=Plain', '--plan', digest], noEngine());
+    const { upgrade } = await reconciled(templated('heard'));
+    assert.equal(templated('heard').settings?.voice, 'Plain');
+    assert.deepEqual(
+      upgrade?.conflicts.map(({ ours, theirs }) => [ours, theirs]),
+      [['# Voice: Loud\n', '# Voice: Plain\n']],
+      'the two words are asked, not merged',
+    );
+    assert.equal(wordsOf('heard'), '# Voice: Loud\n\nSpeak so.\n');
+    await runWith(noEngine(), FACTORY_WORDS.handler({ factory: 'heard', clearInstruction: true }));
+    await reconciled(templated('heard'));
+    assert.equal(wordsOf('heard'), null);
+  });
+
+  test('a value the setting does not list is refused as the factory is made and as it is changed, nothing written', async () => {
+    vi.spyOn(console, 'log');
+    const { dir, repo } = await applied('quiet');
+    voiced(dir);
+    const making = ['factory', 'add', 'misheard', '--template', dir, '--volume', `${repo}:rw`, '--set', 'budget=7', '--set'];
+    await main([...making.slice(0, 2), 'whispered', ...making.slice(3), 'voice=Loud'], noEngine());
+    await reconciled(templated('whispered'));
+    const before = held();
+    for (const typed of [
+      [...making, 'voice=Louder'],
+      ['factory', 'upgrade', 'whispered', '--set', 'voice=Louder'],
+    ])
+      await assert.rejects(main(typed, noEngine()), (err: Error & { _tag?: string; details?: StatusDetails }) => {
+        assert.equal(err._tag, 'Invalid');
+        assert.deepEqual(
+          err.details?.causes?.map((one) => one.reason),
+          ['FieldValueNotSupported'],
+        );
+        return true;
+      });
+    assert.deepEqual(held(), before);
   });
 });
 

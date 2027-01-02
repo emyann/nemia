@@ -29,6 +29,7 @@ import { engineOf } from '../src/runtime-client.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
 import { factoryText, readFactoryAt, runsNow } from '../testing.ts';
 import { setKey } from './step-key.ts';
+import { refusedFor } from './assessed.ts';
 import { staged, story } from './story.ts';
 import { teamCopy } from './team.ts';
 import { templated as programsAt } from './templated.ts';
@@ -240,6 +241,23 @@ describe('a change of the settings refused, nothing written', () => {
       [{ guard: ' ' }, 'FieldValueInvalid', 'guard'],
     ] as const)
       assert.deepEqual(await refusedAs('refuse', { settings }), ['Invalid', reason, `${at}.${key}`], key);
+  });
+  test('a value its setting does not list, proposed or written whole, is Invalid at the setting; one it lists is taken', async () => {
+    const dir = await factory('listed');
+    edit(dir, 'nemia.yaml', ({ spec }) => {
+      spec.settings.guard.oneOf = [HELD.guard, 'node other.ts'].map((word) => ({ const: word, description: `Guards by ${word}.` }));
+    });
+    const asked = { guard: 'node third.ts' };
+    const at = 'spec.settings.guard';
+    assert.deepEqual(await refusedAs('listed', { settings: asked }), [
+      'Invalid',
+      'FieldValueNotSupported',
+      `spec.objects[Factory/listed].${at}`,
+    ]);
+    await assert.rejects(throughWrite('listed', asked), refusedFor('Invalid', 'FieldValueNotSupported', { field: at }));
+    assert.deepEqual(settingsOf('listed'), HELD);
+    await throughWrite('listed', { guard: 'node other.ts' });
+    assert.equal(settingsOf('listed')?.guard, 'node other.ts');
   });
   test('a key of a Factory no proposal changes is Invalid, never dropped', async () => {
     await factory('unread');

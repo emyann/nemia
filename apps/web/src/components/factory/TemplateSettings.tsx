@@ -33,6 +33,7 @@ export function TemplateSettings({
     <div key={read.name} data-template-setting={read.name}>
       <ValueField
         type={read.type}
+        choices={template.spec.settings[read.name]?.oneOf}
         label={read.name}
         description={template.spec.settings[read.name]?.description ?? ''}
         value={valueOf(read.type, values[read.name] ?? '')}

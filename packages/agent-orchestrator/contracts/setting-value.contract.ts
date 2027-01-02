@@ -15,14 +15,24 @@ export type SettingValue = string | number | boolean;
 /** The words a setting's declaration types it by. */
 export type SettingType = 'string' | 'number' | 'boolean';
 
-/** A setting as a page or a manifest declares it: its type and its default, where it has one. */
-export type SettingDeclared = { readonly type: SettingType; readonly default?: SettingValue };
+/** One value a setting lists, as JSON Schema writes an annotated choice: the value itself. What it means is for a person alone. */
+export type SettingChoice = { readonly const: string };
 
 /**
- * Why an expression's setting gives no value: nothing declares it, the factory's value is of another type, or it has neither value nor
- * default.
+ * A setting as a page or a manifest declares it: its type, its default, where it has one, and, for a string that takes only some
+ * values, those values (`oneOf`); absent where it takes any.
  */
-export type SettingRefusal = 'undeclared' | 'mistyped' | 'unset';
+export type SettingDeclared = {
+  readonly type: SettingType;
+  readonly default?: SettingValue;
+  readonly oneOf?: readonly SettingChoice[];
+};
+
+/**
+ * Why an expression's setting gives no value: nothing declares it, the factory's value is of another type, it is none of the values the
+ * declaration lists, or it has neither value nor default.
+ */
+export type SettingRefusal = 'undeclared' | 'mistyped' | 'unlisted' | 'unset';
 
 /** The value a setting gives, or why it gives none. */
 export type SettingRead =
@@ -31,6 +41,10 @@ export type SettingRead =
 
 /** Whether `value` is of the type `type` names. */
 const ofType = (value: SettingValue, type: SettingType) => typeof value === type;
+
+/** Whether `declared` takes `value`: any where it lists none, else one it lists. */
+const listed = (declared: SettingDeclared, value: SettingValue) =>
+  declared.oneOf === undefined || declared.oneOf.some((choice) => choice.const === value);
 
 /** Whether `out` gives `value`. */
 const gives = (out: SettingRead, value: SettingValue) => out.kind === 'value' && out.value === value;
@@ -49,14 +63,23 @@ const settingValueSpec = spec<(declared: SettingDeclared | undefined, held: Sett
       condition: ({ input: [declared], output }) => (declared === undefined) === refuses(output, 'undeclared'),
     },
     factoryWins: {
-      description: "The factory's value, of the declared type, is the value read, whatever the default",
+      description: "The factory's value, of the declared type and listed where the declaration lists any, is read, whatever the default",
       condition: ({ input: [declared, held], output }) =>
-        declared === undefined || held === undefined || !ofType(held, declared.type) || gives(output, held),
+        declared === undefined || held === undefined || !ofType(held, declared.type) || !listed(declared, held) || gives(output, held),
     },
     mistypedRefused: {
       description: "A factory's value of another type than the declaration's is refused as mistyped, never replaced by the default",
       condition: ({ input: [declared, held], output }) =>
         declared === undefined || held === undefined || ofType(held, declared.type) || refuses(output, 'mistyped'),
+    },
+    unlistedRefused: {
+      description: "A factory's value that the declaration does not list is refused as unlisted, never replaced by the default",
+      condition: ({ input: [declared, held], output }) =>
+        declared === undefined ||
+        held === undefined ||
+        !ofType(held, declared.type) ||
+        listed(declared, held) ||
+        refuses(output, 'unlisted'),
     },
     defaultOtherwise: {
       description: 'Where the factory holds no value, the declared default is the value read',

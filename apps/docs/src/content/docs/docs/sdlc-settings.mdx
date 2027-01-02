@@ -12,10 +12,11 @@ nemia factory settings <factory>
 ## Its settings
 
 Anything your repository decides is a setting, set with `--set` when you apply the template. Any setting you don't set takes its
-default. sdlc groups its settings under Checks, Landing, Labels, Review, and Machine, in that order.
+default. sdlc groups its settings under Involvement, Checks, Landing, Labels, Review, and Machine, in that order.
 
 | Setting                     | What it sets                                                                                                           | Its default                                                                              |
 | --------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| involvement                 | what you decide in this factory, written at the top of its instruction                                                 | Direction                                                                                |
 | localCheck                  | the command that checks each round, and the merged code at landing, where no CI judges it                              | npm run --if-present lint && npm run --if-present typecheck && npm run --if-present test |
 | ciCheck                     | with the github add-on: the name of the CI status check a pull request waits on                                        | ci                                                                                       |
 | roundCheck                  | with the github add-on: the command implement's check runs after each round, before CI                                 | npm run --if-present check                                                               |
@@ -35,7 +36,7 @@ A factory lands by one of two add-ons, which hold the settings only their way re
 check in build and quick, instead of editing their check lines. That way, an upgrade that changes those lines merges without a
 conflict on them.
 
-On the board, the welcome flow that creates a factory from sdlc asks nothing: sdlc marks no setting `ask: true`, so its settings
+On the board, the page that creates a factory from sdlc asks one setting, `involvement`, with Direction already chosen. The others
 sit under More settings, each at its default. The landing add-on isn't asked: the factory's first writable volume picks it. A field you
 leave empty or at its default sends no `--set`.
 

@@ -128,6 +128,26 @@ describe('declarationsOf', () => {
     assert.notEqual(declarationsOf({ a: { type: 'string', description: 'x', default: 3 } }, 'WORKFLOW.md').error, undefined);
     assert.notEqual(declarationsOf([], 'WORKFLOW.md').error, undefined);
   });
+  describe('the values a setting lists', () => {
+    const one = { const: 'Day', description: 'Lit at six.' };
+    const listing = (over: object) =>
+      declarationsOf({ shift: { type: 'string', description: 'd', default: 'Day', oneOf: [one], ...over } }, 'WORKFLOW.md');
+    test('are kept as written', () => {
+      assert.deepEqual(listing({}).declared.shift?.oneOf, [one]);
+    });
+    const rows: readonly [say: string, over: object][] = [
+      ['on a number', { type: 'number', default: 1 }],
+      ['empty', { oneOf: [] }],
+      ['no list', { oneOf: 'Day' }],
+      ['one twice', { oneOf: [one, one] }],
+      ['one with no description', { oneOf: [{ const: 'Day' }] }],
+      ['a default it does not list', { default: 'Night' }],
+    ];
+    for (const [say, over] of rows)
+      test(`refused: ${say}, naming the setting`, () => {
+        assert.match(listing(over).error ?? '', /\bshift\b/);
+      });
+  });
   test('keeps the group a declaration names, and refuses one that is blank or no string, naming the setting', () => {
     const named = declarationsOf({ x: { type: 'string', description: 'd', group: 'G' } }, 'WORKFLOW.md');
     assert.equal(named.error, undefined);

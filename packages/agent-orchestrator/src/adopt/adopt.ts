@@ -36,11 +36,11 @@ export const strandedSchedules = (schedules: Factory['schedules'], offered: read
 
 /**
  * Why `factory` is not taken over as `adoption` says, or null: made from a template already (`Templated`); then a card or a schedule it
- * would strand (`Stranded`, every one named); then a base or tree already there that is not the render (`Leftover`). A base and tree that
- * are the render, as a takeover stopped half way leaves them, are taken.
+ * would strand (`Stranded`, every one named); then a base or tree already there that is not what the takeover writes (`Leftover`). A base
+ * and tree that are, as a takeover stopped half way leaves them, are taken.
  * @param factory The factory as it is in the store.
  * @param adoption What the takeover is judged against: the render's wiring, the cards filed for the factory, the digests of a base and
- *   tree already there, and the render's own digest.
+ *   tree already there, and the digests of those it writes.
  */
 export const adoptRefusal: AdoptRefusal = (factory, adoption) => {
   if (factory.template !== undefined) return { kind: 'Templated', message: templatedAdoptRefusal(factory.name) };
@@ -55,8 +55,8 @@ export const adoptRefusal: AdoptRefusal = (factory, adoption) => {
   if (cards.length > 0) return { kind: 'Stranded', message: strandedCardRefusal(factory.name, cards) };
   if (schedules.length > 0) return { kind: 'Stranded', message: strandedScheduleRefusal(factory.name, schedules) };
   const { base, tree } = adoption.leftovers;
-  const foreignBase = base !== null && base !== adoption.render;
-  const foreignTree = tree !== null && tree !== adoption.render;
+  const foreignBase = base !== null && base !== adoption.written.base;
+  const foreignTree = tree !== null && tree !== adoption.written.tree;
   if (foreignBase && foreignTree) return { kind: 'Leftover', message: leftoverRefusal(factory.name, ['applied', 'tree']) };
   if (foreignBase) return { kind: 'Leftover', message: leftoverRefusal(factory.name, ['applied']) };
   if (foreignTree) return { kind: 'Leftover', message: leftoverRefusal(factory.name, ['tree']) };
@@ -139,14 +139,21 @@ function hireChanges(was: Hires, now: Hires) {
 
 /**
  * What taking `factory` over as `adoption` says will change (`AdoptPlan`): `runs`, its runs that wait on a person or are in flight, and
- * `rules`, the store's rules file of it where it holds words, which the tree's take the place of, and `dropped`, the settings it loses.
+ * `words`, whether it has an instruction, which stays, and the store's rules file of it where it holds words, which the tree's take the
+ * place of, and `dropped`, the settings it loses.
  * @param factory The factory as it is in the store.
  * @param adoption What the takeover is judged against, the render's wiring among it.
  * @param runs The ids of its runs that wait on a person or are in flight.
- * @param rules The store's rules file of the factory, or null where it holds no words.
+ * @param words Whether the factory has an instruction, and its store's rules file, or null where that holds no words.
  * @param dropped The settings the factory holds that neither the template nor a workflow it will offer declares, by name.
  */
-export function adoptPlan(factory: Factory, adoption: Adoption, runs: readonly string[], rules: string | null, dropped: readonly string[]) {
+export function adoptPlan(
+  factory: Factory,
+  adoption: Adoption,
+  runs: readonly string[],
+  words: { readonly instruction: boolean; readonly rules: string | null },
+  dropped: readonly string[],
+) {
   const was = new Set(factory.workflows);
   const now = new Set(adoption.wiring.workflows);
   const policy = adoption.wiring.revisions ?? DEFAULT_REVISIONS;
@@ -154,7 +161,7 @@ export function adoptPlan(factory: Factory, adoption: Adoption, runs: readonly s
     factory: factory.name,
     kept: {
       schedules: sorted(Object.keys(factory.schedules)),
-      instruction: factory.instruction !== undefined,
+      instruction: words.instruction,
       volumes: factoryVolumes(factory).map((v) => `${v.path}${volumeMark(v)}`),
       settings: settingsNamed(factory.harnessSettings).map((s) => s.name),
     },
@@ -165,7 +172,7 @@ export function adoptPlan(factory: Factory, adoption: Adoption, runs: readonly s
     },
     hires: hireChanges(factory.hires, adoption.wiring.hires),
     revisions: { was: factory.revisions ?? DEFAULT_REVISIONS, now: policy },
-    rules,
+    rules: words.rules,
     runs: { ids: [...runs].sort(), policy },
     stranded: {
       cards: strandedCards(adoption.cards, adoption.wiring.workflows),

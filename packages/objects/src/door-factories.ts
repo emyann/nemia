@@ -24,6 +24,7 @@ export {
   TemplateGiven,
   FactoryCreate,
   FactoryCreated,
+  SettingAsked,
   FactoryAdoptWrite,
   FactoryAdopted,
   FactoryUpgradePlan,

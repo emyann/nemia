@@ -133,6 +133,22 @@ settings:
     group: Landing
 ```
 
+A setting that takes only a few values lists them, each with what it means. The board then shows them as choices, and any other value is
+refused:
+
+```yaml
+settings:
+  tone:
+    type: string
+    description: how the release notes are written
+    default: Plain
+    oneOf:
+      - const: Plain
+        description: one short sentence for each change
+      - const: Detailed
+        description: a paragraph for each change, with its reason
+```
+
 The factory's value is written in when the workflow loads, so a run you start takes the values the factory holds then, and a run keeps the
 values it started with. See [the exact forms](/docs/workflow-files/#settings) and [how to change one](/docs/factory-file/#change-a-setting).
 

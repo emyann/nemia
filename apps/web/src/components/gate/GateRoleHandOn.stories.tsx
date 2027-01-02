@@ -26,7 +26,7 @@ const meta: Meta<typeof RoleLine> = {
   title: 'Run/GateRoleHandOn',
   component: RoleLine,
   tags: ['network', 'overlay'],
-  args: { holders: [user('owner'), user('kim')], viewer: 'owner', width: 640, tall: true },
+  args: { holders: [user('owner'), user('kim')], viewer: 'owner', width: 640, room: 480 },
   parameters: { msw: roleHandlers(['kim', 'lee', 'sam']) },
   beforeEach: binds([user('kim')]),
 };
@@ -64,7 +64,7 @@ export const GrownNarrow: Story = {
     const box = plate.getBoundingClientRect();
     await expect(box.left).toBeGreaterThanOrEqual(0);
     await expect(box.right).toBeLessThanOrEqual(window.innerWidth);
-    const body = plate.querySelector<HTMLElement>('[data-slot="grow-surface-body"]')!;
+    const body = plate.querySelector<HTMLElement>('[data-grown-screen]')!;
     await expect(body.scrollWidth).toBe(body.clientWidth);
   },
 };
@@ -153,8 +153,12 @@ export const LeftIt: Story = {
   },
 };
 
-/** Refused: the form stays with what was typed, and says the api's words. */
+/**
+ * Refused: the form stays with what was typed, and says the api's words, its whole frame on the ground. At rest, with the pointer away from
+ * Hand on, the tab is an outline: one filled action.
+ */
 export const Refused: Story = {
+  args: { room: 600 },
   parameters: {
     msw: roleHandlers(['kim', 'sam'], 'your roles do not let you write rolebindings/signer: ask who holds signer to hand it on.'),
   },
@@ -166,8 +170,14 @@ export const Refused: Story = {
     await waitFor(() => expect(plate.querySelector('[data-refused]')).toHaveTextContent('ask who holds signer'));
     await expect(within(plate).getByRole('combobox', { name: 'User' })).toHaveValue('sam');
     await suggestionsShut();
+    await userEvent.unhover(within(plate).getByRole('button', { name: 'Hand on' }));
+    const tab = getComputedStyle(plate.querySelector('[data-tab-plate]')!);
+    await waitFor(() => expect(tab.fill).not.toBe(tab.color));
+    await expect(plate.getBoundingClientRect().bottom).toBeLessThan(
+      document.querySelector('[data-role-room]')!.getBoundingClientRect().bottom,
+    );
   },
 };
 
 /** The same in a phone's window. */
-export const RefusedNarrow: Story = { ...Refused, args: { width: 360 }, beforeEach: phone };
+export const RefusedNarrow: Story = { ...Refused, args: { width: 360, room: 600 }, beforeEach: phone };

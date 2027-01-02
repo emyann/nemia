@@ -52,7 +52,7 @@ const listOf = (items: Catalog[]) =>
 
 /**
  * Pressed: the plate stands where the action did, the focus in Source and Add held until one is typed, and the page behind still takes the
- * pointer. Escape, the cross and Cancel each fold it back, the focus on the action again.
+ * pointer. Escape and Cancel each fold it back, the focus on the action again.
  */
 export const Grown: Story = {
   tags: ['overlay'],
@@ -60,7 +60,6 @@ export const Grown: Story = {
     const press = fab(canvasElement);
     for (const fold of [
       () => userEvent.keyboard('{Escape}'),
-      (plate: HTMLElement) => userEvent.click(within(plate).getByRole('button', { name: 'Close' })),
       (plate: HTMLElement) => userEvent.click(within(plate).getByRole('button', { name: 'Cancel' })),
     ]) {
       const plate = await open(canvasElement);
@@ -82,9 +81,9 @@ export const GrownNarrow: Story = {
   beforeEach: phone,
   play: async ({ canvasElement }) => {
     const plate = await open(canvasElement);
-    const box = plate.getBoundingClientRect();
+    const box = plate.closest('[data-slot="grow-surface"]')!.getBoundingClientRect();
     await expect([box.left, window.innerWidth - box.right]).toEqual([16, 16]);
-    const body = plate.querySelector<HTMLElement>('[data-slot="grow-surface-body"]')!;
+    const body = plate.querySelector<HTMLElement>('[data-grown-screen]')!;
     await expect(body.scrollWidth).toBe(body.clientWidth);
   },
 };

@@ -58,10 +58,11 @@ root.
 - The kit's corners (`rounded-shape-*`) follow `packages/ui/DESIGN.md`; the board writes no radius but `rounded-sticker`, `rounded-face` and `rounded-full` on what is round by what it draws, each kept in `test/corners.test.ts`, which refuses any other.
 - Classes merge through `cn` of `src/lib/utils.ts`, which is the kit's own.
 - A scroll bar is drawn by `src/styles.css` from `data-scroll-bar`, which `markScrolls` (`packages/ui/src/parts/useScrollMark.ts`) writes on what scrolls.
-- `GrowTrigger` and `GrowSurface`, a button or a FAB that grows into a surface where it stands, come from the kit's door. The board's
-  FAB and grown plate are recipes of the look's (`look/grow.recipe.ts`), cut by `corner-shape: bevel` and not by the look's clip, since the
-  kit grows the surface from its button's computed corners, ground and shadow; no other file may write a `corner-shape`
-  (`test/look.test.ts`). A grown surface takes no pointer for its first 500 ms and stays 200 ms as it folds: a story opens it by `grown`
+- A button or a FAB that grows into a surface where it stands is the look's `CutGrow`, over the kit's `GrowTrigger` and `GrowSurface`, which
+  no other file imports (`test/look.test.ts`). Its frame (`cutGrowRecipe`, `look/dialog.recipe.ts`) and the board's FAB
+  (`look/grow.recipe.ts`) are cut by `corner-shape: bevel` and not by the look's clip, since the kit grows the surface from its button's
+  computed corners, ground and shadow; no file outside the look may write a `corner-shape`. The frame lifts the kit's sideways clip from the
+  `[role=dialog]` inside by a child selector, or its ticks are cut. A grown surface takes no pointer for its first 500 ms and stays 200 ms as it folds: a story opens it by `grown`
   (`packages/ui/stories/play.ts`).
 - An add-on's picture is drawn by `AddOnMark` (`components/library/AddOnMark.tsx`) alone, from the api (`iconOf`, `lib/api/addOns.ts`): one 44 px
   box, the picture in its own colours, or the step glyph where there is none or it does not load.
@@ -246,10 +247,12 @@ line, `Facts` for labels and their values, a row each, and `Fold` for a line tha
 `action`, and what sends itself from inside, an answer or a gate, draws its presses with `InDeck`, which puts them in the deck by a
 portal, and in place anywhere else; each names its form by `form`, since it stands outside it,
 and an answer no field shows for good is told to the dialog by `useGiven`, so that a press outside does not lose it;
+`CutGrow` for a short form asked beside its press, in the same frame and always yellow: the press it grows from is given as `press`, the page
+behind stays in use, and its `Form` stands its buttons in its deck. A removal, a long form and one that must stop the page take `CutDialog`;
 `Form` for a form of labelled fields, on React Aria's: its fields, what the last send was refused for, then its one action, in that order
 (`packages/ui/DESIGN.md`, *How a form is laid out*); with no `action` it draws no press and sends nothing, for fields that write as they are typed. Its action's `onCancel` draws Cancel, for a
-form in what closes. Where the buttons stand is the surface's: at the left in a page, the press first; in a `CutDialog`, its deck; at the right in any
-other React Aria dialog (the kit's popover, modal side sheet and grown surface) and in `FormsFloat`, which `BarPanel` draws around a
+form in what closes. Where the buttons stand is the surface's: at the left in a page, the press first; in a `CutDialog` or a `CutGrow`, its deck; at the right in any
+other React Aria dialog (the kit's popover and modal side sheet) and in `FormsFloat`, which `BarPanel` draws around a
 bar's body, Cancel first and the press last. A story that draws such a form alone takes the decorator `floating` (`.storybook/floating.tsx`). A sheet that
 files an upgrade's plan is no `Form`, since its refusal is a `RefusalBox`: its foot is `SheetOffer` (`factory/template/UpgradePreview.tsx`), in the same order. Its action's
 `quiet` outlines the press, for a page whose filled press is another's. A form drawn by hand is refused unless

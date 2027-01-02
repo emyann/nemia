@@ -1,35 +1,17 @@
 /**
- * How the board draws what grows in place (`DESIGN.md`, *The floating layer*), given to the kit by `MotionRoot`: a FAB, the surface a FAB
- * or a button grows into, and the menu a FAB opens, the board's one FAB menu. Their cuts are corners drawn with a bevel, not the look's
- * clip (`cut.ts`): the kit grows the surface from its button's computed corners, ground and shadow, which a clip is no part of, and a clip
- * would take the focus ring off the corner. A browser with no `corner-shape` draws them square.
+ * How the board draws a FAB and the menu a FAB opens, the board's one FAB menu (`DESIGN.md`, *The floating layer*), given to the kit by
+ * `MotionRoot`; the surface a FAB or a button grows into is the dialog's frame (`cutGrowRecipe`, `dialog.recipe.ts`). Their cuts are
+ * corners drawn with a bevel, not the look's clip (`cut.ts`): the kit grows a surface from its button's computed corners, ground and
+ * shadow, which a clip is no part of, and a clip would take the focus ring off the corner. A browser with no `corner-shape` draws them
+ * square.
  */
 import { extendButtonRecipe } from 'ui/ds/components/Button';
 import { extendFabMenuRecipe } from 'ui/ds/components/FabMenu';
-import { extendGrowSurfaceRecipe } from 'ui/ds/components/GrowSurface';
 
 /** The board's button: its FAB is cut at the top right, its words in capitals, and keeps one height under the pointer. */
 export const growButtonRecipe = extendButtonRecipe({
   variants: { shape: { fab: '[corner-shape:bevel] supports-[corner-shape:bevel]:rounded-tr-[16px]' } },
   compoundVariants: [{ variant: 'fab', class: { base: 'hover:shadow-elevation-3', label: 'uppercase' } }],
-});
-
-/**
- * The board's grown surface: from a FAB (`head: 'trigger'`), a plate whose cut is smaller than the FAB's, its title in the FAB's capitals
- * over a hairline; from a button, a question as square as the button. The hairline is the body's edge and not the head's, since the head
- * travels at its full width while the plate is still narrow.
- */
-export const growPlateRecipe = extendGrowSurfaceRecipe({
-  compoundVariants: [
-    {
-      head: 'trigger',
-      class: {
-        surface: '[corner-shape:bevel] supports-[corner-shape:bevel]:rounded-tr-[12px]',
-        title: 'uppercase',
-        body: 'border-t border-outline-variant pt-4',
-      },
-    },
-  ],
 });
 
 /** An item's words in the label role the FAB's are in: the kit sets them in `title-medium`, whose values are the label's on an item. */
@@ -72,7 +54,7 @@ const TRACED = [
 ].join(' ');
 
 /**
- * The board's FAB menu (`DESIGN.md`, *The floating layer*): its items are plates on the grown plate's neutral ground, cut at the top right
+ * The board's FAB menu (`DESIGN.md`, *The floating layer*): its items are plates on a neutral ground, cut at the top right
  * and notched at the bottom left, each numbered and wired to the button by a hairline trace. Open, the button is a square in ink, since to
  * close is not the person's move. The items slide in from the right as the trace is drawn up to them, and the kit's bounce is replaced for
  * the whole menu by a curve that passes no end.

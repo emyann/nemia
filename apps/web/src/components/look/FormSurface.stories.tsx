@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
-import { Button, GrowSurface, GrowTrigger, Popover, PopoverTrigger, SideSheet } from 'ui/ds';
+import { Button, Popover, PopoverTrigger, SideSheet } from 'ui/ds';
 import { phone } from 'ui/stories/phone';
-import { grown } from 'ui/stories/play';
 import { CutDialog } from './CutDialog';
 import { CutTextField } from './CutTextField';
 import { Form, type FormAction, FormFields, FormsFloat } from './Form';
@@ -30,7 +29,7 @@ const form = (action: FormAction) => (
   </Form>
 );
 
-/** The press a popover or a grown surface opens from, in the middle of the window. */
+/** The press a popover opens from, in the middle of the window. */
 const opener = (inside: ReactNode) => <div className="flex justify-center pt-16">{inside}</div>;
 
 /**
@@ -142,23 +141,3 @@ export const Docked: Story = {
     await standsRight(canvasElement);
   },
 };
-
-/** In the surface a button grows into. */
-export const Grown: Story = {
-  render: ({ action }) =>
-    opener(
-      <GrowTrigger>
-        <Button variant="outlined">{NAME}</Button>
-        <GrowSurface head="title" title={NAME} className="w-96">
-          {form(action)}
-        </GrowSurface>
-      </GrowTrigger>,
-    ),
-  play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: NAME }));
-    await standsRight(await grown(NAME));
-  },
-};
-
-/** The same in a phone's window. */
-export const GrownNarrow: Story = { ...Grown, beforeEach: phone };

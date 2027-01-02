@@ -14,7 +14,8 @@
 }
 
 /*
- * A dialog's second beat (`DESIGN.md`, *Motion*), from when it has settled (`data-settled`, `CutDialog.tsx`): its mark drops from before the title
+ * The second beat of a dialog and of a form grown in place (`DESIGN.md`, *Motion*), both `data-cut-dialog`, from when it has settled
+ * (`data-settled`, `useSecondBeat` in `CutDialog.tsx`): its mark drops from before the title
  * into the tab, or, where the title is far, from just above it, and passes its place by 3 pixels; the tab's outline is drawn, then its
  * ground; its lines slide in; and the ticks step out. Each ends within 350 ms of the landing. Under reduced motion none of this is read,
  * and the dialog is drawn settled.

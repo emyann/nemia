@@ -2,31 +2,26 @@ import { useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CATALOG_SHAPE_WORDS, type Catalog } from 'objects';
-import { CutFrame, TextLink, TrustTag } from '@/components/look';
+import { CutDialog, CutFrame, TextLink, TrustTag } from '@/components/look';
 import { Glyph, Refusal, Instant } from 'ui/parts';
-import { Body, Button, GrowSurface, type GrowSurfacePlacement, GrowTrigger } from 'ui/ds';
+import { Body, Button } from 'ui/ds';
 import { catalogQuery, catalogsQuery, removeCatalog, updateCatalog } from '@/lib/api/catalogs';
 import { CATALOGS_KEY } from '@/lib/api/catalogSource';
 import { countsLine, staysLine } from '@/lib/catalogWords';
 import { cn } from '@/lib/utils';
 
-/** Which way the question grows out of Remove, whose edge it keeps: up from a card's foot, down from a page's head. */
-const GROWS = { up: 'top end', down: 'bottom start' } as const satisfies Record<string, GrowSurfacePlacement>;
-
 /**
- * Remove, which grows where it stands into its question, by the kit's growing part, with no scrim. It says what stays installed; Cancel or
- * Escape folds it back and returns the focus to the button. While the removal is out it stays, and a refusal is said in it. While it is
- * open the kit holds the focus inside it, so once the catalog is removed its close is drawn at once (`flushSync`), before `onRemoved`,
- * which may then put the focus where it goes.
+ * Remove, which grows into the board's dialog with its question. It says what stays installed; Cancel or Escape closes it and returns the
+ * focus to the button. While the removal is out it stays, and a refusal is said in it. While it is open the dialog holds the focus inside
+ * it, so once the catalog is removed its close is drawn at once (`flushSync`), before `onRemoved`, which may then put the focus where it
+ * goes.
  */
 function RemoveCatalog({
   catalog,
-  grows,
   isDisabled,
   onRemoved,
 }: {
   catalog: Catalog;
-  grows: keyof typeof GROWS;
   isDisabled: boolean;
   onRemoved?: () => Promise<void> | void;
 }) {
@@ -44,38 +39,32 @@ function RemoveCatalog({
     },
   });
   return (
-    <GrowTrigger
-      isOpen={asking}
-      onOpenChange={(open) => {
-        if (remove.isPending) return;
-        if (open) remove.reset();
-        setAsking(open);
-      }}
-    >
-      <Button variant="outlined" size="xsmall" aria-label={`Remove ${name}`} isDisabled={isDisabled} data-catalog-remove>
+    <>
+      <Button
+        variant="outlined"
+        size="xsmall"
+        aria-label={`Remove ${name}`}
+        isDisabled={isDisabled}
+        onPress={() => {
+          remove.reset();
+          setAsking(true);
+        }}
+        data-catalog-remove
+      >
         Remove
       </Button>
-      <GrowSurface
-        head="title"
+      <CutDialog
+        kind="final"
         title={`Remove ${name}?`}
-        placement={GROWS[grows]}
-        className="w-96"
-        classNames={{ title: 'break-words', body: 'flex flex-col gap-3' }}
+        question={<span data-catalog-stays>{staysLine(catalog.status.items)} Add the catalog again to get it back.</span>}
+        isOpen={asking}
+        onClose={() => setAsking(false)}
+        pending={remove.isPending}
+        action={{ label: 'Remove', onPress: () => remove.mutate(), pending: remove.isPending }}
       >
-        <Body size="small" component="p" className="text-on-surface-variant" data-catalog-stays>
-          {staysLine(catalog.status.items)} Add the catalog again to get it back.
-        </Body>
         {remove.isError && <Refusal error={remove.error} not="Not removed" />}
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="outlined" size="xsmall" isDisabled={remove.isPending} slot="close">
-            Cancel
-          </Button>
-          <Button variant="outlined" color="error" size="xsmall" isLoading={remove.isPending} onPress={() => remove.mutate()}>
-            Remove
-          </Button>
-        </div>
-      </GrowSurface>
-    </GrowTrigger>
+      </CutDialog>
+    </>
   );
 }
 
@@ -85,13 +74,11 @@ function RemoveCatalog({
  */
 export function CatalogActions({
   catalog,
-  grows,
   onRemoved,
   className,
   children,
 }: {
   catalog: Catalog;
-  grows: keyof typeof GROWS;
   onRemoved?: () => Promise<void> | void;
   className?: string;
   children?: ReactNode;
@@ -117,7 +104,7 @@ export function CatalogActions({
           >
             Update
           </Button>
-          <RemoveCatalog catalog={catalog} grows={grows} isDisabled={update.isPending} onRemoved={onRemoved} />
+          <RemoveCatalog catalog={catalog} isDisabled={update.isPending} onRemoved={onRemoved} />
         </div>
       </div>
       {update.isError && <Refusal error={update.error} not="Not updated" />}
@@ -156,7 +143,7 @@ export function CatalogCard({ catalog, onRemoved }: { catalog: Catalog; onRemove
         <Body size="medium" component="p" data-catalog-counts>
           {countsLine(catalog.status.items)}
         </Body>
-        <CatalogActions catalog={catalog} grows="up" onRemoved={onRemoved} className="mt-auto border-t border-outline-variant pt-3">
+        <CatalogActions catalog={catalog} onRemoved={onRemoved} className="mt-auto border-t border-outline-variant pt-3">
           <Body size="small" component="p" className="text-on-surface-variant" data-catalog-read>
             Read <Instant at={catalog.status.readAt} about="Read" />
           </Body>

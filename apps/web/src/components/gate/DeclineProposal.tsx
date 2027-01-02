@@ -4,9 +4,9 @@
  */
 import { useState } from 'react';
 import { DECLINE_WORDS_MOST } from 'objects';
-import { CutTextArea, Form } from '@/components/look';
+import { CutGrow, CutTextArea, Form } from '@/components/look';
 import { Refusal } from 'ui/parts';
-import { Button, GrowSurface, GrowTrigger } from 'ui/ds';
+import { Button } from 'ui/ds';
 
 /** The form in the grown surface: the words, empty each time it opens, Decline and Cancel. */
 function DeclineForm({
@@ -75,24 +75,25 @@ export function DeclineProposal({
   onDecline: (message?: string) => void;
 }) {
   return (
-    <GrowTrigger
+    <CutGrow
+      press={
+        <Button variant="outlined" data-proposal-decline isDisabled={isDisabled}>
+          Decline
+        </Button>
+      }
+      title="Decline"
+      mark="proposals"
+      pending={declining}
       isOpen={isOpen}
-      onOpenChange={(open) => {
-        if (!declining) onOpenChange(open);
-      }}
+      onOpenChange={onOpenChange}
     >
-      <Button variant="outlined" data-proposal-decline isDisabled={isDisabled}>
-        Decline
-      </Button>
-      <GrowSurface head="title" title="Decline" className="w-96">
-        <DeclineForm
-          declining={declining}
-          isDisabled={isDisabled}
-          refused={refused}
-          onDecline={onDecline}
-          onCancel={() => onOpenChange(false)}
-        />
-      </GrowSurface>
-    </GrowTrigger>
+      <DeclineForm
+        declining={declining}
+        isDisabled={isDisabled}
+        refused={refused}
+        onDecline={onDecline}
+        onCancel={() => onOpenChange(false)}
+      />
+    </CutGrow>
   );
 }

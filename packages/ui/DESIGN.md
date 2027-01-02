@@ -125,7 +125,7 @@ follows the spec.
   Material has `headline-small`. Its confirm is filled, in the colour of what
   the decision is, where Material has a text button. It draws no cross: Cancel,
   or Close, is the way out, and Escape. Its corner keeps one cut, and the other
-  three wear a tick.
+  three wear a tick. A form that grows in place wears the same frame.
 - **Elevation:** a hairline where Material has a two-layer shadow. On a
   ground nearly black a shadow is not seen, and height says no meaning.
 - **The FAB:** its top right corner is cut, where Material rounds all four,
@@ -720,19 +720,18 @@ right corner, on a button, a frame and a tag alike:
 The items of a FAB menu alone are cut twice: at the top right, and by a small
 notch at the bottom left, under their number (*The floating layer*).
 
-A dialog alone has two more marks. Its tab's right edge leans, 16 pixels over
+A dialog, and a form that grows in place, have two more marks. Its tab's right edge leans, 16 pixels over
 its 40, and four lines lean beside it: the one slant of the board, which says
 what is decided and is drawn nowhere else. A ground that is hatched is another
 thing, a chart's or a map's (*A map of space*). And its three
 corners that are not cut each wear a tick in ink, 4 pixels outside the edge.
 
 The cuts of what floats are drawn as a bevelled corner (`corner-shape`), not as
-a clip: a dialog's, 18 pixels, and its screen's, 11, the FAB's, 16, the plate's
-it grows into, 12, and a FAB menu's items', 12 and 8. The kit grows a surface
-from its button's own corner, which a clip would hide, and the FAB's cut
-closes to the plate's as it grows. A browser with no `corner-shape` draws
-them all square. A question grown from an outlined button is square, as the
-button is.
+a clip: the dialog's frame, 18 pixels, and its screen's, 11, the FAB's, 16, and
+a FAB menu's items', 12 and 8. The kit grows a surface from its button's own
+corner, which a clip would hide: the FAB's cut opens to the frame's as it grows,
+and a square button's corner is cut. A browser with no `corner-shape` draws
+them all square.
 
 A view of square controls alone reads as a form, not as Nemia: the cut on
 its one action and on its frames is what carries the look once colour is
@@ -904,8 +903,8 @@ never a menu.
 
 Two actions that both add to the page are a FAB menu, and the board has one,
 drawn by its recipe (`fabMenuCutRecipe`) on every page. Its button is its icon
-alone, named to a screen reader. Its items stand over it, each a plate on the
-grown plate's neutral ground: a number, 01 nearest the button, which a screen
+alone, named to a screen reader. Its items stand over it, each a plate on
+`surface-container-high`: a number, 01 nearest the button, which a screen
 reader does not say, then its icon and its words in capitals. A hairline trace
 joins each to the button. The number's cell turns yellow under the pointer,
 since to press the item is your move. Open, the button is a square in ink with
@@ -920,13 +919,15 @@ the pointer and grown.
 
 | The form or the question | Where it is asked |
 | --- | --- |
-| One or two fields, or a question about what can be done again | in place: the FAB or the button grows into it |
-| A decision that cannot be taken back, a long form, or one that must read or look something up before it can be sent | a dialog |
+| One or two fields, sent from where their button stands | in place: the FAB or the button grows into it |
+| A removal or another decision that cannot be taken back, a long form, or one that must read or look something up before it can be sent | a dialog |
 
-What grows has no scrim and no blur: the page behind is read and scrolled. It
-folds back by Escape, by Cancel and, on a form, by the cross its icon turned
-into. A press outside does not close it, so what was typed is not lost to a
-stray press. One is open at a time. While what it sent is out it stays, and a
+What grows is the look's `CutGrow`. It wears the dialog's frame (*The dialog*),
+always in yellow, since a form is your move, 384 pixels wide or 460, and it
+keeps the corner of its button. It has no scrim and no blur: the page behind is
+read and scrolled. It folds back by Escape and by `Cancel`, and draws no cross.
+A press outside does not close it, so what was typed is not lost to a stray
+press. One is open at a time. While what it sent is out it stays, and a
 refusal is said in it.
 
 **The dialog.** The board has one, the look's `CutDialog`, for every question,
@@ -947,7 +948,8 @@ filled in its colour:
 | plain | any other question, and words to read; the kind of a dialog that names none | ink | an i, or the glyph of what is read |
 
 The tab is not read out, so a final dialog's title says it cannot be undone
-("Remove github for good?"), and a screen reader is told it is an alert. The
+("Remove github for good?"), unless the thing can be added again, as a catalog
+can, and a screen reader is told it is an alert. The
 tab fills while the action is under the pointer or has the keyboard's focus.
 
 A dialog is 520 pixels wide for a question or a short form, 640 for a longer
@@ -970,10 +972,9 @@ depends on the surface the form is in, never on the form:
 
 - **A page's form, or one inline in a page:** the action under the fields, at the
   left, `Cancel` after it.
-- **A dialog:** the buttons in its deck, `Cancel` first and the action last, the
+- **A dialog, or a form that grows in place:** the buttons in its deck, `Cancel` first and the action last, the
   quiet line after the tab.
-- **A popover, a side sheet, a floating surface (the grown surface):**
-  the buttons at the right, `Cancel` first and the action last, as Material's
+- **A popover, a side sheet:** the buttons at the right, `Cancel` first and the action last, as Material's
   dialogs place them.
 
 The surface tells `Form` which it is, so no form says it. `Discard changes` stands
@@ -998,10 +999,10 @@ press: a step that newly waits on the person, and a count that changed.
 | The change | How it moves | Time | Easing |
 | --- | --- | --- | --- |
 | A dialog or a side sheet opens | out of its press, in the press's colour for the first quarter | 300 | emphasized decelerate |
-| A dialog has settled: its second beat | its mark drops from before the title into the tab, passing its place by 3 pixels, or from 120 pixels above it, fading in, where the title is more than 200 away; the tab's outline is drawn and its lines slide in; the ticks step out | 320 at most, its delays included | emphasized decelerate, then standard |
+| A dialog, or a form grown in place, has settled: its second beat | its mark drops from before the title into the tab, passing its place by 3 pixels, or from 120 pixels above it, fading in, where the title is more than 200 away; the tab's outline is drawn and its lines slide in; the ticks step out | 320 at most, its delays included | emphasized decelerate, then standard |
 | A dialog's action is under the pointer, or has the focus | its tab fills with its colour | 150 | linear |
 | It closes | back into its press | 200 | emphasized accelerate |
-| A FAB or a button grows into its form or its question | from its own box, corners and colour, where it stands | 300 | emphasized decelerate |
+| A FAB or a button grows into its form | from its own box, corners and colour, where it stands | 300 | emphasized decelerate |
 | It folds back | into the FAB or the button | 200 | emphasized accelerate |
 | A FAB menu opens or closes | its trace is drawn up from the button while its items slide 16 pixels in from the right, the nearest first, and they go back the same way; the button turns to ink as its icon fades into the cross | 350 at most, its delays included | emphasized decelerate |
 | A menu or a list of options | unrolls from its control | 200, and 150 to close | the kit's |
@@ -1034,7 +1035,7 @@ press: a step that newly waits on the person, and a count that changed.
 
 Times are milliseconds. The press's yellow shows only where the press was the
 yellow one, the gate and New card. It is gone by 75, so no sheet reads as
-yellow. A FAB's yellow turns to the plate's grey as the plate grows.
+yellow. A FAB's yellow turns to the frame's grey as the frame grows.
 
 **What never moves.** A value that ticks: a clock, a cost, tokens. The figures
 of the Stats pages. The frame: the sidebar, the head and the machine bar,
@@ -1047,7 +1048,7 @@ guidance.
 
 **How much.** One press moves its cause and its result, two things at most,
 besides a gap that closes. No move runs past 350 ms, its delay included. A
-dialog alone has a second beat: its frame settles, and that sets off its
+dialog and a form grown in place alone have a second beat: the frame settles, and that sets off its
 mark, its tab and its ticks, each within 350 ms of it, about 620 in all. Its
 buttons and its fields take the person from the first frame.
 

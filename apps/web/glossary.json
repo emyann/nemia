@@ -457,7 +457,7 @@
     },
     {
       "term": "Dialog kind",
-      "meaning": "what a dialog of the board decides, said by its tab's mark and colour and by the colour of its action: final (it cannot be taken back), yours (your move: a gate's answer, and every form) or plain (any other question, and words to read), from `CutDialog` (`apps/web/src/components/look/CutDialog.tsx`).",
+      "meaning": "what a dialog of the board decides, said by its tab's mark and colour and by the colour of its action: final (it cannot be taken back, and every removal), yours (your move: a gate's answer, and every form) or plain (any other question, and words to read), from `CutDialog` (`apps/web/src/components/look/CutDialog.tsx`). A form that grows where its button stands (`CutGrow`) wears the same frame and is always yours.",
       "type": "DialogKind"
     },
     {

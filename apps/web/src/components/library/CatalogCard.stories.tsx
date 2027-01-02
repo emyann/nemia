@@ -5,10 +5,11 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { MARKETPLACE } from '../../../.storybook/fixtures/catalogs';
 import { refusal } from '../../../.storybook/fixtures/refusal';
 import { holding } from 'ui/stories/held';
-import { grown } from 'ui/stories/play';
+import { phone } from 'ui/stories/phone';
+import * as dialog from '../../../.storybook/dialog';
 import { CatalogCard } from './CatalogCard';
 
-/** One catalog's card, and what a person does to it: read it again, or remove it, the question asked where Remove stands. */
+/** One catalog's card, and what a person does to it: read it again, or remove it, the question asked in a dialog. */
 const meta: Meta<typeof CatalogCard> = {
   title: 'Store/CatalogCard',
   component: CatalogCard,
@@ -23,10 +24,18 @@ export default meta;
 
 type Story = StoryObj<typeof CatalogCard>;
 
-/** Presses Remove on the card and answers its question, which is drawn over the page and not in the card, once it takes a pointer. */
+/** The card on a ground as tall as the window, so what opens over it is pictured whole. */
+const onTallGround: Story['render'] = (args) => (
+  <div style={{ maxWidth: 500, minHeight: 'calc(100dvh - 3rem)' }}>
+    <CatalogCard {...args} />
+  </div>
+);
+
+/** Presses Remove on the card and answers its question, which is drawn over the page and not in the card, once it has settled. */
 const ask = async (canvasElement: HTMLElement) => {
   await userEvent.click(within(canvasElement).getByRole('button', { name: 'Remove acme-market' }));
-  return grown('Remove acme-market?');
+  await within(document.body).findByRole('alertdialog', { name: 'Remove acme-market?' });
+  return (await dialog.settled()).dialog;
 };
 
 /** At rest: what the catalog holds, when it was read, and Update and Remove at its foot. */
@@ -46,33 +55,38 @@ export const Narrow: Story = {
   ),
 };
 
-/**
- * Remove pressed: it grows into the question, which keeps its foot and its end edge and holds the focus; Escape and Cancel each fold it
- * back to the button.
- */
+/** Remove pressed: it grows into the question, in red, which holds the focus; Escape and Cancel each close it, the focus on the button. */
 export const Asking: Story = {
+  render: onTallGround,
   tags: ['overlay'],
   play: async ({ canvasElement }) => {
     const press = within(canvasElement).getByRole('button', { name: 'Remove acme-market' });
-    const foot = press.getBoundingClientRect();
-    await expect((await ask(canvasElement)).contains(document.activeElement)).toBe(true);
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(press).toHaveFocus());
-    await userEvent.click(within(await ask(canvasElement)).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(press).toHaveFocus());
+    for (const close of [
+      () => userEvent.keyboard('{Escape}'),
+      (asked: HTMLElement) => userEvent.click(within(asked).getByRole('button', { name: 'Cancel' })),
+    ]) {
+      const asked = await ask(canvasElement);
+      await expect(asked.contains(document.activeElement)).toBe(true);
+      await close(asked);
+      await waitFor(() => expect(asked).not.toBeInTheDocument());
+      await waitFor(() => expect(press).toHaveFocus());
+    }
     const asked = await ask(canvasElement);
     await expect(asked.querySelector('[data-catalog-stays]')).toHaveTextContent('1 plugin stays installed');
-    const box = asked.getBoundingClientRect();
-    await expect(box.left < foot.left && box.top < foot.top).toBe(true);
-    await expect(Math.max(Math.abs(box.bottom - foot.bottom), Math.abs(box.right - foot.right))).toBeLessThan(1);
+    await dialog.wears('meaning-failure', ['Cancel', 'Remove']);
+    await dialog.fits();
   },
 };
+
+/** The same in a phone's window. */
+export const AskingNarrow: Story = { ...Asking, beforeEach: phone };
 
 /** The removal a story holds. */
 const removal = holding();
 
-/** Remove pressed in the question and still out: it waits there, takes no second press, and Escape does not fold it. */
+/** Remove pressed in the question and still out: it waits there, takes no second press, and Escape does not close it. */
 export const Removing: Story = {
+  render: onTallGround,
   tags: ['network', 'overlay'],
   beforeEach: removal.beforeEach,
   parameters: {
@@ -90,18 +104,14 @@ export const Removing: Story = {
     await expect(asked.getByRole('button', { name: 'Remove' })).toHaveAttribute('aria-disabled', 'true');
     await expect(asked.getByRole('button', { name: 'Cancel' })).toBeDisabled();
     await userEvent.keyboard('{Escape}');
-    await expect(await grown('Remove acme-market?')).toBeInTheDocument();
+    await expect(within(document.body).getByRole('alertdialog').closest('[data-exiting]')).toBeNull();
   },
 };
 
 /** A removal the api refuses: its words are in the question, which can be asked again or cancelled. */
 export const RemoveRefused: Story = {
+  render: onTallGround,
   tags: ['network', 'overlay'],
-  render: (args) => (
-    <div style={{ width: 500, paddingTop: 80 }}>
-      <CatalogCard {...args} />
-    </div>
-  ),
   parameters: {
     msw: [
       http.delete('/api/catalogs/acme-market', () =>

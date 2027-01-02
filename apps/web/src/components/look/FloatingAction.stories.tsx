@@ -1,8 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState } from 'react';
 import { Plus, ShieldPlus, UserPlus } from 'lucide-react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { Body, Button, FabMenu, GrowSurface, GrowTrigger } from 'ui/ds';
+import { Body, Button, FabMenu } from 'ui/ds';
 import { atRest, grown } from 'ui/stories/play';
+import { CutGrow } from './CutGrow';
 import { FloatingAction, FloatingColumn } from './FloatingAction';
 
 /**
@@ -14,21 +16,27 @@ export default meta;
 
 type Story = StoryObj<typeof FloatingAction>;
 
-/** The action that grows into a form where it stands. */
-const GROWS = (
-  <GrowTrigger>
-    <Button variant="fab" icon={Plus}>
-      Add a line
-    </Button>
-    <GrowSurface title="Add a line" placement="top end" className="w-80">
-      <div className="flex justify-end">
-        <Button variant="outlined" slot="close">
-          Cancel
+/** The action that grows into a surface where it stands. */
+function Grows() {
+  const [isOpen, setOpen] = useState(false);
+  return (
+    <CutGrow
+      press={
+        <Button variant="fab" icon={Plus}>
+          Add a line
         </Button>
-      </div>
-    </GrowSurface>
-  </GrowTrigger>
-);
+      }
+      title="Add a line"
+      placement="top end"
+      isOpen={isOpen}
+      onOpenChange={setOpen}
+    >
+      <Body size="medium" component="p">
+        It goes under the last one.
+      </Body>
+    </CutGrow>
+  );
+}
 
 /** Two actions, in a menu. */
 const MENU = (
@@ -44,7 +52,7 @@ const MENU = (
 
 /** A page of `lines` lines in a scrolling column of the story's own, with its floating `action`. */
 const column =
-  (width: number, lines: number, action = GROWS) =>
+  (width: number, lines: number, action = <Grows />) =>
   () =>
     (
       // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a box that scrolls is reached by the keyboard
@@ -89,7 +97,7 @@ export const Scrolled: Story = {
   },
 };
 
-/** Pressed: the plate stands over the action, its foot and its end edge the action's own. */
+/** Pressed: the surface stands over the action, its foot and its end edge the action's own. */
 export const Grown: Story = {
   tags: ['overlay'],
   render: column(640, 2),
@@ -97,7 +105,7 @@ export const Grown: Story = {
     const fab = within(canvasElement).getByRole('button');
     const { right, bottom } = fab.getBoundingClientRect();
     await userEvent.click(fab);
-    const plate = (await grown('Add a line')).getBoundingClientRect();
+    const plate = (await grown('Add a line')).closest('[data-slot="grow-surface"]')!.getBoundingClientRect();
     await expect([plate.right, plate.bottom].map(Math.round)).toEqual([right, bottom].map(Math.round));
   },
 };

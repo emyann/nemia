@@ -5,8 +5,10 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { http, HttpResponse } from 'msw';
 import type { FactoryDeletion } from 'objects';
 import { phone } from 'ui/stories/phone';
-import { grown, settled } from 'ui/stories/play';
+import { page } from 'vitest/browser';
+import { settled } from 'ui/stories/play';
 import { factoryDeletionQuery } from '@/lib/api/factories';
+import * as dialog from '../../../.storybook/dialog';
 import { FACTORY } from '../../../.storybook/fixtures/proposals';
 import { REMOVED, REMOVING, STOPPED } from '../../../.storybook/fixtures/deletions';
 import { listOf, TARGET_RUNS } from '../../../.storybook/fixtures/runs';
@@ -27,8 +29,11 @@ const api = (open: Parameters<typeof listOf>[0] = []) => [
   storageAnswer,
 ];
 
-/** The card in a column of the page's, the delete `deletion` known where one is; the page of a factory gone where it is `gone`. */
-function OnSettings({ deletion, gone }: { deletion: FactoryDeletion | null; gone: boolean }) {
+/**
+ * The card in a column of the page's, the delete `deletion` known where one is; the page of a factory gone where it is `gone`; on a
+ * `short` ground for a short window.
+ */
+function OnSettings({ deletion, gone, short = false }: { deletion: FactoryDeletion | null; gone: boolean; short?: boolean }) {
   const [client] = useState(() => {
     const cache = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
     if (deletion !== null) cache.setQueryData(factoryDeletionQuery(FACTORY).queryKey, deletion);
@@ -36,7 +41,7 @@ function OnSettings({ deletion, gone }: { deletion: FactoryDeletion | null; gone
   });
   return (
     <QueryClientProvider client={client}>
-      <div className="@container/page min-h-[43rem] max-w-xl">
+      <div className={`@container/page max-w-xl ${short ? 'min-h-[27rem]' : 'min-h-[43rem]'}`}>
         {gone ? <GoneFactory name={FACTORY} /> : <DeleteFactory factory={{ name: FACTORY, default: false, deleting: deletion !== null }} />}
       </div>
     </QueryClientProvider>
@@ -45,7 +50,7 @@ function OnSettings({ deletion, gone }: { deletion: FactoryDeletion | null; gone
 
 /**
  * The delete of a factory, drawn on its card: the question it grows into, its runs in the way, how far it is, and what the page says
- * once it is over. Pictured under reduced motion, so each is drawn at rest; Storybook shows the surface grow out of the press and fold
+ * once it is over. Pictured under reduced motion, so each is drawn at rest; Storybook shows the dialog grow out of the press and shrink
  * back into it, once. Its counts do not move.
  */
 const meta: Meta<typeof OnSettings> = {
@@ -62,18 +67,18 @@ export default meta;
 
 type Story = StoryObj<typeof OnSettings>;
 
-/** Presses `press` and answers the surface it grew into. */
+/** Presses `press` and answers the dialog it grew into, an alert named by what it asks, or by what is under way. */
 const open = async (root: HTMLElement, press: string) => {
   await userEvent.click(await within(root).findByRole('button', { name: press }));
-  return grown(`Delete ${FACTORY}`);
+  const name = press === 'Deleting…' ? `Deleting ${FACTORY}` : `Delete ${FACTORY} for good?`;
+  await within(document.body).findByRole('alertdialog', { name });
+  return (await dialog.settled()).dialog;
 };
 
-/** The surface stands inside the window, and nothing in it is cut sideways. */
+/** The dialog stands inside the window, and nothing in it is cut sideways. */
 const fits = async (surface: HTMLElement) => {
-  const box = surface.getBoundingClientRect();
-  await expect(box.left).toBeGreaterThanOrEqual(0);
-  await expect(box.right).toBeLessThanOrEqual(window.innerWidth);
-  const body = surface.querySelector<HTMLElement>('[data-slot="grow-surface-body"]')!;
+  await dialog.fits();
+  const body = surface.querySelector<HTMLElement>('[data-slot="dialog-body"]')!;
   await expect(body.scrollWidth).toBe(body.clientWidth);
 };
 
@@ -83,21 +88,17 @@ const asked = async (canvasElement: HTMLElement) => {
   await waitFor(() => expect(surface).toHaveTextContent('412 files · 700.0 MB'));
   await fits(surface);
   await expect(within(surface).getByRole('radio', { name: /^Keep/ })).toBeChecked();
-  await expect(
-    within(surface)
-      .getAllByRole('button')
-      .map((button) => button.textContent),
-  ).toEqual(['Cancel', 'Delete']);
+  await dialog.wears('meaning-failure', ['Cancel', 'Delete']);
   return surface;
 };
 
-/** Asked; Escape folds it, the focus back on its press. */
+/** Asked, in red; Escape closes it, the focus back on its press. */
 export const Asking: Story = {
   play: async ({ canvasElement }) => {
     const surface = await asked(canvasElement);
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(surface).not.toBeInTheDocument());
-    await expect(within(canvasElement).getByRole('button', { name: 'Delete…' })).toHaveFocus();
+    await waitFor(() => expect(within(canvasElement).getByRole('button', { name: 'Delete…' })).toHaveFocus());
     await asked(canvasElement);
     await expect(sent).toEqual([]);
   },
@@ -121,16 +122,42 @@ const unfinished = async (canvasElement: HTMLElement) => {
   return surface;
 };
 
-/** Runs not finished, in a phone's window: their long names break. */
-export const UnfinishedNarrow: Story = {
+/** Runs not finished, in a short phone's window: the screen scrolls, and the title, Cancel and Delete stay in view. */
+export const UnfinishedShort: Story = {
+  args: { short: true },
   parameters: { msw: api([TARGET_RUNS.lgll, TARGET_RUNS['1sw7']]) },
-  beforeEach: phone,
+  beforeEach: async () => {
+    const { innerWidth, innerHeight } = window;
+    await page.viewport(360, 480);
+    return async () => {
+      await page.viewport(innerWidth, innerHeight);
+    };
+  },
   play: async ({ canvasElement }) => {
-    await unfinished(canvasElement);
+    const surface = await unfinished(canvasElement);
+    const screen = surface.querySelector<HTMLElement>('[data-slot="dialog-body"]')!;
+    await expect(screen.scrollHeight).toBeGreaterThan(screen.clientHeight);
+    const stay = [
+      within(surface).getByRole('heading', { name: `Delete ${FACTORY} for good?` }),
+      ...['Cancel', 'Delete'].map((name) => within(surface).getByRole('button', { name })),
+    ];
+    const last = within(surface).getByText('Cancel them first');
+    const isReached = () => last.getBoundingClientRect().bottom <= screen.getBoundingClientRect().bottom;
+    await expect(isReached()).toBe(false);
+    screen.scrollTop = screen.scrollHeight;
+    await expect(isReached()).toBe(true);
+    for (const at of [screen.scrollHeight, 0]) {
+      screen.scrollTop = at;
+      for (const one of stay) {
+        const { top, bottom } = one.getBoundingClientRect();
+        await expect(top).toBeGreaterThanOrEqual(0);
+        await expect(bottom).toBeLessThanOrEqual(window.innerHeight);
+      }
+    }
   },
 };
 
-/** Runs not finished, cancelled first and the files removed: the api is told both, and the surface says how far it is. */
+/** Runs not finished, cancelled first and the files removed: the api is told both, and the dialog says how far it is. */
 export const Unfinished: Story = {
   parameters: { msw: api([TARGET_RUNS.lgll, TARGET_RUNS['1sw7']]) },
   play: async ({ canvasElement }) => {
@@ -140,6 +167,7 @@ export const Unfinished: Story = {
     await userEvent.click(within(surface).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(sent).toEqual(['products=delete&cancelRuns=true']));
     await waitFor(() => expect(surface.querySelector('[data-delete-progress="2"]')).not.toBeNull());
+    await expect(surface).toHaveAccessibleName(`Deleting ${FACTORY}`);
   },
 };
 
@@ -154,7 +182,7 @@ export const RemovingNarrow: Story = {
   },
 };
 
-/** Stopped on a file it cannot remove, no run left: the surface says why, and that it tries again. */
+/** Stopped on a file it cannot remove, no run left: the dialog says why, and that it tries again. */
 export const Stopped: Story = {
   args: { deletion: STOPPED },
   parameters: { msw: [http.get('/api/factories/:name/deletion', () => HttpResponse.json(STOPPED)), ...api()] },

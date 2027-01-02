@@ -19,7 +19,7 @@ const meta: Meta<typeof RoleLine> = {
   title: 'Run/GateRoleEnds',
   component: RoleLine,
   tags: ['network', 'overlay'],
-  args: { holders: [user('owner'), user('kim')], viewer: 'owner', width: 640, tall: true },
+  args: { holders: [user('owner'), user('kim')], viewer: 'owner', width: 640, room: 480 },
   parameters: { msw: roleHandlers(['kim', 'lee', 'sam']) },
   beforeEach: binds([user('kim')]),
 };
@@ -82,7 +82,7 @@ export const AtNarrow: Story = {
     const plate = await open();
     await picks(plate, /Ends/, 'At');
     await within(plate).findByLabelText('Time');
-    const body = plate.querySelector<HTMLElement>('[data-slot="grow-surface-body"]')!;
+    const body = plate.querySelector<HTMLElement>('[data-grown-screen]')!;
     await expect(body.scrollWidth).toBe(body.clientWidth);
   },
 };

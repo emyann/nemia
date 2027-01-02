@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { CATALOG_TRUSTS, type CatalogTrust } from 'objects';
-import { CutTextField, FloatingAction, Form, TextLink } from '@/components/look';
+import { CutGrow, CutTextField, FloatingAction, Form, TextLink } from '@/components/look';
 import { RadioTile, RadioTileGroup, Refusal } from 'ui/parts';
-import { Body, Button, GrowSurface, GrowTrigger } from 'ui/ds';
+import { Body, Button } from 'ui/ds';
 import { WriteRefusal } from '@/lib/api/read';
 import { addCatalog } from '@/lib/api/catalogs';
 import { CATALOGS_KEY } from '@/lib/api/catalogSource';
@@ -19,7 +19,7 @@ const namesOneSkill = (error: Error | null) =>
   error instanceof WriteRefusal && error.causes.some((cause) => cause.reason === 'FieldValueNotSupported' && cause.field === 'source');
 
 /**
- * The form in the grown plate, the focus in its source, unreviewed chosen first, drawn anew each time it opens. While its write is
+ * The form in the grown surface, the focus in its source, unreviewed chosen first, drawn anew each time it opens. While its write is
  * `pending` Add waits in its place and Cancel is off. A refusal (`error`) is said in the api's words; one of a source that names one skill
  * offers to add that skill, the source `refused`, to the Library.
  */
@@ -87,7 +87,7 @@ function CatalogForm({
 
 /**
  * The Catalogs page's floating action: the FAB "Add a catalog", which grows where it stands into the form that adds one from its source,
- * with the label to give it. Escape, the cross and Cancel fold it back to the FAB, which takes the focus again. While the add is out it
+ * with the label to give it. Escape and Cancel fold it back to the FAB, which takes the focus again. While the add is out it
  * does not fold; it folds once the page holds the new catalog, and stays with what was typed where the api refuses. In a narrow window it
  * is as wide as the window but for its margins, and scrolls inside itself where it is taller.
  */
@@ -103,27 +103,31 @@ export function AddCatalog() {
   });
   return (
     <FloatingAction>
-      <GrowTrigger
+      <CutGrow
+        press={
+          <Button variant="fab" icon={Plus}>
+            Add a catalog
+          </Button>
+        }
+        title="Add a catalog"
+        mark="library"
+        placement="top end"
+        width={460}
+        pending={add.isPending}
         isOpen={open}
         onOpenChange={(next) => {
-          if (add.isPending) return;
           if (next) add.reset();
           setOpen(next);
         }}
       >
-        <Button variant="fab" icon={Plus}>
-          Add a catalog
-        </Button>
-        <GrowSurface title="Add a catalog" placement="top end" className="w-115">
-          <CatalogForm
-            pending={add.isPending}
-            error={add.error}
-            refused={add.variables?.source}
-            onAdd={(asked) => add.mutate(asked)}
-            onCancel={() => setOpen(false)}
-          />
-        </GrowSurface>
-      </GrowTrigger>
+        <CatalogForm
+          pending={add.isPending}
+          error={add.error}
+          refused={add.variables?.source}
+          onAdd={(asked) => add.mutate(asked)}
+          onCancel={() => setOpen(false)}
+        />
+      </CutGrow>
     </FloatingAction>
   );
 }

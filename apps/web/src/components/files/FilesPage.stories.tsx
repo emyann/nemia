@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { holding } from 'ui/stories/held';
-import { grown, settled } from 'ui/stories/play';
+import { settled } from 'ui/stories/play';
 import { DEFAULT_NAMESPACE } from 'objects';
 import { factoriesQuery } from '@/lib/api/factories';
 import type { FilesSearch } from '@/lib/files';
@@ -69,7 +69,8 @@ const drawn = async (canvasElement: HTMLElement) => {
 /** Asks to remove `file` from its row. */
 const asks = async (canvasElement: HTMLElement, file: (typeof PRODUCTS)[number]) => {
   await userEvent.click(await within(canvasElement).findByRole('button', { name: `Remove ${file.spec.path}` }));
-  return grown(`Remove ${file.spec.path.slice(file.spec.path.lastIndexOf('/') + 1)}?`);
+  const name = `Remove ${file.spec.path.slice(file.spec.path.lastIndexOf('/') + 1)} for good?`;
+  return within(document.body).findByRole('alertdialog', { name });
 };
 
 /** Files kept, removed and lost: a kept one opens and downloads, a run that is gone is no link, and what all of them come to. */

@@ -74,7 +74,7 @@ export default {
       await expectCount(sheet, 0, 'Escape closes it');
 
       await row.getByRole('button', { name: `Remove ${named.markdown}` }).click();
-      const question = page.getByRole('dialog', { name: `Remove ${named.markdown}?` });
+      const question = page.getByRole('alertdialog', { name: `Remove ${named.markdown} for good?` });
       await expectVisible(question, 'Remove asks first');
       if (!fs.existsSync(note)) throw new Refused('the first press removes nothing');
       await question.getByRole('button', { name: 'Remove', exact: true }).click();
@@ -86,7 +86,7 @@ export default {
       await shot.getByRole('link', { name: named.picture, exact: true }).click();
       await sheet.getByRole('button', { name: `Remove ${named.picture}` }).click();
       await page
-        .getByRole('dialog', { name: `Remove ${named.picture}?` })
+        .getByRole('alertdialog', { name: `Remove ${named.picture} for good?` })
         .getByRole('button', { name: 'Remove', exact: true })
         .click();
       await expectCount(sheet, 0, 'removed from the sheet, it closes');

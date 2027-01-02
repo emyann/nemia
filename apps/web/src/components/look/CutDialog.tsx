@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
 import { Button, Dialog, Modal } from 'ui/ds';
 import { DialogContentRecipeContext } from 'ui/ds/components/DialogContent';
 import { laidOutIn } from 'ui/facts/laidOut';
@@ -15,7 +15,7 @@ import { cutDialogRecipe } from './dialog.recipe.ts';
 export type DialogKind = 'final' | 'yours' | 'plain';
 
 /** Each kind's colour and the ink on it, as its tab and its filled button read them. */
-const HUES: Record<DialogKind, string> = {
+export const HUES: Record<DialogKind, string> = {
   final: '[--dialog-hue:var(--meaning-failure)] [--dialog-on:var(--meaning-on-failure)]',
   yours: '[--dialog-hue:var(--meaning-yours)] [--dialog-on:var(--meaning-on-yours)]',
   plain: '[--dialog-hue:var(--md-sys-color-on-surface)] [--dialog-on:var(--md-sys-color-background)]',
@@ -101,7 +101,7 @@ function useChanged(dialog: RefObject<HTMLElement | null>) {
 
 /** Writes on `dialog` the way its mark has from before the title to the tab, or that it drops from just above the tab. */
 function writeWay(dialog: HTMLElement) {
-  const head = dialog.querySelector('[data-slot="dialog-content-header"]');
+  const head = dialog.querySelector('[data-slot="dialog-content-header"], [data-slot="grow-surface-head"]');
   const tab = dialog.querySelector('[data-dialog-tab]');
   if (!head || !tab) return;
   const [from, to] = [laidOutIn(dialog, head), laidOutIn(dialog, tab)];
@@ -112,29 +112,38 @@ function writeWay(dialog: HTMLElement) {
 }
 
 /**
- * The dialog's second beat (`moving.css`): once the panel has settled, its own moves over, the dialog is marked `data-settled`, and its
- * mark, its tab and its ticks move from that.
- * @param dialog The dialog's own box.
- * @param isEntering Whether the panel has not started yet, which React Aria says for its first frame alone.
+ * The second beat of the frame (`moving.css`), a dialog's or a grown surface's: once the panel has settled, its own moves over, its box
+ * (`data-cut-dialog`) is marked `data-settled`, and its mark, its tab and its ticks move from that. The panel has not started while
+ * React Aria says it is entering, which it says of a grown surface only once that is placed, and which a grown surface hands to nothing
+ * it holds: both are read from the panel, a frame at a time.
+ * @param inside The box, or what stands in it.
  */
-function useSecondBeat(dialog: RefObject<HTMLElement | null>, isEntering: boolean) {
+export function useSecondBeat(inside: RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {
-    if (dialog.current) writeWay(dialog.current);
-  }, [dialog]);
+    const box = inside.current?.closest<HTMLElement>('[data-cut-dialog]');
+    if (box) writeWay(box);
+  }, [inside]);
   useEffect(() => {
-    const box = dialog.current;
-    const panel = box?.closest('[data-slot="modal"]');
-    if (isEntering || !box || !panel) return undefined;
+    const box = inside.current?.closest<HTMLElement>('[data-cut-dialog]');
+    const panel = box?.closest('[data-slot="modal"], [data-slot="grow-surface"]');
+    if (!box || !panel) return undefined;
     let isGone = false;
-    void Promise.allSettled(panel.getAnimations().map((move) => move.finished)).then(() => {
-      if (isGone || box.hasAttribute('data-settled')) return;
+    const settle = () => {
+      if (isGone) return;
       writeWay(box);
       box.setAttribute('data-settled', '');
-    });
+    };
+    let frame = 0;
+    const start = () => {
+      if (panel.matches('[data-entering], [data-slot="grow-surface"]:not([data-placement])')) frame = requestAnimationFrame(start);
+      else void Promise.allSettled(panel.getAnimations().map((move) => move.finished)).then(settle);
+    };
+    start();
     return () => {
       isGone = true;
+      cancelAnimationFrame(frame);
     };
-  }, [dialog, isEntering]);
+  }, [inside]);
 }
 
 /** The tab at the deck's left: a plate whose right edge leans, in the kind's colour, its mark, and four lines beside it where they fit. */
@@ -163,10 +172,10 @@ function Tab({ kind, mark }: { kind: DialogKind; mark: GlyphName | undefined }) 
   );
 }
 
-/** The ticks of the three corners that are not cut. */
+/** The ticks of the three corners that are not cut, on the frame's outer edge, `--frame-edge` out from the box they stand in. */
 function Ticks() {
   return (
-    <span aria-hidden className="pointer-events-none absolute -inset-px">
+    <span aria-hidden className="pointer-events-none absolute -inset-(--frame-edge)">
       {TICKS.map((corner) => (
         <span key={corner} data-dialog-tick className={cn('absolute size-2 border-on-surface', corner)} />
       ))}
@@ -174,24 +183,28 @@ function Ticks() {
   );
 }
 
-/** What the open dialog is drawn from: `CutDialog`'s own, and what the panel says of its entrance. */
-type OpenedProps = Pick<CutDialogProps, 'kind' | 'title' | 'question' | 'mark' | 'onClose' | 'action' | 'children'> & {
+/**
+ * The frame's foot, a dialog's or a grown surface's: its ticks, its tab in the `kind`'s colour, and at the right its `action` after
+ * Cancel; Close, where there is none and nothing stands in the deck.
+ * @param props.isFilled Whether what the frame holds draws its own buttons in the deck.
+ * @param props.place Given the box those are drawn in.
+ */
+export function Deck({
+  kind,
+  mark,
+  action,
+  isFilled,
+  place,
+  onClose,
+}: {
   kind: DialogKind;
-  isEntering: boolean;
-  box: RefObject<HTMLDivElement | null>;
-  onTouch: () => void;
-  onGiven: () => void;
-};
-
-/** The dialog inside its panel: the kit's `Dialog` in the look's recipe, its deck filled. */
-function Opened({ kind, title, question, mark, onClose, action, children, isEntering, box, onTouch, onGiven }: OpenedProps) {
-  const [place, setPlace] = useState<HTMLElement | null>(null);
-  const [held, count] = useState(0);
-  useSecondBeat(box, isEntering);
-  const inside = children !== undefined && children !== null && (
-    <DeckGiven deck={{ place, close: onClose, count, given: onGiven }}>{children}</DeckGiven>
-  );
-  const deck = (
+  mark: GlyphName | undefined;
+  action?: DialogAction | undefined;
+  isFilled: boolean;
+  place: Ref<HTMLDivElement>;
+  onClose: () => void;
+}) {
+  return (
     <>
       <Ticks />
       <div className="@container/deck">
@@ -207,17 +220,35 @@ function Opened({ kind, title, question, mark, onClose, action, children, isEnte
               </CutPress>
             </DeckRow>
           )}
-          {!action && held === 0 && (
+          {!action && !isFilled && (
             <DeckRow>
               <Button variant="outlined" onPress={onClose}>
                 Close
               </Button>
             </DeckRow>
           )}
-          <div ref={setPlace} className="contents" />
+          <div ref={place} className="contents" />
         </div>
       </div>
     </>
+  );
+}
+
+/** What the open dialog is drawn from: `CutDialog`'s own. */
+type OpenedProps = Pick<CutDialogProps, 'kind' | 'title' | 'question' | 'mark' | 'onClose' | 'action' | 'children'> & {
+  kind: DialogKind;
+  box: RefObject<HTMLDivElement | null>;
+  onTouch: () => void;
+  onGiven: () => void;
+};
+
+/** The dialog inside its panel: the kit's `Dialog` in the look's recipe, its deck filled. */
+function Opened({ kind, title, question, mark, onClose, action, children, box, onTouch, onGiven }: OpenedProps) {
+  const [place, setPlace] = useState<HTMLElement | null>(null);
+  const [held, count] = useState(0);
+  useSecondBeat(box);
+  const inside = children !== undefined && children !== null && (
+    <DeckGiven deck={{ place, close: onClose, count, given: onGiven }}>{children}</DeckGiven>
   );
   return (
     <div
@@ -236,7 +267,7 @@ function Opened({ kind, title, question, mark, onClose, action, children, isEnte
           title={title}
           supportingText={question}
           role={kind === 'final' ? 'alertdialog' : 'dialog'}
-          actions={deck}
+          actions={<Deck kind={kind} mark={mark} action={action} isFilled={held > 0} place={setPlace} onClose={onClose} />}
           {...(inside ? { children: inside } : {})}
         />
       </DialogContentRecipeContext>
@@ -289,9 +320,7 @@ export function CutDialog({ kind = 'plain', isOpen, onClose, pending = false, wi
       shouldCloseOnInteractOutside={() => !changed()}
       className={cn(WIDTHS[width], fromYours && 'from-yours')}
     >
-      {({ isEntering }) => (
-        <Opened {...drawn} kind={kind} onClose={onClose} isEntering={isEntering} box={box} onTouch={touch} onGiven={give} />
-      )}
+      <Opened {...drawn} kind={kind} onClose={onClose} box={box} onTouch={touch} onGiven={give} />
     </Modal>
   );
 }

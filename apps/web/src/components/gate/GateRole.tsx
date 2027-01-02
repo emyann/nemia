@@ -6,12 +6,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type RefObject, useRef, useState } from 'react';
 import { type BindWay, holdEndOf, holdStands, type RoleSubject } from 'objects';
-import { CutComboBox, Form, TextLink, ReadTrouble } from '@/components/look';
+import { CutComboBox, CutGrow, Form, TextLink, ReadTrouble } from '@/components/look';
 import { Glyph, Moving, MovingGroup, Refusal, useNow } from 'ui/parts';
 import { EndsField } from '@/components/role/EndsField';
 import { HoldEnd } from '@/components/role/HoldEnd';
 import { subjectWords } from '@/components/role/RoleBindings';
-import { Body, Button, GrowSurface, GrowTrigger } from 'ui/ds';
+import { Body, Button } from 'ui/ds';
 import { ReadRefusal, WriteRefusal } from '@/lib/api/read';
 import { ACCESS_KEY, bindRole, roleBindingQuery, usersQuery } from '@/lib/api/roles';
 import { whoamiQuery } from '@/lib/api/tokens';
@@ -79,7 +79,7 @@ function HolderRow({
 }
 
 /**
- * The form in the grown plate: a row for each user the role's own binding names, with Take back; then the user to hand it to, and when it
+ * The form in the grown surface: a row for each user the role's own binding names, with Take back; then the user to hand it to, and when it
  * ends.
  */
 function HandOnForm({
@@ -194,30 +194,31 @@ function HandOn({
     },
   });
   return (
-    <GrowTrigger
+    <CutGrow
+      press={
+        <Button variant="outlined" size="xsmall" data-gate-hand-on>
+          Hand on
+        </Button>
+      }
+      title={`Hand on ${role}`}
+      pending={ask.isPending}
       isOpen={open}
       onOpenChange={(next) => {
-        if (ask.isPending) return;
         if (next) ask.reset();
         setOpen(next);
       }}
     >
-      <Button variant="outlined" size="xsmall" data-gate-hand-on>
-        Hand on
-      </Button>
-      <GrowSurface head="title" title={`Hand on ${role}`} className="w-96" classNames={{ title: 'break-words' }}>
-        <HandOnForm
-          factory={factory}
-          role={role}
-          holders={holders}
-          asked={ask.isPending ? ask.variables : null}
-          error={ask.error ? { of: ask.error, way: ask.variables.way } : null}
-          form={form}
-          onAsk={(asked) => ask.mutate(asked)}
-          onCancel={() => setOpen(false)}
-        />
-      </GrowSurface>
-    </GrowTrigger>
+      <HandOnForm
+        factory={factory}
+        role={role}
+        holders={holders}
+        asked={ask.isPending ? ask.variables : null}
+        error={ask.error ? { of: ask.error, way: ask.variables.way } : null}
+        form={form}
+        onAsk={(asked) => ask.mutate(asked)}
+        onCancel={() => setOpen(false)}
+      />
+    </CutGrow>
   );
 }
 

@@ -10,9 +10,8 @@ import { Body, Button, Card, CardContent, Title } from 'ui/ds';
 import { instantWords } from 'ui/facts/instant';
 import { container } from 'ui/facts/meaning';
 import { CutTag, Moving, MovingGroup, Refusal, useEmptied } from 'ui/parts';
-import { CutDialog, PendingLine, ReadTrouble } from '@/components/look';
+import { CutDialog, PendingLine, ReadTrouble, StateChip } from '@/components/look';
 import { secretsQuery } from '@/lib/api/secrets';
-import { CHIP } from '@/lib/classes';
 import { NEW_KEY, SetSecret, useSecretChange, type SecretKeyAsked } from './SetSecret';
 
 /** What a person asks to remove: a Secret, or one key of it, and what names what goes. */
@@ -29,9 +28,9 @@ const setterOf = (factory: string, setBy: string) =>
 export function AwaitedTag() {
   return (
     <CutTag>
-      <Body size="small" component="span" data-secret-awaited className={`${CHIP} ${container.yours}`}>
+      <StateChip data-secret-awaited className={container.yours}>
         Awaited
-      </Body>
+      </StateChip>
     </CutTag>
   );
 }

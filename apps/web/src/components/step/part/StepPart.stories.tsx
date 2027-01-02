@@ -114,7 +114,7 @@ export const WaitingToStart: StoryObj<{ run: RunDetail }> = {
     await expect(card.querySelector('[data-step-card]')?.textContent, 'nothing of it is at work').not.toMatch(/working|at work/i);
     await expect(card.querySelector('[data-step-time]')?.textContent).toContain('Queued');
     await expect(card.querySelector('[data-step-time] [class*="alive"]'), 'its time box holds no alive ink').toBeNull();
-    await expect(card.querySelector('[data-meaning="alive"]'), 'its tag is at rest, never violet').toBeNull();
+    await expect(card.querySelector('[data-color="alive"]'), 'its tag is at rest, never violet').toBeNull();
     await expect(card.querySelector('[data-step-tag]')?.getAttribute('data-color')).toBe('neutral');
     for (const fact of ['queued', 'waits for memory', '2Gi', '1.5Gi', '2.5Gi']) await expect(card.textContent).toContain(fact);
   },

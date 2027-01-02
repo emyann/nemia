@@ -10,7 +10,7 @@ import { waitActionOf } from '@/lib/waitAction';
 import { ENDED, OPENS } from '@/lib/words';
 import { Body, Label, Pressable, Skeleton, Tag } from 'ui/ds';
 import { CutTag, Reading } from 'ui/parts';
-import { CutButton, CutCover, CutFrame, MeaningTag, Run } from '../look';
+import { CutButton, CutCover, CutFrame, Run } from '../look';
 import { WaitAction } from './ApproveModal';
 import { dimOf, DrawnAs, Presses, type FoldParts } from './runsGraphDrawn';
 
@@ -44,7 +44,6 @@ const nameOf = ({ id, run, unread, behind }: SceneRun) => {
 function Behind({ item, picked, scale }: { item: SceneRun; picked: boolean; scale: number }) {
   const { behind, source } = item;
   const tag = CHIP_TAG[source.tone === 'waits' ? 'rest' : source.tone];
-  const said = `› ${behind}`;
   return (
     <span
       data-behind={behind}
@@ -52,15 +51,9 @@ function Behind({ item, picked, scale }: { item: SceneRun; picked: boolean; scal
       style={{ top: -OUT[picked ? 'picked' : 'rest'] * scale, right: -OUT.rest * scale, transform: `scale(${scale})` }}
     >
       <CutTag>
-        {tag.color === 'alive' ? (
-          <MeaningTag hue="alive" form="filled" className="h-5 px-1.5">
-            {said}
-          </MeaningTag>
-        ) : (
-          <Tag variant="filled" color={tag.color} className="h-5 px-1.5">
-            {said}
-          </Tag>
-        )}
+        <Tag variant="filled" color={tag.color} className="h-5 px-1.5">
+          {`› ${behind}`}
+        </Tag>
       </CutTag>
     </span>
   );

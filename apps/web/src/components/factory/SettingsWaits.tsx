@@ -5,8 +5,8 @@
  */
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Program } from 'objects';
-import { CutFrame, MeaningTag, TextLink, PendingButton } from '@/components/look';
-import { Body, Title } from 'ui/ds';
+import { CutFrame, TextLink, PendingButton } from '@/components/look';
+import { Body, Tag, Title } from 'ui/ds';
 import { trustFactory, type Factory } from '@/lib/api/factories';
 import { waitsOf, type SettingsWait } from '@/lib/factorySettings';
 import { ink } from 'ui/facts/meaning';
@@ -86,7 +86,7 @@ function DownRow({ factory, downs }: { factory: string; downs: readonly Program[
           <Body component="span" size="small" className="font-mono text-on-surface">
             {p.metadata.name}
           </Body>
-          <MeaningTag hue="failure">Down</MeaningTag>
+          <Tag color="failure">Down</Tag>
           {p.status?.message !== undefined && <span className="[overflow-wrap:anywhere]">{p.status.message}</span>}
           {mayRestart(p) && <RestartProgram factory={factory} program={p} />}
         </span>

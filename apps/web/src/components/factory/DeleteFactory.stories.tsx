@@ -140,7 +140,7 @@ export const UnfinishedShort: Story = {
       within(surface).getByRole('heading', { name: `Delete ${FACTORY} for good?` }),
       ...['Cancel', 'Delete'].map((name) => within(surface).getByRole('button', { name })),
     ];
-    const last = within(surface).getByRole('checkbox', { name: 'Cancel them first' });
+    const last = within(surface).getByText('Cancel them first');
     const isReached = () => last.getBoundingClientRect().bottom <= screen.getBoundingClientRect().bottom;
     await expect(isReached()).toBe(false);
     screen.scrollTop = screen.scrollHeight;

@@ -6,6 +6,7 @@
  * is `handedOf`'s (`handed.verb.ts`). A verb, reaching the runtime through the client (`runtime-client.ts`).
  */
 import type { Refusal } from '../refusal/refusal.ts';
+import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { Effect } from 'effect';
 import { asked, over, type Engine } from '../runtime-client.ts';
@@ -74,7 +75,7 @@ import { stepLabels } from '../telemetry/telemetry.ts';
 import { localFields } from './assess.ts';
 import { sessionTokenFor, stepToken } from '../token/token.store.ts';
 import { sendCards, type Due } from '../send/send.verb.ts';
-import { answerTables, fileScripts } from '../script/script.verb.ts';
+import { answerTables, fileScript, fileScripts } from '../script/script.verb.ts';
 import { fileCommand, fileCommands } from '../command-node/command-node.verb.ts';
 import { isJoin } from '../joined/index.ts';
 import { joinedHanded } from '../joined/conclusions.store.ts';
@@ -278,6 +279,27 @@ const fileCommandTry = Effect.fnUntraced(function* (f: Filing, r: Retry, step: S
 });
 
 /**
+ * File a try of a script condition: its script run again, where the try behind it ran (`fileScript`), never a session; nothing where its
+ * workspace is not ready, and the ask stands for the next pass.
+ */
+const fileScriptTry = Effect.fnUntraced(function* (
+  f: Filing,
+  r: Retry,
+  step: StepSpec & { routes: Record<string, string[]> },
+  out: Tried,
+  said: string,
+) {
+  const { run } = f;
+  const record = recordNamed(run, r.step);
+  const taskId = stepTaskId(run, r.step, r.try);
+  const stands = yield* fileScript(f, step, taskId, record);
+  if (!stands) return;
+  out.tried.push(r.step);
+  f.notes.push(said);
+  run.steps[r.step] = tryFiled(f, step, { ...record, ...stands }, r, taskId);
+});
+
+/**
  * File one try due, or stop its session first, and put it on the record with its note: nothing once the pass may file no more, and
  * nothing but the note where the engine refuses the close or the answer it needs. A person's recheck of one check (`--check`) files that
  * check itself: the others' tasks are kept, a refused one among them, and the pass files no check of a step one of whose checks stands
@@ -292,6 +314,7 @@ const fileTry = Effect.fnUntraced(function* (f: Filing, r: Retry, out: Tried) {
   const said = tryWord(r, step);
   if (r.mode === 'recheck') return yield* fileRecheck(f, r, out, said);
   if (isCommandNode(step)) return yield* fileCommandTry(f, r, step, out, said);
+  if (isScript(step)) return yield* fileScriptTry(f, r, step, out, said);
   const landing = placeTold(run, f.reads.steps, step, yield* PlaceService);
   const held = heldAnswered(f, r, step, record);
   const answers = held !== undefined;
@@ -795,12 +818,14 @@ const fileOneCheck = Effect.fnUntraced(function* (f: Filing, name: string, check
 /**
  * A check that waits on a condition, once its condition is decided for the try the step is on (`conditionStanding`): filed as a task of
  * its own that prints the writer's message and exits 0 where it was written True, 1 where False, so every reader of a check's task (its
- * verdict, its output handed to the next try, `retries:`) reads it as it reads any check. It asks no memory of the machine, so a verdict
+ * verdict, its output handed to the next try, `retries:`) reads it as it reads any check. It runs in the step's files folder, since it
+ * reads no workspace and a wait node may stand in none. It asks no memory of the machine, so a verdict
  * already written never waits for room behind real work. Filed nothing while it is not written, written
  * Unknown, or written for another try: the step stays checking, and its row says what it waits on (`conditionWaitWords`,
  * `src/condition/condition.ts`). Answers whether it filed one.
  */
 const fileConditionCheck = Effect.fnUntraced(function* (f: Filing, name: string, condition: string, taskId: string) {
+  const home = yield* StoreRoot;
   const { e, run } = f;
   const standing = standingOfCondition(run, name, condition);
   if (standing === 'running') return false;
@@ -812,7 +837,7 @@ const fileConditionCheck = Effect.fnUntraced(function* (f: Filing, name: string,
       harness: 'check',
       priority: CHECK_PRIORITY,
       brief: `condition: ${condition}`,
-      cwd: recordNamed(run, name).workspace ?? run.workspace,
+      cwd: path.resolve(stepFilesMade(home, run, name)),
       deadlineSeconds: CHECK_DEADLINE_SECONDS,
       resources: CONDITION_RESOURCES,
       config: {

@@ -38,6 +38,7 @@ import { brokenBy } from '../door/door.store.ts';
 import { mayPropose } from '../approval/index.ts';
 import { accessChange, accessOf, accessTogether, widenedLines } from './access.ts';
 import type { AccessPair } from './settings-access.ts';
+import { workflowPairs } from './workflow-access.ts';
 import type { SettingsSent } from '../factory/settings/judged.verb.ts';
 import { settingsAsked } from './settings.verb.ts';
 import { tried } from '../runtime-client.ts';
@@ -295,7 +296,8 @@ const warned = (place: ProposalPlace, factory: string, object: ProposedObject, v
 
 /**
  * The change `object` makes, read against what is there now: its resource, name, verb and access, a Factory's settings judged and
- * compared step by step beside the rest of it (`settingsAccess`), and what the approver is told of it (`warned`). Refused: settings the
+ * compared step by step beside the rest of it (`settingsAccess`), a Workflow's commands and scripts compared each by itself
+ * (`workflowPairs`), and what the approver is told of it (`warned`). Refused: settings the
  * factory does not take (`Invalid`); a creation where something is there already (`Conflict`), a change or removal of nothing (`NotFound`),
  * and one read at a version no longer served (`Conflict`).
  */
@@ -322,14 +324,15 @@ const changeOf = (place: ProposalPlace, factory: string, object: ProposedObject,
         return { ...access, allows: [...access.allows, ...given] } satisfies Access;
       });
     const before = yield* accessed(now.spec);
-    const after = verb === 'delete' ? null : yield* accessed(yield* folderShaped(place, factory, object, merged, judged));
-    const settings = yield* settingsAccess(place, factory, object);
-    const widened = [...new Set([...widenedLines(before, after), ...settings.flatMap((pair) => widenedLines(pair.before, pair.after))])];
+    const shaped = verb === 'delete' ? null : yield* folderShaped(place, factory, object, merged, judged);
+    const after = verb === 'delete' ? null : yield* accessed(shaped);
+    const pairs = object.kind === 'Workflow' ? workflowPairs(now.spec, shaped) : yield* settingsAccess(place, factory, object);
+    const widened = [...new Set([...widenedLines(before, after), ...pairs.flatMap((pair) => widenedLines(pair.before, pair.after))])];
     const change: ProposalChange = {
       resource: RESOURCE_PLURALS[object.kind],
       name: object.metadata.name,
       verb,
-      access: accessTogether([accessChange(before, after), ...settings.map((pair) => accessChange(pair.before, pair.after))]),
+      access: accessTogether([accessChange(before, after), ...pairs.map((pair) => accessChange(pair.before, pair.after))]),
       ...(widened.length > 0 && { widenedBy: widened }),
       ...(warnings.length > 0 && { warnings }),
     };
@@ -383,13 +386,20 @@ const recordOf = (value: unknown) =>
   typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
 
 /**
- * A Workflow's `spec` as its apply writes it over `now`, the spec its folder holds (`currentOf`): each of its `description`, `needs` and
- * `body` as given, null or an empty list taking the part away, and each left out `now`'s own (`workflow-page-written`).
+ * A Workflow's `spec` as its apply writes it over `now`, the spec its folder holds (`currentOf`): each of its `description`, `needs`,
+ * `settings` and `body`, and its other `files`, as given, null or an empty list taking the part away, and each left out `now`'s own
+ * (`workflow-page-written`).
  */
 const workflowAsWritten = (spec: Readonly<Record<string, unknown>>, now: Readonly<Record<string, unknown>> | undefined) => {
-  const { description, needs, body, ...rest } = spec;
+  const { description, needs, settings, body, files, ...rest } = spec;
   const kept = (given: unknown, was: unknown) => (given === undefined ? was : given);
-  const parts = { description: kept(description, now?.description), needs: kept(needs, now?.needs), body: kept(body, now?.body) };
+  const parts = {
+    description: kept(description, now?.description),
+    needs: kept(needs, now?.needs),
+    settings: kept(settings, now?.settings),
+    body: kept(body, now?.body),
+    files: kept(files, now?.files),
+  };
   const present = Object.entries(parts).filter(
     ([, value]) => value !== undefined && value !== null && !(Array.isArray(value) && value.length === 0),
   );

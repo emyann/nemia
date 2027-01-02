@@ -2,7 +2,7 @@
  * What the keeper owes Nemia's session on a beat (agent-orchestrator, src/nemia/nemia.ts): `nemiaDue`, the one place it is decided
  * whether her session is filed, kept operating a factory, kept talking with the person, put to rest, or left stopped; and `quietOf`,
  * whether the conversation has been quiet long enough for her to rest. Its gatherer, `keepOnce` (`src/nemia/keep.verb.ts`), reads the
- * bindings that name her, her task off the engine, her subscription, her chat's files and the keeper's record of her session
+ * bindings that name her, her task off the engine, her subscription, her chat's record and the keeper's record of her session
  * (`session.json`), and acts
  * on what this answers, in order.
  *

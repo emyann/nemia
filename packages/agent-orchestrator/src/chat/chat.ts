@@ -5,7 +5,7 @@
  * their delivery, the person's read mark and the turns they asked to end (`chat.store.ts`): the rest is what the runtime already holds,
  * read again each time.
  *
- * Pure. The files are `chat.store.ts`'s, the reads and the person's writes `chat.verb.ts`, and the delivery the keeper's
+ * Pure. The rows are `chat.store.ts`'s, the reads and the person's writes `chat.verb.ts`, and the delivery the keeper's
  * (`say.verb.ts`).
  */
 import type { FromRefusal, Speaker, SpeakerRefusal } from '../../contracts/speaker.contract.ts';
@@ -179,8 +179,8 @@ const lastSpan = (spans: readonly TaskSpan[], holds: (span: TaskSpan) => boolean
  * as one history: a said by its task's offset; a delivered mark by the task that holds its said (by attempt and time), the last task
  * where none does yet; a stop by the task it names, or, where it names none, the last task holding its attempt. Pure.
  * @param spans The chat's tasks, oldest first.
- * @param delivered The keeper's delivered marks, as the chat's file keeps them.
- * @param stops The turns the person stopped, as the chat's file keeps them.
+ * @param delivered The keeper's delivered marks, as the chat's record keeps them.
+ * @param stops The turns the person stopped, as the chat's record keeps them.
  */
 export function spanned(spans: readonly TaskSpan[], delivered: readonly DeliveredMark[], stops: readonly SourceStop[]) {
   const last = spans.at(-1)?.offset ?? 0;
@@ -393,7 +393,7 @@ const stopEvent = (stop: SourceStop) =>
  * began after the first, then each outbox entry no said carries yet, undelivered: the person's, or a peer's where an agent wrote it. A
  * tool call with no result is `pending`, but the session's last, which is `running`, or `waits` where the phase says the task needs the
  * person. Pure.
- * @param sources Everything the chat is projected from: the sessions, the saids, the files of the chat, and the task's phase.
+ * @param sources Everything the chat is projected from: the sessions, the saids, the chat's own record, and the task's phase.
  */
 export function projectChat(sources: ChatSources) {
   const claims = claimsOf(sources);
@@ -762,7 +762,7 @@ export function readChatCursor(text: string) {
 
 /**
  * What `sources` held when the cursor `c` was read: its first sessions, the last of them cut at its count, and the first of each
- * file. Refused (`Invalid`) for a cursor that counts more than the sources hold, which no read of them gave. Pure.
+ * part. Refused (`Invalid`) for a cursor that counts more than the sources hold, which no read of them gave. Pure.
  * @param sources Everything the chat is projected from now.
  * @param c The cursor read off `text` (`readChatCursor`).
  * @param text The cursor as a client sent it, named in the refusal.

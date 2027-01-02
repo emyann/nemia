@@ -174,7 +174,7 @@
     },
     {
       "term": "Chat ask",
-      "meaning": "what waits on the person in a chat, drawn as one kind of `ChatEvent`: her `question`, her `proposal` (one question whose choices explain nothing), or a `permission`, a call of her session's that would prompt a person, held on the same path as her question and carrying the call's facts (`PermissionFacts`). Kept in the chat's asks file (`packages/agent-orchestrator/src/chat/chat.store.ts`), keyed by its words, a permission by its own call (`askKey`, `packages/agent-orchestrator/src/chat/chat.ts`), and answered through `POST /api/nemia/chat/answer`.",
+      "meaning": "what waits on the person in a chat, drawn as one kind of `ChatEvent`: her `question`, her `proposal` (one question whose choices explain nothing), or a `permission`, a call of her session's that would prompt a person, held on the same path as her question and carrying the call's facts (`PermissionFacts`). Kept in the `chat_lines` table (`packages/agent-orchestrator/src/chat/chat.store.ts`), keyed by its words, a permission by its own call (`askKey`, `packages/agent-orchestrator/src/chat/chat.ts`), and answered through `POST /api/nemia/chat/answer`.",
       "type": "ChatAskKind"
     },
     {
@@ -1350,7 +1350,7 @@
     },
     {
       "term": "Widens",
-      "meaning": "whether a proposal lets more through than what it changes did: an allow, tool, server or hire gained, a deny lost, or a permission mode that reaches further, read object by object by the machinery and never claimed by the agent (`accessOf`, `accessChange`, `packages/agent-orchestrator/src/propose/access.ts`); an object removed never widens, and each change serves one line for each gain (`widenedBy`). A Proposal rule takes a widening only where it says so."
+      "meaning": "whether a proposal lets more through than what it changes did: an allow, tool, server or hire gained, a deny lost, a permission mode that reaches further, or, in a Workflow, a command it runs changed or a script beside its steps added or rewritten (`workflowPairs`, `packages/agent-orchestrator/src/propose/workflow-access.ts`), read object by object by the machinery and never claimed by the agent (`accessOf`, `accessChange`, `packages/agent-orchestrator/src/propose/access.ts`); an object removed never widens, and each change serves one line for each gain (`widenedBy`). A Proposal rule takes a widening only where it says so."
     },
     {
       "term": "Proposing run",

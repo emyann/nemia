@@ -10,8 +10,13 @@ import { secretRefWritten, secretsNamed } from './reference.ts';
 /** What names keys in a step: its `env:` and its `checks:`, as a file, a spec or a frozen step holds them. */
 export type StepNaming = { readonly env?: unknown; readonly checks?: unknown };
 
-/** A key's value read where a spec or the loader keeps it as text, in JSON or in YAML flow; the value itself otherwise. */
-const readOf = (key: string, value: unknown) => {
+/**
+ * A key's value read where a spec or the loader keeps it as text, in JSON or in YAML flow; the value itself otherwise, and undefined for a
+ * text that does not read.
+ * @param key The key, which the text is read under.
+ * @param value What the spec or the file holds at it.
+ */
+export const keyValueRead = (key: string, value: unknown) => {
   if (typeof value !== 'string') return value;
   try {
     const read: unknown = readFrontmatter(key, `${key}: ${value}`).entries[0]?.value;
@@ -31,10 +36,10 @@ const isMap = (value: unknown): value is Readonly<Record<string, unknown>> =>
  * @param keys The step's keys.
  */
 export const stepUses = (step: string, keys: StepNaming) => {
-  const own = secretsNamed(readOf('env', keys.env), secretRefWritten).map(
+  const own = secretsNamed(keyValueRead('env', keys.env), secretRefWritten).map(
     ({ name, key, as }) => ({ name, key, by: { kind: 'Step', name: step, as } }) satisfies SecretUse,
   );
-  const checks = readOf('checks', keys.checks);
+  const checks = keyValueRead('checks', keys.checks);
   const theirs = (Array.isArray(checks) ? checks : []).flatMap((check: unknown) =>
     !isMap(check) || check.enabled === false || check.enabled === 'false'
       ? []

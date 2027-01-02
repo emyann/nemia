@@ -488,15 +488,38 @@ describe("a person's acts and the runtime's faults on a run, each said once off 
       assert.deepEqual([plan.closeout?.outcome, plan.closeout?.needs], ['blocked', needs], 'what it asked stays readable in its closeout');
     },
   );
-  s.test("a pruned run's word says so, once: `nemia prune`'s marker is a person's fact, and the run's line gains it", async () => {
-    plantMarker(ROOT, other.id, 'pruned', JSON.stringify({ at: '2026-09-22T10:00:00.000Z', worktrees: [] }));
-    await ticks(3);
-    assert.equal(runRecord(ROOT, other.id).pruned !== undefined, true);
-    assert.deepEqual(
-      words(other.id).filter((w) => w.endsWith('(pruned)')),
-      ['running (pruned)'],
-    );
-  });
+  s.test(
+    'REFUSED: a prune is no news of a run: one that failed, assigned or not, succeeded or was cancelled owes no line after it',
+    async () => {
+      const ends = { failed: 'failed', assigned: 'failed', succeeded: 'succeeded', cancelled: 'cancelled' } as const;
+      const ended: Run[] = [];
+      for (const [brief, end] of Object.entries(ends)) {
+        const run = await stage.runPlaced(startRun({ brief: `the ${brief} one`, repo: aRepo(), workflowDir: folderOf({ plan: [] }) }));
+        await tick();
+        if (end === 'cancelled') await stage.runWith(stage.board().e, cancelRun(run.id));
+        else settle(task(run, 'plan'), end, end === 'succeeded' ? SIGNED : undefined);
+        if (brief === 'assigned') plantMarker(ROOT, run.id, 'assignee', JSON.stringify({ name: 'operator', at: new Date().toISOString() }));
+        ended.push(run);
+      }
+      await ticks(3);
+      assert.deepEqual(
+        ended.map((run, i) => words(run.id).includes(Object.values(ends)[i])),
+        ended.map(() => true),
+        'each said how it ended',
+      );
+      const before = lines().length;
+      for (const run of [...ended, other])
+        plantMarker(ROOT, run.id, 'pruned', JSON.stringify({ at: '2026-09-22T10:00:00.000Z', worktrees: [] }));
+      await ticks(3);
+      assert.ok([...ended, other].every((run) => runRecord(ROOT, run.id).pruned !== undefined));
+      assert.deepEqual(
+        lines()
+          .slice(before)
+          .map((l) => [l.run, l.step, l.message, l.reason, l.waits]),
+        [],
+      );
+    },
+  );
   s.test('a run gone from the store writes one `removed`, with no line for its steps, then nothing, a restart included', async () => {
     dropRun(ROOT, other.id);
     dropMarker(ROOT, other.id, 'pruned');

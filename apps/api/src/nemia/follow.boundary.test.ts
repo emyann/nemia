@@ -55,8 +55,8 @@ function herEngine(history: TranscriptEvent[]) {
   return { e, live, follows, closed };
 }
 
-/** The look at her chat's files these tests give (`Beats.chatFiles`); the record's beat (`Beats.chat`) so long no test meets it. */
-const FILES_MS = 50;
+/** The look at her chat's record these tests give (`Beats.chatLook`); the record's beat (`Beats.chat`) so long no test meets it. */
+const LOOK_MS = 50;
 const NEVER_MS = 600_000;
 
 /** An app over the engine `e`, its runtime let go once the test `t` ends. */
@@ -65,7 +65,7 @@ function appOver(t: TestContext, e: ReturnType<typeof engine>) {
     Layer.mergeAll(
       liveOf(),
       Layer.succeed(Engine)(e),
-      Layer.succeed(Beats)({ ...Beats.defaultValue(), chat: NEVER_MS, chatFiles: FILES_MS }),
+      Layer.succeed(Beats)({ ...Beats.defaultValue(), chat: NEVER_MS, chatLook: LOOK_MS }),
     ),
   );
   t.onTestFinished(() => own.runtime.dispose());

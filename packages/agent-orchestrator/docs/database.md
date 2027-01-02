@@ -12,7 +12,7 @@ What Nemia keeps is of six classes. Who writes a thing decides its class, and it
 | --- | --- | --- | --- |
 | definition | A person, or an agent whose proposal a person approved | A file of its factory’s own files or of a repository, which git can hold. The store keeps an index of it, and a clone of the repository under `clones/`, shared by every run, which has no row. | `definitions` |
 | setting | A person, through the board or a command | A row of the database | `factories`, `access`, `retention`, `servers` |
-| record | Nemia, of what it did and saw | A row of the database | `runs`, `tries`, `checks`, `changes`, `feed`, `frozen`, `strays`, `standing_places`, `standing_read`, `passes`, `schedule_tries`, `program_tasks` |
+| record | Nemia, of what it did and saw | A row of the database | `runs`, `tries`, `checks`, `changes`, `feed`, `frozen`, `strays`, `standing_places`, `standing_read`, `passes`, `schedule_tries`, `program_tasks`, `chat_lines`, `chat_reads` |
 | product | A step of a run, for whoever reads its work | A file under `runs/<id>/artifacts/<step>`, with a row | `product_folders`, `products` |
 | byproduct | A step or a tool as it works, for itself alone | A folder of its run, such as its worktrees, its installs, its cache and its check logs, with a row for the folder and none for a file in it. What the runtime keeps of its own has none. | `run_folders` |
 | upload | A person, who hands a file to Nemia | A file under `files/<namespace>/`, by its id, with a row; or a copy in the inputs folder of a run, which has one row | `files`, `run_folders` |
@@ -64,7 +64,8 @@ A file is kept where a person or a tool opens it by its path, where its bytes ar
 | `tick-recent.json` | record | The last passes, as an earlier release kept it: made rows once, as the store is first opened, and moved under `imported/state/`. One that did not read stays, and the feed names it |
 | `standing.json` | record | Where the branches stood when last asked, as an earlier release kept it: made rows once, as the store is first opened, and moved under `imported/state/`. One that did not read stays, and the feed names it |
 | `programs.json` | record | The task of each program, as an earlier release kept it: made rows once, as the store is first opened, and moved under `imported/state/`. One that did not read stays, and the feed names it |
-| `nemia/` | record | Nemia’s chat, memory and session, which her harness reads: no table holds them yet |
+| `nemia/` | record | Nemia’s memory and session, which her harness reads: no table holds them yet |
+| `nemia/chat/` | record | What was written in Nemia’s chat, as an earlier release kept it: made rows once, as the store is first opened, and moved under `imported/state/`. One that did not read stays, and the feed names it |
 | `fixes/` | record | The fixes the board ran: no table holds them yet |
 | `turns/` | record | The checks of a harness’s sign-in: no table holds them yet |
 | `upgrades/` | record | Each release upgrade, written while no daemon holds the database |
@@ -120,6 +121,7 @@ A file is kept where a person or a tool opens it by its path, where its bytes ar
 | 36 | `journals_imported` |
 | 37 | `runs_converted` |
 | 38 | `daemon_state` |
+| 39 | `chat` |
 
 ## access
 
@@ -321,6 +323,37 @@ A log of every write to the store, one row each, which clients that follow chang
 | Name | Columns | Unique | Condition |
 | --- | --- | --- | --- |
 | `changes_kind_revision_index` | `kind`, `revision` | no |  |
+
+## chat_lines
+
+What the store keeps of each chat with a long-lived agent, one row for each line: the words sent to it, its questions, the answers, and the marks of what was carried.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `id` | INTEGER | no |  | primary key, autoincrement |
+| `chat` | TEXT | no |  |  |
+| `part` | TEXT | no |  |  |
+| `doc` | TEXT | no |  |  |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `chat_lines_chat_index` | `chat`, `id` | no |  |
+
+## chat_reads
+
+How far the person has read each chat, one row for each chat.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `chat` | TEXT | no |  | primary key |
+| `through` | TEXT | no |  |  |
+| `at` | TEXT | no |  |  |
 
 ## checks
 

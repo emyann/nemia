@@ -25,8 +25,8 @@
  *   working directory: Claude Code allows a read through a symlink only when the link and its target both match, so a `dontAsk` job is
  *   denied `Read`, `Grep` and `ls` under a linked `node_modules` with no prompt.
  *
- * The same file says where a step works (`workspacePlan`, `givenPlan`) and where a command and a wait node stand
- * (`homeOf`), what the cut it works in is called (`cutName`, `LINE_NAME`) and which finished steps hand their work off on a pass
+ * The same file says where a step works (`workspacePlan`, `givenPlan`) and where a command, a script condition and a wait node
+ * stand (`homeOf`), what the cut it works in is called (`cutName`, `LINE_NAME`) and which finished steps hand their work off on a pass
  * (`handOffDue`).
  */
 import path from 'node:path';
@@ -519,16 +519,19 @@ export const commandHome: CommandHome = (before, repository) =>
 export const lineShared: LineShared = (line, steps) =>
   steps.some((s) => s.command && !line.includes(s.name) && s.after.some((name) => line.includes(name)));
 
-/** The steps before `step`, nearest first: those it waits on, in its file's order, then those each of them waits on, each once. */
+/**
+ * The steps before `step`, nearest first: those it waits on, in its file's order, a condition's by name, since a step after one follows the
+ * first by name (`ranShape`); then those each of them waits on, each once.
+ */
 const stepsBefore = (steps: readonly StepSpec[], step: StepSpec) => {
-  const names = new Set(step.after);
+  const names = new Set(step.routes === undefined ? step.after : [...step.after].sort());
   for (const name of names) for (const before of steps.find((s) => s.name === name)?.after ?? []) names.add(before);
   return [...names];
 };
 
 /**
- * Where a command or a wait node stands (`commandHome`), off the run's record: the step whose workspace it is, the workspace and its
- * branch. Undefined where no step before the node stood in a workspace of the run's.
+ * Where a command, a script condition or a wait node stands (`commandHome`), off the run's record: the step whose workspace it is, the
+ * workspace and its branch. Undefined where no step before the node stood in a workspace of the run's.
  * @param run The run's steps and its place.
  * @param steps The run's workflow.
  * @param step The node.
@@ -581,9 +584,13 @@ export function cutName(steps: readonly StepSpec[], step: StepSpec) {
   return line && line.name === step.name ? LINE_NAME : step.name;
 }
 
+/** Whether a condition's script runs in a workspace cut for it, no step before it having stood in one: its record names one only then. */
+const cutItsOwn = (run: Pick<Run, 'steps'>, s: StepSpec) => s.route?.kind === 'script' && run.steps[s.name]?.workspace !== undefined;
+
 /**
  * The workflow as its workspaces are cut: each condition (`routes:`) left out and a step after one waiting on the condition's first parent
- * instead, its own workspace being that parent's, a step after a join on all the work before its split; and `step` waiting only
+ * instead, its own workspace being that parent's, but a script condition cut a workspace of its own (`cutItsOwn`), which is a line of work
+ * like any step; a step after a join on all the work before its split; and `step` waiting only
  * on the parents that ran — filed, or a condition's first parent that was — so a skipped one, never filed, is no line of work to merge, nor
  * one the step was filed without (`StepRecord.without`), whose work it does not take. A
  * follower that can never work beside `step` (`routedApart`: both run on routes of one condition, sharing none, or one of them has no
@@ -597,11 +604,12 @@ export function cutName(steps: readonly StepSpec[], step: StepSpec) {
  */
 export function ranShape(run: Pick<Run, 'steps' | 'place'>, steps: readonly StepSpec[], step: StepSpec) {
   const byName = new Map(steps.map((s) => [s.name, s]));
+  const ofTheWork = (s: StepSpec) => s.routes === undefined || cutItsOwn(run, s);
   // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
   const through = (name: string, seen: ReadonlySet<string> = new Set()): string[] => {
     const s = byName.get(name);
     const joined = s !== undefined && ofAJoin(steps, s);
-    if (s === undefined || seen.has(name) || (s.routes === undefined && !joined)) return [name];
+    if (s === undefined || seen.has(name) || (ofTheWork(s) && !joined)) return [name];
     const before = [...s.after].sort();
     return (joined ? before : before.slice(0, 1)).flatMap((a) => through(a, new Set([...seen, name])));
   };
@@ -611,7 +619,7 @@ export function ranShape(run: Pick<Run, 'steps' | 'place'>, steps: readonly Step
     return { works: works(s), condition: condition?.name ?? null, routes: condition === undefined ? null : routesTo(condition, s.name) };
   };
   const shaped = steps
-    .filter((s) => s.routes === undefined && (s.name === step.name || !routedApart(routedOf(s), routedOf(step))))
+    .filter((s) => ofTheWork(s) && (s.name === step.name || !routedApart(routedOf(s), routedOf(step))))
     .map((s) => ({ ...s, after: parents(s) }));
   const filed = (name: string) => Boolean(run.steps[name]?.taskId || run.steps[name]?.workspace);
   const without = run.steps[step.name]?.without ?? [];
@@ -634,7 +642,7 @@ export function ranShape(run: Pick<Run, 'steps' | 'place'>, steps: readonly Step
   const continuesThere = (s: StepSpec) => {
     const [before, ...more] = parents(s);
     const followers = steps.filter(
-      (f) => works(f) && f.routes === undefined && parents(f).some((name) => name === before) && !routedApart(routedOf(f), routedOf(s)),
+      (f) => works(f) && ofTheWork(f) && parents(f).some((name) => name === before) && !routedApart(routedOf(f), routedOf(s)),
     );
     return more.length === 0 && followers.length === 1 && standsAfter(s).some((name) => line.includes(name));
   };

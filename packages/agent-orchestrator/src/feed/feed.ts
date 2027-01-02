@@ -1180,8 +1180,9 @@ function ungrantedLines(fold: FeedFold, at: string, records: readonly UngrantedR
  * Pure.
  *
  * A run the pass found at rest (`FeedWords.atRest`), or only counted again (`FeedWords.counted`), owes a line only where a word or what
- * blocks moved: a note that moved alone, or a step's word whose codes are those said last, as a new wording of the listing moves every
- * finished run's, is not news of the run, and the feed keeps what it said last.
+ * blocks moved: a note that moved alone, or a word whose codes are those said last, as a new wording of the listing moves every
+ * finished run's, is not news of the run, and the feed keeps what it said last. Nor is a prune (`FeedWords.pruned`): a run pruned waits
+ * on nobody and ended as it did before, so it is told as a run at rest.
  *
  * `now` is the runs reconciled since the last emit, as they were read: a run absent from it says nothing, since the working set holds only
  * the runs not finished. A run is removed only where `gone` names it: the store no longer has it. A removed run's steps get no line of
@@ -1229,12 +1230,11 @@ export function feedChanges(
     }) as RunLine;
   const out: Array<RunLine | StoreLine | FactoryLine> = [];
   for (const [id, words] of now) {
-    const atRest = words.atRest === true || words.counted === true;
+    const atRest = words.atRest === true || words.counted === true || words.pruned === true;
     const runLabels = words.labels ?? { run: id };
-    if (owed(fold.said.get(`Run/${id}`), words.run, atRest, 'Run')) out.push(line(id, undefined, words.run, runLabels));
+    if (owed(fold.said.get(`Run/${id}`), words.run, atRest)) out.push(line(id, undefined, words.run, runLabels));
     for (const s of words.steps)
-      if (owed(fold.said.get(`Step/${id}/${s.name}`), s, atRest, 'Step'))
-        out.push(line(id, s.name, s, s.labels ?? { ...runLabels, step: s.name }));
+      if (owed(fold.said.get(`Step/${id}/${s.name}`), s, atRest)) out.push(line(id, s.name, s, s.labels ?? { ...runLabels, step: s.name }));
     out.push(...onceLines(fold, at, id, words));
   }
   for (const id of gone) if (fold.said.has(`Run/${id}`)) out.push(line(id, undefined, { word: REMOVED }, { run: id }));
@@ -1288,7 +1288,7 @@ export type FeedSaid = { word: string; note?: string; reason?: Reason; on?: Wait
  * What a pass judged of one run, in the words the feed keeps (`feedWords`): the run's, and each step's in the order they run; and
  * `atRest` when the pass found the run at rest (`atRest` in rest.ts), whose notes, or words for the same state,
  * moving alone owe the feed no line (`feedChanges`), nor where `counted`: all the pass did of a run otherwise at rest was write its
- * stats' rows, as after a release that counts its clock anew.
+ * stats' rows, as after a release that counts its clock anew, nor where `pruned`: its worktrees are gone, and it waits on nobody.
  *
  * Beside the words, the one-shots the pass read of the run, each written once per occurrence and no part of any word: the calls its
  * steps were denied (`denials`), the acts a person took on it (`acts`, from `actsOf`), the faults the runtime journalled (`faults`, from
@@ -1303,6 +1303,7 @@ export type FeedWords = {
   steps: Array<FeedSaid & { name: string; labels?: FeedLabels }>;
   atRest?: true;
   counted?: true;
+  pruned?: true;
   labels?: FeedLabels;
   denials?: readonly FeedDenial[];
   acts?: readonly Once[];
@@ -1375,8 +1376,9 @@ const holdingOn = (run: Waited, status: Assessment['status']) => {
  * is decided. A step that signed off blocked puts what it needs before that note (`needsNote`); on a cancelled run, a step that would
  * wait on a person says `stopped` instead, with no need (`CALLED_OFF`). The run's word is `assess`'s status —
  * `awaiting approval` at a gate, as `nemia decide` says it, and `failed` only where a step broke —
- * `(pruned)` beside it as `nemia get runs` says it, and its note who it waits on you for (`onYouWords`) — or, on a held run, what it is
- * held until (`holdWord`), and nobody is waited on; its reason is its status's, `Held` where the hold is its note (`runCodes`).
+ * with no word of a prune, which changes nothing of how the run ended (`pruned` beside the words), and its note who it waits on you for
+ * (`onYouWords`) — or, on a held run, what it is held until (`holdWord`), and nobody is waited on; its reason is its status's, `Held`
+ * where the hold is its note (`runCodes`).
  *
  * One more departure from `nemia get runs`: a root the cap on runs in flight holds says `waiting for a run slot`, without the count in
  * flight, which moves with every other run's start and end while nothing of this one does.
@@ -1391,8 +1393,8 @@ const holdingOn = (run: Waited, status: Assessment['status']) => {
  * @param labelled The labels of the run and of each of its steps, from the one source a filing's labels come from (`stepLabels`), and the
  *   one-shots the pass read of the run beside them — the calls its steps were denied, a person's acts, the runtime's faults, the closeouts
  *   its steps gave, and the two moments a hold is paired by (`FeedWords`); and what stops a step and how much it asks (`waitOf`), read only
- *   of a step whose reason waits on a person, on a run nobody called off. The labels have one writer, the pass that files the steps:
- *   nothing here decides what a label is.
+ *   of a step whose reason waits on a person, on a run nobody called off or pruned. The labels have one writer, the pass that files the
+ *   steps: nothing here decides what a label is.
  */
 export function feedWords(
   l: Listing,
@@ -1419,6 +1421,7 @@ export function feedWords(
   const holding = holdingOn(run, status);
   const held = holding !== null;
   return {
+    ...(run.pruned ? { pruned: true as const } : {}),
     ...(labelled.run ? { labels: labelled.run } : {}),
     ...(labelled.denials?.length ? { denials: labelled.denials } : {}),
     ...(labelled.acts?.length ? { acts: labelled.acts } : {}),
@@ -1426,7 +1429,7 @@ export function feedWords(
     ...(labelled.closeouts?.length ? { closeouts: labelled.closeouts } : {}),
     ...pairedOf(labelled),
     run: {
-      word: `${status}${run.pruned ? ' (pruned)' : ''}`,
+      word: status,
       ...(held && holdOf(run)
         ? { note: holdWord(l.holding ?? [], holdOf(run)) }
         : waitingWords.length
@@ -1444,7 +1447,7 @@ export function feedWords(
         word: calledOff ? CALLED_OFF.word : s.on === 'limit' ? SLOT_WAIT : shownStatus(s),
         ...(note ? { note } : {}),
         ...(calledOff ? said(CALLED_OFF) : said(s)),
-        ...(waits && !calledOff ? askedOf(s, labelled.waitOf?.(s.name, s.reason)) : {}),
+        ...(waits && !calledOff && !run.pruned ? askedOf(s, labelled.waitOf?.(s.name, s.reason)) : {}),
         ...(labels ? { labels } : {}),
       };
     }),

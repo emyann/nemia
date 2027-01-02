@@ -3,6 +3,7 @@ import type { DiffRow } from '../../contracts/diff-rows.contract.ts';
 import { Body } from '../ds/index.ts';
 import { squaresOf } from '../facts/diffSquares.ts';
 import { cn } from '../ds/utils.ts';
+import { HiddenText } from './HiddenText.tsx';
 
 /** The mark of a row in its own column, none for a kept row, a header or a run left out. */
 const MARK: Record<DiffRow['kind'], string> = { added: '+', removed: '−', context: '', hunk: '', meta: '' };
@@ -41,7 +42,7 @@ function LineNumber({ of }: { of: number | null }) {
   return <span className="text-right tabular-nums text-on-surface-variant select-none">{of}</span>;
 }
 
-/** One row of a diff: its numbers, its mark and its text, the words that changed inside it on a stronger band. */
+/** One row of a diff: its numbers, its mark and its text, its changed words on a stronger band and each hidden character as its code. */
 function Row({ row, numbered }: { row: DiffRow; numbered: boolean }) {
   const tint = TINT[row.kind];
   return (
@@ -62,10 +63,10 @@ function Row({ row, numbered }: { row: DiffRow; numbered: boolean }) {
         {row.words.map((word, at) =>
           word.changed && tint ? (
             <span key={at} data-word-lit className={tint.word}>
-              {word.text}
+              <HiddenText text={word.text} />
             </span>
           ) : (
-            word.text
+            <HiddenText key={at} text={word.text} />
           ),
         )}
       </span>

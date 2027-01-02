@@ -21,6 +21,7 @@ export { FilesFrame } from './FilesFrame.tsx';
 export { Glyph, type GlyphName } from './Glyph.tsx';
 export { HeadingUnder } from './headingUnder.ts';
 export { HeldTooltip, Told } from './HeldTooltip.tsx';
+export { HiddenText } from './HiddenText.tsx';
 export { Instant } from './Instant.tsx';
 export { Json } from './Json.tsx';
 export { Level } from './Level.tsx';

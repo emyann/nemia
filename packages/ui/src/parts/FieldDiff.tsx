@@ -9,6 +9,7 @@ import { useState } from 'react';
 import type { ChangeVerb, FieldChange } from 'objects';
 import { fieldLines } from 'objects';
 import { DiffCount, DiffLines } from './Diff.tsx';
+import { HiddenText } from './HiddenText.tsx';
 import { Body, Button, Disclosure, DisclosurePanel, DisclosureTrigger } from '../ds/index.ts';
 import { markedRows } from '../facts/diffRows.ts';
 
@@ -36,7 +37,7 @@ export function FieldDiff({ field, id }: { field: FieldChange; id?: string }) {
       <Disclosure defaultExpanded>
         <DisclosureTrigger className="min-h-9 px-3" trailing={<DiffCount added={counts.added} removed={counts.removed} />}>
           <Body size="small" component="span" className="font-mono break-all">
-            {field.path}
+            <HiddenText text={field.path} />
           </Body>
         </DisclosureTrigger>
         <DisclosurePanel isUnstyled>

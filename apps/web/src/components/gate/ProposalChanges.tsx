@@ -8,7 +8,7 @@
 import { widensHue } from '@/lib/proposals';
 import type { MouseEvent } from 'react';
 import { fieldLines, type Proposal, type ProposalChange } from 'objects';
-import { DiffCount, DiffLines, Glyph, KIND_GLYPH, WidensMark } from 'ui/parts';
+import { DiffCount, DiffLines, Glyph, HiddenText, KIND_GLYPH, WidensMark } from 'ui/parts';
 import { Body, Disclosure, DisclosurePanel, DisclosureTrigger } from 'ui/ds';
 import { foldedOpen } from '@/lib/proposalStatus';
 import type { ProposalFields } from '@/lib/useProposalFields';
@@ -30,7 +30,7 @@ function Lines({ lines }: { lines: readonly string[] }) {
   return lines.map((line) => (
     <li key={line}>
       <Body size="small" component="span" className="min-w-0 wrap-anywhere text-on-surface-variant">
-        {line}
+        <HiddenText text={line} />
       </Body>
     </li>
   ));
@@ -105,7 +105,7 @@ export function ChangesContents({ proposal, entries }: { proposal: Proposal; ent
                       className="flex min-w-0 items-baseline justify-between gap-2 text-on-surface-variant hover:underline"
                     >
                       <Body size="small" component="span" className="min-w-0 break-all">
-                        {field.path}
+                        <HiddenText text={field.path} />
                       </Body>
                       <DiffCount added={counts.added} removed={counts.removed} />
                     </a>
@@ -183,7 +183,7 @@ export function ChangesFolded({
                     <li key={field.path} className="flex flex-col gap-1">
                       <span className="flex items-baseline justify-between gap-2">
                         <Body size="small" component="span" className="min-w-0 break-all">
-                          {field.path}
+                          <HiddenText text={field.path} />
                         </Body>
                         <DiffCount added={counts.added} removed={counts.removed} />
                       </span>

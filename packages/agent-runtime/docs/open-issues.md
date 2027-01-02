@@ -114,7 +114,7 @@ tell the person what its `cancelled` field lists. Whether this CLI's `init` list
 **What nothing reads.** The SDK's control response to `interrupt` carries the `still_queued` field measured above (the stand-in
 answers `[]` too). Whether the partial text of a cut turn is listed back anywhere but the `result` is unmeasured. The engine's verb
 reads none of it: it answers `{ at, attempt }`, and the board draws the person's own `Stopped` marker from
-the orchestrator's `stops.jsonl` alone. Nothing is said to her about the stop (the person's answer at design: *board only, as
+the stops the orchestrator keeps of her chat alone. Nothing is said to her about the stop (the person's answer at design: *board only, as
 specified*). Whether the receipt should be read, and whether she should be told, is this entry's open question.
 
 ### 38. A file time written through `utimes` and compared exactly is carried by the Node floor, not by the code

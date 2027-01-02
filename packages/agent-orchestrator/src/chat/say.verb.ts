@@ -52,6 +52,8 @@ const unclaimed = (said: readonly SourceSaid[], text: string, since: string, cla
 /**
  * Says the outbox of the chat `at` to the task `taskId`, in order, and stops at the first entry the task does not hear
  * now (`SayRefused`, `SayUnsent`), which the next call tries again.
+ * @param taskId The long-lived task the words are said to.
+ * @param at The chat whose outbox is delivered.
  */
 export const sayOutbox = Effect.fn('sayOutbox')(function* (taskId: string, at: ChatAt) {
   const e = yield* EngineService;
@@ -80,7 +82,6 @@ export const sayOutbox = Effect.fn('sayOutbox')(function* (taskId: string, at: C
 
 /**
  * Whether the chat has an entry no mark names yet: what the keeper owes it.
- * @param kept The chat's record.
  */
 export const outboxOwed = ({ outbox, delivered }: Pick<ChatRecord, 'outbox' | 'delivered'>) => {
   const marked = new Set(delivered.map((m) => m.id));
@@ -100,6 +101,8 @@ export const outboxOwed = ({ outbox, delivered }: Pick<ChatRecord, 'outbox' | 'd
  *
  * A permission is never the same words as another (`askKey` keys it by its own call): leave the person gave one call is no leave for
  * the next call of the same command, which is copied and waits on them.
+ * @param taskId The long-lived task whose session holds the asks open.
+ * @param at The chat they are copied into.
  */
 export const recordAsks = Effect.fn('recordAsks')(function* (taskId: string, at: ChatAt) {
   const e = yield* EngineService;
@@ -182,6 +185,8 @@ type AnswersCarried = Record<AnswerOwed, string[]>;
  * An answer returned through a call is not marked by the beat that returned it: the mark waits until the runtime says the call took it
  * (`asksTaken`), so a holder that died between the two leaves the answer owed, and the next beat says it as words rather than losing
  * it. Returning it again in the meantime writes the answer where the held call reads it a second time, which it reads once.
+ * @param taskId The long-lived task the answers are for.
+ * @param at The chat that keeps them.
  */
 export const answersDue = Effect.fn('answersDue')(function* (taskId: string, at: ChatAt) {
   const e = yield* EngineService;
@@ -243,7 +248,6 @@ export const closesOwed = (kept: ChatRecord, live: TaskView['asks']) => live !==
 
 /**
  * Whether the chat holds an answer no mark names yet: what the keeper owes her.
- * @param kept The chat's record.
  */
 export const answersOwed = ({ answers, done }: Pick<ChatRecord, 'answers' | 'done'>) => {
   const carried = new Set(done.map((mark) => mark.id));

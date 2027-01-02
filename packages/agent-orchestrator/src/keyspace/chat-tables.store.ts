@@ -13,7 +13,7 @@ import path from 'node:path';
 import { Effect, Option } from 'effect';
 import { SqlClient } from 'effect/sql';
 import { CHAT_LINES, readMarkIn, type ChatPart } from '../chat/chat.model.ts';
-import { marksAssumed } from '../chat/marks-assumed.ts';
+import { marksAssumed } from '../chat/index.ts';
 import type { StateFileLeft } from '../store-files/imported.model.ts';
 import { StoreOpened } from './headers-moved.store.ts';
 import { importEnded, movedAside, oldText, removedEmpty, UNREAD, unreadOf } from './state-files.store.ts';

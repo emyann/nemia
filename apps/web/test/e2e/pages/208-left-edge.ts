@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { sameIn, widthPast } from '../board.ts';
+import { harnessFolder, sameIn, widthPast } from '../board.ts';
 import { idle, Refused } from '../checks.ts';
 import { AGENTS, CARDS, CHECKOUT, checkoutIn, FACTORIES, FOLDER, GATED, QUEUE, SESSION, FAKE, WORKFLOWS } from '../seed.ts';
 import { launch, type PageSpec } from '../visit.ts';
@@ -146,7 +146,8 @@ export default {
   /**
    * Every route of the board, read off the route tree, so a page added joins or is refused by its name: at 1440 and at 2560 its content
    * starts at the left edge of the frame, where its head starts, it says its name in one `h1`, and it never scrolls sideways. The
-   * checkout's `dev` is offered in the factory for the page's length, and taken back after.
+   * checkout's `dev` is offered in the factory for the page's length, and taken back after, with what the harness writes as the MCP
+   * page reads its servers' states (`harnessFolder`).
    */
   name: 'left-edge',
   route: '/runs',
@@ -157,6 +158,7 @@ export default {
     const left = Object.keys(ROUTES).filter((route) => !tree.includes(route));
     if (left.length > 0) throw new Refused(`208-left-edge.ts names only routes the board has — it has no ${left.join(', ')}`);
     const takeBack = checkoutIn(store!, [DEV]);
+    const harnessWas = [harnessFolder(), harnessFolder(path.join(store!, 'factories', FACTORIES.hiring.name, 'harness', 'claude'))];
     const browser = await launch();
     try {
       const page = await sameIn(browser, from, 1440, 900);
@@ -175,6 +177,7 @@ export default {
       if (wrong.length > 0) throw new Refused(`every page starts at its frame's left edge, with one heading —\n  ${wrong.join('\n  ')}`);
     } finally {
       await browser.close();
+      for (const putBack of harnessWas) putBack();
       takeBack();
     }
   },

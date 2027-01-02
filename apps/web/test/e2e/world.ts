@@ -773,14 +773,14 @@ export function restoreRunKeys(before: Record<string, string>) {
 }
 
 /**
- * The run `id` taken out of the seeded store, its record, every ask of it and every marker beside it, there or not: what a page that
- * wrote a run takes back.
+ * The run `id` taken out of the seeded store, its record, every ask of it, every marker beside it and the rows of the files its steps
+ * left, there or not: what a page that wrote a run takes back.
  * @param id The run's id.
  */
 export function dropStoredRun(id: string) {
   const named = frozenNamedBy([id]);
   inApi(
-    'for (const name of t.askNames(root, input)) t.dropAsk(root, input, name); for (const marker of t.markerKeys(root, input)) t.dropMarker(root, input, marker); t.dropRun(root, input);',
+    'for (const name of t.askNames(root, input)) t.dropAsk(root, input, name); for (const marker of t.markerKeys(root, input)) t.dropMarker(root, input, marker); t.dropRun(root, input); t.dropProducts(root, input);',
     id,
   );
   takeBackFrozen(named);

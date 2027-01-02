@@ -1042,6 +1042,24 @@ export const runText = (root: string, id: string) => partNow(root, { of: 'run', 
 export const dropRun = (root: string, id: string) => partDroppedNow(root, { of: 'run', id });
 
 /**
+ * The rows of the files the steps of a run left taken away from the store `root`, there or not: they outlive the run's own row, so a run
+ * planted again by its name would list them as its own.
+ * @param root The store's root folder.
+ * @param id The run's id.
+ */
+export const dropProducts = (root: string, id: string) => {
+  if (keyspaceRead(root) === undefined) return;
+  Effect.runSync(
+    keyspaceNow(root).within((tx) =>
+      Effect.andThen(
+        tx.rows.run('DELETE FROM products WHERE folder IN (SELECT id FROM product_folders WHERE run = ?)', [id]),
+        tx.rows.run('DELETE FROM product_folders WHERE run = ?', [id]),
+      ),
+    ),
+  );
+};
+
+/**
  * The ids of the runs the store `root` holds a row of, sorted.
  * @param root The store's root folder.
  */

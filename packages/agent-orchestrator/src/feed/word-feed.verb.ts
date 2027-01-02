@@ -111,9 +111,10 @@ export function wordFeed(
 
 /**
  * Every act a person took on `run`, as the pass reads it off the record: each answer they gave a step (`answerActs`: a yes at a gate, work
- * sent back with words), keyed by the step and the try it answers, and the call-off (`nemia cancel`), keyed by the moment it was asked. Each carries the person's own moment in its note,
- * which is what tells one occurrence from another — the line's own `at` is the pass's, as a denial's is — and who acted (`actor`) where
- * the record says: the answer's, with whose decision they say it was (`decided`), the call-off's `cancelledBy`.
+ * sent back with words), keyed by the step and the try it answers, and the call-off (`nemia cancel`), keyed by the moment it was asked.
+ * Each carries the person's own moment in its note, which is what tells one occurrence from another — the line's own `at` is the pass's,
+ * as a denial's is — and who acted (`actor`) where the record says: the answer's, with whose decision they say it was (`decided`), the
+ * call-off's `cancelledBy`.
  *
  * Each fact is already on the record as the pass read it, composed on read from the person's own file and never written into the record
  * (`runRecord`): so the pass says a run's acts, and no verb of a run writes a line. The hold is not here — it is answered by its put and

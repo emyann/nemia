@@ -115,8 +115,8 @@ const recordedRunState: RunStateOf = (run) =>
 
 /**
  * The proposal `name` of `factory` approved by `caller`, written `approved` with who approved it, then applied where it is due: what it
- * is after. Refused (`Forbidden`, with `proposalApproval`'s reason) where the caller's approval does not go on (`approvalJudged`), and `Invalid` for a
- * `decided` it cannot carry (`decidedJudged`).
+ * is after. Refused (`Forbidden`, with `proposalApproval`'s reason) where the caller's approval does not go on (`approvalJudged`), and
+ * `Invalid` for a `decided` it cannot carry (`decidedJudged`).
  * @param caller Who approves.
  * @param factory The proposal's factory.
  * @param name The proposal's name.

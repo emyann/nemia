@@ -123,7 +123,8 @@ type Line = {
 /**
  * A run's line of the feed: when, which run, which step of it (none for the run's own line), the word the tick judged, and the note beside
  * it — and what a v1 line signs it with (`Line`). A line of a person's act — an approval, a call-off, a hold put — carries who acted
- * (`actor`, objects' `Actor`) where the record says, and an answer's whose decision they say it was (`decided`), which are no part of what tells one occurrence from another (`onceKey`).
+ * (`actor`, objects' `Actor`) where the record says, and an answer's whose decision they say it was (`decided`), which are no part of
+ * what tells one occurrence from another (`onceKey`).
  */
 export type RunLine = { at: string; run: string; step?: string; word: string; note?: string; actor?: Actor; decided?: Decided } & Line;
 

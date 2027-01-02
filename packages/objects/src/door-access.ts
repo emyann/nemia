@@ -85,7 +85,19 @@ export {
   PairingsGroup,
   TicketClaim,
 } from './pairing.ts';
-export { ACTOR_KINDS, Actor, actorWords, expiresAtOf, Token, TokenList, TokenMint, TokenMinted, TokensGroup, USER_NAME, UserRole } from './token.ts';
+export {
+  ACTOR_KINDS,
+  Actor,
+  actorWords,
+  expiresAtOf,
+  Token,
+  TokenList,
+  TokenMint,
+  TokenMinted,
+  TokensGroup,
+  USER_NAME,
+  UserRole,
+} from './token.ts';
 export { UngrantedCall, UngrantedCallList, UngrantedCallStatus, UngrantedCallsGroup, UngrantedRow } from './ungranted.ts';
 export { User, UserList, UserStatus, UserToken, UsersGroup } from './user.ts';
 export {

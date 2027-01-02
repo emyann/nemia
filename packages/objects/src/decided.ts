@@ -20,7 +20,7 @@ export const Decided = Schema.Union([
     }),
     of: Schema.optionalKey(
       Schema.Never.annotate({
-        description: 'Refused: a decision of their own is nobody else\'s word.',
+        description: "Refused: a decision of their own is nobody else's word.",
         message: 'a decision of your own names no user: leave "of" out, or say "how": "relayed" for the word of the user it names',
       }),
     ),

@@ -103,6 +103,12 @@ const askedOf = ({ blockers, questions, toDo }: FeedLine) => ({
   ...(toDo !== undefined ? { toDo } : {}),
 });
 
+/** Who acted, on a person's act, and whose decision they say an answer was, as the Event serves them: each where the line has it. */
+const answeredBy = (line: FeedLine) => ({
+  ...('actor' in line && line.actor !== undefined ? { actor: line.actor } : {}),
+  ...('decided' in line && line.decided !== undefined ? { decided: line.decided } : {}),
+});
+
 /**
  * The line `line`, the row `id` of the feed, as an Event: who acted (`actor`) carried where the line says, a person's act's, and
  * whose decision an answer was (`decided`) where they said. Its name and
@@ -139,7 +145,6 @@ export const eventOf = (line: FeedLine, id: number) => {
     ...(line.try !== undefined ? { try: line.try } : {}),
     ...askedOf(line),
     ...(line.request !== undefined ? { request: line.request } : {}),
-    ...('actor' in line && line.actor !== undefined ? { actor: line.actor } : {}),
-    ...('decided' in line && line.decided !== undefined ? { decided: line.decided } : {}),
+    ...answeredBy(line),
   } satisfies Event;
 };

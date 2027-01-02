@@ -138,7 +138,10 @@ export const FactoryLine = Schema.Struct({
 }).annotate({ identifier: 'FactoryLine' });
 export type FactoryLine = typeof FactoryLine.Type;
 
-/** A proposal's line (`ProposalLine`): the move it says, its note, and on an answer's line who gave it (`actor`) and whose decision they say it was (`decided`). */
+/**
+ * A proposal's line (`ProposalLine`): the move it says, its note, and on an answer's line who gave it (`actor`) and whose decision they
+ * say it was (`decided`).
+ */
 export const ProposalLine = Schema.Struct({
   at: Schema.String,
   proposal: Schema.String,

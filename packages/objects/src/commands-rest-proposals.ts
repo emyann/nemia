@@ -78,7 +78,10 @@ export const PROPOSALS_APPROVE_WORDS = {
   served: [{ endpoint: 'proposals.approve' }],
 } as const satisfies CommandWords;
 
-/** `nemia proposals decline <name> [-n <factory>] [--message <words>] [--own | --word-of <user>]`: a waiting proposal declined, nothing of it applied. */
+/**
+ * `nemia proposals decline <name> [-n <factory>] [--message <words>] [--own | --word-of <user>]`: a waiting proposal declined, nothing of
+ * it applied.
+ */
 export const PROPOSALS_DECLINE_WORDS = {
   name: 'proposals decline',
   usage: USAGE.decline,

@@ -184,8 +184,8 @@ export type RetryAsk = {
 
 /**
  * How a person asks for a try with `nemia retry`: one way, the model a `--model` names, what they said with it — `budget`, the cap
- * `--budget` raises a step over its budget, or ended at it, to — and `check`, the one refused check a recheck runs again (`--check`); `decided`, whose
- * decision their answer was, as they say.
+ * `--budget` raises a step over its budget, or ended at it, to — and `check`, the one refused check a recheck runs again (`--check`);
+ * `decided`, whose decision their answer was, as they say.
  */
 export type RetryHow = {
   mode: RetryMode;

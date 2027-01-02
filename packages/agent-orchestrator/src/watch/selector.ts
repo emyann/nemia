@@ -9,9 +9,9 @@
  * **The keys are the line's own vocabulary and a person's labels, never its message**: the five labels a filing carries (`FeedLabels`),
  * every label a person put on the line's run (any key spelled as Kubernetes spells one, an optional prefix and a name, as in
  * `team.example/stage`), and the reserved keys a signed line names — `kind`, `reason`, `on` (what a `Waiting` line waits on), `via`
- * (where an `AwaitingAnswer` line's answer is asked), `type`, `waits`, `source`, `lifecycle` and `decided` (whose decision an answer was, `own` or `relayed`, where who answered said). The message a person reads is prose,
- * worded anew whenever a status is reworded, so nothing selects on it: `-l message=…` is refused. A key no line carries is no refusal, as
- * in Kubernetes: it selects nothing.
+ * (where an `AwaitingAnswer` line's answer is asked), `type`, `waits`, `source`, `lifecycle` and `decided` (whose decision an answer was,
+ * `own` or `relayed`, where who answered said). The message a person reads is prose, worded anew whenever a status is reworded, so
+ * nothing selects on it: `-l message=…` is refused. A key no line carries is no refusal, as in Kubernetes: it selects nothing.
  *
  * A label may not take a reserved name (`labelKeysRefusal`), or a line's label would decide what `reason` means to a selector.
  * One a run was given as `lifecycle` or `decided` before that key was reserved stays on the run, and no line offers it to a selector.
@@ -26,7 +26,7 @@
 import type { LifecycleHeard } from '../../contracts/lifecycle-heard.contract.ts';
 import { formerOf, isFormerReason } from '../former-reason/former-reason.ts';
 import { involvedOf, upgraded, type Codes, type FeedLine } from '../feed/index.ts';
-import { RESERVED_KEYS } from '../label-spelling/label-spelling.ts';
+import { RESERVED_KEYS, RESERVED_LATE } from '../label-spelling/label-spelling.ts';
 import type { Clause, Selectors } from '../selector-grammar/selector-grammar.ts';
 
 export { LABEL_KEYS, RESERVED_KEYS } from '../label-spelling/label-spelling.ts';
@@ -50,9 +50,6 @@ export const labelKeysRefusal = (keys: readonly string[]) => {
     ? undefined
     : `${taken} is a reserved key of a feed line (${RESERVED_KEYS.join(', ')}) and cannot be a label: name the label something else`;
 };
-
-/** The reserved keys a run may still hold a label of, given before each was reserved: a line never offers the label for the key. */
-const RESERVED_LATE: readonly string[] = ['lifecycle', 'decided'];
 
 /**
  * What `line` offers a selector: a flat map of its keys to their values, read off the signed line (`upgraded`) — `kind` from what it is

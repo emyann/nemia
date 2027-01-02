@@ -61,8 +61,7 @@ function roundRefusal(args: Args) {
  */
 function undecidedRefusal(args: Args) {
   if (!saysDecided(args)) return null;
-  const answers =
-    args.round !== true && args.mode !== 'recheck' && (textOf(args, 'message') !== undefined || typedOf(args).length > 0);
+  const answers = args.round !== true && args.mode !== 'recheck' && (textOf(args, 'message') !== undefined || typedOf(args).length > 0);
   return answers
     ? decidedBoth(args)
     : `--own and --word-of say whose decision an answer was, and this retry answers nothing: leave them out, or answer the step, nemia retry <runId> <step> --message "<answer>" ${DECIDED_USAGE}.`;
@@ -119,7 +118,8 @@ function offRefusal(args: Args) {
 /**
  * The refusal of `nemia retry`'s arguments before anything is read, of what needs nothing of the orchestrator: `--off` beside what asks
  * something; a round given answers, words or a model; no step and no round; answers beside a recheck; `--check` on a try that is no
- * recheck; `--own` or `--word-of` on a retry that answers nothing, or both. A message or a budget a try does not take, and a `--check` that names no refused check of the step, is the handler's to refuse.
+ * recheck; `--own` or `--word-of` on a retry that answers nothing, or both. A message or a budget a try does not take, and a `--check`
+ * that names no refused check of the step, is the handler's to refuse.
  * @param args The command line's arguments, by key.
  */
 export const retryRefusal = (args: Args) =>

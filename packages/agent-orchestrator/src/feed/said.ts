@@ -28,7 +28,9 @@ export const feedSaidWords = (l: FeedLine) => {
         : isProposalLine(l)
           ? `${l.proposal}  —`
           : `pid ${l.daemon}`;
-  const notes = [isStoreLine(l) ? l.why : undefined, l.note, lineDecidedWords({ reason: l.reason, decided: decidedOf(l) })].filter((n) => n);
+  const notes = [isStoreLine(l) ? l.why : undefined, l.note, lineDecidedWords({ reason: l.reason, decided: decidedOf(l) })].filter(
+    (n) => n,
+  );
   const blocks = isRunLine(l) ? blockersLine(l.blockers, l.run) : '';
   return `${head}  ${l.word}${who}${notes.map((n) => `  · ${n}`).join('')}${blocks}`;
 };

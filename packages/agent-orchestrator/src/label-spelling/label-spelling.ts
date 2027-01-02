@@ -132,8 +132,11 @@ function labelValueRefusal(key: string, value: string) {
  */
 export const labelRefusal = (key: string, value: string) => labelKeyRefusal(key) ?? labelValueRefusal(key, value);
 
-/** The keys reserved after a person could already set them: a card, a run, a factory or a workflow written before may name one. */
-const RESERVED_LATE: readonly string[] = ['lifecycle'];
+/**
+ * The keys reserved after a person could already set them: a card, a run, a factory or a workflow written before may name one, which no
+ * line offers a selector (`selectableOf`, src/watch/selector.ts).
+ */
+export const RESERVED_LATE: readonly string[] = ['lifecycle', 'decided'];
 
 /**
  * Why `key=value`, read off what is already written (a card's file, a factory's values, a workflow's `relabel:`), cannot be a label, or

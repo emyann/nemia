@@ -899,9 +899,9 @@ export function acceptanceIn(text: string, step: string, n: number) {
       : 'it says nothing of why the work is good enough with its findings open') satisfies Acceptance | string as Acceptance | string;
   }
   const { at, message } = read.read;
-  return { step, try: n, at, message, ...actorIn(fieldOf(held.read, 'actor')), ...decidedIn(held.read) } satisfies
+  return { step, try: n, at, message, ...actorIn(fieldOf(held.read, 'actor')), ...decidedIn(held.read) } satisfies Acceptance | string as
     | Acceptance
-    | string as Acceptance | string;
+    | string;
 }
 
 /**

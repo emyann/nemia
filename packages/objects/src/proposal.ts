@@ -180,7 +180,10 @@ export const ApprovedByOf = Schema.Struct({
 });
 export type ApprovedByOf = typeof ApprovedByOf.Type;
 
-/** Who declined: the user or the agent that called, when, and why and whose decision it was where they said; a stored message is held to no most. */
+/**
+ * Who declined: the user or the agent that called, when, and why and whose decision it was where they said; a stored message is held to
+ * no most.
+ */
 export const DeclinedBy = Schema.Struct({
   user: Schema.optionalKey(Schema.String.annotate({ description: 'The user that declined it; absent where an agent did.' })),
   agent: Schema.optionalKey(Schema.String.annotate({ description: 'The agent that declined it, where one did.' })),

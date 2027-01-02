@@ -123,7 +123,10 @@ const declinedNow = Effect.fnUntraced(function* (item: ProposalItem, current: Pr
     : doneOf(item, current.metadata.name, 'refused', declined.failure.message);
 });
 
-/** Approves the filed proposal as the gate approval's actor, with whose decision that approval says it was; the tick's proposal pass applies it, as it does any approved one. */
+/**
+ * Approves the filed proposal as the gate approval's actor, with whose decision that approval says it was; the tick's proposal pass
+ * applies it, as it does any approved one.
+ */
 const moved = Effect.fnUntraced(function* (run: Run, item: ProposalItem, current: Proposal, approver: GateApprover | undefined) {
   const place = { home: yield* StoreRoot };
   const judged = yield* Effect.result(approvalJudged(approverCaller(run, approver?.actor), current, true, place, approver?.decided));

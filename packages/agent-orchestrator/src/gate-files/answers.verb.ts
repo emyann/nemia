@@ -41,7 +41,10 @@ import { gateStands, lateWords } from './gate-files.verb.ts';
 /** One file's answer as a caller gives it: accepted or declined, at the content it saw where it says it, with words where it has them. */
 export type FileSaid = NonNullable<(typeof RunApprove.Type)['files']>[number];
 
-/** A gate's work sent back: the run, the ask written — the step it goes to, its next try, when, the words, by whom and whose decision — and its file. */
+/**
+ * A gate's work sent back: the run, the ask written — the step it goes to, its next try, when, the words, by whom and whose decision —
+ * and its file.
+ */
 export type SentBack = {
   readonly run: Run;
   readonly to: { readonly step: string; readonly try: number };

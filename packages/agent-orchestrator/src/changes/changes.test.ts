@@ -28,6 +28,7 @@ const change = (name: string, over: object = {}) => ({
   body: 'Do it.',
   labels: [] as string[],
   files: [] as string[],
+  workflow: null as string | null,
   ...over,
 });
 
@@ -74,11 +75,23 @@ describe('the `changes` shape of a step’s `output:`', () => {
     assert.equal(refused([proposal('wording', { objects: [] })]), 1, 'a proposal of no object');
   });
   test('an item frozen before a card node said no verb reads with the verb of its node, with or without files', () => {
-    const { kind: _k, action: _a, ...former } = change('a');
+    const { kind: _k, action: _a, workflow: _w, ...former } = change('a');
     const { files: _f, ...older } = former;
     assert.deepEqual(changesOf([former], 'patch'), [change('a', { action: 'patch' })]);
     assert.deepEqual(changesOf([older], 'delete'), [change('a', { action: 'delete' })]);
     assert.ok('error' in changesOf([former]), 'with no verb of the node, an item with no action is no change');
+  });
+  test('a run started before an item named its workflow keeps its list: the schema it froze is the shape, and its items name none', () => {
+    const { workflow: _w, ...before } = change('a');
+    const [card, ...rest] = CHANGES_SCHEMA.items.anyOf;
+    assert.ok(card && 'workflow' in card.properties);
+    const { workflow: _s, ...properties } = card.properties;
+    const required = card.required.filter((key) => key !== 'workflow');
+    const schema = { ...CHANGES_SCHEMA, items: { anyOf: [{ ...card, properties, required }, ...rest] } };
+    assert.ok(design.output);
+    const frozen = { ...design, output: { ...design.output, schema: { ...design.output.schema, properties: { changes: schema } } } };
+    assert.deepEqual(changeFields(frozen), ['changes']);
+    assert.deepEqual(changesOf([before]), [change('a')]);
   });
   for (const [name, value] of [
     ['a value that is no list', 'a'],
@@ -89,6 +102,7 @@ describe('the `changes` shape of a step’s `output:`', () => {
     ['an item whose labels are no list of text', [change('a', { labels: 'a=b' })]],
     ['an item whose body is a number', [change('a', { body: 3 })]],
     ['an item whose files are no list of text', [change('a', { files: [3] })]],
+    ['an item whose workflow is a number', [change('a', { workflow: 3 })]],
   ] as const) {
     test(`REFUSED: ${name}`, () => assert.ok('error' in changesOf(value)));
   }
@@ -102,6 +116,7 @@ describe('closeoutRefusals refuses changes their action cannot carry out', () =>
     ['a create with a version', [change('a', { resourceVersion: '2' })]],
     ['a create that removes a label', [change('a', { labels: ['area-'] })]],
     ['a label edit that is none', [change('a', { labels: ['area'] })]],
+    ['a workflow that is a path', [change('a', { workflow: '../build' })]],
     ['a patch with no version', [change('a', { action: 'patch', body: null })]],
     ['a delete with no version', [change('a', { action: 'delete', body: null })]],
     ['an item with an extra key', [{ ...change('a', { action: 'patch', resourceVersion: '1' }), extra: 1 }]],
@@ -109,7 +124,7 @@ describe('closeoutRefusals refuses changes their action cannot carry out', () =>
     test(`REFUSED: ${name}`, () => assert.equal(refused(changes), 1));
   }
   test('changes that fit their action, a body-less patch and an empty list are taken', () => {
-    assert.equal(refused([change('a', { labels: ['area=x'] }), change('b')]), 0);
+    assert.equal(refused([change('a', { labels: ['area=x'] }), change('b', { workflow: 'build' })]), 0);
     assert.equal(refused([change('a', { action: 'patch', resourceVersion: '4', body: null, labels: ['ready-'] })]), 0);
     assert.equal(refused([change('a', { action: 'delete', resourceVersion: '4', body: null })]), 0);
     assert.equal(refused([]), 0);

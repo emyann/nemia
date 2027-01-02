@@ -24,7 +24,9 @@ told. Weigh it, and write the report a person decides on. Gather no new evidence
    will do, `consequences` what follows, the bad with the good. `options`, what was considered, comes from MADR's template
    (https://raw.githubusercontent.com/adr/madr/main/template/adr-template.md). Where the evidence is thin, recommend what is
    safest to undo, and say so in `context`.
-5. List in `cards` the follow-up work the decision asks for, none where it asks for none.
+5. List in `cards` the follow-up work the decision asks for, none where it asks for none. Name in each new card's `workflow` the one it is for,
+   and say why in one line of its `body`: `quick` where the card settles its change and it is small, `build` where it leaves a decision open or
+   the change is wide, `intake` where it is an intent still to be worked out. Where you cannot tell, write null: `front-door` routes it.
 
 You propose and a person decides, so `status` is `proposed`. Open `summary` with `Proposed, check its answer:`, then the decision: a run handed
 this report is told that line first, and not how the person answered.

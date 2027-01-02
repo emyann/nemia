@@ -404,7 +404,7 @@ beside its form and never in it: a way out is a form of its own, and a press in 
 - Every api route asks for a token, so each browser context the e2e opens on a worker's seat is given the seed's (`SEAT_TOKEN`) as the
   board's cookie before a page loads (`seated`, `e2e/served.ts`; `visitAll` does it for every page), and a request made from Node presents
   it as its bearer (`bearer`); a context meant to meet the token page is opened bare. A holder that ends before it serves leaves
-  `hold.log` in its folder, and the refusal quotes its last lines and its path; its api is given no `NEMIA_BIND` or `WF_EXPOSED` (`apiEnvOf`).
+  `hold.log` in its folder, and the refusal quotes its last lines and its path.
 
 ## Writing an e2e page
 

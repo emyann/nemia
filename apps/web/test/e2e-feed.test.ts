@@ -25,7 +25,7 @@ afterAll(() => setStore(undefined));
 async function apiFeed(t: TestContext, store: string) {
   const child = spawn(process.execPath, ['src/main.ts', '--no-tick'], {
     cwd: API,
-    env: { ...process.env, WF_ROOT: store, PORT: '0', OTEL_EXPORTER_OTLP_ENDPOINT: '', NEMIA_BIND: '', WF_EXPOSED: '' },
+    env: { ...process.env, WF_ROOT: store, PORT: '0', OTEL_EXPORTER_OTLP_ENDPOINT: '' },
   });
   let printed = '';
   const ended = new Promise<void>((resolve) => child.on('close', () => resolve()));

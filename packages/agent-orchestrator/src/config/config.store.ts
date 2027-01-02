@@ -595,25 +595,9 @@ const sessionToken = (env: Env) => env.WF_SESSION_TOKEN || undefined;
 
 /**
  * The daemon's per-session variables: what it sets on each session it starts, and so what no process but a session's starts with — the
- * session's token, the memory limit and slice a limited session runs under, and the request and floor it was admitted by. A test seat
- * drops them, so a test reads what CI reads.
+ * session's token. A test seat drops them, so a test a session runs reads what CI reads.
  */
-export const SESSION_VARIABLES = [
-  'WF_SESSION_TOKEN',
-  'WF_MEMORY_LIMIT',
-  'WF_MEMORY_REQUEST',
-  'WF_CHECK_MEMORY_REQUEST',
-  'WF_MEMORY_RESERVED',
-  'WF_CGROUP_PARENT',
-] as const;
-
-/**
- * The daemon's serving variables: where its api listens (`NEMIA_BIND`), whether its store is marked exposed (`WF_EXPOSED`) and the names
- * it is reached at besides (`WF_SERVED_NAMES`), which a
- * service bound beyond its machine sets in its unit. No run inherits them; a test seat drops them for a shell that set one, so an api a
- * test starts listens on the loopback and the store it made reads as not exposed, as on CI; a test that means one sets it itself.
- */
-export const SERVING_VARIABLES = ['NEMIA_BIND', 'WF_EXPOSED', 'WF_SERVED_NAMES'] as const;
+export const SESSION_VARIABLES = ['WF_SESSION_TOKEN'] as const;
 
 /**
  * `NEMIA_PASS_ENV`, the names of the daemon's variables every run of every factory is let have beside what it needs, as an administrator

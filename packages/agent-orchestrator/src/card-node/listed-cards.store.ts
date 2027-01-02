@@ -1,6 +1,7 @@
 /**
  * The cards a step lists, read against the store: the run's own card and the files an item names on it (`ownCardOf`, `filesNamed`), the
- * labels an item gives its card (`labelsTaken`), how a listed card stands now and what `cardActOf` is asked of it (`standing`, `askOf`),
+ * labels and the workflow an item gives its card (`labelsTaken`, `workflowTaken`), how a listed card stands now and what `cardActOf` is
+ * asked of it (`standing`, `askOf`),
  * and, before a person sees the gate, why each listed card that its factory would not take, or that was written since the step read it,
  * is refused (`cardsRefused`), which `readAsks` keeps on the step's record. The card node (`card-node.verb.ts`) asks the same of each card
  * again when it carries the list out, since the factory, the run's card and the listed card can change in between. What an item is as
@@ -11,11 +12,13 @@ import { DEFAULT_NAMESPACE, type ChangeAction } from 'objects';
 import { CardDoor, type CardDoorShape } from '../cards/cards.store.ts';
 import { changeFields, changesOf, type ChangeItem } from '../changes/index.ts';
 import type { Closeout } from '../closeout/index.ts';
-import { labelValuesJudged } from '../factory/door/factories.store.ts';
+import { factoryOrNone, labelValuesJudged } from '../factory/door/factories.store.ts';
+import { unattachedRefusal } from '../factory/factory.ts';
 import { CardName } from '../inbox/inbox.model.ts';
 import { parseInboxCard, type InboxCard } from '../inbox/index.ts';
 import { inheritedLabels, parseLabelEdits, standingLabelRefusal, type Labels } from '../labels/labels.ts';
 import type { Run } from '../record/record.ts';
+import { Invalid } from '../refusal/refusal.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import type { StepSpec } from '../step/step.ts';
 import { cardActOf } from './card-act.ts';
@@ -127,8 +130,8 @@ const sameFiles = (held: CardFiles, files: CardFiles) =>
   held.length === files.length && held.every((h, i) => h.name === files[i]?.name && h.file === files[i]?.file);
 
 /**
- * Whether `card` already reads as the patch of `item` makes it: its body, its labels and the files it names, read on the run's own card
- * as `files` (undefined where they could not be).
+ * Whether `card` already reads as the patch of `item` makes it: its body, its labels, its workflow and the files it names, read on the
+ * run's own card as `files` (undefined where they could not be).
  */
 const readsAsPatched = (card: InboxCard, item: ChangeItem, files: CardFiles | undefined) => {
   const want = relabelled(card.labels ?? {}, item.labels);
@@ -136,7 +139,8 @@ const readsAsPatched = (card: InboxCard, item: ChangeItem, files: CardFiles | un
   const sameLabels = Object.keys(want).length === Object.keys(have).length && Object.entries(want).every(([k, v]) => have[k] === v);
   const sameBody = item.body === null || item.body.trimEnd() === card.body.trimEnd();
   const filesRead = item.files.length === 0 || (files !== undefined && sameFiles(card.files ?? [], files));
-  return sameLabels && sameBody && filesRead;
+  const sameWorkflow = item.workflow === null || item.workflow === card.workflow;
+  return sameLabels && sameBody && sameWorkflow && filesRead;
 };
 
 /**
@@ -198,6 +202,33 @@ export const labelsTaken = (run: Run, item: ChangeItem, held: Labels, notDone: s
     notDone,
   );
 
+/**
+ * Refuses `Invalid` a workflow the run's factory does not attach (`unattachedRefusal`, naming those it does). Silent for no workflow, one
+ * the card holds already, a run of no factory, and a factory not filed or one that does not read, as `labelValuesJudged` is.
+ * @param run The run the list is of, whose factory its cards are of.
+ * @param workflow The workflow the card is to name, or undefined where it names none.
+ * @param held The workflow the card names now: undefined for a card to file.
+ * @param notDone What was not done, or what to do, said at the end of the refusal.
+ */
+export const workflowTaken = Effect.fnUntraced(function* (
+  run: Run,
+  workflow: string | undefined,
+  held: string | undefined,
+  notDone: string,
+) {
+  const { factory } = run;
+  if (workflow === undefined || workflow === held || factory === undefined || factory === DEFAULT_NAMESPACE) return;
+  const filed = yield* factoryOrNone(factory).pipe(Effect.orElseSucceed(() => undefined));
+  const refused = filed === undefined ? undefined : unattachedRefusal(filed, workflow);
+  if (refused !== undefined)
+    return yield* Effect.fail(
+      new Invalid({
+        message: `${refused} ${notDone}`,
+        details: { kind: 'Factory', name: factory, causes: [{ reason: 'FieldValueNotSupported', field: 'workflow' }] },
+      }),
+    );
+});
+
 /** What a step whose list is refused does next. */
 const MEND = 'Mend the field and sign off again.';
 
@@ -217,6 +248,10 @@ const cardRefused = Effect.fnUntraced(function* (door: CardDoorShape, run: Run, 
     why.push(
       `${writtenSince(item, at$.versionNow)}: read the card again, make the edit on what it says now and give the version it is served at.`,
     );
+  const offered = yield* Effect.result(
+    workflowTaken(run, item.workflow ?? undefined, card?.workflow, 'Name one it offers, or write null to name none.'),
+  );
+  if (offered._tag === 'Failure') why.push(offered.failure.message);
   const taken = yield* Effect.result(labelsTaken(run, item, card?.labels ?? {}, MEND));
   if (taken._tag === 'Failure') return [...why, taken.failure.message].join(' ');
   return why.length ? [...why, MEND].join(' ') : null;
@@ -224,8 +259,9 @@ const cardRefused = Effect.fnUntraced(function* (door: CardDoorShape, run: Run, 
 
 /**
  * Why the store refuses each card a step lists to file or edit that it refuses, by its field and its name, in words that name the fix: a
- * label value the run's factory does not take, a file the run's own card does not carry, or an edit of a card written since the step read
- * it. None for a list that does not decode, which `changesRefusals` says, and nothing read for a step that lists no such card.
+ * label value the run's factory does not take, a workflow it does not attach, a file the run's own card does not carry, or an edit of a
+ * card written since the step read it. None for a list that does not decode, which `changesRefusals` says, and nothing read for a step
+ * that lists no such card.
  * @param run The run the step is of.
  * @param step The step that signed off.
  * @param said The step's closeout, or undefined where it has none.

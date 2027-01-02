@@ -224,7 +224,9 @@ export type Told = StepTold & PlaceTold;
  */
 export function workflowTargets(run: Run, steps: readonly StepSpec[], step: StepSpec) {
   if (step.route?.kind !== 'judge') return {};
-  const named = steps.filter((s) => s.after.includes(step.name)).flatMap((s) => (s.workflow === undefined ? [] : [s.workflow]));
+  const named = steps
+    .filter((s) => s.after.includes(step.name))
+    .flatMap((s) => (s.workflow === undefined || s.kind === 'card' ? [] : [s.workflow]));
   return Object.fromEntries(
     named.flatMap((w) => {
       const dir = path.join(path.dirname(run.workflowDir), w);

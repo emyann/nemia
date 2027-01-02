@@ -84,7 +84,7 @@ test('an install with no repository of its own and no factory named reads a fold
     builtAt: '2026-11-12T00:00:00.000Z',
     from: 'archive',
   };
-  const { HKB_REPO: _noRepoOfItsOwn, WF_EXPOSED: _notExposed, ...env } = process.env;
+  const { HKB_REPO: _noRepoOfItsOwn, ...env } = process.env;
   const { app: installed } = appOf(Layer.merge(liveOf(env), ApiConfig.layer(env, running)));
   const res = await installed.request('/api/workflows/read', {
     method: 'POST',

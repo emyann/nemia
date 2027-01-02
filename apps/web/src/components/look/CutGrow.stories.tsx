@@ -136,6 +136,7 @@ export const Tall: Story = {
     const screen = box.querySelector('[data-grown-screen]')!;
     await expect(screen.scrollHeight).toBeGreaterThan(screen.clientHeight);
     screen.scrollTop = screen.scrollHeight;
+    await expect(screen.scrollTop).toBeGreaterThan(0);
     await fits();
     const edge = box.getBoundingClientRect();
     await expect([edge.top >= 16, edge.bottom <= window.innerHeight - 16]).toEqual([true, true]);

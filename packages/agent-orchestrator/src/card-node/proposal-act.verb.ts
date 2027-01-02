@@ -8,12 +8,13 @@
  * `waiting` for the person.
  */
 import { Effect } from 'effect';
-import { DEFAULT_NAMESPACE, OWNER_USER, type Actor, type Proposal, type ProposalAct, type ProposalPhase } from 'objects';
+import { DEFAULT_NAMESPACE, OWNER_USER, type Proposal, type ProposalAct, type ProposalPhase } from 'objects';
 import type { Run } from '../record/record.ts';
 import type { StepSpec } from '../step/step.ts';
 import { gateProposalMove, proposalBodyOf, type ProposalItem } from '../changes/index.ts';
 import type { ChangeChoice } from '../../contracts/change-choice.contract.ts';
 import { filedNameOf } from '../filed-name/filed-name.ts';
+import type { GateApprover } from '../gate-changes/gate-changes.ts';
 import { producerCaller } from '../gate-changes/judged.verb.ts';
 import { proposalMade } from '../propose/propose.verb.ts';
 import { ProposalDoor } from '../proposal/proposal.store.ts';
@@ -27,7 +28,7 @@ import { StoreRoot } from '../config/root.store.ts';
 export type ProposalDone = { item: string; proposal: string | null; act: ProposalAct; message?: string };
 
 /** The caller an approval's actor is: a user by its name, an agent by its name in the run's factory, the owner where none is recorded. */
-const approverCaller = (run: Run, actor: Actor | undefined) =>
+const approverCaller = (run: Run, actor: GateApprover['actor']) =>
   actor === undefined
     ? OWNER
     : actor.kind === 'user'
@@ -93,7 +94,7 @@ const filed = Effect.fnUntraced(function* (
   producer: string,
   item: ProposalItem,
   name: string,
-  approver: Actor | undefined,
+  approver: GateApprover | undefined,
 ) {
   const factory = run.factory ?? DEFAULT_NAMESPACE;
   const door = (yield* ProposalDoor).proposals;
@@ -104,7 +105,7 @@ const filed = Effect.fnUntraced(function* (
     const stale = f instanceof Conflict || f instanceof AlreadyExists || f instanceof NotFound;
     return { done: doneOf(item, null, stale ? 'stale' : 'refused', f.message) };
   }
-  const judged = yield* Effect.result(approvalJudged(approverCaller(run, approver), made.success, true, place));
+  const judged = yield* Effect.result(approvalJudged(approverCaller(run, approver?.actor), made.success, true, place, approver?.decided));
   const created = yield* Effect.result(door.create(made.success, judged._tag === 'Success' ? judged.success : undefined));
   if (created._tag === 'Failure' && !(created.failure instanceof AlreadyExists))
     return { done: doneOf(item, null, 'refused', created.failure.message) };
@@ -122,10 +123,10 @@ const declinedNow = Effect.fnUntraced(function* (item: ProposalItem, current: Pr
     : doneOf(item, current.metadata.name, 'refused', declined.failure.message);
 });
 
-/** Approves the filed proposal as the gate approval's actor; the tick's proposal pass applies it, as it does any approved one. */
-const moved = Effect.fnUntraced(function* (run: Run, item: ProposalItem, current: Proposal, approver: Actor | undefined) {
+/** Approves the filed proposal as the gate approval's actor, with whose decision that approval says it was; the tick's proposal pass applies it, as it does any approved one. */
+const moved = Effect.fnUntraced(function* (run: Run, item: ProposalItem, current: Proposal, approver: GateApprover | undefined) {
   const place = { home: yield* StoreRoot };
-  const judged = yield* Effect.result(approvalJudged(approverCaller(run, approver), current, true, place));
+  const judged = yield* Effect.result(approvalJudged(approverCaller(run, approver?.actor), current, true, place, approver?.decided));
   if (judged._tag === 'Failure')
     return doneOf(item, current.metadata.name, judged.failure instanceof Forbidden ? 'waiting' : 'refused', judged.failure.message);
   const approved = yield* Effect.result(proposalApproved(current, judged.success));
@@ -141,7 +142,7 @@ const moved = Effect.fnUntraced(function* (run: Run, item: ProposalItem, current
  * @param producer The step that signed the list off.
  * @param item The definition item.
  * @param choice What the answers say of it (`changesChosen`).
- * @param approver The actor of the gate's approval, none where it records none.
+ * @param approver Who gave the gate's approval and whose decision they say it was, none where it records nobody.
  */
 export const proposalAct = Effect.fnUntraced(function* (
   run: Run,
@@ -150,7 +151,7 @@ export const proposalAct = Effect.fnUntraced(function* (
   producer: string,
   item: ProposalItem,
   choice: ChangeChoice,
-  approver: Actor | undefined,
+  approver: GateApprover | undefined,
 ) {
   const factory = run.factory ?? DEFAULT_NAMESPACE;
   const name = filedNameOf(run.id, node.name, item.name);

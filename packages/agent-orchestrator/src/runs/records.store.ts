@@ -55,6 +55,7 @@ import {
   asksIn,
   FilesSentBackSchema,
   composedRun,
+  decidedIn,
   heldText,
   readAs,
   recordIn,
@@ -201,7 +202,7 @@ function mergeAskIn(text: string, step: string, n: number) {
     ...(head === undefined ? {} : { head }),
     ...(files === undefined ? {} : { files }),
   };
-  return { step: loop, round, at, merge, ...(actor === undefined ? {} : { actor }) } satisfies RoundAsk | string;
+  return { step: loop, round, at, merge, ...(actor === undefined ? {} : { actor }), ...decidedIn(held.read) } satisfies RoundAsk | string;
 }
 
 /** The asks waiting among a run's (`asksIn`), a person's merges among its rounds. */
@@ -224,7 +225,7 @@ function allAsksIn(asks: readonly AskEntry[]) {
  * was said with it. */
 function askHeld(person: PersonRequest) {
   if (person.of !== 'base') return person.ask;
-  const { step, round, at, merge, actor } = person.ask;
+  const { step, round, at, merge, actor, decided } = person.ask;
   const { onto, sha, conflicts, message, head, files } = merge;
   return {
     loop: step,
@@ -237,6 +238,7 @@ function askHeld(person: PersonRequest) {
     ...(head === undefined ? {} : { head }),
     ...(files === undefined ? {} : { files }),
     ...(actor === undefined ? {} : { actor }),
+    ...(decided === undefined ? {} : { decided }),
   };
 }
 

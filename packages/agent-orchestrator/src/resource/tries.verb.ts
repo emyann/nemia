@@ -624,7 +624,7 @@ export function gateAsksOf(
  * the try it is on — or, for a looping step, the acceptance of that try as it stands (`acceptanceOf`), which `nemia approve` of a loop
  * writes, a gate of its own where the step has none. Off the record as the Run door composes it, with each approval and acceptance its
  * files hold, the step's closeout (`closeoutOf`) and what its tries cost (`spendOf`): no read of its own. The approval says who gave it
- * (`actor`) where its file does. A gate that names a role says its name; who holds it is read on each request (`RunDiskParts`).
+ * (`actor`) and whose decision it was (`decided`) where its file does. A gate that names a role says its name; who holds it is read on each request (`RunDiskParts`).
  * @param run The run's record.
  * @param step The step's spec.
  * @param reason The step's reason as it stands.
@@ -662,6 +662,7 @@ export function gateOf(
           message: given.message ?? null,
           ...answeredIn(approved),
           ...(given.actor ? { actor: given.actor } : {}),
+          ...(given.decided ? { decided: given.decided } : {}),
         }
       : null,
     ...(budgets ? { budgets } : {}),

@@ -25,7 +25,7 @@ const EVERY_LABEL: Record<keyof ClosedFeedLabels, true> = { run: true, factory: 
 export const LABEL_KEYS: readonly (keyof ClosedFeedLabels)[] = Object.keys(EVERY_LABEL) as (keyof ClosedFeedLabels)[];
 
 /** The keys a signed line names of itself, which a selector reads beside the labels: what it is about, and how its writer judged it. */
-export const RESERVED_KEYS: readonly string[] = ['kind', 'reason', 'on', 'via', 'type', 'waits', 'source', 'lifecycle'];
+export const RESERVED_KEYS: readonly string[] = ['kind', 'reason', 'on', 'via', 'type', 'waits', 'source', 'lifecycle', 'decided'];
 
 /** A key's name segment, as Kubernetes spells one: alphanumerics at both ends, `-`, `_` and `.` between. */
 const NAME_SEGMENT = /^[A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?$/;

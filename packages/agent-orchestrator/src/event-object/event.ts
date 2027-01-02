@@ -104,7 +104,8 @@ const askedOf = ({ blockers, questions, toDo }: FeedLine) => ({
 });
 
 /**
- * The line `line`, the row `id` of the feed, as an Event: who acted (`actor`) carried where the line says, a person's act's. Its name and
+ * The line `line`, the row `id` of the feed, as an Event: who acted (`actor`) carried where the line says, a person's act's, and
+ * whose decision an answer was (`decided`) where they said. Its name and
  * its `resourceVersion` are the cursor of its row (`feedCursorText`). A lifecycle event says the version of its promise (`lifecycle`).
  * @param line The feed's line.
  * @param id The id of the feed's row the line is.
@@ -139,5 +140,6 @@ export const eventOf = (line: FeedLine, id: number) => {
     ...askedOf(line),
     ...(line.request !== undefined ? { request: line.request } : {}),
     ...('actor' in line && line.actor !== undefined ? { actor: line.actor } : {}),
+    ...('decided' in line && line.decided !== undefined ? { decided: line.decided } : {}),
   } satisfies Event;
 };

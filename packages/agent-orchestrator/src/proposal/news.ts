@@ -66,7 +66,7 @@ const NOTES: Readonly<Record<ProposalReason, Notes>> = {
   ApprovalLapsed: (proposal) => [proposal.status.message, approveIt(proposal)],
 };
 
-/** Who answered `proposal`, on the line that says the answer; none on any other line. */
+/** Who answered `proposal`, on the line that says the answer, and whose decision it was where they said; none on any other line. */
 const answeredBy = ({ status }: Proposal, reason: ProposalReason) =>
   reason === 'Approved' ? status.approvedBy : reason === 'Declined' ? status.declinedBy : undefined;
 
@@ -90,6 +90,7 @@ export function proposalLine(proposal: Proposal, happening: ProposalHappening, a
     word: LINE_WORDS[news.reason],
     note: notes.flatMap((said) => (said === undefined || said === '' ? [] : [said.trim().replace(/\s+/g, ' ')])).join(' · '),
     ...(by === undefined ? {} : { actor: actorOf(by) }),
+    ...(by?.decided === undefined ? {} : { decided: by.decided }),
     involved: { kind: 'Proposal', name },
     labels: {
       ...(namespace === undefined ? {} : { factory: namespace }),

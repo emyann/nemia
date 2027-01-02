@@ -4,7 +4,7 @@
  * service (`approveRun`, over `EngineService`), run by a caller with `runWith`.
  */
 import { Cause, Effect } from 'effect';
-import type { CauseCode } from 'objects';
+import type { CauseCode, Decided } from 'objects';
 import { tried } from '../runtime-client.ts';
 import type { StepSpec } from '../step/step.ts';
 import { actorOf, type ProposalCaller } from '../caller/index.ts';
@@ -296,7 +296,7 @@ const runToApprove = Effect.fnUntraced(function* (id: string) {
  * Where the step asks waits that are open (`x-shape: asks`), the approval puts a hold on the run until they are met, in its own
  * transaction (`holdFor`), so no pass falls between the two and a crash leaves both or neither; an ask never refuses the approval.
  *
- * Who approves (`caller`, where it is known) is kept on the approval as its `actor`; an approval given in-process keeps none. At a gate
+ * Who approves (`caller`, where it is known) is kept on the approval as its `actor`; an approval given in-process keeps none; whose decision it was (`decided`), where they say, beside it. At a gate
  * that names a role the caller must hold it (`answerJudged`), `Forbidden` before anything is written.
  *
  * Sending back is not this verb's: `nemia retry <run> <step> --message "<objection>"` — the try it files is one this approval does not
@@ -312,10 +312,11 @@ export const approveRun = Effect.fn('approve')(function* (
     readonly accepted: readonly ChangeAnswer[];
     readonly declined: readonly ChangeAnswer[];
     readonly said?: Pick<AnswersSaid, 'answers' | 'note'>;
+    readonly decided?: Decided | undefined;
   } = { accepted: [], declined: [] },
   files: readonly (FileSaid & { readonly answer: 'accept' })[] = [],
 ) {
-  const { accepted, declined, said } = answers;
+  const { accepted, declined, said, decided } = answers;
   const actor = caller && actorOf(caller);
   const run = yield* runToApprove(id);
   const steps = yield* stepsOf(run);
@@ -365,6 +366,7 @@ export const approveRun = Effect.fn('approve')(function* (
       says: fileSaysOf(steps, stepName, closeoutReader(views, run, steps)),
     }),
     ...(actor ? { actor } : {}),
+    ...(decided === undefined ? {} : { decided }),
   };
   const approval: Approval = { step: wait.step, try: wait.try, ...granted };
   const hold = yield* holdFor(run, steps, approval, closeoutReader(views, run, steps)(stepName));

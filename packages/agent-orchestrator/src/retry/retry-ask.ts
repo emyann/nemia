@@ -8,7 +8,7 @@ import { checkAlone, lackedOf, refusedAsksOf, tryOf, unhandedOf, type CloseoutAs
 import type { StepSpec } from '../step/step.ts';
 import { filesKept } from '../gate-files/gate-files.ts';
 import type { FilesSentBack } from '../status/status.ts';
-import type { Actor, RetryMode, TryCause } from 'objects';
+import type { Actor, Decided, RetryMode, TryCause } from 'objects';
 import { isObjectOrArray } from 'effect/Predicate';
 
 /**
@@ -163,7 +163,7 @@ export type EarlierTry = {
  * step. The try's brief carries it as `## Your answer` (`retrySection`). Absent on an ask without one. And `interrupted`, on the ask
  * `nemia pause --now` writes for each task it stops: that task's id, the step's session or its check, which the ask is due on only once
  * that very task settled `stopped` (`pauseAskVoid`). `actor`: who asked (objects' `Actor`), absent on an ask written in-process, by
- * `nemia pause --now`, or by code older than actors.
+ * `nemia pause --now`, or by code older than actors. `decided`: whose decision the answer was, as who asked says (objects' `Decided`).
  */
 export type RetryAsk = {
   step: string;
@@ -179,13 +179,23 @@ export type RetryAsk = {
   files?: FilesSentBack;
   at: string;
   actor?: Actor;
+  decided?: Decided;
 };
 
 /**
  * How a person asks for a try with `nemia retry`: one way, the model a `--model` names, what they said with it — `budget`, the cap
- * `--budget` raises a step over its budget, or ended at it, to — and `check`, the one refused check a recheck runs again (`--check`).
+ * `--budget` raises a step over its budget, or ended at it, to — and `check`, the one refused check a recheck runs again (`--check`); `decided`, whose
+ * decision their answer was, as they say.
  */
-export type RetryHow = { mode: RetryMode; model?: string; message?: string; budget?: number; check?: string; files?: FilesSentBack };
+export type RetryHow = {
+  mode: RetryMode;
+  model?: string;
+  message?: string;
+  budget?: number;
+  check?: string;
+  files?: FilesSentBack;
+  decided?: Decided;
+};
 
 /**
  * A try to file on this pass: of which step, its number, how, on whose word — `retries:`, a person's `ask`, `signoff`, the run's one

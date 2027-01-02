@@ -8,7 +8,7 @@
  */
 import type { AccessChange, ChangeAction, ChangeKind, ChangeVerb, FieldChange, ProposableKind } from 'objects';
 import type { Closeout } from '../closeout/index.ts';
-import type { Run } from '../record/record.ts';
+import type { Approval, Run } from '../record/record.ts';
 import { hasGate } from '../status/status.ts';
 import { approvalOf } from '../wait-point/wait-point.ts';
 import { producerOf, type StepSpec } from '../step/step.ts';
@@ -214,9 +214,12 @@ export const answersFor = (run: Run, node: string, steps: readonly StepSpec[]) =
   return { accepted: named((a) => a.accepted), declined: named((a) => a.declined) };
 };
 
+/** What a gate's approval says of who gave it, and of whose decision it was. */
+export type GateApprover = Pick<Approval, 'actor' | 'decided'>;
+
 /**
- * Who approved the gate before `node`: the actor its approval records, the first gate's where several stand, none where the approval
- * records none (an approval given in-process, which is the owner's).
+ * Who approved the gate before `node` (`actor`), and whose decision it was where they said (`decided`), as its approval records them: the
+ * first gate's where several stand, none where the approval records no actor (one given in-process, which is the owner's).
  * @param run The run.
  * @param node The applying node.
  * @param steps The workflow's steps.
@@ -224,5 +227,5 @@ export const answersFor = (run: Run, node: string, steps: readonly StepSpec[]) =
 export const approverOf = (run: Run, node: string, steps: readonly StepSpec[]) =>
   steps
     .filter((s) => hasGate(s, run) && downstreamOf(steps, s.name).has(node))
-    .map((s) => approvalOf(run, s.name)?.actor)
-    .find((a) => a !== undefined);
+    .map((s) => approvalOf(run, s.name))
+    .find((a) => a?.actor !== undefined) satisfies GateApprover | undefined as GateApprover | undefined;

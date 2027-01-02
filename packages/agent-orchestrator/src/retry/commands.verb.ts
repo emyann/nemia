@@ -3,8 +3,9 @@
  * and the file the ask is written to.
  */
 import { Effect, Schema } from 'effect';
-import { type Actor, RunRetry, RETRY_WORDS } from 'objects';
+import { type Actor, type Decided, RunRetry, RETRY_WORDS } from 'objects';
 import { CallerGiven } from '../caller/caller.model.ts';
+import { decidedJudged } from '../caller/decided.verb.ts';
 import { actorOf } from '../caller/index.ts';
 import { givenAnswers, recheckAnswerRefusal, typedAnswers, typedOf, unansweredBy } from '../question/asked.verb.ts';
 import { messageRefusal, type RetryHow } from './index.ts';
@@ -97,6 +98,10 @@ function askRefusal({ mode, model, answers, check }: RetryInput) {
   return null;
 }
 
+/** Whether the ask answers its step: a try that carries words or answers, and neither a round, a recheck nor a take-back. */
+const answersStep = ({ off, round, mode, message, answers, answer }: RetryInput) =>
+  off !== true && round !== true && mode !== 'recheck' && (message !== undefined || Boolean(answers?.length) || Boolean(answer?.length));
+
 /**
  * `nemia retry --off`, and with `--round`: the try asked of the step, or the round asked of its loop, and not yet filed, taken back
  * (`takeBackAsk`), with who took it back (`actor`) where the caller was handed. What a take-back does not take is refused by objects'
@@ -143,7 +148,8 @@ const takenBackOf = Effect.fnUntraced(function* (input: RetryInput) {
  * another round of a loop out of rounds (what `nemia round` was, decision 7), its cap raised with `--budget`. A person's `answers` are
  * checked against the questions the step's current closeout asks and written as the try's message (`givenAnswers`), as `--answer`s are
  * (`typedAnswers`), and where none came the questions left are named (`unanswered`); a former spelling of the
- * way is taken as the one it now is, and `hint` names the one to send.
+ * way is taken as the one it now is, and `hint` names the one to send. Whose decision an answer was (`decided`), where its caller says, is
+ * judged before anything is written (`decidedJudged`) and kept on the ask.
  */
 export const RETRY: Served<
   {
@@ -157,6 +163,7 @@ export const RETRY: Served<
     takenBack?: { at: string; actor?: Actor };
     stray?: true;
     unanswered?: readonly string[];
+    decided?: Decided;
   },
   RetryInput
 > = {
@@ -164,10 +171,11 @@ export const RETRY: Served<
   input: RetryInput,
   handler: Effect.fnUntraced(function* (input: RetryInput) {
     const home = yield* StoreRoot;
-    const { answers, caller, ...flags } = input;
+    const { answers, caller, decided, ...flags } = input;
     const actor = caller && actorOf(caller);
     yield* checked(retryRefusal(flags) ?? askRefusal(input));
     const { runId, step } = input;
+    yield* decidedJudged({ kind: 'Run', name: runId }, answersStep(input), caller, decided);
     if (input.off === true) return yield* takenBackOf(input);
     const { hint } = renamedValues('retry', input);
     const hinted = hint === undefined ? {} : { hint };
@@ -177,7 +185,8 @@ export const RETRY: Served<
       return { step: ask.step, round: ask.round, file, ...(ask.budget !== undefined ? { budget: ask.budget } : {}), ...hinted };
     }
     const at = step ?? '';
-    const how = howOf(input);
+    const said = decided === undefined ? {} : { decided };
+    const how = { ...howOf(input), ...said };
     const typed = input.answer ?? [];
     const message =
       answers !== undefined
@@ -189,10 +198,10 @@ export const RETRY: Served<
       Effect.provideService(StoreRoot, home),
     );
     const back = yield* retryAtGate(runId, at, { ...how, ...message }, caller).pipe(Effect.provideService(StoreRoot, home));
-    if (back !== undefined) return { step: back.to.step, try: back.to.try, file: back.file, stopFirst: false, ...left, ...hinted };
+    if (back !== undefined) return { step: back.to.step, try: back.to.try, file: back.file, stopFirst: false, ...said, ...left, ...hinted };
     const { ask, file, stopFirst } = yield* retryRun(runId, at, { ...how, ...message }, { stopBlocked: true, caller }).pipe(
       Effect.provideService(StoreRoot, home),
     );
-    return { try: ask.try, file, stopFirst, ...left, ...hinted };
+    return { try: ask.try, file, stopFirst, ...said, ...left, ...hinted };
   }),
 };

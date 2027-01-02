@@ -5,6 +5,7 @@
  * (`subscription.store.ts`) checks each write through `Subscription`, `Delivery` and `FeedLine`, pattern on create, nominal on read.
  */
 import { Schema } from 'effect';
+import { Decided } from 'objects';
 import { StoredActor } from '../caller/stored-actor.model.ts';
 import { brandedCount, brandedId, type Count, type Id } from '../model/brand.model.ts';
 import type { ErModel } from '../model/er.model.ts';
@@ -85,7 +86,8 @@ const signed = {
 
 /**
  * A run's line (`RunLine`): which run, which step of it (none for the run's own), the word the tick judged and its note; and who acted
- * (`actor`, objects' `Actor`) on a line of a person's act, absent on every other and on a line written before actors were said.
+ * (`actor`, objects' `Actor`) on a line of a person's act, absent on every other and on a line written before actors were said; and, on an
+ * answer's, whose decision they say it was (`decided`, objects' `Decided`), absent where they did not say.
  */
 export const RunLine = Schema.Struct({
   at: Schema.String,
@@ -96,6 +98,7 @@ export const RunLine = Schema.Struct({
   ...signed,
   try: Schema.optional(TryNumber.OnRead),
   actor: Schema.optional(StoredActor),
+  decided: Schema.optional(Decided),
 }).annotate({ identifier: 'RunLine' });
 export type RunLine = typeof RunLine.Type;
 
@@ -135,7 +138,7 @@ export const FactoryLine = Schema.Struct({
 }).annotate({ identifier: 'FactoryLine' });
 export type FactoryLine = typeof FactoryLine.Type;
 
-/** A proposal's line (`ProposalLine`): the move it says, its note, and on an answer's line who gave it (`actor`). */
+/** A proposal's line (`ProposalLine`): the move it says, its note, and on an answer's line who gave it (`actor`) and whose decision they say it was (`decided`). */
 export const ProposalLine = Schema.Struct({
   at: Schema.String,
   proposal: Schema.String,
@@ -143,6 +146,7 @@ export const ProposalLine = Schema.Struct({
   note: Schema.optional(Schema.String),
   ...signed,
   actor: Schema.optional(StoredActor),
+  decided: Schema.optional(Decided),
 }).annotate({ identifier: 'ProposalLine' });
 export type ProposalLine = typeof ProposalLine.Type;
 

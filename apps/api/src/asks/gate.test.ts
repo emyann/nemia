@@ -349,6 +349,29 @@ describe('POST …/approve: what it refuses — a body, a run or step not there,
   });
 });
 
+describe('POST …/approve with `decided`: whose decision it was, as who approves says', () => {
+  const shown = async (id: string) => (await object(id)).status.steps.find(({ name }) => name === 'plan')?.gate?.approval;
+  test("one that says it is answered with it and served on the step's gate; one that does not has none", async () => {
+    gatedRun('r-gate-decided');
+    const relayed = { how: 'relayed', of: 'ann' } as const;
+    const said = await approveOver('plan', { decided: relayed }, BOARD, 'r-gate-decided');
+    assert.equal(said.status, 202, await said.clone().text());
+    assert.deepEqual(((await said.json()) as RunApproved).decided, relayed);
+    assert.deepEqual((await shown('r-gate-decided'))?.decided, relayed);
+    gatedRun('r-gate-unsaid');
+    const unsaid = await approveOver('plan', { message: 'Go.' }, BOARD, 'r-gate-unsaid');
+    assert.ok(!('decided' in ((await unsaid.json()) as RunApproved)));
+    const approval = await shown('r-gate-unsaid');
+    assert.ok(approval && !('decided' in approval), 'nothing fills it in');
+  });
+  test('REFUSED: a user who relays their own word, and nothing is written', async () => {
+    gatedRun('r-gate-own-word');
+    const res = await approveOver('plan', { decided: { how: 'relayed', of: 'owner' } }, BOARD, 'r-gate-own-word');
+    const cause = (await refused422(res, 'r-gate-own-word')).details?.causes?.[0];
+    assert.deepEqual([cause?.reason, cause?.field], ['FieldValueInvalid', 'payload.decided']);
+  });
+});
+
 describe('POST …/approve with `budgets`: the caps a person gives the later steps written into the approval and shown at the gate; REFUSED: budgets that do not read, or name no later step, and nothing written', () => {
   test('a body whose `budgets` do not read is a 400 naming the key', async () => {
     for (const budgets of ['x', [{ step: 'review' }], [{ step: 'review', usd: '4' }]]) {

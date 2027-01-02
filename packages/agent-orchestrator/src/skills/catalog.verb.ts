@@ -2,8 +2,9 @@
  * The catalogs as entries of the command table and the programs the api calls: `CATALOGS_ADD` fetches a repository's commit through the git
  * place (`snapshot`), reads it as a plugin marketplace, a repository of packages or a skill repository (`catalogOf`) and keeps its items;
  * `CATALOGS_UPDATE` reads it again at the tip of its ref; `CATALOGS_TRUST` writes the person's trust label. A list or a read answers the
- * record alone, never the network. A factory upgrade that takes code to run from an unreviewed catalog is filed by a person alone
- * (`person-files.ts`). Whether the person may write is the api's to say, as for `skills add`.
+ * record alone, never the network. A factory upgrade that takes code to run from an unreviewed catalog is filed by a person alone, who
+ * holds `unvouched-code` (`person-files.ts`), so a label that vouches for a catalog anew asks for that role too, for the whole store.
+ * Whether the person may write at all is the api's to say, as for `skills add`.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -35,6 +36,8 @@ import type { CatalogPackage, CatalogRead, MarketplaceEntry, MarketplaceRead } f
 import { frontmatterValues } from '../frontmatter/frontmatter.ts';
 import { inWork, snapshotted, sourceTypeOf } from './snapshot.store.ts';
 import { sourceRead } from './install/install.ts';
+import { vouchAskedOf } from '../factory/upgrade/person-files.ts';
+import { keptJudged } from '../role/kept.verb.ts';
 
 /** Where a plugin marketplace keeps its file in the repository. */
 const MARKETPLACE_FILE = path.join(...PLUGIN_MARKETPLACE_FILE);
@@ -351,9 +354,28 @@ const readOf = (url: string, ref: string | null, asked: string | null) =>
   });
 
 /**
+ * Refuses the label `next` where it vouches for a catalog nobody vouched for (`vouchAskedOf`) and the caller does not hold
+ * `unvouched-code` for the whole store; asks nothing for any other label.
+ * @param name The catalog's name, undefined for one added under its own.
+ * @param was Its label now, null for one being added.
+ * @param next The label asked.
+ * @param notDone What a refusal says was not done.
+ */
+const vouchJudged = (name: string | undefined, was: CatalogTrust | null, next: CatalogTrust, notDone: string) =>
+  vouchAskedOf(was, next)
+    ? keptJudged('unvouched-code', null, {
+        object: { kind: 'Catalog', ...(name !== undefined && { name }) },
+        field: 'spec.trust',
+        does: `labelling a catalog ${next}`,
+        notDone,
+      })
+    : Effect.void;
+
+/**
  * A catalog added from a source: its commit fetched and read as a plugin marketplace or a skill repository, and kept under its name with
  * the trust label asked, `unreviewed` where none. Refused as `Invalid` for a source that is none, a folder, a repository of no shape
- * or a fetch the place refused; as `AlreadyExists` for a name or a repository already held.
+ * or a fetch the place refused; as `AlreadyExists` for a name or a repository already held; as `Forbidden`, before anything is fetched,
+ * for a label that vouches by a caller who does not hold `unvouched-code`.
  */
 export const CATALOGS_ADD: Served<Catalog, CatalogAddInput> = {
   ...CATALOGS_ADD_WORDS,
@@ -366,6 +388,7 @@ export const CATALOGS_ADD: Served<Catalog, CatalogAddInput> = {
         const bad = agentNameRefusal(name);
         if (bad !== undefined) return yield* Effect.fail(new Invalid({ message: `--name ${bad}`, details: { kind: 'Catalog', name } }));
       }
+      yield* vouchJudged(name, null, trust ?? 'unreviewed', 'Nothing was added.');
       const held = yield* door.list();
       const same = held.find((record) => sameRepository(record.read.url) === sameRepository(read.url));
       if (same !== undefined)
@@ -405,7 +428,8 @@ export const CATALOGS_UPDATE: Served<Catalog, CatalogUpdateInput> = {
 
 /**
  * A catalog's trust label written, at the resourceVersion read where one is given. Its source and ref are the catalog's own: a write
- * naming others is refused as `Invalid`, naming remove and add; a resourceVersion that is not the held one as `Conflict`. Under `dryRun`,
+ * naming others is refused as `Invalid`, naming remove and add; a resourceVersion that is not the held one as `Conflict`; a label that
+ * vouches for it anew, as `Forbidden`, by a caller who does not hold `unvouched-code`. Under `dryRun`,
  * after those checks, the catalog as it would be is answered and nothing is written.
  */
 export const CATALOGS_TRUST: Served<Catalog, CatalogTrustInput> = {
@@ -429,6 +453,7 @@ export const CATALOGS_TRUST: Served<Catalog, CatalogTrustInput> = {
             details: { kind: 'Catalog', name },
           }),
         );
+      yield* vouchJudged(name, record.spec.trust, trust, 'Its label was not changed.');
       const labelled = { ...record, spec: { ...record.spec, trust } };
       if (dryRun === DRY_RUN_ALL) return yield* served(labelled);
       const written = yield* (yield* CatalogDoor).catalogs.write(labelled);

@@ -19,21 +19,27 @@ import type { ProposalPlace } from './current.verb.ts';
 import type { ProposalCaller } from '../caller/index.ts';
 
 /**
- * `approvalJudged` of a save, its refusal worded for a save: nothing was filed, and the way on is a proposal another approves.
+ * `approvalJudged` of a save, its refusal worded for a save: nothing was filed, and the way on is a proposal another approves, or, where
+ * the caller lacks a role its own approval takes, that role handed over.
  * @param caller Who saves, and approves.
  * @param made The proposal the save would file.
  * @param place Where the caller's standing is read.
  */
 const saveApproved = (caller: ProposalCaller, made: ProposalMade, place: ProposalPlace) =>
   approvalJudged(caller, made, true, place).pipe(
-    Effect.mapError((err) =>
-      err._tag === 'Forbidden'
-        ? new Forbidden({
-            details: err.details,
-            message: `this caller cannot approve its own save, so nothing was filed: propose the change for another to approve, nemia propose -f <file> -n ${made.metadata.namespace ?? ''}, or bind this caller a role that grants create on proposals/approve and update on ${made.status.changes.map((c) => `${c.resource}/${c.name}`).join(', ')}.`,
-          })
-        : err,
-    ),
+    Effect.mapError((err) => {
+      if (err._tag !== 'Forbidden') return err;
+      const asked = (err.details.causes ?? []).flatMap(({ field, message }) =>
+        field === undefined || message === undefined ? [] : [message],
+      );
+      return new Forbidden({
+        details: err.details,
+        message:
+          asked.length > 0
+            ? `this caller cannot approve its own save, so nothing was filed: ${asked.join('; ')}. Propose the change for another to approve, or be handed the role.`
+            : `this caller cannot approve its own save, so nothing was filed: propose the change for another to approve, nemia propose -f <file> -n ${made.metadata.namespace ?? ''}, or bind this caller a role that grants create on proposals/approve and update on ${made.status.changes.map((c) => `${c.resource}/${c.name}`).join(', ')}.`,
+      });
+    }),
   );
 
 /**

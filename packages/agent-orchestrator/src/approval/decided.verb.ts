@@ -6,12 +6,14 @@
  */
 import { Effect } from 'effect';
 import type { Proposal, ProposalStatus } from 'objects';
+import { keptFixes } from '../fixes/index.ts';
 import { Forbidden, NotFound } from '../refusal/refusal.ts';
-import { proposalApproval } from './approval.ts';
+import { keptLacking, proposalApproval } from './approval.ts';
 import type { ProposalPlace } from '../propose/current.verb.ts';
 import type { ProposalCaller } from '../caller/index.ts';
 import { ProposalDoor, type ProposalMade } from '../proposal/proposal.store.ts';
-import { factsOf, standingOf } from './standing.verb.ts';
+import { factsOf, standingOf, writesInstruction } from './standing.verb.ts';
+import type { KeptApproval } from '../../contracts/proposal-approval.contract.ts';
 
 /**
  * The proposal `name` of `factory`, refused (`NotFound`) where none is.
@@ -32,9 +34,50 @@ export const proposalAt = (factory: string, name: string) =>
   });
 
 /**
+ * What a proposal asks of a user that the role `admin` does not give: the field that asks it, and why in words.
+ * @param role The built-in role that gives it.
+ * @param proposal The proposal as the store holds it, or as it is made before it is written.
+ */
+const askedFor = (role: KeptApproval, proposal: ProposalMade) => {
+  const at = {
+    'own-proposals': { field: 'status.proposedBy', message: 'approving its own proposal takes the role own-proposals' },
+    'wider-access': { field: 'status.widens', message: 'approving a proposal that widens access takes the role wider-access' },
+    'factory-instruction': {
+      field: `spec.objects[${proposal.spec.objects.findIndex(writesInstruction)}].spec.instruction`,
+      message: "approving a change of the factory's instruction takes the role factory-instruction",
+    },
+  } satisfies Record<KeptApproval, { field: string; message: string }>;
+  return at[role];
+};
+
+/**
+ * The refusal of an approval to a user who lacks a role `admin` does not give: a cause for each, at the field that asks it, and its ways
+ * out.
+ * @param caller Who approves.
+ * @param proposal The proposal as the store holds it, or as it is made before it is written.
+ * @param first The first role it lacks (`keptLacking`).
+ * @param others The others it lacks.
+ */
+const keptApprovalRefused = (caller: ProposalCaller, proposal: ProposalMade, first: KeptApproval, others: readonly KeptApproval[]) => {
+  const causeOf = (role: KeptApproval) => ({ reason: 'Ungranted' as const, ...askedFor(role, proposal) });
+  const { name, namespace } = proposal.metadata;
+  const causes = [causeOf(first), ...others.map(causeOf)] as const;
+  return new Forbidden({
+    details: {
+      kind: 'Proposal',
+      name,
+      causes,
+      remedies: keptFixes([first, ...others], caller.kind === 'user' ? caller.name : null, namespace ?? ''),
+    },
+    message: `${name} is not approved by this caller (ungranted): ${causes.map(({ message }) => message).join('; ')}. The role admin does not give it.`,
+  });
+};
+
+/**
  * Whether `caller`'s approval of `proposal` goes on, judged afresh by `proposalApproval` over the caller's standing, and who approves it
  * and by what authority: what `approvedBy` records. A proposal not yet written has no phase, so `waiting` says whether it waits. Refused
- * (`Forbidden`, with the verdict's reason) where the approval does not go on. Writes nothing.
+ * (`Forbidden`, with the verdict's reason) where the approval does not go on, naming each role a user lacks that `admin` does not give.
+ * Writes nothing.
  * @param caller Who approves.
  * @param proposal The proposal as the store holds it, or as it is made before it is written.
  * @param waiting Whether the proposal waits on an approval.
@@ -51,6 +94,9 @@ export const approvalJudged = Effect.fn('approvalJudged')(function* (
   const facts = factsOf(proposal, waiting);
   const standing = yield* standingOf(place.home, caller, facts, proposal);
   const verdict = proposalApproval(caller, facts, standing);
+  const [first, ...others] = standing.roles.approval && standing.roles.changes ? keptLacking(caller, facts, standing.kept) : [];
+  if (verdict.kind === 'refused' && verdict.reason === 'Ungranted' && first !== undefined)
+    return yield* Effect.fail(keptApprovalRefused(caller, proposal, first, others));
   if (verdict.kind === 'refused')
     return yield* Effect.fail(
       new Forbidden({

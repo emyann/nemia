@@ -109,8 +109,9 @@ export type RolesGrant = { readonly approval: boolean; readonly changes: boolean
 
 /**
  * What the caller stands on in the proposal's factory: its confirmed rules (an agent's; a user approves under none), the kept approvals
- * it holds (`kept`, a user's; an agent's rules say what it approves), and what its roles grant of this proposal (`approvalGranted`, `changesGranted` and `escalationOf`, read from every binding that could hold it there: the
- * factory's RoleBindings and every ClusterRoleBinding, the built-in ones among them).
+ * it holds (`kept`, a user's; an agent's rules say what it approves), and what its roles grant of this proposal (`approvalGranted`,
+ * `changesGranted` and `escalationOf`, read from every binding that could hold it there: the factory's RoleBindings and every
+ * ClusterRoleBinding, the built-in ones among them).
  */
 export type Standing = {
   readonly rules: readonly ProposalRule[];
@@ -225,7 +226,8 @@ const keptLackingSpec = spec<(caller: Caller, proposal: ProposalFacts, kept: Kep
 
 /**
  * `keptLacking`'s type, which `src/approval/approval.ts` takes: the roles a user must be handed before its approval of a proposal is
- * taken, none for an agent, whose rules judge it. The order and any repeat are the code's (`open`): a refusal names each, whatever the order.
+ * taken, none for an agent, whose rules judge it. The order and any repeat are the code's (`open`): a refusal names each, whatever the
+ * order.
  */
 export type KeptLacking = Implementation<typeof keptLackingSpec>;
 
@@ -286,8 +288,7 @@ const proposalApprovalSpec = spec<(caller: Caller, proposal: ProposalFacts, stan
     },
     noUserApprovesItsOwnUnlessHanded: {
       description: 'No user approves a proposal it made itself unless it holds own-proposals, whatever else its roles grant',
-      condition: ({ input: [caller, p, standing], output }) =>
-        !isOwnUsers(caller, p) || standing.kept.own || output.kind === 'refused',
+      condition: ({ input: [caller, p, standing], output }) => !isOwnUsers(caller, p) || standing.kept.own || output.kind === 'refused',
     },
     noUserWidensUnlessHanded: {
       description: 'No user approves a proposal that widens access unless it holds wider-access, whoever made it',

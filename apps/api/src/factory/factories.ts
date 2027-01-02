@@ -55,7 +55,7 @@ import {
   Invalid as Refused,
   retentionSet,
   withResolutionProposerAs,
-  withUpgradeCaller,
+  withRequestCaller,
   withTemplateTaken,
   withTemplatesTaken,
 } from 'agent-orchestrator';
@@ -103,7 +103,11 @@ const flagsOf = ({ rules, instruction, place }: FactoryWordsWrite) => ({
 const words = (method: string, name: string, write?: FactoryWordsWrite) =>
   answered(async (s: Served) => {
     factoryNamed(`${method} /api/factories/${name}/words`, name, 'params.name');
-    return s.inRequest(FACTORY_WORDS.handler({ factory: name, ...(write === undefined ? {} : { ...flagsOf(write), put: true }) }));
+    return s.inRequest(
+      withRequestCaller(s.caller)(
+        FACTORY_WORDS.handler({ factory: name, ...(write === undefined ? {} : { ...flagsOf(write), put: true }) }),
+      ),
+    );
   });
 
 /**
@@ -184,7 +188,7 @@ const created = ({ name, volumes, template, sets, noTrust, plan }: FactoryCreate
     factoryNamed('POST /api/factories', name, 'payload.name');
     wholeVolumes('POST /api/factories', volumes);
     return s.inRequest(
-      withUpgradeCaller(s.caller)(
+      withRequestCaller(s.caller)(
         withTemplate(template, dryRun === undefined ? 'made' : 'never', (source) =>
           FACTORY_ADD.handler({ name, volumes, template: source, sets, noTrust, plan, dryRun }),
         ),
@@ -277,7 +281,7 @@ const adopted = (factory: string, { template, sets, plan }: FactoryAdoptWrite, d
   answeredWrite(async (s: Served) => {
     factoryNamed(`POST /api/factories/${factory}/adopt`, factory, 'params.factory');
     return s.inRequest(
-      withUpgradeCaller(s.caller)(
+      withRequestCaller(s.caller)(
         withTemplate(template, dryRun === undefined ? 'made' : 'never', (source) =>
           FACTORY_ADOPT.handler({ factory, template: source, sets, plan, dryRun }),
         ),
@@ -298,7 +302,7 @@ const upgraded = (
     factoryNamed(`POST /api/factories/${factory}/upgrade`, factory, 'params.factory');
     const keep = dryRun === undefined ? 'made' : 'never';
     const answer = await s.inRequest(
-      withUpgradeCaller(s.caller)(
+      withRequestCaller(s.caller)(
         withTemplate(template, keep, (source) =>
           withTemplatesTaken(addOns, keep, (sources) =>
             FACTORY_UPGRADE.handler({

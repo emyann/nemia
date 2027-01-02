@@ -24,7 +24,7 @@ import type { Args } from '../../command/command.ts';
 import type { Served } from '../../command/entry.verb.ts';
 import { FACTORY_ADD } from '../factory.verb.ts';
 import { FACTORY_UPGRADE } from './upgrade.verb.ts';
-import { withUpgradeCaller } from './filer.verb.ts';
+import { withRequestCaller } from '../../token/request-caller.verb.ts';
 import type { Env } from '../../config/config.store.ts';
 import { engineOf } from '../../runtime-client.ts';
 import { treeDir } from '../applied/applied.store.ts';
@@ -89,7 +89,7 @@ const personOnly = (err: Error & { _tag?: string; details?: { causes?: { reason?
 
 /** The program `args` give `entry`, run as a store-wide agent's session calls it, over the stage's engine and place. */
 const asAgent = <D extends object>(entry: Pick<Served<D>, 'handler'>, args: Args) =>
-  handled({ handler: (given: Args) => withUpgradeCaller({ kind: 'agent', agent: 'worker', factory: null })(entry.handler(given)) }, args, {
+  handled({ handler: (given: Args) => withRequestCaller({ kind: 'agent', agent: 'worker', factory: null })(entry.handler(given)) }, args, {
     e: engineOf(stood().layer),
     place: stand().place,
     env: ENV,

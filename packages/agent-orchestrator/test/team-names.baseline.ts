@@ -47,7 +47,6 @@ export const TEAM_NAMES: Baseline = {
   'apps/web/test/read-library.test.ts': { count: 3, ...TEAM_MOVES.fixtures },
   'apps/web/test/step-card.test.ts': { count: 3, ...TEAM_MOVES.fixtures },
   'packages/agent-orchestrator/src/command/command.test.ts': { count: 2, ...TEAM_MOVES.fixtures },
-  'packages/agent-orchestrator/src/daemon/daemon.store.test.ts': { count: 1, ...TEAM_MOVES.fixtures },
   'packages/agent-orchestrator/src/disk/disk.test.ts': { count: 17, ...TEAM_MOVES.fixtures },
   'packages/agent-orchestrator/src/disk/disk.verb.test.ts': { count: 34, ...TEAM_MOVES.fixtures },
   'packages/agent-orchestrator/src/factory/factory.model.test.ts': { count: 16, ...TEAM_MOVES.fixtures },

@@ -19,7 +19,7 @@ import { Invalid, NotFound } from '../../refusal/refusal.ts';
 import { refusalLine } from '../../fixes/index.ts';
 import type { Schedule } from '../factory.ts';
 import { startRun, wiredRepoFor } from '../../start/start.verb.ts';
-import { putScheduleTry } from './schedule.store.ts';
+import { putScheduleTry, readScheduleTries } from './schedule.store.ts';
 import type { ScheduleStarted, ScheduleTry } from './schedule.ts';
 
 /**
@@ -58,8 +58,9 @@ const started = (r: Read, due: string) =>
  */
 export const nextFire = Effect.fn('nextFire')(function* (runs: readonly Run[], now: number = Date.now()) {
   const home = yield* StoreRoot;
+  const listing = yield* (yield* FactoryDoor).factories.listed();
   let earliest: number | null = null;
-  for (const r of schedulesRead(yield* (yield* FactoryDoor).factories.listed(), home, runs, now))
+  for (const r of schedulesRead(listing, home, runs, () => undefined, now))
     if (!('error' in r.fires) && (earliest === null || r.fires.next < earliest)) earliest = r.fires.next;
   return earliest;
 });
@@ -73,17 +74,18 @@ export const nextFire = Effect.fn('nextFire')(function* (runs: readonly Run[], n
  */
 export const startDue = Effect.fn('startDue')(function* (runs: readonly Run[], now: number = Date.now()) {
   const home = yield* StoreRoot;
-  const due = schedulesRead(yield* (yield* FactoryDoor).factories.listed(), home, runs, now).find(isDue);
+  const listing = yield* (yield* FactoryDoor).factories.listed();
+  const due = schedulesRead(listing, home, runs, yield* readScheduleTries(home), now).find(isDue);
   if (!due) return undefined;
   const at = { factory: due.factory.name, workflow: due.workflow, due: new Date(due.fires.latest).toISOString() };
   const exit = yield* Effect.exit(started(due, at.due));
-  const keep = (tried: ScheduleTry) => {
-    try {
-      putScheduleTry(home, at.factory, at.workflow, tried);
-    } catch {}
-  };
+  const keep = (tried: ScheduleTry) =>
+    putScheduleTry(home, at.factory, at.workflow, tried).pipe(
+      Effect.catchDefect(() => Effect.void),
+      Effect.ignore,
+    );
   if (Exit.isSuccess(exit)) {
-    keep({ due: at.due, at: new Date().toISOString(), run: exit.value.id });
+    yield* keep({ due: at.due, at: new Date().toISOString(), run: exit.value.id });
     return { ...at, run: exit.value.id } satisfies ScheduleStarted;
   }
   const err = Cause.squash(exit.cause);
@@ -92,7 +94,7 @@ export const startDue = Effect.fn('startDue')(function* (runs: readonly Run[], n
   const last = due.kept;
   if (!refused && last && !last.refused && last.run === undefined && last.due === at.due && last.why === why)
     return { ...at, failed: why, again: true } satisfies ScheduleStarted;
-  keep({ due: at.due, at: new Date().toISOString(), why, refused });
+  yield* keep({ due: at.due, at: new Date().toISOString(), why, refused });
   return (refused ? { ...at, refused: why } : { ...at, failed: why, again: false }) satisfies ScheduleStarted;
 });
 

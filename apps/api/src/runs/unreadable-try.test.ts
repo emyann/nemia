@@ -3,7 +3,7 @@
  * naming that task; and the decision `nemia decide` shows (`GET
  * /api/runs/:runId/decision`) is refused as the run's object is, a 502 in the list's words — for a run waiting on such a run too — while a
  * run whose tasks read is answered. A pass has read where the runs' branches stand (`passStanding`), which the list reads off
- * `standing.json`.
+ * the store.
  *
  * At shipped defaults: the api's own engine over a store this file seeds, the harness's fake `claude` (test/harness.ts) first on PATH.
  */

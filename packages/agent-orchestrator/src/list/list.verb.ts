@@ -241,7 +241,7 @@ const readOrUnjudged = Effect.fnUntraced(function* (
  * `nemia get runs`'s answer: every run, or the one named, each as `list` reads it, which daemon ticks the store (`daemonStanding`), and
  * when the tick's last pass read where the branches stand (`standingSnapshot`), or that none has. The cap on runs in flight is judged
  * over the whole store even for one run; each task is viewed once (`viewedOnce`), and where the branches stand is read off
- * `standing.json`, with no process. A run a task journal of which does not read, or whose steps do not read, is answered
+ * the store, with no process. A run a task journal of which does not read, or whose steps do not read, is answered
  * unjudged (`unjudgedOf`), the second with no result branch (`stepsAmong`); any other failure rejects. With no run named, the factories'
  * schedules (`schedulesListed`). Refuses a run named that is not in the store, as the Run door's `runs.read` does. Of the runs
  * `selectors` takes (`selectedRuns`), off each composed record before any is judged; the cap, the pause and the schedules are still read

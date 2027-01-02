@@ -21,6 +21,7 @@ import { upgradeRecords, writeUpgradeRecord } from '../../release/upgrade-job.st
 import { engine, runWith } from '../../runtime-client.ts';
 import { mintToken, TokenDoor, tokenDoorAt } from '../../token/token.store.ts';
 import { ownTasksOnce } from './sweep.verb.ts';
+import { programsWritten } from '../../program/record.store.ts';
 
 const DAY = 86_400_000;
 const stand = eachTest(testPlace);
@@ -83,7 +84,8 @@ test("an old upgrade is gone with its files and its record, a recent one is kept
   s.task('program-mill-land-11111111', 30, { harness: 'command', always: true });
   s.task('program-mill-land-99999999', 1, { harness: 'program', always: true, settled: false });
   s.task('program-mill-land-88888888', 1, { harness: 'program', always: true });
-  fs.writeFileSync(path.join(s.root, 'programs.json'), JSON.stringify(['program-mill-land-88888888']));
+  const land = { id: 'program-mill-land-88888888', program: 'land', shared: false, generation: 1, factories: ['mill'], leaving: [] };
+  Effect.runSync(programsWritten(s.root, [land]));
   const forgotten = await s.swept();
   assert.deepEqual(forgotten.upgrades, ['upgrade-old']);
   assert.deepEqual(forgotten.programs, [PROGRAM, 'program-mill-land-11111111']);
@@ -98,7 +100,7 @@ test('a task factories share stays while the controller keeps it, and goes once 
   const s = aStore();
   for (const id of ['program-land-77777777', 'program-land-66666666']) s.task(id, 1, { harness: 'program', always: true });
   const kept = { id: 'program-land-77777777', program: 'land', shared: true, generation: 2, factories: ['mill'], leaving: ['press'] };
-  fs.writeFileSync(path.join(s.root, 'programs.json'), JSON.stringify([kept]));
+  Effect.runSync(programsWritten(s.root, [kept]));
   assert.deepEqual((await s.swept()).programs, ['program-land-66666666']);
   assert.deepEqual(s.tasks(), ['program-land-77777777']);
 });

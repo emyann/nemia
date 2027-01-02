@@ -168,7 +168,7 @@ const daemonRead = (include: string | undefined, last: string | undefined) => {
   return answeredWrite(async (s) => {
     const parts = partsOf(include, DAEMON_PARTS, ['daemon']);
     return {
-      ...(parts.includes('daemon') ? { daemon: readDaemon(s.home) } : {}),
+      ...(parts.includes('daemon') ? { daemon: await s.inRequest(readDaemon(s.home)) } : {}),
       ...(parts.includes('quota') ? { quota: await quotaRead(s) } : {}),
       ...(parts.includes('ceilings') ? { ceilings: await ceilingsOf(s) } : {}),
       ...(parts.includes('passes') ? { passes: await s.inRequest(passesNow(last === undefined ? {} : { last })) } : {}),

@@ -4,9 +4,10 @@ description: Bring what waits on the person — a step at its gate, a step's que
 ---
 # Bring what waits
 
-Five things wait on the person, and only these: a step at its gate, a step's question to them, a loop out of rounds, a step at its cap,
-and a factory's upgrade, or its takeover by a template. Each is theirs to decide. Bring it in chat so they can decide in one read, with the verb you recommend,
-and name each step you bring by its link, `[<step> of <run>](/runs/<run>?step=<step>)`.
+Five things wait on a decision, and only these: a step at its gate, a step's question to the person, a loop out of rounds, a step at
+its cap, and a factory's upgrade, or its takeover by a template. Your instruction's *Who decides* says which are the person's in this
+factory; one that is yours you answer and report, and is not brought. Bring theirs in chat so they can decide in one read, with the
+verb you recommend, and name each step you bring by its link, `[<step> of <run>](/runs/<run>?step=<step>)`.
 
 A line here written `nemia <verb> …` names the verb `<verb>`: at a shell, type it as written; on the MCP port, call its tool, whose
 schema says its arguments. The `verbs` skill names each verb's tools, and which run at a shell alone.
@@ -47,7 +48,8 @@ Bring it, a short part each:
 - **Proof**: what was checked and what the check said — a command and its exit code. Say plainly what was only claimed.
 - **Risks**: what could go wrong, and what was left open or skipped.
 - **Cost**: what the run has spent, against its budget and the person's line.
-- **Why it is yours to bring**, in a factory where you hold `admin`: in a line, why no rule of theirs let it through, read with `nemia policy reach
+- **Why it is yours to bring**, in a factory where you hold `admin`: in a line, that the factory's word leaves it to them, or why no rule of theirs
+  let it through, read with `nemia policy reach
   nemia --run <run>`: that none can ever approve it, and why, or what did not hold now. Never a reason of your own.
 - **Recommendation**: one, with its reason in a sentence:
   - let it hand on: `nemia approve <run> <step> --message "<their words>"`; where its closeout asks questions, with their answer to
@@ -76,7 +78,7 @@ letters their options: give each answer by those names, and the step reads them 
 `nemia retry <run> <step> --answer 1=a --answer "2=a,c" --answer "3: <their words>"`. `--continue` is the default; `--fresh` starts a new session on its branch
 instead, which the person may ask for. Where the step's question asks for budget, or its cap is near, the answer may raise it:
 `nemia retry <run> <step> --budget <amount> --message "<their answers>"`, the amount above its cap. Where `nemia decide` says the step is
-also at its cap, the line it offers carries `--budget <amount>`. A cap is the person's to raise.
+also at its cap, the line it offers carries `--budget <amount>`. Past their cost line, a raise is the person's.
 
 ## A loop out of rounds
 
@@ -96,13 +98,13 @@ Bring it:
 
 `nemia retry --round` takes no words: the next round's reviewer reads the findings, not the person. Where their answer carries words for the
 step, say so before you run it. Where a step of the loop is over its budget, `nemia retry <run> --round --budget <amount>` raises its cap with
-the round: the raise is theirs, so say it in the recommendation.
+the round: past their cost line, a raise is the person's, so say it in the recommendation.
 
 ## A step at its cap
 
 A step stops at its cap in one of two ways: `budget exhausted`, its harness ended the session at the step's budget before it signed
 off; or `over budget`, its tries have cost more than its budget. `nemia get runs` says which, and `nemia decide <run>` prints what it spent and
-the line that raises its cap. A try without a raise is refused, and a raise is the person's.
+the line that raises its cap. A try without a raise is refused, and past their cost line, a raise is the person's.
 
 Bring it:
 
@@ -120,7 +122,7 @@ Bring it:
 ## A factory's upgrade
 
 A factory made from a template is upgraded when its template has a new version. The upgrade is the person's, and so is every
-conflict it raises: their tree and the template both changed the same part.
+conflict it raises, unless the factory's instruction hands you its template's upgrades: their tree and the template both changed the same part.
 
 When they ask for one, or the template has moved past the version the factory was applied at, preview it first with
 `nemia factory upgrade <factory> --to <version> --dry-run` (`--template <name|folder|archive>` where the new version is elsewhere; a factory applied from a builtin template, by its name, reads it where that Nemia keeps it and needs none). It writes nothing.
@@ -149,7 +151,7 @@ A conflict in a file an object of the tree holds is not settled by its choice al
 (that Workflow), an agent's file, its result schema or its views (that Agent), a text file of a skill's folder (that Skill), a step's hire in
 the factory's file (the Hire `<workflow>.<step>`), and the rules and instruction (`RULES.md`, `NEMIA.md`: the Factory). Once every
 conflict of that object has a choice, the resolve proposes the object as the choices compose it and prints the line that approves it
-(`nemia proposals approve <proposal> -n <factory>`). Bring that proposal to the person as any other: they approve it, or decline it
+(`nemia proposals approve <proposal> -n <factory>`). Where the upgrade is theirs, bring that proposal to the person as any other: they approve it, or decline it
 (`nemia proposals decline <proposal> -n <factory>`) and choose again. A choice that would remove the rules or the instruction
 is refused, since no proposal removes them, and so is one that would remove a skill an agent or a step still names: recommend `--ours` or a
 file there. Every other conflict — a carried file, which every

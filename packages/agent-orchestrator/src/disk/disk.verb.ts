@@ -16,7 +16,7 @@ import { EngineService, HARNESSES, tried, type KeptReport } from '../runtime-cli
 import { walk, type Tell } from '../forget/prune/freed.store.ts';
 import type { Answered } from '../forget/prune/prune.ts';
 import { committedLines } from '../feed/feed.verb.ts';
-import { importedJudged, importedRemoved, importedSeen } from '../store-files/imported-folder.store.ts';
+import { importedJudged, importedRemoved, importedSeen, stateLeftSaid } from '../store-files/imported-folder.store.ts';
 import { importedRoot } from '../store-files/paths.store.ts';
 import { straysSettled, type StoreMet, type StraysMemory } from '../store-files/strays.verb.ts';
 import { storeFree, storeRoots } from './disk.store.ts';
@@ -389,10 +389,13 @@ const importedTold = Effect.fnUntraced(function* (bytes: number) {
 
 /**
  * The folder of old files earlier releases moved aside as this sweep finds it: said, left, or removed once its notice is over, off the
- * event loop, and then said removed. `bytes` is what the sweep's walk read it takes.
+ * event loop, and then said removed. `bytes` is what the sweep's walk read it takes. First the old files the upgrade could not take in
+ * are said, once.
  */
 const importedSettled = Effect.fn('importedSettled')(function* (bytes: number) {
   const home = yield* StoreRoot;
+  const left = yield* stateLeftSaid(home);
+  if (left !== undefined) yield* committedLines(left);
   if ((yield* importedTold(bytes)) !== 'remove') return;
   yield* Effect.promise(() => importedRemoved(home));
   yield* importedTold(bytes);

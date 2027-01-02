@@ -1,6 +1,6 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Collection, ListBoxItem, ListBoxLoadMoreItem } from 'react-aria-components';
-import { ComboBox, ComboBoxItem } from 'ui/ds';
+import { Body, ComboBox, ComboBoxItem } from 'ui/ds';
 import { Pending, useWaitSaid, WORKING } from 'ui/parts';
 import { cn } from '@/lib/utils';
 import { SuggestionsWait } from './CutSearchPanel';
@@ -115,7 +115,13 @@ export function SuggestField({
               id={one.id}
               textValue={one.id}
               label={one.label}
-              trailingIcon={one.hint && <span className="font-mono text-body-small">{one.hint}</span>}
+              trailingIcon={
+                one.hint && (
+                  <Body size="small" component="span" className="font-mono">
+                    {one.hint}
+                  </Body>
+                )
+              }
             />
           )}
         </Collection>

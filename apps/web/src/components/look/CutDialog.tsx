@@ -114,7 +114,8 @@ function writeWay(dialog: HTMLElement) {
 /**
  * The second beat of the frame (`moving.css`), a dialog's or a grown surface's: once the panel has settled, its own moves over, its box
  * (`data-cut-dialog`) is marked `data-settled`, and its mark, its tab and its ticks move from that. The panel has not started while
- * React Aria says it is entering, which a grown surface hands to nothing it holds, so that is read from the panel, a frame at a time.
+ * React Aria says it is entering, which it says of a grown surface only once that is placed, and which a grown surface hands to nothing
+ * it holds: both are read from the panel, a frame at a time.
  * @param inside The box, or what stands in it.
  */
 export function useSecondBeat(inside: RefObject<HTMLElement | null>) {
@@ -134,7 +135,7 @@ export function useSecondBeat(inside: RefObject<HTMLElement | null>) {
     };
     let frame = 0;
     const start = () => {
-      if (panel.hasAttribute('data-entering')) frame = requestAnimationFrame(start);
+      if (panel.matches('[data-entering], [data-slot="grow-surface"]:not([data-placement])')) frame = requestAnimationFrame(start);
       else void Promise.allSettled(panel.getAnimations().map((move) => move.finished)).then(settle);
     };
     start();

@@ -1023,6 +1023,7 @@ test(
         await fab.click({ timeout: COMES_MS });
         const grown = await grows();
         await page.locator('[data-cut-dialog][data-settled]').waitFor({ timeout: COMES_MS });
+        assert.equal(await page.locator(GROWN).evaluate((one) => one.getAnimations().length), 0, 'its second beat waits for its landing');
         const plate = await boxOf(page, GROWN);
         const folds = await growth(page, 'the frame folds on Escape');
         await page.keyboard.press('Escape');

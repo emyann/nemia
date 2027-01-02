@@ -41,9 +41,9 @@ const FADES = [
 /**
  * The same frame on a surface that grows where its button stands (`CutGrow`), as the kit's grown surface is restyled by it. What grows is
  * `surface`, the frame's edge and ground; the black screen is the head and the box that scrolls under it (`GROWN_SCREEN`), one over the
- * other by a pixel so that no seam shows, and comes in with the content: at rest from the start, it would stand past the button. The kit
- * clips the panel's sides, for a head that travels from the button, which this one does not: the clip is lifted, since the ticks stand
- * 4 pixels outside.
+ * other by a pixel so that no seam shows, and comes in with the content: at rest from the start, it would stand past the button. The
+ * title comes with its head, so it has no fade of its own. The kit clips the panel's sides, for a head that travels from the button, which
+ * this one does not: the clip is lifted, since the ticks stand 4 pixels outside.
  */
 export const cutGrowRecipe = extendGrowSurfaceRecipe({
   slots: {
@@ -64,7 +64,9 @@ export const cutGrowRecipe = extendGrowSurfaceRecipe({
         title: [
           'm-0 font-plain text-[20px] leading-[26px] font-semibold tracking-normal break-words',
           'motion-safe:group-not-data-settled/dialog:group-data-[mark-way=title]/dialog:translate-x-[30px]',
-          'motion-safe:group-data-morph/grow:group-data-settled/dialog:[transition:translate_320ms_var(--md-sys-motion-easing-emphasized-decelerate),opacity_100ms_linear]',
+          'motion-safe:group-data-morph/grow:group-data-settled/dialog:[transition:translate_320ms_var(--md-sys-motion-easing-emphasized-decelerate)]',
+          'motion-safe:group-data-morph/grow:group-data-entering/grow:opacity-100',
+          'motion-safe:group-data-morph/grow:group-data-exiting/grow:opacity-100',
         ].join(' '),
       },
     },

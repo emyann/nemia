@@ -35,7 +35,7 @@ import { problemsSaid, type Unrendered } from '../factory/applied/index.ts';
 import { builtinSettings } from '../factory/settings/declared.verb.ts';
 import { treeDir, type Entry } from '../factory/applied/applied.store.ts';
 import { filedByAPerson } from '../factory/upgrade/filer.verb.ts';
-import { instructionTaken } from '../factory/upgrade/instruction-asked.ts';
+import { instructionTaken } from '../factory/upgrade/index.ts';
 import { keptJudged } from '../role/kept.verb.ts';
 import { FactoryName } from '../factory/factory.model.ts';
 import { takeoverSaid } from '../factory/upgrade/plan-said.verb.ts';

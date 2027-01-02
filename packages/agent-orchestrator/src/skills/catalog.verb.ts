@@ -36,7 +36,7 @@ import type { CatalogPackage, CatalogRead, MarketplaceEntry, MarketplaceRead } f
 import { frontmatterValues } from '../frontmatter/frontmatter.ts';
 import { inWork, snapshotted, sourceTypeOf } from './snapshot.store.ts';
 import { sourceRead } from './install/install.ts';
-import { vouchAskedOf } from '../factory/upgrade/person-files.ts';
+import { vouchAskedOf } from '../factory/upgrade/index.ts';
 import { keptJudged } from '../role/kept.verb.ts';
 
 /** Where a plugin marketplace keeps its file in the repository. */

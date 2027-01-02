@@ -300,7 +300,7 @@ Its arguments:
     its --dry-run printed
 ```
 
-Files a new factory with the volumes the body names, none at all included, each a folder of this machine by its whole path or a git URL it clones, its writable ones trusted unless the body says not to. With a template in the body, makes the factory from it, its settings from the body's sets, the template kept under the store once the factory is filed. Answers FactoryCreated, with the template, where it is read and the tree the factory runs from where it was made from one. A template a catalog lists, <name>@<catalog>, is pinned to the commit the catalog read. It, and any template that brings a role that sets the factory's Secrets, is made only by the plan its preview printed: with ?dryRun=All nothing is filed and nothing sent is kept, and it answers FactoryAddPlan, the template, what it installs, its digest and the line that makes the factory, a read. A plan that says personOnly is refused to an agent's session (Forbidden, reason PersonOnly).
+Files a new factory with the volumes the body names, none at all included, each a folder of this machine by its whole path or a git URL it clones, its writable ones trusted unless the body says not to. With a template in the body, makes the factory from it, its settings from the body's sets, the template kept under the store once the factory is filed. Answers FactoryCreated, with the template, where it is read and the tree the factory runs from where it was made from one. A template a catalog lists, <name>@<catalog>, is pinned to the commit the catalog read. It, and any template that brings a role that sets the factory's Secrets, is made only by the plan its preview printed: with ?dryRun=All nothing is filed and nothing sent is kept, and it answers FactoryAddPlan, the template, what it installs, its digest and the line that makes the factory, a read. A plan that says personOnly is refused to an agent's session (Forbidden, reason PersonOnly), and to a user who does not hold unvouched-code there (reason Ungranted).
 
 Calls `POST /api/factories`.
 
@@ -323,7 +323,7 @@ Its arguments:
     digest, and writes nothing
 ```
 
-Takes over a hand-made factory by the template the body sends, following the plan its preview printed. Answers FactoryAdopted: its file, the template it is now made from and the tree it runs from. With ?dryRun=All it takes nothing over and keeps nothing sent: it previews the takeover and answers FactoryAdoptPlan, the plan, what the template installs and its digest, a read. A takeover whose plan says personOnly is refused to an agent's session (Forbidden, reason PersonOnly).
+Takes over a hand-made factory by the template the body sends, following the plan its preview printed. Answers FactoryAdopted: its file, the template it is now made from and the tree it runs from. With ?dryRun=All it takes nothing over and keeps nothing sent: it previews the takeover and answers FactoryAdoptPlan, the plan, what the template installs and its digest, a read. A takeover whose plan says personOnly is refused to an agent's session (Forbidden, reason PersonOnly), and to a user who does not hold unvouched-code there (reason Ungranted); one that changes the factory's instruction, to a caller who does not hold factory-instruction.
 
 Calls `POST /api/factories/:factory/adopt`.
 
@@ -351,7 +351,7 @@ Its arguments:
     previews the merge, each conflict with its sides, and writes nothing
 ```
 
-Files a factory's upgrade onto a newer version of its template, from the template the body sends where it sends one, and attaches, moves or detaches its add-ons. Answers FactoryUpgraded: the versions, its file, the settings it drops and how many conflicts wait for a choice. With ?dryRun=All it files nothing and keeps nothing sent: it previews the merge and answers FactoryUpgradePlan, each conflict with its sides and the plan's digest, a read. An upgrade whose plan says personOnly is refused to an agent's session (Forbidden, reason PersonOnly).
+Files a factory's upgrade onto a newer version of its template, from the template the body sends where it sends one, and attaches, moves or detaches its add-ons. Answers FactoryUpgraded: the versions, its file, the settings it drops and how many conflicts wait for a choice. With ?dryRun=All it files nothing and keeps nothing sent: it previews the merge and answers FactoryUpgradePlan, each conflict with its sides and the plan's digest, a read. An upgrade whose plan says personOnly is refused to an agent's session (Forbidden, reason PersonOnly), and to a user who does not hold unvouched-code there (reason Ungranted); one that changes the factory's instruction, to a caller who does not hold factory-instruction.
 
 Calls `POST /api/factories/:factory/upgrade`.
 
@@ -436,7 +436,7 @@ Its arguments:
     --clear-place reads NEMIA.md in the first folder again. One part a call
 ```
 
-Writes one part of a factory's words, the one the body names: its rules, the text the store keeps for its instruction, or where its instruction is kept (place); null clears it. A body naming none or more than one part is refused (Invalid), and writes nothing. Answers FactoryWords as they read now, with removed on the part a clear took off.
+Writes one part of a factory's words, the one the body names: its rules, the text the store keeps for its instruction, or where its instruction is kept (place); null clears it. A body naming none or more than one part is refused (Invalid), and writes nothing; a write of the instruction or its place, to a caller who does not hold factory-instruction (Forbidden, reason Ungranted). Answers FactoryWords as they read now, with removed on the part a clear took off.
 
 Calls `PUT /api/factories/:name/words`.
 
@@ -1004,7 +1004,7 @@ Its arguments:
     It starts unreviewed unless you say --trust official, trusted or unreviewed
 ```
 
-Adds a catalog by the person alone: fetches the repository's commit, reads it as a plugin marketplace or a skill repository and keeps its items. Refused where it is neither, or where the name or the repository is held. Answers 201 with the Catalog.
+Adds a catalog by the person alone: fetches the repository's commit, reads it as a plugin marketplace or a skill repository and keeps its items. Refused where it is neither, or where the name or the repository is held, and, where it is added as official or trusted, to a caller who does not hold unvouched-code store-wide (Forbidden, reason Ungranted). Answers 201 with the Catalog.
 
 Calls `POST /api/catalogs`.
 
@@ -1979,7 +1979,7 @@ Its arguments:
     and whether it widens access; nemia get proposals -n <factory> lists them
 ```
 
-Approves a factory's proposal, by the person or by an agent at auto whose roles grant the approval and every change, under a confirmed rule, and applies it at once where it is due. Answers the Proposal as it stands after.
+Approves a factory's proposal, by the person or by an agent at auto whose roles grant the approval and every change, under a confirmed rule, and applies it at once where it is due. A user who does not hold own-proposals, wider-access or factory-instruction is refused its own proposal, one that widens access or one that changes the factory's instruction (Forbidden, reason Ungranted). Answers the Proposal as it stands after.
 
 Calls `POST /api/namespaces/:namespace/proposals/:name/approve`.
 

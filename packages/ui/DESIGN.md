@@ -835,6 +835,28 @@ No shadow, and no colour: height says no meaning. What is raised takes the
 ladder's Raised rung and a hairline that grows plainer as it rises, from
 `outline-variant` to `outline` to the text's ink.
 
+## Where a page starts
+
+Every page starts at the left edge of its frame, under its name in the head, at
+every width. The head's words, the tabs and the page share that one edge, 24
+pixels from the column's side, and 12 in a narrow column.
+
+A page's span says how wide its content may grow, never where it starts. A page
+grows to 128rem, and one that is read or filled in to 48rem. The room past that
+stays empty at its right.
+
+No page centres a block of its own: an empty state, a form and a card start at
+the edge too, as wide as their words need. These are no blocks of a page, and
+may be centred in their own box: a glyph or a mark, a toast or a legend over a
+canvas, a picture in its viewer, the words inside an agent's card.
+
+A page says its name once. The head says where you are: the way there, each
+level a link, and then, for a place (Roles, Runs, Settings), its name. What has
+a title of its own (a run, a card, an agent, a workflow) keeps it on the page,
+beside its state and its actions, whole at every width, and the head shows the
+way there alone. In a narrow head a place shows its name alone, and a thing the
+nearest level above it.
+
 ## The floating layer
 
 One thing floats over a page: its one main action, where the page is a list

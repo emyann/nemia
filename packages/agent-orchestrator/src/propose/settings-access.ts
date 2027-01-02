@@ -130,7 +130,6 @@ const FIX_KIND: NonNullable<NeedFix['kind']> = 'puts';
 /**
  * The commands a machine need runs: a line for its check, and one for each of its fixes with its kind, which says who runs it.
  * @param need The need, as each line is led by it.
- * @param commands Its check and its fixes.
  */
 export const needAccess = (need: string, { check, fixes = [] }: NeedCommands) =>
   ({

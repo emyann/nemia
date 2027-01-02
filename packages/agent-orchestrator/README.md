@@ -2692,18 +2692,20 @@ history (`status.sentBackBy`) and ends succeeded. Its `sent` is `{ card, at }` n
 written before a node started runs. The node decides from the claim on every pass (`sendBackStep`): a pass that released the claim and
 died before writing `sent` writes it and edits no label again. A run started from no card has none to send back: `nemia start` refuses a
 workflow with such a node unless the run starts from a card, and a run that reaches the node with none is written `refused` there.
-Load refuses a card node with a `workflow:`, `brief:` on a node with no `workflow:`, `relabel:` on a node with a `forEach:`, and an edit
+Load refuses a `workflow:` on a card node with no `forEach:`, `brief:` on a node with no `workflow:`, `relabel:` on a node with a `forEach:`, and an edit
 `nemia label` would refuse (`parseLabelEdits`); the retired `card: create | patch | delete`, `card: given` (now `brief: card`), `card: routed`
 (delete it) and the node's former `backlog` word are refused naming the fix, and a run frozen with any still reads (`former.ts`). A judge's
 brief says what a card node does.
 
 With `forEach: <step>.<field>` a card node carries out each change of a list a step signed off with, a field declared `"x-shape": "changes"`:
-each item is `{ kind, action, name, resourceVersion, body, labels, files }` (`CHANGES_SCHEMA`, `src/changes/changes.ts`), `kind` the thing it
+each item is `{ kind, action, name, resourceVersion, body, labels, files, workflow }` (`CHANGES_SCHEMA`, `src/changes/changes.ts`), `kind` the thing it
 acts on (`Card`, the one kind so far) and `action` one of `create`, `patch` or `delete`, and sign-off refuses an item whose action cannot be
 carried out, naming the field. `files` names files the run's own card carries, as `nemia get cards` lists them: a card filed carries each under its
 name by the same File id, no bytes copied, and a `patch` naming one replaces the card's files with them (an empty `files` keeps the card's
-own). Sign-off also refuses, back in the step's own session, what the store says of an item (`cardsRefused`, `src/card-node/listed-cards.store.ts`): a
-label value the run's factory does not take, judged of a `patch` by the labels it changes, as `nemia label` judges them, and a file name the
+own). `workflow` names the workflow the card is for: a card filed with none is for the node's own `workflow:`, and names none where the node
+says none either; on a `patch`, null keeps the card's. The list of a run started before the key reads with none. Sign-off also refuses, back in the step's own session, what the store says of an item (`cardsRefused`, `src/card-node/listed-cards.store.ts`): a
+label value the run's factory does not take, judged of a `patch` by the labels it changes, as `nemia label` judges them, a workflow the
+factory does not attach, naming those it does, and a file name the
 run's card does not carry, or any name in a run started from no card, and a `patch` of a card written since the step read it, naming the
 version read and the one the card stands at. It names the field, the card and what to give instead, every reason at once.
 `create` files each card under `<run>-<node>-<name>` (past the 252 characters a card's name may be, `CARD_NAME_MOST`, its start and a digest of
@@ -2713,7 +2715,7 @@ the card's own) and the label edits through `replaceCard`, as `nemia apply` writ
 names the `resourceVersion` the step read. What is done to each card is one pure decision, `cardActOf` (`contracts/card-act.contract.ts`): a card
 that is gone, started, written since the step read it or the run's own is skipped, never failed, and a patch that already reads so is left; one written since carries in its `message` the version it stands at. The
 node's `sent` is `{ cards: [{ card, act, message }], at }`, written once every card is done, with one line a card in the pass's notes. A card
-refused for what its item says when the node comes to it (the factory stopped taking a label value after the sign-off, the run's card lost a
+refused for what its item says when the node comes to it (the factory stopped taking a label value or detached a workflow after the sign-off, the run's card lost a
 file) is recorded `refused` with why in its `message`, the other cards are carried out and the run goes on to its end: a signed list never
 changes, so a person files or edits that card by hand. A card the store failed on writes the node's `refused` and is tried again on each pass. A delete does not compare the revision at the
 door, so a write landing between the read and the removal within one pass is lost.

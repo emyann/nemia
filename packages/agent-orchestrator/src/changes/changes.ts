@@ -18,8 +18,9 @@ import type { StepSpec } from '../step/step.ts';
  * One item of the list: what it acts on and what it does (`kind`, `action`), its name (the item's name on `create`, from which the
  * card's name is derived; the card's own name on `patch` and `delete`), the `resourceVersion` the step read (null on `create`), its
  * whole body (null
- * where a `patch` keeps the body it has), its label edits (`key=value`, `key-`) and the names of files the run's own card carries for it to
- * carry (none on a `patch` keeps its own).
+ * where a `patch` keeps the body it has), its label edits (`key=value`, `key-`), the names of files the run's own card carries for it to
+ * carry (none on a `patch` keeps its own) and the workflow it is for (null on a `create` leaves it to the node, and on a `patch` keeps the
+ * card's own).
  */
 export type ChangeItem = {
   kind: 'Card';
@@ -29,6 +30,7 @@ export type ChangeItem = {
   body: string | null;
   labels: string[];
   files: string[];
+  workflow: string | null;
 };
 
 /**
@@ -82,8 +84,13 @@ const CARD_ITEM_SCHEMA = {
       description:
         "Files for the card to carry: the names of files the card this run was started from carries, as nemia get cards lists them, and no other file. Empty for none; on an edit, empty keeps the card's files and a name replaces them.",
     },
+    workflow: {
+      type: ['string', 'null'],
+      description:
+        "The workflow the card is for, by its name: one the run's factory offers. null where you name none; on an edit, null keeps the card's own.",
+    },
   },
-  required: ['kind', 'action', 'name', 'resourceVersion', 'body', 'labels', 'files'],
+  required: ['kind', 'action', 'name', 'resourceVersion', 'body', 'labels', 'files', 'workflow'],
   additionalProperties: false,
 };
 
@@ -130,14 +137,27 @@ export const CHANGES_SCHEMA = {
   items: { anyOf: [CARD_ITEM_SCHEMA, PROPOSAL_ITEM_SCHEMA] },
 };
 
-/** `CHANGES_SCHEMA`, written out once (`knownSchemas`). */
-const CHANGES_SCHEMAS = knownSchemas([CHANGES_SCHEMA]);
+/** `CHANGES_SCHEMA` as a run started before a card item named its `workflow` froze it: what its step signs is judged as any other's. */
+const changesSchemaBefore = () => {
+  const { workflow: _workflow, ...properties } = CARD_ITEM_SCHEMA.properties;
+  const card = { ...CARD_ITEM_SCHEMA, properties, required: CARD_ITEM_SCHEMA.required.filter((key) => key !== 'workflow') };
+  return { ...CHANGES_SCHEMA, items: { anyOf: [card, PROPOSAL_ITEM_SCHEMA] } };
+};
 
-/** A filed card's item name: a lowercase word. */
+/** `CHANGES_SCHEMA`, and the one frozen before `workflow`, written out once (`knownSchemas`). */
+const CHANGES_SCHEMAS = knownSchemas([CHANGES_SCHEMA, changesSchemaBefore()]);
+
+/** A filed card's item name, and a workflow's: a lowercase word. */
 const NAME = /^[a-z0-9][a-z0-9-]*$/;
 
 /** The keys an item of the list has, sorted. */
-const ITEM_KEYS = ['action', 'body', 'files', 'kind', 'labels', 'name', 'resourceVersion'];
+const ITEM_KEYS = ['action', 'body', 'files', 'kind', 'labels', 'name', 'resourceVersion', 'workflow'];
+
+/** The keys of an item signed off under the schema frozen before `workflow`, sorted: it names none. */
+const ITEM_KEYS_BEFORE = ITEM_KEYS.filter((key) => key !== 'workflow');
+
+/** The keys an item may have, each set written as one text. */
+const TAKEN_KEYS = [ITEM_KEYS.join(), ITEM_KEYS_BEFORE.join()];
 
 /**
  * The keys an item of a closeout a run froze under a card node's `card:` has, sorted, with and without `files`: such an item names no
@@ -171,6 +191,8 @@ function fieldsRefusal(c: Record<string, unknown>, at: string) {
   if (!itemsOf(labels)) return `${at}'s \`labels\` is not a list of label edits`;
   if (!textsOf(labels)) return `${at}'s \`labels\` holds something that is not text`;
   if (c.files !== undefined && !textsOf(c.files)) return `${at}'s \`files\` is not a list of file names`;
+  if (c.workflow !== undefined && c.workflow !== null && typeof c.workflow !== 'string')
+    return `${at}'s \`workflow\` is neither text nor null`;
   return null;
 }
 
@@ -279,7 +301,7 @@ function oneItem(value: unknown, at: string, former: ChangeAction | undefined) {
   const keys = [...Object.keys(c)];
   keys.sort();
   const isFormer = former !== undefined && FORMER_ITEM_KEYS.some((k) => k.join() === keys.join());
-  if (keys.join() !== ITEM_KEYS.join() && !isFormer)
+  if (!isFormer && !TAKEN_KEYS.includes(keys.join()))
     return `${at} has the keys ${keys.join(', ') || 'none'}, and a change has ${ITEM_KEYS.join(', ')}`;
   const action = isFormer ? former : c.action;
   if (action !== 'create' && action !== 'patch' && action !== 'delete') return `${at}'s \`action\` is not create, patch or delete`;
@@ -295,6 +317,7 @@ function oneItem(value: unknown, at: string, former: ChangeAction | undefined) {
     body: body === null ? null : String(body),
     labels: textsOf(c.labels) ?? [],
     files: c.files === undefined ? [] : (textsOf(c.files) ?? []),
+    workflow: typeof c.workflow === 'string' ? c.workflow : null,
   } satisfies ChangeItem;
 }
 
@@ -329,12 +352,14 @@ function proposalRefusal(item: ProposalItem, at: string) {
 
 /**
  * Why `item` is no change its action can carry out, or null: a label edit `nemia label` would refuse, and what the action needs of it — a
- * name that is a word, a body and no version to file; a version to edit or remove.
+ * name that is a word, a body and no version to file; a version to edit or remove; and a workflow, where it names one, that is a word.
  */
 function itemRefusal(item: ChangeEntry, at: string) {
   if (item.kind === 'Proposal') return proposalRefusal(item, at);
   const parsed = parseLabelEdits(item.labels);
   if ('refused' in parsed) return `${at}'s \`labels\` ${parsed.refused}`;
+  if (item.workflow !== null && !NAME.test(item.workflow))
+    return `${at}'s \`workflow\` is not a workflow's name, a lowercase word (letters, digits, dashes): name one the factory offers, or write null`;
   if (item.action === 'create') {
     if (!NAME.test(item.name)) return `${at}'s \`name\` is not a lowercase word (letters, digits, dashes) to file a card under`;
     if (item.body === null || !item.body.trim())

@@ -77,7 +77,7 @@ export const rulesRefused = (factory: string, error: string, call: RefusedCall |
   });
 
 /**
- * The first workflow node whose workflow the factory does not offer, or undefined.
+ * The first node, a workflow node or a card node, whose workflow the factory does not offer, or undefined.
  * @param factory The factory the run is started in.
  * @param workflow The name of the workflow the nodes are of.
  * @param steps Its steps.
@@ -87,7 +87,7 @@ export const nodeRefused = (factory: Factory, workflow: string, steps: readonly 
     const unoffered = node.workflow === undefined ? undefined : unattachedRefusal(factory, node.workflow);
     if (unoffered !== undefined)
       return new Invalid({
-        message: `The node ${node.name} starts a run of another workflow. ${unoffered} ${NOT_STARTED}`,
+        message: `The node ${node.name} ${node.kind === 'card' ? 'files cards for' : 'starts a run of'} another workflow. ${unoffered} ${NOT_STARTED}`,
         details: {
           kind: 'Workflow',
           name: workflow,

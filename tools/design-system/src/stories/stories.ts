@@ -1,7 +1,8 @@
 /**
  * The board's story files as its Storybook finds them (`.storybook/main.ts`: every `*.stories.tsx` in a folder of `src/components` but
- * `ui/` and `ai-elements/`, and every one beside a shared part, `packages/ui/src/parts`), each one card of the artifact: its title, its
- * group (the title's first word), its base name and the stories it exports, in the order it writes them.
+ * `ui/` and `ai-elements/`, and every one beside a shared part, `packages/ui/src/parts`): its title, its group (the title's first word),
+ * its base name and the stories it exports, in the order it writes them. The script exports the component each is named for; only a
+ * file of the look or of the shared parts is a card of the artifact (`hasCard`).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,7 +14,7 @@ export const STORY = /\.stories\.tsx$/;
 /** The folders of `src/components` Storybook leaves out. */
 const LEFT_OUT = new Set(['ui', 'ai-elements']);
 
-/** The groups a board card belongs to, in the order the artifact's text lists them. */
+/** The groups a story file's title opens with, in the order the artifact's text lists those that hold a card. */
 export const GROUPS = ['Look', 'Frame', 'Run', 'Factory', 'Store', 'Pages'] as const;
 
 /** A board story file. */
@@ -50,6 +51,15 @@ export const storyFiles = (components: string) =>
 /** The folder of the parts more than one surface draws. */
 const PARTS = path.join(UI_SRC, 'parts');
 
+/** The folder of the look's own parts. */
+const LOOK = path.join(SRC, 'components', 'look');
+
+/**
+ * Whether a story file is a card of the artifact: one of the look's or of the shared parts', never a feature's or a page's.
+ * @param story the story file, by its path.
+ */
+export const hasCard = (story: Pick<BoardStory, 'file'>) => [LOOK, PARTS].includes(path.dirname(story.file));
+
 /** Every story file the board's Storybook reads: its own, then the shared parts'. */
 export const storybookFiles = () => [
   ...storyFiles(path.join(SRC, 'components')),
@@ -61,7 +71,7 @@ export const storybookFiles = () => [
 ];
 
 /**
- * One story file as a card: refused when its title names no group the artifact knows.
+ * One story file as the build reads it: refused when its title names no group the artifact knows.
  * @param file the story file's path.
  */
 const boardStoryOf = (file: string) => {
@@ -78,13 +88,15 @@ const boardStoryOf = (file: string) => {
   } satisfies BoardStory;
 };
 
-/** Every board story file, each a card; refused when two share a base name, since a card is named by it. */
+/** Every board story file; refused when two share a base name, since the script's export and the card are named by it. */
 export const boardStories = () => {
   const stories = storybookFiles().map(boardStoryOf);
   const seen = new Set<string>();
   for (const story of stories) {
     if (seen.has(story.base))
-      throw new Error(`two story files are named ${story.base}.stories.tsx: rename one, since a card is named by it`);
+      throw new Error(
+        `two story files are named ${story.base}.stories.tsx: rename one, since the script's export and the card are named by it`,
+      );
     seen.add(story.base);
   }
   return stories;

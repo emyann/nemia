@@ -109,7 +109,7 @@ export const RefusesASecondPress: Story = {
   play: async ({ canvasElement, userEvent }) => {
     await tabTo(userEvent, 'pressStory');
     await userEvent.keyboard('{Enter}');
-    await waitFor(() => expect(document.querySelector('[data-live-announcer]')).toHaveTextContent('Working…'));
+    await waitFor(() => expect(document.querySelector('[data-slot="announcer"]')).toHaveTextContent('Working…'));
     await userEvent.keyboard('{Enter}');
     await userEvent.keyboard(' ');
     const button = within(canvasElement).getByRole('button', { name: 'Preview' });

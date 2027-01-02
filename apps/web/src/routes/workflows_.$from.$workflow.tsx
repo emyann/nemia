@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { WorkflowTrail, WorkflowPage } from '../components/workflow/WorkflowPage';
+import { WorkflowPage } from '../components/workflow/WorkflowPage';
 import { loadWorkflow, workflowSearch } from '@/lib/routeLoads';
 import { ReadTrouble } from '@/components/look';
 
@@ -15,7 +15,7 @@ export const Route = createFileRoute('/workflows_/$from/$workflow')({
   loaderDeps: ({ search }) => ({ repo: search.repo }),
   loader: ({ context, deps, params }) => loadWorkflow(context.queryClient, { ...deps }, params.from),
   component: Page,
-  errorComponent: Failed,
+  errorComponent: ({ error }) => <ReadTrouble what="this workflow" error={error} />,
 });
 
 /** The workflow's page, read off its address. */
@@ -30,17 +30,5 @@ function Page() {
       building={build ?? false}
       files={tab === 'files' ? { file, agent, under } : null}
     />
-  );
-}
-
-/** That the workflow could not be loaded, and why, under where its page is. */
-function Failed({ error }: { error: unknown }) {
-  const { from, workflow } = Route.useParams();
-  const { repo } = Route.useSearch();
-  return (
-    <div className="space-y-3">
-      <WorkflowTrail from={from} workflow={workflow} place={{ ...(repo && { repo }) }} />
-      <ReadTrouble what="this workflow" error={error} />
-    </div>
   );
 }

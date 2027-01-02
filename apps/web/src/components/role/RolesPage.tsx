@@ -3,8 +3,6 @@ import type { ResourceAttributes } from 'objects';
 import type { ReactNode } from 'react';
 import { Reading, ReadingLines } from 'ui/parts';
 import { SectionHead, ReadTrouble } from '@/components/look';
-import { Title } from 'ui/ds';
-import { factoryLevel, Trail } from '@/components/nav/Trail';
 import {
   bindOffered,
   handOnAsksOf,
@@ -186,14 +184,6 @@ export function RolesPage({ factory }: { factory?: string }) {
   const listed = listedAt(factory, read.roles.items, read.bindings.items);
   return (
     <article data-roles-page={read.state} data-roles-factory={factory} className="flex w-full flex-col gap-10">
-      <header className="flex flex-col gap-3">
-        {factory !== undefined && <Trail levels={[...factoryLevel(factory), { name: 'Settings' }, { name: 'Roles' }]} />}
-        <div className="flex flex-col gap-1">
-          <Title size="large" component="h1" title="Only you write roles and bindings.">
-            Roles
-          </Title>
-        </div>
-      </header>
       <Section
         name="roles"
         word="Roles"

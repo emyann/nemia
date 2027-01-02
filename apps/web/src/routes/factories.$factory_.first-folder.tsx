@@ -12,7 +12,7 @@ export const Route = createFileRoute('/factories/$factory_/first-folder')({
   staticData: { frame: 'reading' },
   loader: ({ context, params }) => context.queryClient.ensureQueryData(factoryViewQuery(params.factory)),
   component: FirstFolderPage,
-  errorComponent: ({ error }) => <ReadTrouble what="this factory" error={error} className="p-4" />,
+  errorComponent: ({ error }) => <ReadTrouble what="this factory" error={error} />,
 });
 
 /** The step, for the factory the path names. */

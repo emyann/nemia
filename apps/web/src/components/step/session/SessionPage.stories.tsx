@@ -133,10 +133,6 @@ export const AtWork: Story = {
     const foot = canvasElement.querySelector('[data-column]')!.getBoundingClientRect().bottom;
     await expect(box.getBoundingClientRect().bottom, 'the composer is in view').toBeLessThan(foot);
     await expect(canvas.getByRole('link', { name: 'Open the step' })).toHaveAttribute('href', '/runs/r-1/steps/design?try=design%3A1');
-    await expect(canvas.getByRole('link', { name: 'design' }), "and the trail's step leads there too").toHaveAttribute(
-      'href',
-      '/runs/r-1/steps/design?try=design%3A1',
-    );
     await expect(canvasElement.querySelector('[data-band]'), 'and no band stands over it').toBeNull();
     await fitsColumn(canvasElement);
   },
@@ -147,8 +143,7 @@ export const AtWorkNarrow: Story = { ...AtWork, args: { run: AT_WORK }, render: 
 
 /**
  * Ended, in a factory: a band says nothing more arrives, no composer, and the closeout leads to what the current try said on the step's
- * page. The trail names the factory, its runs, the run, the step and the session, and each way to the step stays under the factory and
- * keeps the tries the address shows.
+ * page. Each way to the step stays under the factory and keeps the tries the address shows.
  */
 export const Ended: Story = {
   tags: ['network'],
@@ -156,12 +151,8 @@ export const Ended: Story = {
   parameters: { at: `${ENDED_STEP}/session?try=design:1,plan:2`, msw: { handlers: ended } },
   play: async ({ canvasElement, canvas }) => {
     await expect(await canvas.findByRole('link', { name: 'Read it' })).toHaveAttribute('href', `${ENDED_STEP}?try=plan%3A2&chip=report`);
-    const trail = within(canvas.getByRole('navigation', { name: 'Where you are' }));
-    const levels = trail.getAllByRole('listitem').map((level) => level.textContent);
-    await expect(levels).toEqual([FACTORY, 'Runs', expect.any(String), 'design', 'Session']);
     const kept = `${ENDED_STEP}?try=design%3A1%2Cplan%3A2`;
-    await expect(trail.getByRole('link', { name: 'design' }), "the trail's step leads to its page").toHaveAttribute('href', kept);
-    await expect(canvas.getByRole('link', { name: 'Open the step' }), 'and so does the way back').toHaveAttribute('href', kept);
+    await expect(canvas.getByRole('link', { name: 'Open the step' }), 'the way back keeps the tries').toHaveAttribute('href', kept);
     await expect(canvasElement.querySelector('[data-band="stopped"]')).toBeVisible();
     await expect(canvas.queryByRole('textbox'), 'no composer').toBeNull();
     await expect(canvas.queryByText('following live')).toBeNull();

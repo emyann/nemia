@@ -2,14 +2,12 @@ import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { CutButton } from '@/components/look';
-import { RunTrail } from '@/components/run/RunPage';
 import { tryLabel } from '@/components/step/Closeout';
 import { StepRead } from '@/components/step/StepRead';
 import { Body, Title } from 'ui/ds';
 import { type Said } from '@/lib/api/asks';
 import { whoamiQuery } from '@/lib/api/tokens';
 import { FRAME_AREA, FRAME_EDGE } from '@/lib/classes';
-import { titleOf } from '@/lib/factory';
 import { stepLink } from '@/lib/factoryAddress';
 import { stepQueuedSaid } from '@/lib/queued';
 import { useChosenTries, type RunDetail, type StepView } from '@/lib/runView';
@@ -117,15 +115,14 @@ export function Session({ run, step }: { run: RunDetail; step: StepView }) {
 }
 
 /**
- * The session's header: where it is (`RunTrail`), whose session it is, which try's where the step has more than one, whether it is
+ * The session's header: whose session it is, which try's where the step has more than one, whether it is
  * followed live, and the way back to the step, `tries` kept in its address.
  */
 function SessionHead({ run, step, following, tries }: { run: RunDetail; step: StepView; following: Following; tries: string | undefined }) {
   const current = step.tries.length > 1 ? step.tries.find((t) => t.current) : undefined;
   return (
     <header aria-label="The session" className={`shrink-0 border-b py-3 ${FRAME_EDGE}`}>
-      <div className={`${FRAME_AREA} space-y-1`}>
-        <RunTrail runId={run.id} name={titleOf(run)} step={step.name} session />
+      <div className={FRAME_AREA}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <Title size="medium" component="h1" className="min-w-0 break-words">
             {step.name}’s session

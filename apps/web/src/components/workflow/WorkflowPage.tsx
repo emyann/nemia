@@ -32,12 +32,11 @@ import { workflowLink, workflowsLink } from '@/lib/factoryAddress';
 import { DEFAULT_NAMESPACE } from 'objects';
 import type { FileAsked } from '../../../contracts/workflow-files.contract.ts';
 import { Button, Tab, TabPanel, Tabs } from 'ui/ds';
-import { factoryLevel, Trail } from '../nav/Trail';
 
 /**
  * One workflow, read in the address's place (`listPlace`): with no factory, the folder the list read with none names (`Everywhere`); in a
  * named factory, the folder the api lists in it, its own where it shadows the repository's (`InFactory`); and where the factory lists
- * nowhere, why (`Unplaced`), under where its page is (`WorkflowTrail`).
+ * nowhere, why (`Unplaced`).
  */
 export function WorkflowPage({ from, name, address, building, files = null }: Omit<Asked, 'files'> & { files?: FileAsked | null }) {
   const { data: factories } = useQuery(factoriesQuery);
@@ -57,22 +56,19 @@ export function WorkflowPage({ from, name, address, building, files = null }: Om
       />
     );
   return (
-    <div className="space-y-3">
-      <WorkflowTrail from={from} workflow={name} place={address} />
-      <Unplaced
-        where={where}
-        back={
-          <Link to="/workflows" search={{}} className="underline underline-offset-2">
-            Show every factory&apos;s
-          </Link>
-        }
-        onRepo={(repo, label) => (
-          <Link {...workflowLink({ ...address, repo }, from, name)} className="font-mono underline underline-offset-2">
-            {label}
-          </Link>
-        )}
-      />
-    </div>
+    <Unplaced
+      where={where}
+      back={
+        <Link to="/workflows" search={{}} className="underline underline-offset-2">
+          Show every factory&apos;s
+        </Link>
+      }
+      onRepo={(repo, label) => (
+        <Link {...workflowLink({ ...address, repo }, from, name)} className="font-mono underline underline-offset-2">
+          {label}
+        </Link>
+      )}
+    />
   );
 }
 
@@ -147,7 +143,7 @@ function StartsInFactory({ factories }: { factories: readonly string[] }) {
 function InFactory({ from, name, address, place, building, files, factory }: Asked & { place: Place; factory: Factory | undefined }) {
   const { data: listed } = useSuspenseQuery(workflowsInQuery(place));
   const row = listed.find((w) => fromMatches(w.from, from) && w.name === name);
-  if (!row) return <NotOffered from={from} name={name} place={place} address={address} attach={factory?.commands.attach} />;
+  if (!row) return <NotOffered name={name} place={place} attach={factory?.commands.attach} />;
   return <InFactoryWhole from={row.from} name={name} address={address} place={place} building={building} files={files} factory={factory} />;
 }
 
@@ -261,7 +257,6 @@ function Workflow({
 
   return (
     <article aria-label={`Workflow ${workflow.name}`} className="space-y-6">
-      <WorkflowTrail from={workflow.from} workflow={workflow.name} place={address} />
       <WorkflowHeader
         workflow={workflow}
         tags={tags}
@@ -461,36 +456,21 @@ function WorkflowHeader({
 
 /**
  * A workflow the factory of `place` does not list on its repository: said so, with the line that attaches one, `attach`, as the api
- * answers it on the factory, under where its page is (`WorkflowTrail`).
+ * answers it on the factory.
  */
-function NotOffered({
-  from,
-  name,
-  place,
-  address,
-  attach,
-}: {
-  from: string;
-  name: string;
-  place: Place;
-  address: PagePlace;
-  attach: string | undefined;
-}) {
+function NotOffered({ name, place, attach }: { name: string; place: Place; attach: string | undefined }) {
   return (
-    <div className="space-y-3">
-      <WorkflowTrail from={from} workflow={name} place={address} />
-      <p data-not-offered={place.factory} className="text-body-medium text-on-surface-variant">
-        {place.factory} doesn't offer {name} on <span className="font-mono text-body-small break-all">{place.repo}</span>. Attach it to{' '}
-        {place.factory} first
-        {attach ? (
-          <>
-            {' '}
-            with <code className="font-mono text-body-small">{attach}</code>
-          </>
-        ) : null}
-        .
-      </p>
-    </div>
+    <p data-not-offered={place.factory} className="text-body-medium text-on-surface-variant">
+      {place.factory} doesn't offer {name} on <span className="font-mono text-body-small break-all">{place.repo}</span>. Attach it to{' '}
+      {place.factory} first
+      {attach ? (
+        <>
+          {' '}
+          with <code className="font-mono text-body-small">{attach}</code>
+        </>
+      ) : null}
+      .
+    </p>
   );
 }
 
@@ -499,50 +479,13 @@ function Refused({ error }: { error: string }) {
   return <FailureBox title="Does not read as a workflow, so it cannot start:" said={error} />;
 }
 
-/** A workflow the api does not list, here or no longer: said so, under where its page is (`WorkflowTrail`). */
+/** A workflow the api does not list, here or no longer: said so. */
 function NotListed({ from, name }: { from: string; name: string }) {
   return (
-    <div className="space-y-3">
-      <WorkflowTrail from={from} workflow={name} place={{}} />
-      <p data-not-listed className="text-body-medium text-on-surface-variant">
-        No workflow <span className="font-mono">{name}</span> is listed{' '}
-        {from === 'user' ? 'among yours' : from === 'builtin' ? 'among those Nemia comes with' : "in this repository's"}: it may have been
-        removed or renamed.
-      </p>
-    </div>
-  );
-}
-
-/**
- * Where a workflow's page, or one of its steps', is, in `place`, the factory and the repository it is read in: its factory where it
- * names one, the Workflows list, the `workflow` read from `from`, and the `step` whose page this is, none on the workflow's own; with
- * `edit`, the step's page is a link and the trail ends at Edit.
- */
-export function WorkflowTrail({
-  from,
-  workflow,
-  place,
-  step,
-  edit = false,
-}: {
-  from: string;
-  workflow: string;
-  place: PagePlace;
-  step?: string;
-  edit?: boolean;
-}) {
-  return (
-    <Trail
-      levels={[
-        ...factoryLevel(place.factory),
-        { name: 'Workflows', to: workflowsLink(place) },
-        step === undefined ? { name: workflow } : { name: workflow, to: workflowLink(place, from, workflow) },
-        ...(step === undefined
-          ? []
-          : edit
-            ? [{ name: step, to: workflowLink(place, from, workflow, step) }, { name: 'Edit' }]
-            : [{ name: step }]),
-      ]}
-    />
+    <p data-not-listed className="text-body-medium text-on-surface-variant">
+      No workflow <span className="font-mono">{name}</span> is listed{' '}
+      {from === 'user' ? 'among yours' : from === 'builtin' ? 'among those Nemia comes with' : "in this repository's"}: it may have been
+      removed or renamed.
+    </p>
   );
 }

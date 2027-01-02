@@ -6,10 +6,12 @@ import { page } from 'vitest/browser';
 import { DEFAULT_NAMESPACE } from 'objects';
 import { factoriesQuery } from '@/lib/api/factories';
 import { nemiaQuery } from '@/lib/api/nemia';
+import { runObjectQuery } from '@/lib/api/run';
 import { NemiaChatProvider } from '@/lib/useNemiaChat';
 import { nemiaStatus } from '../../../.storybook/fixtures/agents';
 import { quietChat } from '../../../.storybook/fixtures/frame';
 import { FACTORY, factoryView, seeded } from '../../../.storybook/fixtures/proposals';
+import { RUN } from '../../../.storybook/viewer';
 import { FrameHeader } from './FrameHeader';
 import { FrameSidebarProvider, HerSheetProvider } from './HerSheet';
 
@@ -115,7 +117,9 @@ function boxesOf(canvasElement: HTMLElement) {
     const mark = [...el.attributes].find((a) => a.name.startsWith('data-'))?.name ?? '';
     return `${el.tagName.toLowerCase()}[${mark}] left ${Math.round(box.left)} right ${Math.round(box.right)} width ${Math.round(box.width)}`;
   };
-  return [`window ${window.innerWidth}`, line(head), ...[...(head.firstElementChild?.children ?? [])].map(line)].join('; ');
+  return [`window ${window.innerWidth}`, line(head), ...[...(head.querySelector('[data-frame-head-row]')?.children ?? [])].map(line)].join(
+    '; ',
+  );
 }
 
 async function rowHolds(canvasElement: HTMLElement, crumb: 'cut' | 'hidden') {
@@ -200,6 +204,73 @@ export const OnAPhone: Story = {
       canvasElement.querySelector('[data-page-name]')!.getBoundingClientRect().left + 1,
     );
     await expect(press.width, boxesOf(canvasElement)).toBeLessThan(100);
+  },
+};
+
+/** A run of the factory, by a title longer than a narrow row. */
+const TITLED = {
+  ...RUN,
+  spec: { ...RUN.spec, brief: 'Start every page at the left edge of its frame, under one name, at every width\n\nAs the owner asked.' },
+};
+
+/** Its page's path, under the factory. */
+const TITLED_AT = `/factories/${FACTORY}/runs/${RUN.metadata.name}`;
+
+/** The head over the factory and the titled run, as read. */
+const overRun = (args: Args) => (
+  <QueryClientProvider
+    client={seeded([
+      [factoriesQuery.queryKey, [factoryView(DEFAULT_NAMESPACE, true), factoryView(FACTORY)]],
+      [runObjectQuery(RUN.metadata.name).queryKey, TITLED],
+    ])}
+  >
+    {drawn(args)}
+  </QueryClientProvider>
+);
+
+/** The levels the head draws, in their order: each link's words and where it leads. */
+const levelsIn = (canvasElement: HTMLElement) =>
+  [...canvasElement.querySelectorAll('nav[aria-label="Where you are"] a')]
+    .filter((link) => link.getClientRects().length > 0)
+    .map((link) => [link.querySelector('.truncate')?.textContent, link.getAttribute('href')]);
+
+/** A place under another: the factory, Settings as a link, then the page's own name. */
+export const PlaceUnderAnother: Story = {
+  args: { path: `/factories/${FACTORY}/roles` },
+  render: overRun,
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('heading', { level: 1, name: 'Roles' })).toBeVisible();
+    await expect(levelsIn(canvasElement)).toEqual([
+      [FACTORY, `/factories/${FACTORY}/runs`],
+      ['Settings', `/factories/${FACTORY}/settings`],
+    ]);
+  },
+};
+
+/** A run's step: each level above it a link, the run by its title, and no name, which the page itself says. */
+export const WayToAStep: Story = {
+  args: { path: `${TITLED_AT}/steps/plan`, width: 1040 },
+  render: overRun,
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByRole('heading')).toBeNull();
+    await expect(levelsIn(canvasElement)).toEqual([
+      [FACTORY, `/factories/${FACTORY}/runs`],
+      ['Runs', `/factories/${FACTORY}/runs`],
+      ['Start every page at the left edge of its frame, under one name, at every width', TITLED_AT],
+    ]);
+  },
+};
+
+/** The same in a 360 px column: the nearest level alone, its long title cut on one line inside the row. */
+export const WayToAStepAt360: Story = {
+  args: { path: `${TITLED_AT}/steps/plan`, width: 360 },
+  render: overRun,
+  play: async ({ canvasElement }) => {
+    await expect(levelsIn(canvasElement).map(([, href]) => href)).toEqual([TITLED_AT]);
+    const label = canvasElement.querySelector('[data-head-level="run"] .truncate')!;
+    await expect(label.scrollWidth).toBeGreaterThan(label.clientWidth);
+    const row = canvasElement.querySelector('[data-frame-head-row]')!.getBoundingClientRect();
+    await expect(label.getBoundingClientRect().right).toBeLessThanOrEqual(row.right + 1);
   },
 };
 

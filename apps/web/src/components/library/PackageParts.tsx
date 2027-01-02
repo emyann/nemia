@@ -55,11 +55,10 @@ export function BroughtLine({ brought, none = 'Brings no block' }: { brought: re
 }
 
 /**
- * A package's head on its own page: the way back to its tab or its catalog, its mark where it has one, its name, version and origin (its
+ * A package's head on its own page: its mark where it has one, its name, version and origin (its
  * catalog's trust label, or official for one Nemia builds in), what it is, and its one action.
  */
 export function PackageHead({
-  back,
   mark,
   name,
   version,
@@ -67,7 +66,6 @@ export function PackageHead({
   line,
   action,
 }: {
-  back: ReactNode;
   mark?: ReactNode;
   name: string;
   version: string | undefined;
@@ -79,9 +77,6 @@ export function PackageHead({
   return (
     <header className="flex flex-wrap items-start gap-5">
       <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-2">
-        <Body size="small" component="div">
-          {back}
-        </Body>
         <div className="flex items-center gap-3">
           {mark}
           <div className="flex min-w-0 flex-wrap items-center gap-3">

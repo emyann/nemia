@@ -8,7 +8,7 @@ import { WholeHead } from './WholeHead';
 /** What a story draws: the place the step stands in, and the width of the region. */
 type Args = { place: keyof typeof PAGES; width: number };
 
-/** The head of a step's page: its run, its state, its title, its rounds or tries, and the ways to its own words. */
+/** The head of a step's page: its name, its state, its title, its rounds or tries, and the ways to its own words. */
 const meta: Meta<Args> = {
   title: 'Run/StepHead',
   args: { place: 'older', width: 1104 },
@@ -16,9 +16,8 @@ const meta: Meta<Args> = {
   render: (args) => (
     <Region
       {...args}
-      draw={({ run, step, part }) => (
+      draw={({ step, part }) => (
         <WholeHead
-          run={run}
           step={step}
           head={part.head}
           title={step.closeout?.summary ?? null}

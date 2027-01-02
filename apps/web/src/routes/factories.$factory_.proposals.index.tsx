@@ -22,7 +22,7 @@ export const Route = createFileRoute('/factories/$factory_/proposals/')({
       await context.queryClient.prefetchQuery(proposalsQuery(params.factory));
   },
   component: ProposalsPage,
-  errorComponent: ({ error }) => <ReadTrouble what="the factories" error={error} className="p-4" />,
+  errorComponent: ({ error }) => <ReadTrouble what="the factories" error={error} />,
 });
 
 /**

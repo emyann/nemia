@@ -19,7 +19,7 @@ export const Route = createFileRoute('/factories/$factory_/skills')({
       await context.queryClient.ensureQueryData(factorySkillTableQuery(params.factory));
   },
   component: FactorySkillsPage,
-  errorComponent: ({ error }) => <ReadTrouble what="the skills" error={error} className="p-4" />,
+  errorComponent: ({ error }) => <ReadTrouble what="the skills" error={error} />,
 });
 
 /** The factory's Skills page, or the line that says there is no such factory, or that the default one has no record to switch skills in. */

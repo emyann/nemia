@@ -11,7 +11,6 @@ import { StepOverview } from '../step/page/StepOverview';
 import { Count } from '../step/page/Count';
 import { StepMcp, StepSkills } from '../step/page/StepOwn';
 import { StepTools } from '../step/page/StepTools';
-import { WorkflowTrail } from './WorkflowPage';
 
 /** What each tab is called. */
 const NAMES = {
@@ -112,7 +111,6 @@ export function WorkflowStepPage({
   );
   return (
     <article className="space-y-6">
-      <WorkflowTrail from={from} workflow={workflow} step={step} place={place} />
       <StepHead page={page} workflow={written} place={place} />
       <Tabs selectedKey={tab} onSelectionChange={(key) => open(STEP_TABS.find((one) => one === key) ?? 'overview')}>
         <StripTabList label="Step">

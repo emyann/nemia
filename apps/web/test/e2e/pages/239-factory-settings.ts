@@ -57,7 +57,7 @@ async function wrote(page: Page, what: string, press: () => Promise<void>) {
 /** The tabs offered, each pressed in turn, its place in the address, and the tab kept on a reload. */
 async function walkTabs(page: Page) {
   const base = `/factories/${FACTORY}/settings`;
-  await expectVisible(page.getByRole('heading', { level: 1, name: FACTORY }), "the page is headed with the factory's name");
+  await expectVisible(page.getByRole('heading', { level: 1, name: 'Settings' }), 'the head names the page');
   await expectCount(page.getByRole('heading', { name: 'Cost lines' }), 0, "cost lines are set on a workflow's page, not here");
   await expectCount(page.locator('[data-factory-home]'), 0, 'the Home card is gone');
   const tabs = page.getByRole('tablist', { name: 'Settings' }).getByRole('tab');

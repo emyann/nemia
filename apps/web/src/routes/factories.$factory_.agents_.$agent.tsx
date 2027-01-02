@@ -1,5 +1,4 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { DefinitionTrail } from '../components/agent/AgentParts';
 import { AgentPage } from '../components/agent/AgentPage';
 import { FactoryAgentPage } from '../components/agent/FactoryAgentPage';
 import { definitionStatsSearch, loadAgent, loadFactoryAgent } from '@/lib/routeLoads';
@@ -17,7 +16,7 @@ export const Route = createFileRoute('/factories/$factory_/agents_/$agent')({
       ? loadFactoryAgent(context.queryClient, params.agent, params.factory)
       : loadAgent(context.queryClient, from, params.agent, { factory: params.factory, ...(repo && { repo }) }),
   component: Page,
-  errorComponent: Failed,
+  errorComponent: ({ error }) => <ReadTrouble what="this agent" error={error} />,
 });
 
 /** The agent's page, read off its address. */
@@ -26,16 +25,4 @@ function Page() {
   const { from, repo, range } = Route.useSearch();
   if (from === undefined) return <FactoryAgentPage name={agent} factory={factory} range={range ?? 7} />;
   return <AgentPage from={from} name={agent} place={{ factory, ...(repo && { repo }) }} />;
-}
-
-/** That the agent could not be loaded, and why, under where its page is. */
-function Failed({ error }: { error: unknown }) {
-  const { factory, agent } = Route.useParams();
-  const { repo } = Route.useSearch();
-  return (
-    <div className="space-y-3">
-      <DefinitionTrail kind="agent" name={agent} place={{ factory, ...(repo && { repo }) }} />
-      <ReadTrouble what="this agent" error={error} />
-    </div>
-  );
 }

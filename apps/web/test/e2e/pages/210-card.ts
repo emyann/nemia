@@ -31,8 +31,7 @@ export default {
     const { rich } = CARDS;
     const before = storedCard(rich.name);
     await expectVisible(page.locator('h1', { hasText: rich.title }), `the page's heading is the card's title (${rich.title})`);
-    await expectVisible(trailLevel(page, 'Inbox'), 'and its trail leads up to the Inbox');
-    await expectVisible(trailLevel(page, rich.name), 'and ends at the card');
+    await expectVisible(trailLevel(page, 'Inbox'), 'and the head leads up to the Inbox');
     const filed = page.locator('header time');
     await expectCount(filed, 1, 'the header says when the card was created, once');
     await expectInstant(filed, 'When the card was created: ', `when ${rich.name} was created`);

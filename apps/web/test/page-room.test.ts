@@ -44,12 +44,9 @@ interface Kept {
   readonly why: string;
 }
 
-const HEAD = "The page's head: it holds the menu button and her face exactly where the frame is modal, a window's breakpoint (w9y8).";
-
 const FOOT = 'The machine bar: it stands across the whole window, under the rail, the pane, the page column and the sheet alike.';
 
 const KEPT: readonly Kept[] = [
-  { file: 'src/components/frame/FrameHeader.tsx', token: 'max-md:px-3', why: HEAD },
   { file: 'src/components/frame/MachineBar.tsx', token: 'max-md:hidden', why: FOOT },
   { file: 'src/components/frame/MachineBar.tsx', token: 'max-sm:hidden', why: FOOT },
   {

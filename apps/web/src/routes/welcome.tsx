@@ -19,7 +19,5 @@ export const Route = createFileRoute('/welcome')({
   },
   loader: ({ context }) => context.queryClient.ensureQueryData(readinessQuery),
   component: WelcomePage,
-  errorComponent: ({ error }) => (
-    <ReadTrouble what="what this server has in place" error={error} className="p-4" then="Open the board at /." />
-  ),
+  errorComponent: ({ error }) => <ReadTrouble what="what this server has in place" error={error} then="Open the board at /." />,
 });

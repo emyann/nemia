@@ -6,11 +6,7 @@ import { StepRows } from './StepRows';
 import { Receipts } from './Receipts';
 import { FirstHint } from '../welcome/FirstHint';
 import { readGone } from '@/lib/api/gone';
-import { useChosenTries, useRunView, type RunDetail } from '@/lib/runView';
-import { titleOf } from '@/lib/factory';
-import { factoryLevel, runLevel, runsLevel, stepLevel, Trail } from '../nav/Trail';
-import { seatFactory } from '../nav/nav';
-import { useSeat } from '../nav/useSeat';
+import { useRunView, type RunDetail } from '@/lib/runView';
 import { GraphMark, pressStep, RunGone } from '../look';
 import { takenRoutes } from '@/lib/routing';
 import { useBar } from '@/lib/useBar';
@@ -20,14 +16,7 @@ import { useBar } from '@/lib/useBar';
  * address of a run removed, or of none.
  */
 export function RunPage({ runId, gone }: { runId: string; gone: boolean }) {
-  if (gone) {
-    return (
-      <div className="space-y-3">
-        <RunTrail runId={runId} />
-        <RunGone id={runId} />
-      </div>
-    );
-  }
+  if (gone) return <RunGone id={runId} />;
   return <RunRead runId={runId} />;
 }
 
@@ -37,14 +26,7 @@ export function RunPage({ runId, gone }: { runId: string; gone: boolean }) {
  */
 function RunRead({ runId }: { runId: string }) {
   const { view: run, error } = useRunView(runId);
-  if (readGone(error)) {
-    return (
-      <div className="space-y-3">
-        <RunTrail runId={runId} name={titleOf(run)} />
-        <RunGone run={run} />
-      </div>
-    );
-  }
+  if (readGone(error)) return <RunGone run={run} />;
   return <RunOverview key={run.id} run={run} />;
 }
 
@@ -62,8 +44,6 @@ export function RunOverview({ run }: { run: RunDetail }) {
   const named = new Map(run.steps.map((s) => [s.name, { agent: s.spec?.agent ?? null, said: '' }]));
   return (
     <article className="space-y-6">
-      <RunTrail runId={run.id} name={titleOf(run)} />
-
       <FirstHint run={run} beat="gate" />
 
       <RunHeader run={run} />
@@ -97,35 +77,5 @@ export function RunOverview({ run }: { run: RunDetail }) {
 
       <Receipts run={run} />
     </article>
-  );
-}
-
-/**
- * Where a run's page, or one of its steps', is: its factory where the page sits under one, the runs, the run `runId` by its `name` (its
- * id while it is still read, or where it is gone), and the `step` whose page this is, none on the run's own; or, on the page of that step's
- * `session`, the step, its link keeping the try the address shows, and the session last.
- */
-export function RunTrail({
-  runId,
-  name = runId,
-  step,
-  session = false,
-}: {
-  runId: string;
-  name?: string;
-  step?: string;
-  session?: boolean;
-}) {
-  const factory = seatFactory(useSeat());
-  const tries = useChosenTries();
-  return (
-    <Trail
-      levels={[
-        ...factoryLevel(factory),
-        runsLevel(factory),
-        step === undefined ? { name } : runLevel(factory, runId, name),
-        ...(step === undefined ? [] : session ? [stepLevel(factory, runId, step, tries), { name: 'Session' }] : [{ name: step }]),
-      ]}
-    />
   );
 }

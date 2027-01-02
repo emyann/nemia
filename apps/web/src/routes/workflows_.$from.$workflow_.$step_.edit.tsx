@@ -1,6 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { WorkflowStepEdit } from '../components/workflow/WorkflowStepEdit';
-import { WorkflowTrail } from '../components/workflow/WorkflowPage';
 import { stepQuery, workflowQuery } from '../lib/api/workflows.ts';
 import { pagePlaceOf } from '../lib/factories';
 import { ReadTrouble } from '@/components/look';
@@ -18,22 +17,11 @@ export const Route = createFileRoute('/workflows_/$from/$workflow_/$step_/edit')
       context.queryClient.ensureQueryData(workflowQuery(params.from, params.workflow, { ...deps })),
     ]),
   component: Page,
-  errorComponent: ({ error }) => <Failed error={error} />,
+  errorComponent: ({ error }) => <ReadTrouble what="this step" error={error} />,
 });
 
 /** The edit page, read off its address. */
 function Page() {
   const { from, workflow, step } = Route.useParams();
   return <WorkflowStepEdit from={from} workflow={workflow} step={step} place={{ ...Route.useSearch() }} />;
-}
-
-/** That the step could not be loaded, and why, under where its page is. */
-function Failed({ error }: { error: unknown }) {
-  const { from, workflow, step } = Route.useParams();
-  return (
-    <div className="space-y-3">
-      <WorkflowTrail from={from} workflow={workflow} step={step} place={{ ...Route.useSearch() }} />
-      <ReadTrouble what="this step" error={error} />
-    </div>
-  );
 }

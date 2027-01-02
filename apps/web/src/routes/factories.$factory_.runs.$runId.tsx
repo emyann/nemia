@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
-import { RunTrail, RunPage } from '../components/run/RunPage';
+import { RunPage } from '../components/run/RunPage';
 import { RECEIPTS, type Receipt } from '../lib/receipts';
 import { loadRun } from '../lib/runView';
 import { barValue } from '../lib/bar';
@@ -29,21 +29,10 @@ export const Route = createFileRoute('/factories/$factory_/runs/$runId')({
     return loaded;
   },
   component: Page,
-  errorComponent: Failed,
+  errorComponent: ({ error }) => <ReadTrouble what="this run" error={error} />,
 });
 
 /** The run's page, read off its address. */
 function Page() {
   return <RunPage runId={Route.useParams().runId} gone={Route.useLoaderData().gone} />;
-}
-
-/** That the run could not be loaded, and why, under where its page is. */
-function Failed({ error }: { error: unknown }) {
-  const { runId } = Route.useParams();
-  return (
-    <div className="space-y-3">
-      <RunTrail runId={runId} />
-      <ReadTrouble what="this run" error={error} />
-    </div>
-  );
 }

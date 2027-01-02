@@ -520,12 +520,13 @@ export const lineShared: LineShared = (line, steps) =>
   steps.some((s) => s.command && !line.includes(s.name) && s.after.some((name) => line.includes(name)));
 
 /**
- * The steps before `step`, nearest first: those it waits on, in its file's order, a condition's by name, since a step after one follows the
- * first by name (`ranShape`); then those each of them waits on, each once.
+ * The steps before `step`, nearest first: those it waits on, then those each of them waits on, each once. A node's are in its file's order,
+ * and a condition's, wherever it stands, by name, since a step after one follows the first by name (`ranShape`).
  */
 const stepsBefore = (steps: readonly StepSpec[], step: StepSpec) => {
-  const names = new Set(step.routes === undefined ? step.after : [...step.after].sort());
-  for (const name of names) for (const before of steps.find((s) => s.name === name)?.after ?? []) names.add(before);
+  const waitsOn = (s: StepSpec | undefined) => (s?.routes === undefined ? (s?.after ?? []) : [...s.after].sort());
+  const names = new Set(waitsOn(step));
+  for (const name of names) for (const before of waitsOn(steps.find((s) => s.name === name))) names.add(before);
   return [...names];
 };
 
@@ -589,11 +590,12 @@ const cutItsOwn = (run: Pick<Run, 'steps'>, s: StepSpec) => s.route?.kind === 's
 
 /**
  * The workflow as its workspaces are cut: each condition (`routes:`) left out and a step after one waiting on the condition's first parent
- * instead, its own workspace being that parent's. After a script condition it waits on the step whose workspace the script ran in
- * (`homeOf`), which is another where the first parent stood in none, and on the condition itself where its script was cut a workspace of
- * its own (`cutItsOwn`), which is a line of work like any step. A step after a join waits on all the work before its split; and `step`
- * waits only on the parents that ran — filed, or the step a condition stands for that was — so a skipped one, never filed, is no line of
- * work to merge, nor one the step was filed without (`StepRecord.without`), whose work it does not take. A
+ * instead, its own workspace being that parent's. After a script condition that was filed it waits on the step whose workspace the script
+ * ran in (`homeOf`), which is another where the first parent stood in none, and on the condition itself where its script was cut a
+ * workspace of its own (`cutItsOwn`), which is a line of work like any step; until it is filed nobody knows where it will run, and the
+ * first parent holds its place. A step after a join waits on all the work before its split; and `step` waits only on the parents that
+ * ran — filed, or the step a condition stands for that was — so a skipped one, never filed, is no line of work to merge, nor one the
+ * step was filed without (`StepRecord.without`), whose work it does not take. A
  * follower that can never work beside `step` (`routedApart`: both run on routes of one condition, sharing none, or one of them has no
  * workspace) is left out too: `step` is then its parent's only follower and continues its worktree and branch. A workflow of steps with no
  * condition is the workflow. Where `step` follows a command alone, or a wait node behind one, `shared` says whether a step that may run
@@ -613,7 +615,7 @@ export function ranShape(run: Pick<Run, 'steps' | 'place'>, steps: readonly Step
     if (s === undefined || seen.has(name) || (ofTheWork(s) && !joined)) return [name];
     const before = [...s.after].sort();
     const followed = (joined ? before : before.slice(0, 1)).flatMap((a) => through(a, new Set([...seen, name])));
-    const ranIn = s.route?.kind === 'script' ? homeOf(run, steps, s)?.step : undefined;
+    const ranIn = s.route?.kind === 'script' && run.steps[s.name]?.taskId ? homeOf(run, steps, s)?.step : undefined;
     return ranIn === undefined || followed.includes(ranIn) ? followed : [ranIn];
   };
   const parents = (s: StepSpec) => [...new Set(s.after.flatMap((a) => through(a)))];

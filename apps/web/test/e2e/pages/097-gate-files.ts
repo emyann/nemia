@@ -56,7 +56,7 @@ export default {
       await goTo(`/runs?bar=run:${REGATED.id}`);
       await expectVisible(page.locator('[data-bar]').first(), 'the run is open in the side sheet');
       await page.locator(`section[data-section="waiting"] article[data-run="${REGATED.id}"] [data-approve="build"]`).click();
-      const sheeted = page.locator('[data-approve-modal]');
+      const sheeted = page.locator('[data-cut-dialog]');
       await expectVisible(sheeted.locator('[data-files-left="2"]'), 'the window asks for the two files');
       await atRest(sheeted, 'the window has grown');
       await sheeted.locator('[data-file-answer="frame"]').getByText('Accept', { exact: true }).click();

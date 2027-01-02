@@ -133,7 +133,7 @@ export const Box: Story = {
     </QueryClientProvider>
   ),
   play: async () => {
-    const box = within(await within(document.body).findByRole('dialog', { name: 'Add a skill to forge' }));
+    const box = within(await within(document.body).findByRole('dialog', { name: 'Add a skill' }));
     await userEvent.click(await box.findByRole('radio', { name: /shell-tips/ }));
     await userEvent.click(box.getByRole('radio', { name: /Only where named/ }));
     await waitFor(() => expect(box.getByRole('button', { name: 'Add' })).toBeEnabled());

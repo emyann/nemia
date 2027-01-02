@@ -1535,3 +1535,140 @@ test('a dialog opened from an item of a FAB menu grows out of its floating butto
     assert.ok(same(move.from, from), `from the button's box: ${JSON.stringify(move.from)} against ${JSON.stringify(from)}`);
   });
 });
+
+/**
+ * Has the page catch what an open dialog moves once it has settled, and where its mark is at each tenth of its way, in pixels from
+ * its place.
+ */
+const secondBeat = (page: Page) =>
+  watched(
+    page,
+    'the dialog has settled',
+    '[data-cut-dialog][data-settled]',
+    page.evaluateHandle(() => {
+      const seen: { moves: { name: string; ends: number }[]; mark: { x: number; y: number }[] }[] = [];
+      const look = () => {
+        const dialog = document.querySelector('[data-cut-dialog][data-settled]');
+        const mark = dialog?.querySelector('[data-tab-mark]');
+        if (!dialog || !mark) return requestAnimationFrame(look);
+        const moves = dialog.getAnimations({ subtree: true });
+        const drop = mark.getAnimations().find((one) => one instanceof CSSAnimation);
+        drop?.pause();
+        const at = (tenth: number) => {
+          if (drop) drop.currentTime = tenth * 32;
+          const [x, y = '0'] = getComputedStyle(mark).translate.split(' ');
+          return { x: Number.parseFloat(x ?? '0') || 0, y: Number.parseFloat(y) };
+        };
+        return seen.push({
+          mark: Array.from({ length: 10 }, (_, tenth) => at(tenth)),
+          moves: moves.map((one) => ({
+            name: [...((one.effect as KeyframeEffect).target as Element).attributes].map(({ name }) => name).join(' '),
+            ends: Number(one.effect?.getComputedTiming().endTime),
+          })),
+        });
+      };
+      look();
+      return seen;
+    }),
+  );
+
+/** The story of a dialog's press, how tall its dialog is, and where its mark drops from. */
+const DROPS = [
+  { id: 'look-cutdialog--opens', from: 'before its title' },
+  { id: 'look-cutdialogform--opens-tall', from: 'just above its tab' },
+] as const;
+
+test(
+  "REFUSED: a dialog's mark, tab and ticks move for longer than 350 ms from its landing, or its mark past its tab by more than 3 pixels",
+  WAITED,
+  async () => {
+    for (const { id, from } of DROPS) {
+      const page = await openStory(browser, served.at, 'dark', id);
+      try {
+        const beat = await secondBeat(page);
+        await page.locator('[data-opens]').click();
+        const { moves, mark } = await beat();
+        for (const part of ['data-tab-plate', 'data-tab-hatch', 'data-tab-mark', 'data-dialog-tick'])
+          assert.ok(
+            moves.some(({ name }) => name.includes(part)),
+            `${id}: ${part} moves: ${JSON.stringify(moves)}`,
+          );
+        assert.deepEqual(
+          moves.filter(({ ends }) => ends > 350),
+          [],
+          `${id}: every move ends within 350 ms of the landing`,
+        );
+        const start = mark[0];
+        if (from === 'before its title') assert.ok(start.y < -60 && start.y > -200, `${id} drops from ${from}: ${start.y}`);
+        else assert.deepEqual(start, { x: 0, y: -120 }, `${id} drops from ${from}`);
+        const lowest = Math.max(...mark.map(({ y }) => y));
+        assert.ok(lowest > 0 && lowest <= 3, `${id} passes its place by 3 pixels at most: ${lowest}`);
+      } finally {
+        await page.context().close();
+      }
+      const held = await openStory(browser, served.at, 'dark', id, { still: true });
+      try {
+        const beat = await secondBeat(held);
+        await held.locator('[data-opens]').click();
+        const { moves, mark } = await beat();
+        assert.deepEqual(moves, [], `${id}: nothing of it moves for a person who asked for that`);
+        assert.ok(
+          mark.every(({ x, y }) => x === 0 && y === 0),
+          `${id}: its mark is in its tab`,
+        );
+      } finally {
+        await held.context().close();
+      }
+    }
+  },
+);
+
+/** Whether the tab of the open dialog is filled with its colour, once what moves it is over. */
+const armed = async (page: Page) => {
+  const plate = page.locator('[data-tab-plate]');
+  await plate.evaluate((one) => Promise.allSettled(one.getAnimations().map((move) => move.finished)));
+  return plate.evaluate((one) => getComputedStyle(one).fill === getComputedStyle(one).stroke);
+};
+
+test(
+  "a dialog's tab fills while its action is under the pointer or has the keyboard's focus, and not while it is out",
+  WAITED,
+  async () => {
+    const page = await openStory(browser, served.at, 'dark', 'look-cutdialog--opens');
+    try {
+      await page.locator('[data-opens]').click();
+      await page.locator('[data-cut-dialog][data-settled]').waitFor();
+      assert.equal(await armed(page), false, 'at rest it is an outline');
+      const action = page.getByRole('button', { name: 'Approve', exact: true });
+      await action.hover();
+      assert.equal(await armed(page), true, 'under the pointer it is filled');
+      await page.mouse.move(0, 0);
+      assert.equal(await armed(page), false, 'and an outline again');
+      await page.keyboard.press('Shift+Tab');
+      assert.equal(await action.evaluate((one) => one === document.activeElement), true, 'the action has the focus');
+      assert.equal(await armed(page), true, 'and the tab is filled');
+    } finally {
+      await page.context().close();
+    }
+    const out = await openStory(browser, served.at, 'dark', 'look-cutdialog--pending');
+    try {
+      await out.locator('[data-cut-dialog][data-settled]').waitFor();
+      await out.getByRole('button', { name: /Approve/ }).hover({ force: true });
+      assert.equal(await armed(out), false, 'an action that is out fills nothing');
+    } finally {
+      await out.context().close();
+    }
+  },
+);
+
+test("Enter in a field of a dialog's form sends it, its press in the deck", WAITED, async () => {
+  const page = await openStory(browser, served.at, 'dark', 'look-cutdialogform--opens-tall');
+  try {
+    await page.locator('[data-opens]').click();
+    await page.getByRole('textbox', { name: 'Name' }).fill('Market');
+    await page.keyboard.press('Enter');
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+  } finally {
+    await page.context().close();
+  }
+});

@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Cause, Effect, Layer, Metric, Queue, Stream } from 'effect';
 import { engine } from 'agent-orchestrator';
+import { chatDropped } from 'agent-orchestrator/testing';
 import { appOf, liveOf } from '../app.ts';
 import { Beats } from '../layer.ts';
 import { Engine } from '../store.ts';
@@ -120,7 +121,7 @@ const follows = () => Effect.runSync(Metric.value(STEP_FOLLOWS)).count;
 test('Two readers of her chat share one upstream of her session, each handed her moments and the person words as they are written', async (t) => {
   fs.mkdirSync(path.join(root, 'nemia'), { recursive: true });
   fs.writeFileSync(path.join(root, 'nemia', 'session.json'), JSON.stringify({ tasks: [TASK] }));
-  fs.rmSync(path.join(root, 'nemia', 'chat'), { recursive: true, force: true });
+  chatDropped(root);
   const history = [herWords('a', 'One.')];
   const { e, live, follows: asked, closed } = herEngine(history);
   const own = appOver(t, e);

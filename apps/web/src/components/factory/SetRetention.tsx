@@ -12,13 +12,12 @@ import { type FactoryRetentionSet, type Retention, RETENTION_CLOCKS, type Retent
 import { Body, Button } from 'ui/ds';
 import { ink } from 'ui/facts/meaning';
 import { AmountField, Choice, ChoiceGroup, Refusal } from 'ui/parts';
-import { Form, FormSection, PendingLine } from '@/components/look';
+import { CutDialog, Form, FormSection, PendingLine } from '@/components/look';
 import { factoryStorageQuery, retentionAsked, retentionPreviewQuery, setRetention } from '@/lib/api/factories';
 import { mayKey, mayQuery } from '@/lib/api/roles';
 import { clockAsk, clockDraft, type ClockDraft, FORM_DAYS, retentionAsk, type RetentionDrafts, soonerAsk } from '@/lib/retentionEdit';
 import { useSettled } from '@/lib/useSettled';
 import { KEPT_WORDS, moreWords, pastWords } from '@/lib/words';
-import { FormBox } from './FormBox';
 
 /** The days the field takes, as it says them. */
 const BOUND = `${FORM_DAYS.least} to ${FORM_DAYS.most}`;
@@ -235,18 +234,16 @@ export function SetRetention({ factory, retention }: { factory: string; retentio
       <Button variant="outlined" size="xsmall" aria-label="Change how long folders are kept" onPress={() => setOpen(true)}>
         Change
       </Button>
-      <FormBox title="Folder retention" isOpen={isOpen} onClose={close}>
-        {isOpen && (
-          <RetentionForm
-            factory={factory}
-            retention={retention}
-            pending={save.isPending}
-            error={save.error}
-            onSave={(set) => save.mutate(set)}
-            onCancel={close}
-          />
-        )}
-      </FormBox>
+      <CutDialog kind="yours" mark="folder" title="Folder retention" isOpen={isOpen} onClose={close}>
+        <RetentionForm
+          factory={factory}
+          retention={retention}
+          pending={save.isPending}
+          error={save.error}
+          onSave={(set) => save.mutate(set)}
+          onCancel={close}
+        />
+      </CutDialog>
     </>
   );
 }

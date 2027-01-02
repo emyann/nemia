@@ -25,7 +25,7 @@ export default {
       await expectVisible(section, "From your library, on the factory's Agents page");
       await expectVisible(section.locator('[data-agent-none]'), 'nothing is added from the library yet');
       await page.locator('[data-add-agent-open]').click();
-      const box = page.locator('[data-add-agent]');
+      const box = page.getByRole('dialog', { name: 'Add an agent' });
       await expectVisible(box, 'Add an agent opens the Add box');
       await expectCount(box.locator('input[type="radio"]:checked'), 0, 'no agent is chosen at first');
       await expectCount(box.getByRole('button', { name: 'Add', exact: true, disabled: true }), 1, 'and Add waits');

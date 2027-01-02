@@ -1,12 +1,11 @@
 import { useState } from 'react';
-import { XIcon } from 'lucide-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createWorkflow, workflowsQuery } from '../../lib/api/workflows.ts';
 import type { WorkflowStepSpec } from '../../lib/api/library.ts';
 import { firstStep, listedWith } from '../../lib/builder';
 import { rereadWorkflows } from '../../lib/placed';
 import { Refusal } from 'ui/parts';
-import { Body, IconButton, Radio, RadioGroup, Title } from 'ui/ds';
+import { Body, Radio, RadioGroup } from 'ui/ds';
 import { Form, FormField, FormFields } from '@/components/look';
 
 /** Where a workflow's steps may work, each with the words a person chooses it by: none is chosen for them. */
@@ -77,34 +76,26 @@ export function NewWorkflowForm({
     },
   });
   return (
-    <div className="flex max-h-[calc(100dvh-2rem-2px)] flex-col gap-4 overflow-y-auto p-4">
-      <div className="flex items-start justify-between gap-4">
-        <Title size="medium" component="h2" className="m-0" title={`Saved under ${folder}/.`}>
-          New workflow
-        </Title>
-        <IconButton variant="standard" size="xsmall" icon={XIcon} aria-label="Close" onPress={onClose} className="shrink-0" />
-      </div>
-      <Form
-        label="New workflow"
-        refusal={create.isError && <Refusal error={create.error} not="Not made" />}
-        action={{
-          label: 'Make it',
-          onSend: () => {
-            if (first) create.mutate(first);
-          },
-          pending: create.isPending,
-          isDisabled: !name.trim() || !description.trim() || !first,
-          onCancel: onClose,
-        }}
-      >
-        <FormFields>
-          <FormField label="Description" value={description} onChange={setDescription} placeholder="What it is for" />
-          <FormField mono label="Workflow name" value={name} onChange={setName} placeholder="triage" />
-          <FormField mono label="First step" value={step} onChange={setStep} placeholder="plan" />
-          <FormField label="Instructions" area="medium" value={body} onChange={setBody} />
-          <PlaceChoice place={place} onChange={setPlace} />
-        </FormFields>
-      </Form>
-    </div>
+    <Form
+      label="New workflow"
+      refusal={create.isError && <Refusal error={create.error} not="Not made" />}
+      action={{
+        label: 'Make it',
+        onSend: () => {
+          if (first) create.mutate(first);
+        },
+        pending: create.isPending,
+        isDisabled: !name.trim() || !description.trim() || !first,
+        onCancel: onClose,
+      }}
+    >
+      <FormFields>
+        <FormField label="Description" value={description} onChange={setDescription} placeholder="What it is for" />
+        <FormField mono label="Workflow name" value={name} onChange={setName} placeholder="triage" hint={`Saved under ${folder}/.`} />
+        <FormField mono label="First step" value={step} onChange={setStep} placeholder="plan" />
+        <FormField label="Instructions" area="medium" value={body} onChange={setBody} />
+        <PlaceChoice place={place} onChange={setPlace} />
+      </FormFields>
+    </Form>
   );
 }

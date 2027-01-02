@@ -70,7 +70,7 @@ export default {
       const id = AGENTS.made.skill.id;
       await expectCount(page.locator('[data-skill-remove]'), 0, 'no row of the factory has Remove before a skill is added');
       await page.locator('[data-add-skill-open]').click();
-      const box = page.locator('[data-add-skill]');
+      const box = page.getByRole('dialog', { name: 'Add a skill' });
       await expectVisible(box, 'Add a skill opens the Add box');
       await expectCount(box.locator('input[type="radio"]:checked'), 0, 'neither a skill nor who gets it is chosen at first');
       await expectCount(box.getByRole('button', { name: 'Add', exact: true, disabled: true }), 1, 'and Add waits');

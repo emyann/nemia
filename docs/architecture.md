@@ -375,8 +375,8 @@ scope carry her name, so a factory with no binding naming her is left alone. Wha
 — her instruction, her fence and her skills — is built into the package's `nemia/` folder, outside `src`, and holds no word of this
 repository's team (`test/nemia-shipped.test.ts`); how her session runs is the runtime's (`restartPolicy: 'Always'`, Remote Control,
 and the attached runner that rule brings).
-Her chat is the orchestrator's too, written over a long-lived task and a folder (`src/chat/`): projected on every read from her
-transcripts across her attempts and the runtime's `said`, never a copy; what nobody else holds of it is rows of `chat_lines` and
+Her chat is the orchestrator's too, written over a long-lived task and rows of the store's database (`src/chat/`): projected on every
+read from her transcripts across her attempts and the runtime's `said`, never a copy; what nobody else holds of it is rows of `chat_lines` and
 `chat_reads` (`src/chat/chat.store.ts`): what the person writes and their read mark are theirs, written by the api's programs alone, and
 said to her by the keeper's `sayOutbox` act, the one writer of the delivered marks, which reconciles with `said` before it says (`test/chat-writers.test.ts`).
 
@@ -484,9 +484,9 @@ role asks: `create` on `gates/answer` by the name of a built-in ClusterRole (`KE
 approves a proposal it filed. `wider-access`: a user approves one that widens access. `unvouched-code`: a user makes, upgrades or takes over a
 factory where only a person files it (`personOnly`), or labels a catalog `official` or `trusted`, which is asked store-wide since the label
 speaks to every factory, as is making a factory, which no RoleBinding can name yet. `factory-instruction`: any caller changes a factory's
-instruction itself, by a write of its words or its place, of a setting the template writes it from, of the volume it is read in, or by an
-upgrade or a takeover that changes its file; and a user approves a proposal of the Factory that changes it. An agent's approval asks none
-of the four: its confirmed rule judges it, so who confirms such a rule is asked for the roles it hands on, in the rule's factory
+instruction itself, by a write of its words or its place, of a setting the template writes it from, of the volume it is read in, of a first
+writable volume that changes such a setting, or by an upgrade or a takeover that changes its file; and a user approves a proposal of the
+Factory that changes it. An agent's approval asks none of the four: its confirmed rule judges it, so who confirms such a rule is asked for the roles it hands on, in the rule's factory
 (`ruleAsks`, `contracts/rule-asks.contract.ts`). The owner holds all four by
 `system:gates`; anyone else by a binding in the factory, or store-wide, with an end or without one, and no factory's tree hands one. The
 approvals are laws of `contracts/proposal-approval.contract.ts`, judged again as an approved proposal is written, so a role taken back before

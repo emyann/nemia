@@ -1,7 +1,8 @@
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, useId, type ReactNode } from 'react';
 import { Form as AriaForm, HeadingContext } from 'react-aria-components';
 import { Body, Button, Label } from 'ui/ds';
 import { CutPress } from './CutButton';
+import { InDeck, useDeck } from './InDeck';
 
 /** Whether what is drawn here stands in a surface that floats over the page or beside it, as `FormsFloat` says. */
 const Floats = createContext(false);
@@ -46,16 +47,20 @@ export interface FormAction {
 /**
  * The row at a form's foot, by the surface the form is in (`DESIGN.md`, *How a form is laid out*). In a page, from the left: the press that
  * sends it, filled unless quiet, Discard changes, Cancel, the note, and what else the row holds. In a floating surface, at the right:
- * Cancel, Discard changes and the press last, the note and the rest at the left, or over them where one line does not hold both.
+ * Cancel, Discard changes and the press last, the note and the rest at the left, or over them where one line does not hold both. In a
+ * dialog the row stands in its deck (`InDeck`), outside the form `form` names, which the press still sends.
  */
 function ActionRow({
   action: { label, pending, isDisabled, onDiscard, onCancel, busy = false, note, beside, quiet = false },
+  form,
 }: {
   action: FormAction;
+  form: string;
 }) {
   const floats = useFloats();
+  const inDeck = useDeck() !== null;
   const send = (
-    <CutPress type="submit" pending={pending} isDisabled={isDisabled} quiet={quiet} beside={quiet}>
+    <CutPress type="submit" form={form} pending={pending} isDisabled={isDisabled} quiet={quiet} beside={quiet}>
       {label}
     </CutPress>
   );
@@ -74,6 +79,23 @@ function ActionRow({
       {note}
     </Body>
   );
+  const aside = (said || beside) && (
+    <>
+      {said}
+      {beside}
+    </>
+  );
+  if (inDeck)
+    return (
+      <InDeck aside={aside} busy={pending || busy} onCancel={onCancel}>
+        {() => (
+          <>
+            {discard}
+            {send}
+          </>
+        )}
+      </InDeck>
+    );
   if (!floats)
     return (
       <div className="flex flex-wrap items-center gap-3">
@@ -86,12 +108,7 @@ function ActionRow({
     );
   return (
     <div className="flex flex-wrap items-center justify-end gap-3">
-      {(said || beside) && (
-        <div className="mr-auto flex min-w-0 flex-wrap items-center gap-3">
-          {said}
-          {beside}
-        </div>
-      )}
+      {aside && <div className="mr-auto flex min-w-0 flex-wrap items-center gap-3">{aside}</div>}
       <div className="flex min-w-0 flex-wrap items-center justify-end gap-3">
         {cancel}
         {discard}
@@ -122,9 +139,11 @@ export function Form({
   children: ReactNode;
   [mark: `data-${string}`]: string | boolean | undefined;
 }) {
+  const id = useId();
   return (
     <AriaForm
       {...marks}
+      id={id}
       aria-label={label}
       validationBehavior="aria"
       className="@container/form flex min-w-0 flex-col gap-5"
@@ -135,7 +154,7 @@ export function Form({
     >
       {children}
       {refusal}
-      {action && <ActionRow action={action} />}
+      {action && <ActionRow action={action} form={id} />}
     </AriaForm>
   );
 }

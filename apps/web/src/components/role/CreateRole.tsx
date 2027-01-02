@@ -4,12 +4,12 @@
  */
 import { RULE_VOCABULARY, type ResourceVerb, type RoleRule } from 'objects';
 import { useRef, useState } from 'react';
-import { CutComboBox, CutTextField, FormFields, FormSection } from '@/components/look';
+import { CutComboBox, CutDialog, CutTextField, FormFields, FormSection } from '@/components/look';
 import { Moving, MovingGroup } from 'ui/parts';
 import { Body, Button, Checkbox, CheckboxGroup } from 'ui/ds';
 import { createRole } from '@/lib/api/roles';
 import { roleDraftStand } from '@/lib/roles';
-import { RoleDialog, RoleForm, useRoleWrite, type RoleWrite } from './RoleDialog';
+import { RoleForm, useRoleWrite, type RoleWrite } from './RoleForm';
 
 /** What Create asks: the role's name and its rules. */
 type Asked = { name: string; rules: readonly RoleRule[] };
@@ -181,8 +181,8 @@ export function CreateRole({
 }) {
   const write = useRoleWrite(({ name, rules }: Asked) => createRole(factory, name, rules), onClose);
   return (
-    <RoleDialog title="Create a role" isOpen={isOpen} pending={write.pending} onClose={write.close}>
+    <CutDialog kind="yours" title="Create a role" fromYours isOpen={isOpen} pending={write.pending} onClose={write.close}>
       <CreateForm taken={taken} write={write} />
-    </RoleDialog>
+    </CutDialog>
   );
 }

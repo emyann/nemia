@@ -13,7 +13,7 @@ import { formContextOf } from '../../lib/viewContext';
 import type { Frozen } from 'ui/facts/frozen';
 import { Body, TextField } from 'ui/ds';
 import { Questions } from 'ui/parts';
-import { PendingButton } from '@/components/look';
+import { AskPress } from './AskPress';
 import { Refusal, AmountField } from 'ui/parts';
 
 /** An answer whose try raises its step's cap. */
@@ -54,6 +54,7 @@ export function RaiseRow({ runId, offer }: { runId: string; offer: Raise }) {
     >
       <RaiseHead offer={offer} />
       <form
+        id={`${field}-form`}
         aria-label={OFFERS.raise.form(offer.step)}
         className="space-y-2"
         onSubmit={(event) => {
@@ -79,16 +80,15 @@ export function RaiseRow({ runId, offer }: { runId: string; offer: Raise }) {
             className="w-36"
             inputClassName="font-mono"
           />
-          <span title={left.length > 0 ? `Not answered: ${left.join(' · ')}` : undefined} className="inline-flex">
-            <PendingButton
-              pending={ask.isPending}
-              variant="outlined"
-              type="submit"
-              isDisabled={left.length > 0 || (!choosing && !message.trim())}
-            >
-              {ask.isPending ? 'Asking…' : OFFERS.raise.button}
-            </PendingButton>
-          </span>
+          <AskPress
+            form={`${field}-form`}
+            pending={ask.isPending}
+            held={left.length > 0 || (!choosing && !message.trim())}
+            why={left.length > 0 ? `Not answered: ${left.join(' · ')}` : undefined}
+            quiet={Boolean(offer.blocking)}
+          >
+            {OFFERS.raise.button}
+          </AskPress>
         </div>
       </form>
       {ask.isError && <Refusal error={ask.error} />}

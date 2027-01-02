@@ -13,7 +13,8 @@
  */
 import { isJoin } from '../joined/index.ts';
 import { conditionOf, producerOf, type StepSpec } from '../step/step.ts';
-import { consumedOf, terminalSteps } from '../workflow/index.ts';
+import { consumedOf, terminalSteps, upstreamOf } from '../workflow/index.ts';
+import { homeOf, ranShape } from '../workspace/index.ts';
 import { isRepositoryRun, type Run } from '../record/record.ts';
 import type { Assessment } from '../tick/assess.ts';
 import type { BranchStood } from '../place/place.ts';
@@ -32,6 +33,32 @@ export function resultSteps(steps: readonly StepSpec[], run?: Run) {
   return [...new Set(ends)];
 }
 
+/** The steps whose work `branch` holds as `step` ends: `step` and those before it that worked on it, but a wait, which writes nothing. */
+function workOn(run: Run, steps: readonly StepSpec[], step: StepSpec, branch: string) {
+  const before = upstreamOf(steps, step.name);
+  const there = steps.filter((s) => s === step || before.has(s.name));
+  return there.filter((s) => s.kind !== 'wait' && run.steps[s.name]?.branch === branch);
+}
+
+/**
+ * The steps whose work is in the branch of `step`: those that worked on it, and those the branches it was cut from or merged held by then,
+ * back to the first cut. A step that works on one of those branches beside the cut is not among them. None where `step` has no branch.
+ */
+function heldBy(run: Run, steps: readonly StepSpec[], step: StepSpec) {
+  const held = new Set<StepSpec>();
+  const cut = new Set([step]);
+  for (const at of cut) {
+    const own = run.steps[at.name]?.branch;
+    if (!own) continue;
+    const from = at.kind === 'step' ? ranShape(run, steps, at).step.after : [homeOf(run, steps, at)?.step];
+    const parents = steps.filter((s) => from.includes(s.name));
+    const branches = new Set([own, ...parents.flatMap((s) => run.steps[s.name]?.branch ?? [])]);
+    for (const s of [...branches].flatMap((branch) => workOn(run, steps, at, branch))) held.add(s);
+    for (const s of parents) cut.add(s);
+  }
+  return held;
+}
+
 /**
  * The branches of a run's result, each once, in the order of its steps: each result step's own (`resultSteps`), or, for one that runs no
  * session and has none on the record (a condition after a session, a card, a workflow node, a wait with no workspace before it), those
@@ -39,12 +66,14 @@ export function resultSteps(steps: readonly StepSpec[], run?: Run) {
  * that work, and is read merged once it is on the base. A session step with no branch yet names none.
  *
  * A command or a wait records the branch it stood on, which is one parent's: a command's result names besides the work of its other
- * parents, which that branch does not hold, and so does that of a step after it, until a session merges it. Pure.
+ * parents, which that branch does not hold, and so does that of a step after it, until a session merges it, itself or through a
+ * branch that holds it (`heldBy`). Pure.
  * @param run The run.
  * @param steps Its steps.
  */
 export function resultBranchesOf(run: Run, steps: readonly StepSpec[]) {
-  type Named = { readonly own: string | undefined; readonly work: readonly string[]; readonly besides: readonly string[] };
+  type Work = { readonly branch: string; readonly by: StepSpec };
+  type Named = { readonly own: string | undefined; readonly work: readonly Work[]; readonly besides: readonly Work[] };
   const named = new Map<StepSpec, Named>();
   // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it calls itself, whose type inference cannot give
   const namedBy = (step: StepSpec): Named => {
@@ -55,13 +84,18 @@ export function resultBranchesOf(run: Run, steps: readonly StepSpec[]) {
     const before = steps.filter((s) => step.after.includes(s.name)).map(namedBy);
     const held = new Set([own, ...(session ? before.map((s) => s.own) : [])]);
     const handed = before.flatMap((s) => (step.run === undefined ? s.besides : s.work));
-    const besides = [...new Set(handed)].filter((branch) => !held.has(branch));
+    const left = [...new Set(handed)].filter(({ branch }) => !held.has(branch));
+    const deeper = left.length ? heldBy(run, steps, step) : new Set<StepSpec>();
+    const besides = left.filter(({ branch, by }) => {
+      const work = workOn(run, steps, by, branch);
+      return !work.length || work.some((s) => !deeper.has(s));
+    });
     const through = session ? [] : [...new Set(before.flatMap((s) => s.work))];
-    const answer = { own, besides, work: own ? [own, ...besides] : through };
+    const answer = { own, besides, work: own ? [{ branch: own, by: step }, ...besides] : through };
     named.set(step, answer);
     return answer;
   };
-  return [...new Set(resultSteps(steps).flatMap((step) => namedBy(step).work))];
+  return [...new Set(resultSteps(steps).flatMap((step) => namedBy(step).work.map((work) => work.branch)))];
 }
 
 /** Whether a step signs off: a session's, or a condition a session answered. A command, and a node that files no task, says nothing. */

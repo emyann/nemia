@@ -2,9 +2,10 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { Run } from 'objects';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { pressOutside } from '../../../.storybook/dialog';
 import { mayAll, SEVERAL } from '../../../.storybook/fixtures/remedies';
 import { seeded } from '../../../.storybook/fixtures/proposals';
-import { onceDrawn } from 'ui/stories/play';
+import { onceDrawn, settled } from 'ui/stories/play';
 import { waitSeeds } from '../../../.storybook/waitSeeds';
 import { TARGET_RUNS } from '../../../.storybook/fixtures/runs';
 import { CODES, PLAN, tryOf } from '../../../.storybook/fixtures/steps';
@@ -106,7 +107,7 @@ const STOPPED: Run = {
  */
 const pressed = (run: Run, action: Action, tries: Record<string, readonly StepTry[]> = {}) => (
   <QueryClientProvider client={seeded(waitSeeds(run, action.step, tries))}>
-    <div style={{ height: 720 }}>
+    <div style={{ height: 'calc(100dvh - 3rem)' }}>
       <WaitAction run={{ id: run.metadata.name }} action={action} />
     </div>
   </QueryClientProvider>
@@ -134,34 +135,63 @@ export const Button: StoryObj<{ step: string }> = {
   },
 };
 
+/** The words of every button in the deck of `dialog`, in order. */
+const inDeck = (dialog: HTMLElement) =>
+  within(dialog.querySelector<HTMLElement>('[data-dialog-deck]')!)
+    .getAllByRole('button')
+    .map((one) => one.textContent);
+
 /**
- * A press opens the gate over the page, named for the step: one cut frame, its head and its Close inside it, and no surface of the
- * kit's dialog drawn around it. Where its panel grows from is read by `test/e2e/motion.test.ts`.
+ * A press opens the gate over the page, in the board's dialog titled for the step: its head says which try alone, and its answers stand in
+ * the deck. Send back opens its form in sight, in the gate, with the keyboard in it. Where the panel grows from is read by
+ * `test/e2e/motion.test.ts`.
  */
 export const Open: StoryObj<{ step: string }> = {
   play: async ({ canvasElement, args }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: `Approve ${args.step}` }));
     const dialog = await waitFor(() => within(document.body).getByRole('dialog', { name: `Approve ${args.step}` }));
-    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Close' })).toBeVisible());
     await waitFor(() => expect(dialog.querySelector('[data-gate-place="sheet"]')).not.toBeNull());
-    const frames = dialog.querySelectorAll('[data-cut-frame]');
-    await expect(frames).toHaveLength(1);
-    const frame = frames[0];
-    await expect(frame.getAttribute('data-cut-frame')).toBe('yours');
-    await expect(frame.querySelector('[data-gate-eyebrow]')).toHaveTextContent(`Approve ${args.step}`);
-    await expect(frame.contains(within(dialog).getByRole('button', { name: 'Close' }))).toBe(true);
-    const surface = getComputedStyle(dialog.querySelector('[data-slot="dialog-content"]') as Element);
-    const seen = (colour: string) => !colour.endsWith(', 0)');
-    await expect(seen(surface.backgroundColor)).toBe(false);
-    await expect((surface.boxShadow.match(/rgba?\([^)]*\)/g) ?? []).filter(seen)).toEqual([]);
-    await expect(surface.padding).toBe('0px');
-    await expect(surface.borderRadius).toBe('0px');
+    await expect(dialog.querySelector('[data-gate-eyebrow]')).toHaveTextContent(/^Try \d+$/);
+    await expect(inDeck(dialog)).toEqual(['Cancel', 'Send back', 'Approve']);
+  },
+};
+
+/** Send back pressed in the deck: its form opens in the gate, in sight, with the keyboard in what to change. */
+export const SendBackOpen: StoryObj<{ step: string }> = {
+  play: async (context) => {
+    await Open.play!(context);
+    const dialog = within(document.body).getByRole('dialog', { name: `Approve ${context.args.step}` });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send back' }));
+    const form = await within(dialog).findByRole('form', { name: `Send ${context.args.step} back` });
+    await waitFor(() => expect(within(form).getByRole('textbox', { name: 'What to change' })).toHaveFocus());
+    await settled(document.body);
+    const screen = dialog.querySelector('[data-slot="dialog-body"]')!.getBoundingClientRect();
+    await expect(form.getBoundingClientRect().bottom).toBeLessThanOrEqual(screen.bottom + 1);
+  },
+};
+
+/** What to change written, then folded away by Send back: a press outside leaves the dialog and the words, and Escape closes it. */
+export const SendBackFolded: StoryObj<{ step: string }> = {
+  play: async (context) => {
+    await SendBackOpen.play!(context);
+    const named = { name: `Approve ${context.args.step}` };
+    const dialog = within(document.body).getByRole('dialog', named);
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'What to change' }), 'Keep the flag');
+    const fold = within(dialog).getByRole('button', { name: 'Send back' });
+    await userEvent.click(fold);
+    await waitFor(() => expect(within(dialog).queryByRole('textbox', { name: 'What to change' })).toBeNull());
+    await pressOutside();
+    await expect(dialog).toBeVisible();
+    await userEvent.click(fold);
+    await waitFor(() => expect(within(dialog).getByRole('textbox', { name: 'What to change' })).toHaveValue('Keep the flag'));
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(within(document.body).queryByRole('dialog', named)).toBeNull());
   },
 };
 
 /**
  * Answer, at a step that signed off blocked: a press opens the modal named for the step, holding its part at M with the question its
- * closeout asks, its options to choose from, and the button that sends the answer.
+ * closeout asks, its options to choose from, and, in the deck, the button that sends the answer.
  */
 export const AnswerOpen: StoryObj<{ step: string }> = {
   args: { step: 'design' },
@@ -175,6 +205,7 @@ export const AnswerOpen: StoryObj<{ step: string }> = {
     const asks = await waitFor(() => within(dialog).getByRole('region', { name: `What ${args.step} asks of you` }));
     await waitFor(() => expect(within(asks).getByText(QUESTION)).toBeVisible());
     await expect(within(asks).getByRole('radio', { name: /Beside each part/ })).toBeInTheDocument();
+    await expect(inDeck(dialog)).toEqual(['Cancel', 'Answer and continue']);
     await expect(dialog.querySelector('[data-gate]'), 'and no gate: the step waits on an answer, not an approval').toBeNull();
   },
 };
@@ -194,5 +225,6 @@ export const FixOpen: StoryObj<{ step: string }> = {
     await expect(await onceDrawn(canvasElement, () => within(dialog).queryByText(SEVERAL.message))).toBeVisible();
     const again = await onceDrawn(canvasElement, () => within(dialog).queryByRole('button', { name: 'Check again' }));
     await onceDrawn(canvasElement, () => (again.matches(':enabled') ? again : null));
+    await expect(inDeck(dialog)).toEqual(['Close']);
   },
 };

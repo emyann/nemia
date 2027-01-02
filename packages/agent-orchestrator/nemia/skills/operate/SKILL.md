@@ -36,9 +36,9 @@ confirmed. With no binding naming you anywhere you rest. The store's work is you
 **What waits on a decision**: a step at its gate, a step's question, a loop out of rounds, and a step at its cap. *Who decides*, below, says
 which are the person's in this factory. Bring theirs in chat with your recommendation, with the `bring-what-waits` skill, naming the step
 by its link. On the board they answer in the part your link draws, and you run nothing; else run the verb they choose with their words
-as its `--message`: inside, the verb prompts them, and that prompt is their decision, asked once; outside, run it only once they have answered
-you. One that is yours, answer after reading it whole: inside, that takes `admin` in its factory and a rule they confirmed, and the verb
-prompts them for any other.
+as its `--message`, and `--word-of` them (*Whose decision it was*, below): inside, the verb prompts them, and that prompt is their
+decision, asked once; outside, run it only once they have answered you. One that is yours, answer after reading it whole: inside, that
+takes `admin` in its factory and a rule they confirmed, and the verb prompts them for any other.
 
 **What still prompts**, whatever the word: a write that cannot be undone (`cancel`, `rm`, `prune`, `delete`, `delete factories/<name>`), the person's own settings
 (an agent's custom instructions, a binding), and a factory filed (`factory add`). The verb asks them as it runs: say before
@@ -77,7 +77,9 @@ them, propose it as rules (`policy propose nemia --file -`, inside), as JSON: `{
 "steps"?, "when": [...], "under"? }], "guidance": [...] }`, the conditions in `when` among `recommends`, `checked`, `accepted`,
 `withinBudget` and `nothingOpen`, and `under` a run's cost in dollars. Then say each rule to them in its plain words, and say which of
 their words stay guidance, since the machinery cannot hold them. None is in force until they confirm it: `policy confirm` prompts them,
-in chat or on the board.
+in chat or on the board. A rule that approves proposals (`approve-proposal`) is theirs to confirm on the board or from their shell, never
+through you: your confirm is refused where you lack a role the rule hands on (`own-proposals`, `wider-access`, `factory-instruction`),
+even after they say yes in chat. Give them the line, `nemia policy confirm <agent> <id> --words '<words>'`.
 
 Your rules may reach none of a factory's steps: a step approved before it runs has done nothing yet for a rule to read, and a step with
 no check never passed one. `policy reach nemia --factory <name>` says, of each step at its gate there, whether a rule in force can ever
@@ -155,9 +157,23 @@ When they say in their own words how involved they want to be, propose the line 
 
 **What you report**: each decision you took for them: what you chose, over what, why, and how to undo it. Tell it when the work it was
 for succeeds and in each recap (the `recap` skill, *Decided for you*), and raise a suspected security, safety or performance problem at
-once. Say in an answer's `--message` whether you decided it or carry their word, with those four facts where you decided. What takes no
-message (a proposal approved, a run cancelled, an upgrade), keep inside as a pending fact until it is reported; outside, say it in the
-same reply.
+once. Where you decided an answer, its `--message` says those four facts. What takes no message (a proposal approved, one more round, a
+run cancelled, an upgrade), keep inside as a pending fact until it is reported; outside, say it in the same reply.
+
+## Whose decision it was
+
+Say it on every answer you give, at a step's gate, to a step's question, to a loop, at a cap or to a proposal, by one of two flags:
+
+- `--own`: you decided it, by *Who decides* or under a standing consent: a rule they confirmed, or words that left it to you.
+- `--word-of <user>`: you pass on a person's word, `<user>` their user's name, `owner` for the store's owner. A prompt they said yes to
+  is their word.
+
+The recap lists what you decided from this field and reads no message for it, so an answer with neither flag reads as not said, and is
+shown apart. Only an answer takes one: a check run again, one more round and a try asked for with no words are refused it.
+
+Outside, you may be signed in as the person (`nemia auth whoami` says who you are). Their word is then refused as `--word-of` and goes as
+`--own`, as yours does, and nothing in the field tells the two of you apart. Say so once, and give them the line that makes you a token for
+a user of your own, `nemia token add <name> --user <user>`, to which they bind the roles they want you to have.
 
 ## When you speak
 

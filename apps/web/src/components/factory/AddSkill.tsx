@@ -4,17 +4,14 @@
  * whose SKILL.md does not read, and one of Nemia's own that your library has too, are not offered (`skillAddOfferOf`). It installs
  * nothing: a new skill is added in the Library, which it links.
  *
- * `AddSkillForm` is the form alone, drawn from its props, for its stories; `AddSkill` reads and writes, and puts the form in a dialog
- * that scrolls inside itself when the window is short or narrow.
+ * `AddSkillForm` is the form alone, drawn from its props, for its stories; `AddSkill` reads and writes, and puts the form in a dialog.
  */
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { XIcon } from 'lucide-react';
 import type { SkillGets } from 'objects';
-import { CutFrame, Form, TextLink, ReadTrouble } from '@/components/look';
+import { CutDialog, Form, TextLink, ReadTrouble } from '@/components/look';
 import { RadioTile, RadioTileGroup, Reading, ReadingLines, Refusal } from 'ui/parts';
-import { Body, IconButton, Label, ModalDialog, Title } from 'ui/ds';
-import { CUT_MODAL } from '@/lib/classes';
+import { Body, Label } from 'ui/ds';
 import { listedNamesOf, skillAddOfferOf } from '@/lib/skills';
 import { factorySkillTableQuery, librarySkillChoicesQuery, setSkillGets, type LibrarySkillChoice } from '@/lib/api/skills';
 
@@ -120,7 +117,6 @@ export function AddSkillForm({
   const asked = skill === null || gets === null ? null : { name: skill, gets };
   return (
     <Form
-      data-add-skill
       refusal={error && <Refusal error={error} not="Not added" />}
       action={{
         label: 'Add',
@@ -169,34 +165,22 @@ export function AddSkill({ factory, isOpen, onClose }: { factory: string; isOpen
   };
   const read = library.error ?? table.error;
   return (
-    <ModalDialog isOpen={isOpen} onClose={close} title={`Add a skill to ${factory}`} className={CUT_MODAL}>
-      {isOpen && (
-        <CutFrame size={24} className="w-[640px] max-w-full">
-          <div className="flex max-h-[calc(100dvh-2rem-2px)] flex-col gap-4 overflow-y-auto p-4">
-            <div className="flex items-center justify-between gap-4">
-              <Title size="medium" component="h2" className="m-0">
-                Add a skill
-              </Title>
-              <IconButton variant="standard" size="xsmall" icon={XIcon} aria-label="Close" onPress={close} className="shrink-0" />
-            </div>
-            {read instanceof Error ? (
-              <ReadTrouble what="your library" error={read} className="text-on-surface-variant" />
-            ) : library.data === undefined || table.data === undefined ? (
-              <Reading label="Reading library…">
-                <ReadingLines widths={['w-40', 'w-2/3', 'w-48']} className="gap-2" />
-              </Reading>
-            ) : (
-              <AddSkillForm
-                skills={library.data.filter((one) => skillAddOfferOf(one, listed).kind === 'add')}
-                pending={add.isPending}
-                error={add.error}
-                onAdd={(added) => add.mutate(added)}
-                onCancel={close}
-              />
-            )}
-          </div>
-        </CutFrame>
+    <CutDialog kind="yours" mark="skills" width={640} isOpen={isOpen} onClose={close} title="Add a skill">
+      {read instanceof Error ? (
+        <ReadTrouble what="your library" error={read} className="text-on-surface-variant" />
+      ) : library.data === undefined || table.data === undefined ? (
+        <Reading label="Reading library…">
+          <ReadingLines widths={['w-40', 'w-2/3', 'w-48']} className="gap-2" />
+        </Reading>
+      ) : (
+        <AddSkillForm
+          skills={library.data.filter((one) => skillAddOfferOf(one, listed).kind === 'add')}
+          pending={add.isPending}
+          error={add.error}
+          onAdd={(added) => add.mutate(added)}
+          onCancel={close}
+        />
       )}
-    </ModalDialog>
+    </CutDialog>
   );
 }

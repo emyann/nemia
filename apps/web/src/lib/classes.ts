@@ -31,12 +31,3 @@ export const FRAME_EDGE = 'px-3 @lg/page:px-6';
  * the head's row and the tabs strip take it.
  */
 export const FRAME_AREA = 'mx-auto w-full max-w-(--frame-max)';
-
-/** The kit dialog's shell for a cut frame: it draws no surface of its own, and keeps the scrim, the focus trap and Escape. */
-export const CUT_MODAL = 'max-h-[calc(100dvh-2rem)] w-fit max-w-[calc(100vw-2rem)] min-w-0 overflow-visible bg-transparent p-0 shadow-none';
-
-/**
- * The panel of a kit dialog that holds a cut frame and grows from the look's yellow button (`look/moving.css`): what the kit draws while
- * it grows takes the frame's surface and its cut, and the button's yellow for the first quarter.
- */
-export const CUT_PANEL = 'cut-panel from-yours';

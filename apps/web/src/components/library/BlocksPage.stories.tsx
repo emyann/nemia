@@ -250,7 +250,7 @@ export const AddingASkill: Story = {
     },
   },
   play: async ({ args }) => {
-    const box = within(await within(document.body).findByRole('dialog', { name: 'Add a skill to your library' }));
+    const box = within(await within(document.body).findByRole('dialog', { name: 'Add a skill' }));
     await expect(await box.findByRole('textbox', { name: /Source/ })).toHaveValue('https://www.skills.sh/acme/team-skills/tidy');
     await userEvent.click(box.getByRole('button', { name: 'Cancel' }));
     await expect(args.onAddSkill).toHaveBeenCalledWith(false);

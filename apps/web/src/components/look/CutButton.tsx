@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react';
+import { useContext, useRef, type ReactNode } from 'react';
 import { Button as AriaButton, Link as AriaLink, type ButtonProps, type LinkProps } from 'react-aria-components';
 import { filled } from 'ui/facts/meaning';
 import { cn } from 'ui/ds/utils';
@@ -6,10 +6,14 @@ import { cutEdge, cutRing, cutShape } from 'ui/parts';
 import { Pending } from 'ui/parts';
 import { usePressOut, WORKING } from 'ui/parts';
 import { routeLink } from '../nav/routeLink';
+import { StandsInDeck } from './InDeck';
 import { Label } from 'ui/ds';
 
 /** How long the button's cut is along each side, in pixels. */
 const CUT = 12;
+
+/** The same in a dialog's deck, whose button is cut at the top right alone, as the dialog is. */
+const DECK_CUT = 10;
 
 /** The room between the button and its focus ring, and the ring's width, in pixels: the kit's ring's own. */
 const [GAP, RING] = [2, 3];
@@ -32,6 +36,16 @@ const HAIRLINE = cutEdge(CUT, 1);
  */
 const HAIRLINE_PAINT = 'linear-gradient(var(--md-sys-color-outline), var(--md-sys-color-outline))';
 
+/** The ground and the ink of the filled button in a dialog's deck: its kind's, which the dialog sets. */
+const IN_DECK = 'bg-(--dialog-hue) text-(--dialog-on)';
+
+/** Its size there: no line of it is cut, whatever its words. */
+const IN_DECK_SIZE = 'min-h-10 py-2 pr-[22px] pl-[18px] text-left';
+
+/** The button's size: as tall as its words where they wrap, else one line, smaller where it is `small`. */
+const sizeOf = (wraps: boolean, small: boolean) =>
+  wraps ? 'min-h-10 px-6 py-2 text-left' : `whitespace-nowrap ${small ? 'h-8 px-4' : 'h-10 px-6'}`;
+
 /** The ground and the ink of a press that is disabled, as Material draws a disabled filled button: 12 % and 38 % of the surface's ink. */
 const DISABLED = 'bg-on-surface/12 text-on-surface/38';
 
@@ -52,8 +66,8 @@ const DIPS =
  * (Material's button groups: "all buttons in a standard group should be the same size",
  * m3.material.io/components/button-groups/guidelines); `disabled` draws the shape in the disabled ground and ink, with no state layer and
  * no ring; `pending` draws the look's wait (`Pending`) before its words, which stay its name, and answers neither the pointer nor a press,
- * its state layer and its dip left out; `wraps` lets words too
- * long for a narrow place take a second line, the shape growing with them.
+ * its state layer and its dip left out; `wraps` lets words too long for a narrow place take a second line, the shape growing with them. In
+ * a dialog's deck (`CutDialog`) the filled shape is the colour of the dialog's kind, cut at its top right alone, and its words wrap.
  */
 function Body({
   disabled = false,
@@ -70,6 +84,8 @@ function Body({
   wraps?: boolean;
   children: ReactNode;
 }) {
+  const inDeck = useContext(StandsInDeck) && !quiet;
+  const [cut, corners] = inDeck ? ([DECK_CUT, 'top-right'] as const) : ([CUT, 'two'] as const);
   return (
     <>
       {!disabled && (
@@ -77,7 +93,7 @@ function Body({
           aria-hidden="true"
           data-cut-ring
           className="pointer-events-none absolute -inset-[5px] hidden bg-ring group-data-focus-visible/cut:block"
-          style={{ clipPath: cutRing(CUT, GAP, RING) }}
+          style={{ clipPath: cutRing(cut, GAP, RING, corners) }}
         />
       )}
       <Label
@@ -86,10 +102,10 @@ function Body({
         data-cut-shape
         className={cn(
           'relative inline-flex items-center gap-2 uppercase',
-          wraps ? 'min-h-10 px-6 py-2 text-left' : cn('whitespace-nowrap', quiet && !beside ? 'h-8 px-4' : 'h-10 px-6'),
-          disabled ? DISABLED : cn(!pending && DIPS, quiet ? QUIET : filled.yours),
+          inDeck ? IN_DECK_SIZE : sizeOf(wraps, quiet && !beside),
+          disabled ? DISABLED : cn(!pending && DIPS, quiet ? QUIET : inDeck ? IN_DECK : filled.yours),
         )}
-        style={{ clipPath: cutShape(CUT) }}
+        style={{ clipPath: cutShape(cut, corners) }}
       >
         {quiet && !disabled && (
           <span

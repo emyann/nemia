@@ -195,6 +195,13 @@ follows the spec.
 - **Corners:** all six radii are 0, where Material has 4 to 28 pixels and a
   pill. The hardware is square or cut, and a cut or a sticker is drawn
   around the kit.
+- **The dialog** (*The dialog*): a cut frame around a black screen, its title,
+  its words and its fields, over a deck that holds its actions, where Material
+  has one rounded surface. Its title is 20 over 26 in the plain face, where
+  Material has `headline-small`. Its confirm is filled, in the colour of what
+  the decision is, where Material has a text button. It draws no cross: Cancel,
+  or Close, is the way out, and Escape. Its corner keeps one cut, and the other
+  three wear a tick.
 - **Elevation:** a hairline where Material has a two-layer shadow. On a
   ground nearly black a shadow is not seen, and height says no meaning.
 - **The FAB:** its top right corner is cut, where Material rounds all four,
@@ -345,7 +352,10 @@ There is one button pair, and no third style.
   view is the page, and each thing that opens over it: a dialog, a
   popover's form, a grown form, a side sheet. Where the page's one action
   floats, the FAB is its filled button (*The floating layer*). It is yellow
-  because pressing it is your move, which is what yellow says.
+  because pressing it is your move, which is what yellow says. In a dialog
+  alone it takes the colour of what is decided (*The dialog*): yellow for your
+  move, the failure colour for what cannot be taken back, and ink, turned over,
+  for a plain question.
 - **The outlined button** is every other action, in plain ink on an
   `outline` edge: Queue, Remove, Cancel, Send back, and an action repeated
   down a list, such as Start on each card of the inbox, Add in the skill
@@ -442,8 +452,10 @@ same: plain ink, and `failure` from 90% of its limit, which it then names.
   fill, about 30° from the failure red. It is the board's own variable,
   defined by the first change that draws a moving link (the Floor's or a
   run graph's live wires), and not before.
-- **Failure** is kept for what failed, readable on every rung. A board
-  where nothing failed does not show it.
+- **Failure** is kept for what failed, readable on every rung, and for the one
+  press that cannot be taken back, in its dialog: the tab and the filled button
+  of a *final* dialog, and no other button of the board. A board where nothing
+  failed and nothing is being removed does not show it.
 - **Rest** is the label's grey, with black ink, for what is at rest: a
   count, a clock, a finished run, a count of the runs in flight. A step that is done
   and a wait on another run are filled in sage, rest's own cool grey,
@@ -749,9 +761,14 @@ right corner, on a button, a frame and a tag alike:
 The items of a FAB menu alone are cut twice: at the top right, and by a small
 notch at the bottom left, under their number (*The floating layer*).
 
+A dialog alone has two more marks. Its tab's right edge leans, 16 pixels over
+its 40, and four lines lean beside it: the one slant and the one hatching of
+the board, which say what is decided and are drawn nowhere else. And its three
+corners that are not cut each wear a tick in ink, 4 pixels outside the edge.
+
 The cuts of what floats are drawn as a bevelled corner (`corner-shape`), not as
-a clip: the FAB's, 16 pixels, the plate's it grows into, 12, and a FAB menu's
-items', 12 and 8. The kit grows a surface
+a clip: a dialog's, 18 pixels, and its screen's, 11, the FAB's, 16, the plate's
+it grows into, 12, and a FAB menu's items', 12 and 8. The kit grows a surface
 from its button's own corner, which a clip would hide, and the FAB's cut
 closes to the plate's as it grows. A browser with no `corner-shape` draws
 them all square. A question grown from an outlined button is square, as the
@@ -930,6 +947,37 @@ into. A press outside does not close it, so what was typed is not lost to a
 stray press. One is open at a time. While what it sent is out it stays, and a
 refusal is said in it.
 
+**The dialog.** The board has one, the look's `CutDialog`, for every question,
+form and reading that stops the page. A frame on the Frame rung, cut at its top
+right, holds a black screen 7 pixels inside its edge: the title, then a
+question's words or a form's fields, which scroll where the window is short
+while the title and the deck stay. Under it is the deck: at its left a tab with
+a mark, at its right the buttons, `Cancel` first and the action last. With
+nothing to send, `Close` stands there alone.
+
+The tab says what the decision is before a word is read, and the action is
+filled in its colour:
+
+| Kind | It is | Colour | Mark |
+| --- | --- | --- | --- |
+| final | a decision that cannot be taken back: a removal | failure | a warning |
+| yours | your move: a gate's answer, and every form | yellow | a shield, or the glyph of what it adds |
+| plain | any other question, and words to read; the kind of a dialog that names none | ink | an i, or the glyph of what is read |
+
+The tab is not read out, so a final dialog's title says it cannot be undone
+("Remove github for good?"), and a screen reader is told it is an alert. The
+tab fills while the action is under the pointer or has the keyboard's focus.
+
+A dialog is 520 pixels wide for a question or a short form, 640 for a longer
+one, 736 for a gate and 920 for a table, and never nearer than 16 pixels to the
+window's sides. Narrow, the lines beside the tab go first, then the buttons
+wrap in their order, the action last; no button is ever cut.
+
+Escape, `Cancel` and a press outside close it, with two exceptions: a press
+outside never closes a final one, nor one the person has written or answered
+in, even where that field is folded away since, so nothing is lost to a stray
+press. While a send that must not be left is out, nothing closes it.
+
 **How a form is laid out.** The look's `Form` draws every form of labelled
 fields in one order: the fields, what the last send was refused for, then the
 action's row, so a refusal stands where the person pressed. The row holds the
@@ -940,7 +988,9 @@ depends on the surface the form is in, never on the form:
 
 - **A page's form, or one inline in a page:** the action under the fields, at the
   left, `Cancel` after it.
-- **A dialog, a popover, a side sheet, a floating surface (the grown surface):**
+- **A dialog:** the buttons in its deck, `Cancel` first and the action last, the
+  quiet line after the tab.
+- **A popover, a side sheet, a floating surface (the grown surface):**
   the buttons at the right, `Cancel` first and the action last, as Material's
   dialogs place them.
 
@@ -966,6 +1016,8 @@ press: a step that newly waits on the person, and a count that changed.
 | The change | How it moves | Time | Easing |
 | --- | --- | --- | --- |
 | A dialog or a side sheet opens | out of its press, in the press's colour for the first quarter | 300 | emphasized decelerate |
+| A dialog has settled: its second beat | its mark drops from before the title into the tab, passing its place by 3 pixels, or from 120 pixels above it, fading in, where the title is more than 200 away; the tab's outline is drawn and its lines slide in; the ticks step out | 320 at most, its delays included | emphasized decelerate, then standard |
+| A dialog's action is under the pointer, or has the focus | its tab fills with its colour | 150 | linear |
 | It closes | back into its press | 200 | emphasized accelerate |
 | A FAB or a button grows into its form or its question | from its own box, corners and colour, where it stands | 300 | emphasized decelerate |
 | It folds back | into the FAB or the button | 200 | emphasized accelerate |
@@ -1011,7 +1063,10 @@ the scroll. A small bounce is a matter of judgement, by Material 3's motion
 guidance.
 
 **How much.** One press moves its cause and its result, two things at most,
-besides a gap that closes. No move runs past 350 ms, its delay included.
+besides a gap that closes. No move runs past 350 ms, its delay included. A
+dialog alone has a second beat: its frame settles, and that sets off its
+mark, its tab and its ticks, each within 350 ms of it, about 620 in all. Its
+buttons and its fields take the person from the first frame.
 
 **Reduced motion.** A person who asked their system for reduced motion sees
 nothing move, fades included: the change is drawn at once.

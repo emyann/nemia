@@ -1691,7 +1691,7 @@ Followers that a condition routes apart are not siblings: when two steps wait on
 A step that follows a command alone inherits the workspace the command ran in, which is the one of the step before the command. So where two
 commands follow one step they share its workspace, and the step after each **forks** from its own command (`lineShared`, proved by
 `contracts/line-shared.contract.ts`, applied by `ranShape`), a wait node between the two or not. So does the step after a command where a
-session beside it already continues in that workspace, as one that follows the first step alone does when the command stands behind a card. Each of the two is handed off as it ends: the first to end commits what both
+session beside it already continues in that workspace, as one that follows the first step alone does when the command stands behind a card. Each of two such commands is handed off as it ends: the first to end commits what both
 have written so far, under its own name. Nothing is lost, but the commit's name can be wrong.
 
 **`after: a, b` already meant "wait for both". It now also means "and give me both."** No new key:
@@ -2614,10 +2614,14 @@ condition took or, at its gate, proposes, with who answered it (`by`: table, scr
 condition that took another route and which. No reader takes it from the step's sentence.
 
 Any kind may answer `unsure` with its reason instead: the condition reads `blocked`, and a person names the route. A table or a script
-condition names no `agent:`. A step after a condition takes its workspace as if it followed the condition's first parent; load refuses `workspace:`, `check:`, `retries:` and `resume:` on it. A script runs where a command node there
+condition names no `agent:`. Load refuses `workspace:`, `check:`, `retries:` and `resume:` on a condition.
+
+A table or a judge condition cuts no worktree and commits nothing, and a step after one takes its workspace as if it followed the
+condition's first parent by name. A step after a script condition takes its workspace from where the script ran: as if it followed the step
+whose workspace that was, or the condition itself where the script was cut a workspace of its own. A script runs where a command node there
 would (`commandHome`, *A command node*, below), its first parent by name asked first, and never in a person's clone. Where no step before
-it stood in a workspace of the run's, it is cut one as a first command is: its record keeps it, what the script leaves there is handed off
-under the condition's name, and the step it starts continues there. `nemia retry` runs the script again, in the same place.
+it stood in a workspace of the run's, it is cut one as a first command is: its record keeps it, and what the script leaves there is handed
+off under the condition's name. `nemia retry` runs the script again, in the same place.
 
 A route names the nodes it starts, so a node needs no key to say which route it runs on: the condition adds itself to the `after:` of
 each node its routes name. `end` is the reserved target: the run ends on that route, which succeeds, and no node is named `end`. Load
@@ -3153,8 +3157,8 @@ check needs (`check:`, `checks:`, `workspace:`, `resume:`, a route, an instructi
 bound to its try, and load refuses one that names none.
 
 It runs in the workspace of the nearest step before it that stood in one of the run's (`commandHome`, proved by
-`contracts/command-home.contract.ts`), the first its `after:` names where several did. Where none did, it is cut one as a first session step
-is (`commandPlaceFor`): a folder with the run's inputs, or a worktree off the run's base with its dependencies. It never runs in a person's
+`contracts/command-home.contract.ts`), the first its `after:` names where several did, and the first by name
+of those a condition waits on. Where none did, it is cut one as a first session step is (`commandPlaceFor`): a folder with the run's inputs, or a worktree off the run's base with its dependencies. It never runs in a person's
 clone. Its record keeps that workspace and its branch, so the step after it continues there, a retry runs there again, and it is handed off
 as a session step is: in a repository run what it leaves uncommitted is committed on the branch under its name, and a command that writes
 nothing moves no branch. So is a file something else left there: a command before a landing commits it, and the landing then waits for `ci` on
@@ -3540,7 +3544,8 @@ merged — so a workflow that wants one makes it a step of its own, in a worktre
 - **A run's result is the work its last steps made** (`resultBranchesOf`): the terminal steps' branches, never `main`, which would answer yes
   to everything. A terminal step that runs no session and has no branch (a wait a program lands, a card, a workflow node) gives those of the
   nearest steps before it. A command stands on one parent's branch, so where it waited on several lines of work the result names the
-  branches of the others too, until a later session merges them. *Has it merged*, *what did it touch* and *what is there to decide* are asked of them.
+  branches of the others too, until a later session merges them, itself or through a branch that holds them. *Has it merged*, *what did it
+  touch* and *what is there to decide* are asked of them.
 - **`→ to decide`**, the fifth reason a run waits on a person, beside blocked, unsigned, over budget and at a gate. A run is one to decide
   when a gate on a last step has nobody's approval, or when every step finished and a result branch is ahead of the base branch and not
   gone. Level-triggered: the branches are read off git on the pass that asks and nothing is stored, so a run whose branch a person merged

@@ -11,7 +11,7 @@ import { assess } from '../src/tick/assess.ts';
 import { runWords } from '../src/route/routed/routed-words.ts';
 import { listedWords, routedRows, SENT_NONE } from '../src/route/routed/routed-lines.ts';
 import { retryable } from '../src/retry/retry.ts';
-import { ranShape, workspacePlan } from '../src/workspace/workspace.ts';
+import { homeOf, ranShape, workspacePlan } from '../src/workspace/workspace.ts';
 import type { Closeout } from '../src/closeout/closeout.ts';
 import type { Run, StepRecord, TaskPhase } from '../src/record/record.ts';
 import type { StepSpec } from '../src/step/step.ts';
@@ -127,6 +127,60 @@ test('a step after a condition is cut from the condition’s first parent, and a
   const shaped = ranShape(r, TRIAGE, notes);
   assert.deepEqual(shaped.step.after, ['build-web']);
   assert.notEqual(workspacePlan(shaped.steps, shaped.step).kind, 'merge');
+});
+
+/** A script condition `name` after `after`, whose one route starts `go`. */
+const scripted = (name: string, after: string[], go: string) =>
+  ({
+    ...step(name, after),
+    kind: 'condition',
+    route: { kind: 'script', script: `${name}.ts` },
+    routes: { go: [go] },
+  }) satisfies StepSpec;
+
+/** The record of a step filed in a worktree of its own. */
+const stood = (name: string) => ({ taskId: `t-${name}`, workspace: `/wt/${name}`, branch: `wf/r-1/${name}` });
+
+describe('a step filed before a script condition continues its only predecessor, whose workspace the script may yet run in', () => {
+  const rows: readonly { name: string; steps: StepSpec[]; asked: string; from: string }[] = [
+    {
+      name: 'the step the script waits on',
+      steps: [step('p'), step('a', ['p']), scripted('pick', ['a'], 'web'), step('web', ['pick'])],
+      asked: 'a',
+      from: 'p',
+    },
+    {
+      name: 'a step beside the script, whose first parent by name is not filed',
+      steps: [step('a'), step('b'), scripted('pick', ['a', 'b'], 'web'), step('c', ['b']), step('web', ['pick'])],
+      asked: 'c',
+      from: 'b',
+    },
+  ];
+  for (const { name, steps, asked, from } of rows)
+    test(name, () => {
+      const s = steps.find((x) => x.name === asked);
+      assert.ok(s);
+      const shaped = ranShape({ steps: { [from]: stood(from) } }, steps, s);
+      assert.deepEqual(workspacePlan(shaped.steps, shaped.step, shaped.shared), { kind: 'inherit', from });
+    });
+});
+
+test('a script condition after another stands where that one does, its first parent by name, and so does the step it starts', () => {
+  const two = scripted('two', ['one'], 'web');
+  const web = step('web', ['two']);
+  const steps = [step('a'), step('b'), scripted('one', ['b', 'a'], 'two'), two, web];
+  const ran = { steps: { a: stood('a'), b: stood('b'), one: { taskId: 't-one' }, two: { taskId: 't-two' } } };
+  assert.equal(homeOf(ran, steps, two)?.step, 'a');
+  assert.deepEqual(ranShape(ran, steps, web).step.after, ['a']);
+});
+
+test('a step after a script condition behind a join is cut from all the work before the split, not only where the script ran', () => {
+  const ship: StepSpec = { ...step('ship', ['plan', 'web']), kind: 'workflow', workflow: 'deliver' };
+  const gather: StepSpec = { ...step('gather', ['ship']), kind: 'join' };
+  const pick = scripted('pick', ['gather'], 'notes');
+  const notes = step('notes', ['pick']);
+  const ran = { steps: { plan: stood('plan'), web: stood('web'), pick: { taskId: 't-pick' } } };
+  assert.deepEqual(ranShape(ran, [step('plan'), step('web'), ship, gather, pick, notes], notes).step.after, ['plan', 'web']);
 });
 
 test('a step filed without one before it is cut from the others alone, and forks from the last one left', () => {

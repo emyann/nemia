@@ -711,8 +711,9 @@ on — the workflows it offers and the agents it hires into their steps:
 nemia start --factory <name> starts a run in a factory, of a workflow attached to it: each step its hires fill runs
 as its agent, and the start is refused while a step names no agent and is hired none, or names its own agent
 and is hired one too. Every run is started in a factory: with no --factory, in the one whose writable volume
-holds --repo or the directory nemia start is typed in, and refused where none or two do, and in a factory with
-no writable volume (nemia apply a volume with a :rw path); a card names its own, by its
+holds --repo or the directory nemia start is typed in, and refused where none or two do. A factory with no
+writable volume starts a workflow whose steps work in folders, and is refused one whose steps work on a
+repository (nemia apply a volume with a :rw path). A card names its own, by its
 factory: line or --factory. The default factory holds the history of runs and cards that named none, and an
 agent's try; no start names it.
 

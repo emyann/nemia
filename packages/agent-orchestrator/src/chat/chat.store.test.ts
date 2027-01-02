@@ -126,4 +126,11 @@ describe("the chat's rows: read back in order by part, and a row that does not d
       assert.deepEqual('details' in refused && refused.details, { causes: [{ reason: 'FieldValueInvalid', field: 'chat_lines' }] }, part);
     }
   });
+
+  test('REFUSED: a read mark that names nothing read through, by its own table', () => {
+    const at = fresh();
+    const refused = Effect.runSync(Effect.flip(Effect.andThen(writeReadMark(at, { through: '', at: AT }), readChat(at))));
+    assert.equal(refused._tag, 'Invalid');
+    assert.deepEqual('details' in refused && refused.details, { causes: [{ reason: 'FieldValueInvalid', field: 'chat_reads' }] });
+  });
 });

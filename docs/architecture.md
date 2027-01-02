@@ -374,8 +374,8 @@ scope carry her name, so a factory with no binding naming her is left alone. Wha
 — her instruction, her fence and her skills — is built into the package's `nemia/` folder, outside `src`, and holds no word of this
 repository's team (`test/nemia-shipped.test.ts`); how her session runs is the runtime's (`restartPolicy: 'Always'`, Remote Control,
 and the attached runner that rule brings).
-Her chat is the orchestrator's too, written over a long-lived task and a folder (`src/chat/`): projected on every read from her
-transcripts across her attempts and the runtime's `said`, never a copy; what nobody else holds of it is rows of `chat_lines` and
+Her chat is the orchestrator's too, written over a long-lived task and rows of the store's database (`src/chat/`): projected on every
+read from her transcripts across her attempts and the runtime's `said`, never a copy; what nobody else holds of it is rows of `chat_lines` and
 `chat_reads` (`src/chat/chat.store.ts`): what the person writes and their read mark are theirs, written by the api's programs alone, and
 said to her by the keeper's `sayOutbox` act, the one writer of the delivered marks, which reconciles with `said` before it says (`test/chat-writers.test.ts`).
 

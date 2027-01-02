@@ -4941,8 +4941,8 @@ nemia delete schedules/stats-review -n nemia
 ## Nemia, the store's own agent: `nemia status` and `nemia memory`
 
 Nemia watches the factories of the store for the person: a long-lived session, woken by the feed, that brings what waits on them with a
-recommendation, recaps what moved, carries their answer back as a `nemia` verb, and does the rest on her own judgement. She is bound by
-roles, as any agent is, never a run:
+recommendation, recaps what moved, carries their answer back as a `nemia` verb, says on each answer whose decision it was
+(`--own`, `--word-of`), and does the rest on her own judgement. She is bound by roles, as any agent is, never a run:
 
 - **`nemia status`** says where she is — her session's phase, each binding that names her (the factory and the role), how to reach her
   session (`claude attach <id>` in a terminal, then her web link once its bridge is up, from a phone too, or why it is not), and what a

@@ -390,9 +390,9 @@ const stopEvent = (stop: SourceStop) =>
 
 /**
  * The chat, oldest first: each session's events with each turn the person stopped in its place in time, a session line where an attempt
- * began after the first, then each outbox entry no said carries yet, undelivered: the person's, or a peer's where an agent wrote it. A
- * tool call with no result is `pending`, but the session's last, which is `running`, or `waits` where the phase says the task needs the
- * person. Pure.
+ * began after the first, then each outbox entry no mark names yet, undelivered: the person's, or a peer's where an agent wrote it. An
+ * entry a mark names whose said is not found, as an import that took it as carried marks it, is placed by its own time. A tool call with
+ * no result is `pending`, but the session's last, which is `running`, or `waits` where the phase says the task needs the person. Pure.
  * @param sources Everything the chat is projected from: the sessions, the saids, the chat's own record, and the task's phase.
  */
 export function projectChat(sources: ChatSources) {
@@ -414,8 +414,11 @@ export function projectChat(sources: ChatSources) {
   out.push(...withAsks);
   const shown = new Set(out.map((e) => e.id));
   const marked = new Map(sources.delivered.map((mark) => [mark.id, mark.said]));
-  for (const entry of sources.outbox) if (!shown.has(`p:${entry.id}`)) out.push(entryEvent(entry, marked.get(entry.id) ?? null));
-  return out;
+  const unclaimed = sources.outbox
+    .filter((entry) => !shown.has(`p:${entry.id}`))
+    .map((entry) => entryEvent(entry, marked.get(entry.id) ?? null));
+  const carried = unclaimed.filter((e) => e.delivered !== null);
+  return [...placedInTime(out, carried), ...unclaimed.filter((e) => e.delivered === null)];
 }
 
 /**

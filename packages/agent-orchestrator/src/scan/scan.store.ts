@@ -6,6 +6,8 @@
  * This file alone writes it, and each move asks the machine first (`scanMove`, scan-machine.ts) on the phase the file stands in now, the
  * read, the question and the write in one synchronous stretch. What the scan says of itself is written only while the file still names
  * that scan and no end of it, so of two processes that started one in the same instant, one goes on and the other writes nothing.
+ * No lock is held between processes. A stop another process writes between the read and the write of the one that runs the scan, a moment
+ * once a second, is written over: the scan goes on, reads as running, and a second stop ends it.
  * A file that does not read is no scan, and the next start writes over it.
  */
 import fs from 'node:fs';

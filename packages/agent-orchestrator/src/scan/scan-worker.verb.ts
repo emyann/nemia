@@ -101,7 +101,10 @@ const isMet = ({ dev, ino }: fs.Stats) => {
 let burst = performance.now();
 let said = burst;
 
-/** Rests where the burst is over, having said how far the scan is where a second passed. */
+/**
+ * Rests where the burst is over, having said how far the scan is where a second passed. Asked at each folder listed, since an empty one
+ * holds no name to ask it at, and at every `LOOK_EVERY`th name.
+ */
 const paced = async () => {
   const now = performance.now();
   if (now - burst < BURST_MS) return;
@@ -166,6 +169,7 @@ const walked = async (root: Root, top: fs.Stats, names: readonly string[]) => {
   await namesMet(walk, root.path, names);
   for (let at = walk.waiting.pop(); at !== undefined; at = walk.waiting.pop()) {
     const folder = at;
+    await paced();
     const inside = orNull(() => fs.readdirSync(folder));
     if (inside === null) walk.sum.unread += 1;
     else {
@@ -179,6 +183,9 @@ const walked = async (root: Root, top: fs.Stats, names: readonly string[]) => {
 /** What a folder that has no size is said as. */
 const unsizedRow = (unsized: NonNullable<ScannedFolder['unsized']>) =>
   ({ bytes: null, unsized, names: 0, unread: 0, elsewhere: 0 }) satisfies Partial<ScannedFolder>;
+
+/** The folders asked that are a repository, or hold one further down. */
+const repositories: string[] = [];
 
 /** One folder asked, as the scan found it. */
 const folderFound = async (root: Root) => {
@@ -199,9 +206,17 @@ const folderFound = async (root: Root) => {
   const names = orNull(() => fs.readdirSync(path));
   if (top === null || names === null) return unsizedAs('Unread');
   const { holdsRepository, ...sum } = await walked(root, top, names);
-  const fate = scanFate({ isKept, isWritten, isRepository: isRepositoryOf(names) });
-  return { kind, path, mounts, ...sum, fate, ...(fate === 'Yours' && holdsRepository ? { judgedAt: 'Root' as const } : {}) };
+  const isRepository = isRepositoryOf(names);
+  if (isRepository || holdsRepository) repositories.push(path);
+  return { kind, path, mounts, ...sum, fate: scanFate({ isKept, isWritten, isRepository }) };
 };
+
+/**
+ * A row, saying it was judged at its root where it is the person's and a repository is further down, one that has a row of its own among
+ * them: asked once every folder is read, since that one may be read last.
+ */
+const judged = (row: ScannedFolder) =>
+  (row.fate === 'Yours' && repositories.some((at) => isIn(at, row.path)) ? { ...row, judgedAt: 'Root' } : row) satisfies ScannedFolder;
 
 if (process.platform === 'linux') orNull(() => os.setPriority(os.constants.priority.PRIORITY_LOW));
 
@@ -211,4 +226,4 @@ for (const root of roots) {
   found.push(await folderFound(root));
   counts.folders.read += 1;
 }
-say({ counts, found });
+say({ counts, found: found.map(judged) });

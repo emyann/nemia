@@ -10,12 +10,13 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import type { Worker } from 'node:worker_threads';
 import { Effect, FiberHandle, Layer, ManagedRuntime } from 'effect';
 import type { StorageScan } from 'objects';
 import { scratch } from 'test-kit/scratch';
 import { configGiven } from '../../test/config-given.ts';
-import { addFactoryAt } from '../../testing.ts';
+import { addFactoryAt, plantFactory } from '../../testing.ts';
 import { ScanFiber, scanFiberLayer, scanNow, scanStarted, scanStopped } from './scan.verb.ts';
 
 const BASE = scratch('wf-scan-');
@@ -306,6 +307,83 @@ describe('what a scan reads, and where', () => {
         ['Kept', undefined],
       ],
     );
+  });
+
+  test('a repository that is a volume of its own, or in one, is further down in the volume around it too', async () => {
+    file('around/repo/.git/HEAD');
+    file('outer/inner/x/repo/.git/HEAD');
+    const asked = ['around', 'around/repo', 'outer', 'outer/inner'];
+    filed('mill', ...asked.map((name) => `${path.join(root, name)}:ro`));
+    const last = await scanned();
+    assert.deepEqual(
+      asked.map((name) => {
+        const row = rowOf(last, path.join(root, name));
+        return [row?.fate, row?.judgedAt];
+      }),
+      [
+        ['Yours', 'Root'],
+        ['Kept', undefined],
+        ['Yours', 'Root'],
+        ['Yours', 'Root'],
+      ],
+    );
+  });
+
+  test('what did not read is said: a name and a folder inside, a volume whose root does not list, and a factory whose record is broken', async () => {
+    const data = path.dirname(file('data/one'));
+    const shut = path.join(data, 'shut');
+    const nameless = path.join(data, 'nameless');
+    const closed = path.dirname(file('closed/one'));
+    file('data/shut/two');
+    file('data/nameless/three');
+    filed('mill', `${data}:ro`, `${closed}:ro`);
+    plantFactory(store, 'yard', '{ not json');
+    const inside = held(data, 'one', 'shut', 'nameless');
+    fs.chmodSync(shut, 0o000);
+    fs.chmodSync(nameless, 0o444);
+    fs.chmodSync(closed, 0o000);
+    ended.push(async () => {
+      for (const at of [shut, nameless, closed]) fs.chmodSync(at, 0o755);
+    });
+    const last = await scanned();
+    const [row, none] = [rowOf(last, data), rowOf(last, closed)];
+    assert.deepEqual([row?.bytes, row?.names, row?.unread], [inside, 5, 2]);
+    assert.deepEqual([none?.bytes, none?.unsized, none?.fate], [null, 'Unread', 'Kept']);
+    assert.deepEqual([last.unread, last.factoriesUnread], [2, ['yard']]);
+  });
+
+  test('a folder on another file system is not entered, and is counted elsewhere', async () => {
+    const { dev } = fs.statSync('/dev');
+    const apart = fs
+      .readdirSync('/dev')
+      .map((name) => fs.lstatSync(path.join('/dev', name)))
+      .filter((stat) => stat.isDirectory() && stat.dev !== dev);
+    assert.ok(apart.length > 0 || process.platform !== 'linux', 'Linux keeps file systems of their own under /dev');
+    filed('mill', '/dev:ro');
+    assert.equal(rowOf(await scanned(), '/dev')?.elsewhere, apart.length);
+  });
+
+  test('it rests three times as long as it read, at each empty folder too', async () => {
+    const wide = path.join(root, 'wide');
+    for (let n = 0; n < 40; n += 1) fs.mkdirSync(path.join(wide, String(n)), { recursive: true });
+    const rests = path.join(root, 'rests');
+    const program = path.join(root, 'clocked.mjs');
+    fs.writeFileSync(
+      program,
+      `import fs from 'node:fs'; import { syncBuiltinESMExports } from 'node:module'; import timers from 'node:timers/promises';
+      let now = 0; performance.now = () => (now += 10);
+      timers.setTimeout = async (ms) => fs.appendFileSync(${JSON.stringify(rests)}, ms + ' '); syncBuiltinESMExports();
+      await import(${JSON.stringify(new URL('./scan-worker.verb.ts', import.meta.url).href)});`,
+    );
+    filed('mill', `${wide}:ro`);
+    const app = appOf(pathToFileURL(program));
+    await app.start();
+    await app.over();
+    const { phase, message } = await app.now();
+    assert.equal(phase, 'Succeeded', message);
+    const rested = fs.readFileSync(rests, 'utf8').trim().split(' ').map(Number);
+    assert.ok(rested.length >= 40, `${rested.length} rests for 40 empty folders`);
+    assert.deepEqual([...new Set(rested)], [30], 'each read lasted 10 ms on this clock');
   });
 
   test('no path of a scanned folder is read on this thread, its links’ own target among them', async () => {

@@ -4,8 +4,8 @@
  *
  * It copies the store at `--from`, its engine inside it as a store keeps one, or seeds one of `SEED_RUNS` finished folder runs
  * whose steps left files in their work folders, and never writes the store it reads. On the copy it lists every run due, a pass at a time
- * as the daemon does (`filled`), runs the disk's sweep twice (`diskOnce`), the second over what the first remembers, and asks the run
- * list. It says
+ * as the daemon does (`filled`), runs the disk's sweep twice (`diskOnce`), the second over what the first remembers, keeps the reading
+ * with a pass as the daemon does, and asks the api what the store takes (`GET /api/server?include=storage`) and the run list. It says
  *
  * - how long the fill and each sweep took, the names the sweep read, and the longest each held the thread;
  * - the rows of each kind of folder, the files and the bytes of those measured, beside the same by the walk of `kept.ts` for the runs that
@@ -13,10 +13,12 @@
  *   worktree's in its row and installed dependencies to the walk, so the two are read together. A session's transcript is found by the
  *   runtime at the path its journal names, which is the store copied and not the copy, so a copy has no row of one;
  * - how many revisions the second sweep moved the store by: none, where nothing moved;
- * - how many reads the run list made under a work folder: none.
+ * - how many reads the run list made under a work folder: none;
+ * - how long what the store takes was to answer, first and then, beside the run list's, and how many folders it listed: none; and what the
+ *   sweep read of each part, by kind.
  *
- * It exits 1 where the fence refused anything, a second sweep wrote, or the run list read a work folder; 2 for what it cannot be called
- * with. Name a disk with `TMPDIR` where the temp folder is kept in memory.
+ * It exits 1 where the fence refused anything, a second sweep wrote, the run list read a work folder, or the read of what the store takes
+ * listed one; 2 for what it cannot be called with. Name a disk with `TMPDIR` where the temp folder is kept in memory.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -29,16 +31,19 @@ import { copyStore, destinationRefusal, installFence, type Fence } from './fence
 import { filled, readOf } from './fill.ts';
 import { keptIn } from './kept.ts';
 import type { Spread } from './loop.ts';
-import { commitHere, machineNow, rootAsWritten } from './report.ts';
+import { commitHere, getJson, machineNow, rootAsWritten } from './report.ts';
 import { finishedId, seeded } from './seed.ts';
 import { inClaudeConfig, inTempDir, listedWithin, serving, type Served } from './served.ts';
-import { diskOnce, freshDiskMemory } from './test/store.ts';
+import { diskOnce, freshDiskMemory, recordRecentPass } from './test/store.ts';
 
 const USAGE = 'usage: node tools/store-measure/folders.ts [--from <wf-root>] [--json <file>]';
 
 /** How many runs a seed of its own holds, and the files each of their first two steps left. */
 const SEED_RUNS = 20;
 const LEFT = 5;
+
+/** How many times the reads are asked again once they were answered. */
+const AGAIN = 9;
 
 /** What the command was asked. */
 export type FoldersAsked = { from?: string; json?: string };
@@ -60,6 +65,7 @@ export type FoldersMeasure = {
   sweeps: { first: Swept; second: Swept; revisions: number };
   kinds: Record<string, { rows: Rows; walked: { runs: number; files: number; bytes: number } }>;
   list: { ms: number; underWork: number };
+  storage: { ms: number; againMs: number; listAgainMs: number; listings: number; bytes: Record<string, number>; storeBytes: number };
   refusals: Fence['refusals'];
 };
 
@@ -135,11 +141,15 @@ function rowsOf(wf: string) {
 /** The sweeps of the disk over the served store, one memory over both, and how many revisions the second moved it by. */
 async function sweptTwice({ orch, env, engine, wf }: Served) {
   const memory = freshDiskMemory();
+  let reading: Awaited<ReturnType<typeof sweptOnce>>['reading'] | undefined;
+  const sweptOnce = () => orch.runWith(engine as never, diskOnce([], memory).pipe(Effect.provide(orch.storeRootLayer(env))));
   const sweep = async () => {
     const delay = monitorEventLoopDelay({ resolution: 1 });
     delay.enable();
     const began = performance.now();
-    const { names } = await orch.runWith(engine as never, diskOnce([], memory).pipe(Effect.provide(orch.storeRootLayer(env))));
+    const swept = await sweptOnce();
+    const { names } = swept;
+    ({ reading } = swept);
     const ms = performance.now() - began;
     delay.disable();
     return { ms, names, held: delay.max / 1e6 } satisfies Swept;
@@ -147,7 +157,37 @@ async function sweptTwice({ orch, env, engine, wf }: Served) {
   const first = await sweep();
   const head = readOf(wf, 'SELECT COALESCE(max(revision), 0) FROM changes');
   const second = await sweep();
-  return { first, second, revisions: readOf(wf, 'SELECT COALESCE(max(revision), 0) FROM changes') - head };
+  const revisions = readOf(wf, 'SELECT COALESCE(max(revision), 0) FROM changes') - head;
+  const counts = { ms: 0, runs: 0, tasks: 0, queued: 0, admitted: 0, records: 0, reads: 0 };
+  const phases = Object.fromEntries(orch.PHASES.map((phase) => [phase, 0])) as Record<(typeof orch.PHASES)[number], number>;
+  const at = new Date().toISOString();
+  await Effect.runPromise(recordRecentPass(wf, { at, ...counts, phases, ...(reading === undefined ? {} : { disk: reading }) }));
+  return { sweeps: { first, second, revisions }, reading };
+}
+
+/** How long `ask` takes to answer, in milliseconds. */
+const timed = async (ask: () => Promise<unknown>) => {
+  const began = performance.now();
+  await ask();
+  return performance.now() - began;
+};
+
+/** The middle of how long `ask` takes over `AGAIN` asks, in milliseconds. */
+const againMs = async (ask: () => Promise<unknown>) => {
+  const all: number[] = [];
+  for (let n = 0; n < AGAIN; n++) all.push(await timed(ask));
+  return all.sort((a, b) => a - b)[Math.floor(AGAIN / 2)] ?? 0;
+};
+
+/** What the store takes asked of the api, and how many folders the answer listed. */
+async function storageAsked(s: Served, fence: Fence) {
+  const listed = () => [...fence.reads].reduce((sum, [read, times]) => sum + (read.startsWith('readdir') ? times : 0), 0);
+  const ask = () => getJson(s.built.app, '/api/server?include=storage', s.token);
+  fence.arm('read');
+  const before = listed();
+  const ms = await timed(ask);
+  const again = await againMs(ask);
+  return { ms, againMs: again, listings: listed() - before };
 }
 
 /** The run list asked whole, and how many reads it made under a run's work folder. */
@@ -166,9 +206,15 @@ async function measured(root: string, fence: Fence) {
   try {
     fence.disarm();
     const { ms, passes, held } = await filled(s, 2);
-    const sweeps = await sweptTwice(s);
+    const { sweeps, reading } = await sweptTwice(s);
+    const asked = await storageAsked(s, fence);
     const list = await listAsked(s, fence);
-    return { runs: readOf(s.wf, 'SELECT count(*) FROM runs'), fill: { ms, passes, held }, sweeps, list };
+    const inStore = (reading?.entries ?? []).filter((entry) => entry.kind !== 'home-records');
+    const bytes: Record<string, number> = {};
+    for (const { part, kind, bytes: held = 0 } of inStore) bytes[`${part} ${kind}`] = (bytes[`${part} ${kind}`] ?? 0) + held;
+    const storeBytes = Object.values(bytes).reduce((sum, held) => sum + held, 0);
+    const storage = { ...asked, listAgainMs: await againMs(() => listedWithin(s)), bytes, storeBytes };
+    return { runs: readOf(s.wf, 'SELECT count(*) FROM runs'), fill: { ms, passes, held }, sweeps, list, storage };
   } finally {
     fence.disarm();
     await s.built.runtime.dispose();
@@ -195,14 +241,19 @@ const mb = (bytes: number) => (bytes / 1e6).toFixed(1);
  * The report as a person reads it.
  * @param report The measure just taken.
  */
-export function foldersRendered({ runs, fill, sweeps, kinds, list }: FoldersMeasure) {
+export function foldersRendered({ runs, fill, sweeps, kinds, list, storage }: FoldersMeasure) {
   const sweep = (one: Swept) => `${(one.ms / 1000).toFixed(1)} s, ${one.names} names, longest hold ${one.held.toFixed(0)} ms`;
   return [
     `${runs} runs`,
     `the fill: ${(fill.ms / 1000).toFixed(1)} s in ${fill.passes.count} passes, a pass at most ${fill.passes.max.toFixed(0)} ms, longest hold ${fill.held.max.toFixed(0)} ms`,
     `the first sweep: ${sweep(sweeps.first)}`,
     `the second sweep: ${sweep(sweeps.second)}, ${sweeps.revisions} revisions`,
-    `the run list: ${list.ms.toFixed(0)} ms, ${list.underWork} reads under a work folder`,
+    `the run list: ${list.ms.toFixed(0)} ms, ${list.underWork} reads under a work folder; again ${storage.listAgainMs.toFixed(1)} ms`,
+    `what the store takes: ${storage.ms.toFixed(1)} ms, again ${storage.againMs.toFixed(1)} ms, ${storage.listings} folders listed`,
+    '',
+    `| kind | MB of ${mb(storage.storeBytes)} |`,
+    '|---|---|',
+    ...Object.entries(storage.bytes).map(([kind, bytes]) => `| ${kind} | ${mb(bytes)} |`),
     '',
     '| kind | rows | there | runs | files | MB | not measured | finished runs walked | files walked | MB walked |',
     '|---|---|---|---|---|---|---|---|---|---|',
@@ -214,10 +265,11 @@ export function foldersRendered({ runs, fill, sweeps, kinds, list }: FoldersMeas
 }
 
 /** What the measure says wrong of itself, none where it holds. */
-const faultsOf = ({ sweeps, list, refusals }: FoldersMeasure) => [
+const faultsOf = ({ sweeps, list, storage, refusals }: FoldersMeasure) => [
   ...refusals.map((r) => `refused on a ${r.on}: ${r.kind} ${r.what}`),
   ...(sweeps.revisions === 0 ? [] : [`a second sweep moved the store by ${sweeps.revisions} revisions`]),
   ...(list.underWork === 0 ? [] : [`the run list made ${list.underWork} reads under a work folder`]),
+  ...(storage.listings === 0 ? [] : [`the read of what the store takes listed ${storage.listings} folders`]),
 ];
 
 /**

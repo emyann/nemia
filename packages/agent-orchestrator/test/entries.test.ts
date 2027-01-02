@@ -1146,6 +1146,7 @@ const PINNED: Record<string, string[]> = {
     'packBytesOf',
     'diskOnce',
     'freshDiskMemory',
+    'recordRecentPass',
     'leftListed',
     'keepSteps',
     'freezeFolder',

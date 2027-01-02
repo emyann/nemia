@@ -15,6 +15,7 @@ export {
   journalsOfPack,
   keepSteps,
   packBytesOf,
+  recordRecentPass,
   runsNow,
   taskEntriesWritten,
   taskRowsCounted,

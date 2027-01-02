@@ -8,8 +8,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ellipsis } from 'lucide-react';
 import { useState } from 'react';
 import { Reading } from 'ui/parts';
-import { TextLink, PendingButton, PendingIconButton, ReadTrouble, FormField } from '@/components/look';
-import { Body, Button, Menu, Skeleton, Title } from 'ui/ds';
+import { TextLink, ReadTrouble, FormField } from '@/components/look';
+import { Body, Button, Menu, Skeleton, Title, IconButton } from 'ui/ds';
 import {
   clearInstruction,
   factoryInstructionQuery,
@@ -73,9 +73,9 @@ function PathForm({
         mono
         className="min-w-60 flex-1"
       />
-      <PendingButton type="submit" variant="outlined" pending={pending} isDisabled={held} className="mt-6.25">
+      <Button type="submit" variant="outlined" isLoading={pending} isDisabled={held} className="mt-6.25">
         Read
-      </PendingButton>
+      </Button>
     </form>
   );
 }
@@ -85,9 +85,9 @@ function ClearAsks({ pending, held, onClear, onKeep }: { pending: boolean; held:
   return (
     <Body component="span" size="small" data-instruction-clear-asks className="flex flex-wrap items-center gap-2 text-on-surface-variant">
       Clear the stored words?
-      <PendingButton variant="outlined" color="error" size="xsmall" pending={pending} isDisabled={held} onPress={onClear}>
+      <Button variant="outlined" color="error" size="xsmall" isLoading={pending} isDisabled={held} onPress={onClear}>
         Clear
-      </PendingButton>
+      </Button>
       <Button variant="outlined" size="xsmall" isDisabled={held} onPress={onKeep}>
         Keep them
       </Button>
@@ -129,8 +129,8 @@ function KeptMenu({
     <Menu
       placement="bottom end"
       triggerButton={
-        <PendingIconButton
-          pending={pending}
+        <IconButton
+          isLoading={pending}
           isDisabled={held}
           variant="standard"
           size="xsmall"

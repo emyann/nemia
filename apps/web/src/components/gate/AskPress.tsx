@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { CutPress, InDeck, PendingButton } from '@/components/look';
+import { Button } from 'ui/ds';
+import { CutPress, InDeck } from '@/components/look';
 
 /**
  * What sends an answer's form, which asks a step's next try: `Asking…` while it is out, which takes no second press. Under the fields on
@@ -40,9 +41,9 @@ export function AskPress({
                 {words}
               </CutPress>
             ) : (
-              <PendingButton form={form} pending={pending} variant="outlined" type="submit" isDisabled={held}>
+              <Button form={form} isLoading={pending} variant="outlined" type="submit" isDisabled={held}>
                 {words}
-              </PendingButton>
+              </Button>
             )}
           </span>
           {!inDeck && aside}

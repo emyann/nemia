@@ -37,7 +37,7 @@ import { ringed } from 'ui/facts/meaning';
 import { FLOOR_BOX } from '../../lib/classes';
 import { cn } from '../../lib/utils';
 import { FailureBox, Reading } from 'ui/parts';
-import { CutPress, Form, FormField, FormFields, PendingButton, ReadTrouble } from '@/components/look';
+import { CutPress, Form, FormField, FormFields, ReadTrouble } from '@/components/look';
 import { Button, Skeleton } from 'ui/ds';
 import { troubleLine } from '@/lib/api/read';
 
@@ -540,9 +540,9 @@ export function SaveRefused({ refusal, rereading, onReread }: { refusal: BuildRe
     >
       {(!nothingWritten || refusal.status === 409) && (
         <div className="flex flex-wrap items-center gap-2 pt-1">
-          <PendingButton pending={rereading} variant="outlined" size="xsmall" onPress={onReread}>
+          <Button isLoading={rereading} variant="outlined" size="xsmall" onPress={onReread}>
             {rereading ? 'Reading…' : 'Read again'}
-          </PendingButton>
+          </Button>
           <span className="text-body-small text-yours">Your edits here are lost. Copy them first.</span>
         </div>
       )}

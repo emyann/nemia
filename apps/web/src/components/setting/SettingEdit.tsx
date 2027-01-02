@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { FactorySetting, FactorySettings } from 'objects';
-import { PendingButton, TextLink } from '@/components/look';
+import { TextLink } from '@/components/look';
 import { Body, Button, Disclosure, DisclosurePanel, DisclosureTrigger } from 'ui/ds';
 import { focusRing } from 'ui/ds/utils';
 import type { EditedValue } from '@/lib/settingEdit';
@@ -154,9 +154,9 @@ function SettingBody({ read, setting, edit }: { read: FactorySettings; setting: 
         </PressLine>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <PendingButton variant="outlined" size="small" pending={edit.saving} isDisabled={!asks} onPress={edit.press}>
+        <Button variant="outlined" size="small" isLoading={edit.saving} isDisabled={!asks} onPress={edit.press}>
           {read.savesApproved ? 'Save' : 'Propose'}
-        </PendingButton>
+        </Button>
         {ask.kind !== 'unchanged' && (
           <Button variant="outlined" size="small" onPress={putBack(edit.discard)}>
             Discard

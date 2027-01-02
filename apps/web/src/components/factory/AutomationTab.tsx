@@ -11,8 +11,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ellipsis } from 'lucide-react';
 import type { Trigger } from 'objects';
 import { Glyph, type GlyphName, Reading, ReadingLines, Refusal } from 'ui/parts';
-import { TextLink, PendingIconButton, ReadTrouble } from '@/components/look';
-import { Body, Button, Card, Label, Menu, Tag, Title } from 'ui/ds';
+import { TextLink, ReadTrouble } from '@/components/look';
+import { Body, Button, Card, IconButton, Label, Menu, Tag, Title } from 'ui/ds';
 import { factoryTriggersQuery, type Factory } from '@/lib/api/factories';
 import { schedules, triggers } from '@/lib/api/objects';
 import { selectorTerms, triggerNow } from '@/lib/automation';
@@ -63,8 +63,8 @@ function RowMenu({ name, onRemove, pending, held }: { name: string; onRemove: ()
       <Menu
         placement="bottom end"
         triggerButton={
-          <PendingIconButton
-            pending={pending}
+          <IconButton
+            isLoading={pending}
             variant="standard"
             size="xsmall"
             icon={Ellipsis}

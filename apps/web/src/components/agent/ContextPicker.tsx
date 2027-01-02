@@ -7,8 +7,8 @@ import { standingOf, titleOf } from '../../lib/factory';
 import { usePickerRuns } from '../../lib/pickerRuns.ts';
 import { Markdown } from 'ui/parts';
 import { Pending, Reading, ReadingLines } from 'ui/parts';
-import { PendingButton, ReadTrouble } from '@/components/look';
-import { Body, Checkbox, Skeleton, Tag } from 'ui/ds';
+import { ReadTrouble } from '@/components/look';
+import { Body, Button, Checkbox, Skeleton, Tag } from 'ui/ds';
 
 /**
  * The runs a run reads as context (the CLI's `start --from`, a card's `from:`): the runs not finished, newest created first, then the
@@ -136,8 +136,8 @@ const listedOf = (run: RunView) => ({ id: run.id, title: titleOf(run), standing:
  */
 export function ShowOlder({ pending, onPress }: { pending: boolean; onPress: () => void }) {
   return (
-    <PendingButton variant="tonal" size="xsmall" data-picker-older pending={pending} onPress={onPress}>
+    <Button variant="tonal" size="xsmall" data-picker-older isLoading={pending} onPress={onPress}>
       Show older
-    </PendingButton>
+    </Button>
   );
 }

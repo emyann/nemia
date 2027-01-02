@@ -19,7 +19,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { SkillGets } from 'objects';
 import { Fragment, useState } from 'react';
 import { Body, Button, Label, Skeleton, Tag } from 'ui/ds';
-import { CutFrame, CutPress, SelectField, Plate, TextLink, PendingButton, ReadTrouble, BuiltinTag, TrustTag } from '@/components/look';
+import { CutFrame, CutPress, SelectField, Plate, TextLink, ReadTrouble, BuiltinTag, TrustTag } from '@/components/look';
 import { Reading, ReadingLines } from 'ui/parts';
 import { AddSkill } from './AddSkill';
 import { GiveSkill } from './GiveSkill';
@@ -331,8 +331,8 @@ function SkillRow({
           </Button>
         )}
         {removeOf(skill).kind === 'remove' && (
-          <PendingButton
-            pending={removing}
+          <Button
+            isLoading={removing}
             variant="outlined"
             size="xsmall"
             aria-label={`Remove ${skill.name}`}
@@ -341,7 +341,7 @@ function SkillRow({
             onPress={() => onRemove(skill.name)}
           >
             Remove
-          </PendingButton>
+          </Button>
         )}
       </div>
     </li>

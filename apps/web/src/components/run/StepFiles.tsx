@@ -5,9 +5,9 @@
  * past by itself.
  */
 import { useEffect } from 'react';
-import { Body, Skeleton } from 'ui/ds';
+import { Body, Button, Skeleton } from 'ui/ds';
 import { Moving, MovingGroup, Reading } from 'ui/parts';
-import { PendingButton, ReadTrouble } from '@/components/look';
+import { ReadTrouble } from '@/components/look';
 import { totalsSaid } from '@/lib/files';
 import type { StepView } from '@/lib/runView';
 import { notNamed } from '@/lib/stepPart';
@@ -48,9 +48,9 @@ function FolderPages({ run, step }: { run: string; step: StepView }) {
       {error && <ReadTrouble what="more of its files" error={error} />}
       {hasNextPage && (
         <div>
-          <PendingButton variant="outlined" size="xsmall" data-files-more pending={isFetchingNextPage} onPress={() => void fetchNextPage()}>
+          <Button variant="outlined" size="xsmall" data-files-more isLoading={isFetchingNextPage} onPress={() => void fetchNextPage()}>
             {isFetchingNextPage ? 'Reading…' : 'Show more'}
-          </PendingButton>
+          </Button>
         </div>
       )}
     </>

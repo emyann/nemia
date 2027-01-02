@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Tag } from 'ui/ds';
+import { Button, Tag } from 'ui/ds';
 import { policyQuery, confirmRule, dropRule, type PolicyList } from '../../lib/api/policy.ts';
 import { clockWord } from '../../lib/quota';
 import { useNow } from 'ui/parts';
 import { CustomInstructions, SESSION } from '../step/CustomInstructions';
 import { Reading, ReadingLines } from 'ui/parts';
-import { PendingButton, ReadTrouble } from '@/components/look';
+import { ReadTrouble } from '@/components/look';
 import { Skeleton } from 'ui/ds';
 
 /** A write of a rule: `confirm` puts it in force as its `words` read, `drop` takes it out. */
@@ -120,16 +120,16 @@ function Rule({ rule, children }: { rule: { id: string; words: string; answer: s
 /** A Drop for the rule `id` in force. */
 function Drop({ id, asked, onAsk }: { id: string; asked: RuleAsk | null; onAsk: (rule: RuleAsk) => void }) {
   return (
-    <PendingButton
+    <Button
       variant="outlined"
       size="xsmall"
       data-auto-drop
-      pending={asked?.verb === 'drop' && asked.id === id}
+      isLoading={asked?.verb === 'drop' && asked.id === id}
       isDisabled={asked !== null}
       onPress={() => onAsk({ verb: 'drop', id })}
     >
       Drop
-    </PendingButton>
+    </Button>
   );
 }
 
@@ -148,16 +148,16 @@ function Confirm({
       In force
     </Tag>
   ) : (
-    <PendingButton
+    <Button
       variant="outlined"
       size="xsmall"
       data-auto-confirm
-      pending={asked?.verb === 'confirm' && asked.id === rule.id}
+      isLoading={asked?.verb === 'confirm' && asked.id === rule.id}
       isDisabled={asked !== null}
       onPress={() => onAsk({ verb: 'confirm', id: rule.id, words: rule.words })}
     >
       Confirm
-    </PendingButton>
+    </Button>
   );
 }
 
@@ -185,16 +185,16 @@ function InForce({ list, asked, onAsk }: { list: PolicyList; asked: RuleAsk | nu
       )}
       {!list.rules.some((rule) => rule.id === DEFAULT_ID) && (
         <div>
-          <PendingButton
+          <Button
             variant="outlined"
             size="xsmall"
             data-auto-default-back
-            pending={asked?.verb === 'confirm' && asked.id === DEFAULT_ID}
+            isLoading={asked?.verb === 'confirm' && asked.id === DEFAULT_ID}
             isDisabled={asked !== null}
             onPress={() => onAsk({ verb: 'confirm', id: DEFAULT_ID, words: list.builtin.words })}
           >
             Restore default
-          </PendingButton>
+          </Button>
         </div>
       )}
     </Sub>

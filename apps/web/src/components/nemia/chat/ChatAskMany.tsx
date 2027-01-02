@@ -12,7 +12,7 @@
  */
 import { useState } from 'react';
 import { CheckIcon } from 'lucide-react';
-import { PendingButton, FormField } from '@/components/look';
+import { FormField } from '@/components/look';
 import { Refusal } from 'ui/parts';
 import { Button, Radio, RadioGroup } from 'ui/ds';
 import type { AskPick, AskQuestion } from '@/lib/api/chat';
@@ -117,9 +117,9 @@ function Recap({ ask, picks, out, onBack, onSubmit }: { ask: Ask; picks: Picks; 
         })}
       </dl>
       <div className="flex flex-wrap items-center gap-2">
-        <PendingButton pending={out} data-chat-submit variant="outlined" size="xsmall" isDisabled={open > 0} onPress={onSubmit}>
+        <Button isLoading={out} data-chat-submit variant="outlined" size="xsmall" isDisabled={open > 0} onPress={onSubmit}>
           Submit answers
-        </PendingButton>
+        </Button>
         <Button size="xsmall" variant="outlined" isDisabled={out} onPress={onBack}>
           Back
         </Button>

@@ -10,8 +10,8 @@
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { HarnessSignIn as HarnessSignInState } from 'objects';
-import { Body } from 'ui/ds';
-import { CutPress, PendingButton, FormField } from '@/components/look';
+import { Body, Button } from 'ui/ds';
+import { CutPress, FormField } from '@/components/look';
 import { TEXT_LINK, Instant } from 'ui/parts';
 import {
   cancelHarnessSignIn,
@@ -83,9 +83,9 @@ type Place = {
  */
 function Press({ label, is, out, onPress }: { label: string; is: HarnessSignInOut; out: HarnessSignInOut | null; onPress: () => void }) {
   return (
-    <PendingButton pending={out === is} isDisabled={out !== null} variant="outlined" size="xsmall" onPress={onPress}>
+    <Button isLoading={out === is} isDisabled={out !== null} variant="outlined" size="xsmall" onPress={onPress}>
       {label}
-    </PendingButton>
+    </Button>
   );
 }
 

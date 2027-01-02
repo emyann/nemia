@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Ellipsis, X } from 'lucide-react';
 import { Body, Button, IconButton, Menu, SideSheet, Checkbox } from 'ui/ds';
-import { SuggestField, CutPress, Form, PendingButton, PendingIconButton, travelFrom, ReadTrouble } from '@/components/look';
+import { SuggestField, CutPress, Form, travelFrom, ReadTrouble } from '@/components/look';
 import { Reading, ReadingLines } from 'ui/parts';
 import { factoriesQuery } from '@/lib/api/factories';
 import { cardBodyQuery, dropCard, queueCard, setCardAfter, setCardFrom, startCard, type InboxEntry } from '@/lib/api/inbox';
@@ -150,9 +150,9 @@ function CardPrimary({
       </CutPress>
     );
   return (
-    <PendingButton variant="outlined" size={size} pending={out} onPress={press}>
+    <Button variant="outlined" size={size} isLoading={out} onPress={press}>
       Start
-    </PendingButton>
+    </Button>
   );
 }
 
@@ -210,8 +210,8 @@ function CardMenu({
       placement="bottom end"
       offset={6}
       triggerButton={
-        <PendingIconButton
-          pending={remove.isPending || unqueue.isPending}
+        <IconButton
+          isLoading={remove.isPending || unqueue.isPending}
           variant="standard"
           size="xsmall"
           icon={Ellipsis}

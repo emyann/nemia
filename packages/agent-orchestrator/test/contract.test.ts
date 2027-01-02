@@ -67,6 +67,7 @@ const UI = {
     'ui/ds/utils',
     'ui/ds/icons',
     'ui/ds/components/*',
+    'ui/ds/components/loading-button',
     'ui/parts',
     'ui/facts/*',
     'ui/facts/question-draft/questionDraft',

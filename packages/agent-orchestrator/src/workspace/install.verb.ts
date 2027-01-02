@@ -45,7 +45,8 @@ const CI_ARGS = ['ci', '--no-audit', '--no-fund'] as const;
 
 /**
  * Why a tree is asked for: a workspace just cut, which is given what it lacks whatever its lockfile says; a filing in one that stands; or
- * one whose tree is never replaced (`absent`): a session held open, and a command that takes its parent's workspace.
+ * one whose tree is never replaced (`absent`): a session held open, and a command, which takes the workspace of the nearest step before it
+ * that stood in one of the run's. A command with none before it is cut its own, asked for as a session's first is.
  */
 export type TreeAsk = 'absent' | 'filing' | 'cut';
 

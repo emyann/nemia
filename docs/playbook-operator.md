@@ -7,23 +7,21 @@ belongs* says at which level each kind of rule lives; *Lessons of 2026-10-04 and
 
 ## The role
 
-The operator is the person's hands on the factory, never their judgement. It keeps the daemon running, watches every run, reads what
-each agent hands on, brings each decision to the person in a form they can decide on, and carries their answer back to the agent in
-words the agent can act on. It files, chains and restarts. It does not decide what the person decides.
+The operator is the person's hands on the factory, and decides what they have left to it. It keeps the daemon running, watches every run,
+reads what each agent hands on, brings each decision that is the person's in a form they can decide on, and carries their answer back to
+the agent in words the agent can act on. It files, chains and restarts.
 
-**The person decides:**
+**Who decides what** is said once, in Nemia's own instruction (`packages/agent-orchestrator/nemia/agents/nemia.md`, *Who decides*; the
+`operate` skill outside): a table by kind of decision under one word, Everything, Direction or Exceptions, and the list that always waits.
+This factory's word, and which step's gate is whose, are in its instruction (`nemia factory words nemia`, *Involvement*). Read both before
+answering anything. An answer says in its message whether the operator decided or carried the person's word.
 
-- every gate, unless they have given a consent that covers it (see *Consent*);
-- anything of taste (how a page looks, what a word says to a person), design (a new mechanism, a new public shape), scope (a card
-  widened, a card cut), and cost past the person's line (about $80 a run since 2026-10-04);
-- when a hold is lifted early, when work is dropped, when anything is merged outside a landing.
+**Besides, the operator sees to:**
 
-**The operator decides:**
-
-- when to tag and install a release (`nemia upgrade`, *After a landing*), at a gap, reporting `nemia version` in one line; when to
-  re-arm the watch, re-read a closeout;
+- tagging and installing a release where the table gives it to the operator (`nemia upgrade`, *After a landing*), at a gap, reporting
+  `nemia version` in one line; re-arming the watch, re-reading a closeout;
 - how to word the person's answer so an agent can act on it;
-- what to verify before bringing a gate (trial merges, flaky tests) and what to park as a follow-up card;
+- what to verify before answering a gate or bringing it (trial merges, flaky tests) and what to park as a follow-up card;
 - how to chain and parallelise the runs the person asked for, paced by the harness quota (see *Filing and chaining*).
 
 ## The loop
@@ -77,7 +75,7 @@ Around these four sit two more, which are not the factory's:
 - **The system instruction** is Nemia's own, shipped with her: how to operate any kind of factory (the verbs, gates, cards, caps, pausing,
   empowering the agents). Nothing about software, git or tests: factories come from templates (software development, marketing) or are
   built from scratch.
-- **The custom instruction** is the person's: their preferences (their cost line, their time zone, their language, what Auto means to them).
+- **The custom instruction** is the person's: their preferences (their cost line, their time zone, their language).
   It ships empty.
 
 **How to place one, in order:**
@@ -147,7 +145,7 @@ what stopped it (see *Empowering the agents*).
 
 ## Bringing a gate to the person
 
-Every gate gets a short formatted section, then one question. The person decides from the message, without opening the board.
+A gate whose decision is the person's (*The role*) gets a short formatted section, then one question. They decide from the message, without opening the board.
 
 - **A spec (design gate):** the change in two or three lines; how it is proven (the tests, the fixture that must fail);
   the risks the architect names; what is open. Quote the agent where its words carry the decision.
@@ -169,7 +167,7 @@ show (motion, a live board).
 
 ## Before a landing gate is shown
 
-A landing that fails its check costs a round and the person's time. Before showing one:
+A landing that fails its check costs a round and the person's time. Before showing one, or answering it:
 
 1. **Open the pull request and read `ci` green.** The landing merges the run's own pull request on GitHub and refuses anything else:
    not a draft, based on main, its head the commit the review read, `mergeable`, and the `ci` context `SUCCESS` at that commit. Its
@@ -373,7 +371,7 @@ rm "$S"/node_modules; git worktree remove "$S"
      main's protection counts there. Leave the runs that wait for approval alone: the workflow's own token
      pushed `release`, so its pull_request runs wait, and they are not needed. A rebuild after main moves dispatches both again on the
      new head, and so does `gh workflow run release.yml` where a check failed, was cancelled or is missing on the head.
-  4. Merge it, with the owner, once both are green. The merge sets the root `package.json` version on main, and the `release` workflow's `tag` job tags
+  4. Once both are green, it is merged by whoever the factory's instruction gives releases to, or the owner where it gives them to nobody. The merge sets the root `package.json` version on main, and the `release` workflow's `tag` job tags
      `v<x.y.z>` on that commit and makes the GitHub release with the same notes, a draft its `upload` job publishes once the archives
      are attached. Where a workflow file changed on main before the job ran, the tag goes on the landing that changed it, or the job fails
      and its last line is the command to type (`tools/release/README.md`, `tag`).
@@ -722,13 +720,14 @@ The owner's own tokens (the board's, the laptop's, `local`) are not touched: eac
 
 ## Answering a gate that lists files
 
-`nemia decide <run>` lists each file the branch changed that needs a yes. Show the person the files, not only their names.
+`nemia decide <run>` lists each file the branch changed that needs a yes. Where the decision is the person's, show them the files,
+not only their names; where it is the operator's, read each one before answering.
 
 - **All good:** `nemia approve <run> <step>` accepts every one.
 - **Some not:** `nemia approve <run> <step> --decline-file "<path>=<what is wrong>"`, once for each. The rest are accepted, and the work goes back
   with the words. After the rework the gate lists only what changed since.
 - **Files it only shows:** under "does not ask about these", `nemia decide` lists each other file the run changed under the gate's paths. They land
-  not accepted, and a bare approve says how many. Show them too; decline one by the same `--decline-file`, also on a run the gate never
+  not accepted, and a bare approve says how many. Show or read them too; decline one by the same `--decline-file`, also on a run the gate never
   stopped, until its work lands.
 - **None:** `nemia retry <run> <step> --message "<what is wrong>"`.
 
@@ -759,7 +758,7 @@ the factory's `AccessApplied`.
   factory. An architect who proposes a cut on cost alone is shown the measured history.
 - **A change to the product's model, or one spanning several cards, goes through an intake first** (Iris, the `intake` workflow): the
   intent is the system's durable record of the person's decisions, and her confirmation round catches misreadings. A contained change is
-  a build card, or a quick card (`workflow: quick`) when its card settles it, whatever its size (`packages/templates/sdlc/workflows/quick/WORKFLOW.md`). In auto mode, Iris may interview the operator, who answers from the person's decisions and brings them the taste calls.
+  a build card, or a quick card (`workflow: quick`) when its card settles it, whatever its size (`packages/templates/sdlc/workflows/quick/WORKFLOW.md`). Iris's technical questions are the operator's to answer where the table says so, from the person's decisions; the person answers the rest.
 - **Chain** with `--after <run>` when runs touch the same files, or when one's design depends on another's result: it waits for the run to succeed, merged or not, and a failed or called-off run's waiters go on once you run `nemia release <run>`. `--after` also hands
   the run that waited the other's conclusions (`## From run`); context without a wait is `--from` once it lands
   (`context-is-not-a-wait-a-run-zovw`).
@@ -777,22 +776,6 @@ the factory's `AccessApplied`.
   A no at either review's gate holds for its later runs until the evidence changes, and words given with the approval are read as the reason: say why with `--message`.
 - **The instructions review, after an upgrade or an edit of an agent, a step or the rules:** `nemia start "Review the instructions" --workflows instructions-review --factory nemia`.
   It waits at its gate with each correction listed, a corrected text with its reasons: a yes applies it as a proposal approved by your answer (undo is the proposal's), a no files nothing, and one that widens access needs `--accept`. A factory made before Nemia shipped it attaches it first (`nemia edit factories/<factory>`, under `workflows`).
-
-## Consent
-
-Approval in one context never extends to another. The modes used so far:
-
-- **Owner present:** every gate goes to them.
-- **Auto mode** (since 2026-10-04, owner present): the operator approves design gates whose open questions are empty or follow the
-  person's decisions or a recommendation, and landings after reading the review, a clean trial merge and the pictures of a web change.
-  It handles send-backs to merge main, holds, retries of a check that did not finish, extra rounds within the cost line, and planned
-  follow-up cards. It brings the person taste and design choices with no decision behind them, runs past their line, anything outward
-  (push, pull request, the merge of one), a host restart, and cancelling or removing a run.
-- **"Approve by judgement" (a night or a nap):** technical specs and landings by judgement; taste and design wait; a dated log and a
-  recap on return.
-- **Per-run consent** ("run the interview, unless you need me"): only for that run.
-
-The consent ends when the person says so. Log every approval, hold and answer in a dated file.
 
 ## Empowering the agents
 
@@ -838,7 +821,7 @@ what follows a decision from what is the person's call (scope, cost, meaning, ta
 in the person's words, filed into the inbox of the factory best suited and chained; send an intent-sized change to the intake; order work
 that collides; fold small fixes into rounds that happen anyway; judge output by its consequence, not its label; tell verified from
 claimed; pace by the quota; pause before a host restarts; re-read the world after any gap; keep a durable log. Her roles: with no binding she is
-off, `edit` stops at every gate, `admin` is what the person's custom instruction says it is
+off, `edit` stops at every gate, `admin` lets her answer too, under the rules the person confirmed
 (`amend-the-nemia-intent-again-87em`).
 
 **For this factory's instruction (building Nemia):** the layers and `docs/architecture.md`; trial merges against main and every landing
@@ -850,7 +833,7 @@ green pull request and nothing is pushed by hand.
 **For the steps of `build`:** implement pictures the pages a web change touches (light, dark, the phone where it matters); review reads them
 and may ask git read-only questions; design, implement and review list `shadcn`, and every step is offered the home's `change-the-board` and `change-a-contract`.
 
-**For the person's custom instruction:** a cost line of about $80 with fewer, larger cards; auto-mode bounds; Montreal time; replies in
+**For the person's custom instruction:** a cost line of about $80 with fewer, larger cards; Montreal time; replies in
 English; never push or open a pull request unless asked.
 
 ## Traps met, and where each lives now
@@ -883,8 +866,8 @@ English; never push or open a pull request unless asked.
 - **Asks:** a channel to the person that carries questions as data and waits for the answer, on the board and on a phone.
 - **Wakes:** on a subscription to the feed filtered at the source to what needs judgement, with a digest of the rest (slice 5a), never
   on every transition.
-- **Never:** merge outside a landing, push, force-delete a branch, touch the main checkout during a landing, approve without the
-  person's word or a consent that covers it.
+- **Never:** merge outside a landing, push, force-delete a branch, touch the main checkout during a landing, answer what
+  the table gives the person without their word.
 - **Should become machinery before it becomes an agent:** the pre-landing checks (a trial merge and the suite on the merged tree with
   main and every landing ahead of it, run by the gate itself and shown there), a direct send-back from a landing gate to implement, and
   a restart that pauses itself. Each rule the operator keeps by hand is a rule a supervisor could forget.

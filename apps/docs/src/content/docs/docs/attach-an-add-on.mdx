@@ -181,6 +181,8 @@ nemia factory upgrade myapp --add-on ./changelog --dry-run
 - **A longer section** goes in a file of the add-on, named as `instructions: { path: implement.md }`.
 - **A step of its own** goes in `steps/<step>.md`, placed by an `insert` entry and filled by a hire, as security-review does in
   `packages/templates/add-ons/security-review/`.
+- **A script that several steps run** goes in the add-on's carried folder, under a name no other package brings. A step runs it as
+  `node "$WF_CARRIED_FILES/<script>.ts"`.
 - **A new version** is a new `spec.version`. The factory keeps the files it was given until you move it, even if you edit the folder.
 - **On a remote store**, the command packs the folder and sends it, so the daemon's machine needn't have it.
 - **Into a shared workflow**, whatever the factory's template, an add-on names the workflow and the repository it is kept in instead of

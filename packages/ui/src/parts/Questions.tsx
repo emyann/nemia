@@ -32,6 +32,7 @@ import { Body, Button, Checkbox, Radio, TextField, Title } from '../ds/index.ts'
 import { CheckTile, CheckTileGroup } from './CheckTile.tsx';
 import { RadioTile, RadioTileGroup } from './RadioTile.tsx';
 import { StillTile } from './StillTile.tsx';
+import { Decision } from './Decision.tsx';
 import { Instant } from './Instant.tsx';
 import { Markdown } from './Markdown.tsx';
 
@@ -194,14 +195,20 @@ function QuestionHead({ q, n, id }: { q: Frozen<Question>; n: number | null; id:
   );
 }
 
-/** Who gave the approval, when, and the note beside their answers; the words alone on one from before answers were kept. */
+/** Who gave the approval, whose decision, when, and the note beside their answers; the words alone on one from before answers were kept. */
 function GivenLine({ given }: { given: ViewApproval }) {
-  const { actor, answers, at, message, note } = given;
+  const { actor, answers, at, decided, message, note } = given;
   return (
     <div data-given className="space-y-1">
       <Body size="small" component="p" colorRole="on-surface-variant" className="wrap-anywhere whitespace-pre-wrap">
         {answers === undefined ? SERIES.approved : SERIES.answered}
-        {actor && ` by ${actorWords(actor)}`}, <Instant at={at} />
+        {actor && (
+          <>
+            {` by ${actorWords(actor)}, `}
+            <Decision decided={decided} />
+          </>
+        )}
+        , <Instant at={at} />
         {answers !== undefined && note !== undefined && SERIES.withNote(note)}
       </Body>
       {answers === undefined && message !== null && (

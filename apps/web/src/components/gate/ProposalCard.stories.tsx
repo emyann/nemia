@@ -176,11 +176,14 @@ const asideInside = async (canvasElement: HTMLElement) => {
   }
 };
 
-/** At exactly 960 px of its own width, the narrowest two columns: the whole aside ends inside the part. */
+/** At exactly 960 px of its own width, the narrowest two columns: the whole aside ends inside the part. Approved with no statement. */
 export const AtNarrowestWide: Story = {
   args: { name: 'person-dplyg' },
   render: (args) => drawn(rulesMoved(args.name), 960),
-  play: async ({ canvasElement }) => asideInside(canvasElement),
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-decided="unsaid"]')).toHaveTextContent('decision not said');
+    await asideInside(canvasElement);
+  },
 };
 
 /** Read at 900 px of its own column, it stacks: who proposed it, the text, the changes, the decision, the diffs, the facts. */

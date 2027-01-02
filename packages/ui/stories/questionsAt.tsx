@@ -45,8 +45,13 @@ const approved = (over: Partial<ViewApproval>) =>
 
 /** The approvals the stories settle by: one answer with a note, several with words, none of these, and words given with no answers. */
 export const GIVEN = {
-  one: approved({ answers: [{ question: KEEP.title, chose: ['Its closeouts'] }], note: 'Keep the pictures too.' }),
+  one: approved({
+    answers: [{ question: KEEP.title, chose: ['Its closeouts'] }],
+    note: 'Keep the pictures too.',
+    decided: { how: 'relayed', of: 'ann' },
+  }),
   several: approved({
+    decided: { how: 'own' },
     answers: [
       { question: KEEP.title, chose: ['Everything'], own: 'Until the disk is half full.' },
       { question: TOLD.title, chose: ['The run page', 'Nobody'] },

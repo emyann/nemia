@@ -1,6 +1,7 @@
 /**
  * A fix of what blocks as the page fills it and sends it: what is given of each command, the commands filled, the request each makes, and
- * the run through them. `objects` works out every command and request (`act.ts`); nothing here spells one.
+ * the run through them. `objects` works out every command and request (`act.ts`); nothing here spells one, but for whose decision an answer
+ * is: two flags of a command line, which are one key, `decided`, of the request's body, a shape no argument of an act has.
  */
 import {
   ACT_WORDS,
@@ -14,6 +15,7 @@ import {
   actRequest,
   actWith,
   againPicked,
+  type Decided,
   dollarsOf,
   type RefusalRemedy,
 } from 'objects';
@@ -60,11 +62,28 @@ const valueOf = (blank: ActBlank, text = '') => {
   return text.trim() === '' ? undefined : `${blank.before ?? ''}${text}`;
 };
 
-/** A command of a fix as it would be sent now: its blanks, its line, whether it is confirmed first, and its request, null until filled. */
+/** What a command is given to say whose decision its answer is, as its flags take it. */
+const argsSaying = (decided: Decided) =>
+  (decided.how === 'own' ? { own: { value: true } } : { wordOf: { value: decided.of } }) satisfies Act['args'] as Act['args'];
+
+/**
+ * `act` saying whose decision it is; null where it answers nothing, which its command's own words say: one with no such flag, or that
+ * refuses it beside what the act gives.
+ */
+const actSaying = (act: Act, decided: Decided) => {
+  const said = { command: act.command, args: { ...act.args, ...argsSaying(decided) } } satisfies Act;
+  return actJudged(ACT_WORDS, said) === null ? said : null;
+};
+
+/**
+ * A command of a fix as it would be sent now: its blanks, its line, whether it is confirmed first, whether it answers something, so says
+ * whose decision that is, and its request, null until it is filled and an answer's decision said.
+ */
 export type Filled = {
   readonly blanks: readonly ActBlank[];
   readonly line: string;
   readonly confirmed: boolean;
+  readonly answers: boolean;
   readonly request: ReturnType<typeof actRequest>;
 };
 
@@ -73,20 +92,26 @@ export type Filled = {
  * @param acts The commands of the fix.
  * @param given What was given.
  * @param namespace The namespace of what is blocked.
+ * @param decided Whose decision an answer among them is; null while that waits for a name.
  */
-export const filledOf = (acts: Commands['acts'], given: Given, namespace: string) =>
+export const filledOf = (acts: Commands['acts'], given: Given, namespace: string, decided: Decided | null) =>
   blanksOf(acts).map((blanks, at) => {
     const values = blanks.flatMap((one) => {
       const value = valueOf(one, given[givenKey(at, one.key)]);
       return value === undefined ? [] : [[one.key, value] as const];
     });
     const offered = acts[at];
-    const act = actWith(ACT_WORDS, offered, Object.fromEntries(values));
+    const typed = actWith(ACT_WORDS, offered, Object.fromEntries(values));
+    const answers = actSaying(typed, { how: 'own' }) !== null;
+    const act = (decided && actSaying(typed, decided)) ?? typed;
+    const waits = actJudged(ACT_WORDS, act) !== null || (answers && decided === null);
+    const request = waits ? null : actRequest(ACT_WORDS, typed, namespace);
     return {
       blanks,
       line: actLine(ACT_WORDS, act) ?? offered.line,
       confirmed: actConfirmed(ACT_WORDS, act),
-      request: actJudged(ACT_WORDS, act) === null ? actRequest(ACT_WORDS, act, namespace) : null,
+      answers,
+      request: request && answers ? { ...request, body: { ...request.body, decided } } : request,
     } satisfies Filled;
   });
 

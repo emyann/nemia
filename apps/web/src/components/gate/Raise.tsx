@@ -2,6 +2,7 @@
  * The answer to a step that signed off blocked past its budget (`RaiseRow`), beside a box for the cap its try raises, and what that try
  * sends (`raiseBody`).
  */
+import { useWhose, WhoseDecision } from '@/components/look';
 import { useId, useState } from 'react';
 import type { Question } from 'ui/facts/closeoutParts';
 import { askedSaid, raiseTo, type Answer } from '../../lib/asks';
@@ -14,7 +15,6 @@ import type { Frozen } from 'ui/facts/frozen';
 import { Body, TextField } from 'ui/ds';
 import { Questions } from 'ui/parts';
 import { AskPress } from './AskPress';
-import { useWhose, WhoseDecision } from './WhoseDecision';
 import { Refusal, AmountField } from 'ui/parts';
 
 /** An answer whose try raises its step's cap. */

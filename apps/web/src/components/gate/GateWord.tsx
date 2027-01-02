@@ -7,7 +7,7 @@
  */
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Body, Button, Disclosure, DisclosurePanel, Radio, RadioGroup, TextField } from 'ui/ds';
-import { CutPress, InDeck, PendingButton } from '@/components/look';
+import { CutPress, InDeck, PendingButton, useWhose, WhoseDecision, type WhoseHeld } from '@/components/look';
 import { RollingCount, Refusal } from 'ui/parts';
 import type { RetryMode } from '../../lib/api/asks.ts';
 import type { Decided } from 'objects';
@@ -15,7 +15,6 @@ import type { FilesPress } from 'ui/facts/gateOwed';
 import { pressWords, type GatePress } from '../../lib/gatePress.ts';
 import { ANSWER_MODES, MODES } from './Ask';
 import { GateSection } from './GateSection';
-import { useWhose, WhoseDecision, type WhoseHeld } from './WhoseDecision';
 
 /** An answer as the api takes it: whether it is on its way, and its refusal. */
 type Sending = { isPending: boolean; error: Error | null };

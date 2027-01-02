@@ -14,12 +14,11 @@ import { AskPress } from './AskPress';
 import { AskedRow, Asks, ModeChoice, QuestionsForm } from './QuestionsForm';
 import { RaiseRow } from './Raise';
 import { StepFixes } from './StepFixes';
-import { useWhose, WhoseDecision } from './WhoseDecision';
 import { container } from 'ui/facts/meaning';
 import { OFFERS } from '../../lib/words';
 import { Body, TextField } from 'ui/ds';
 import { DiffBar, DiffCount, FileName, Reading, ReadingLines, Refusal } from 'ui/parts';
-import { Rereading, Facts, ReadTrouble } from '@/components/look';
+import { Rereading, Facts, ReadTrouble, useWhose, WhoseDecision } from '@/components/look';
 
 /**
  * What the command line's decide shows a person of the run `run`, under the run's asks (`AsksOfYou`): read once for the run's state

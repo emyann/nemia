@@ -229,7 +229,7 @@ changed inside a line on a stronger band, the mark in a column of its own, both 
 `RouteLink` for a link to a route in the ink of the text around it, its underline the caller's (`TextLink` brings its own), and `ToChip`
 for a way to one view of a step, a link or a press by the `ChipWay` it is handed (`linksOf` makes the links);
 `Instant` for a moment, `Actor` for who made a write, `Decision` for whose decision an answer was, beside who gave it (its own, on another's word, or not said),
-with `WhoseDecision` (`src/components/gate/WhoseDecision.tsx`, held by `useWhose`) the link beside each answer's press that says so, and `AgentFace` for an agent's face, drawn from the name it is given;
+with `WhoseDecision` (`look/WhoseDecision.tsx`, held by `useWhose`) the link beside each answer's press that says so, a fix's included, and `AgentFace` for an agent's face, drawn from the name it is given;
 `StatusChip` for a step's state in a word, `TrustTag` for a catalog's trust label, `BuiltinTag` for a definition Nemia comes with, and
 `FactoryTags` for the factories a row names, `FactoryTag` for one;
 `FrameGrid` for the one grid every page's column lays out on, `Pane` for a part of a tab under a small heading, with `Note` for its quiet

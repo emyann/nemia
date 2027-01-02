@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { http, HttpResponse } from 'msw';
@@ -10,12 +10,17 @@ import { proposalQuery } from '@/lib/api/proposals';
 import { declined, definitionsNow, FACTORY, proposal, seeded } from '../../../.storybook/fixtures/proposals';
 import { ProposalCard } from './ProposalCard';
 
+/** The form it is drawn in, and how wide. */
+type Args = { form: 'page' | 'chat'; width: number };
+
 /** The proposal every story here draws. */
 const NAME = 'nemia-wh0s3';
 
-/** It waiting, in `form`, `width` wide. */
-function Waiting({ form, width }: { form: 'page' | 'chat'; width: number }) {
-  const [client] = useState(() => seeded([[proposalQuery(FACTORY, NAME).queryKey, proposal(NAME, 'waiting')], ...definitionsNow]));
+/** What the board has read: the proposal waiting, and the definitions it changes. */
+const waitingRead = () => seeded([[proposalQuery(FACTORY, NAME).queryKey, proposal(NAME, 'waiting')], ...definitionsNow]);
+
+/** The proposal as `client` has read it, in `form`, `width` wide. */
+function Read({ client, form, width }: Args & { client: QueryClient }) {
   return (
     <QueryClientProvider client={client}>
       <div data-holder className="@container/page" style={{ width, maxWidth: '100%' }}>
@@ -24,6 +29,12 @@ function Waiting({ form, width }: { form: 'page' | 'chat'; width: number }) {
       <SnackbarRegion />
     </QueryClientProvider>
   );
+}
+
+/** It waiting. */
+function Waiting(args: Args) {
+  const [client] = useState(waitingRead);
+  return <Read client={client} {...args} />;
 }
 
 /** What an answer was sent with. */
@@ -101,6 +112,27 @@ export const Declined: Story = {
     await userEvent.click(within(form).getByRole('button', { name: 'Decline' }));
     await waitFor(() => expect(canvasElement.querySelector('[data-proposal-phase="declined"]')).not.toBeNull());
     await expect(sent).toEqual([{ decided: { how: 'relayed', of: 'ann' }, message: 'Not now.' }]);
+    await settled(canvasElement);
+  },
+};
+
+/** The read of `UndoneAfterAnother`, which its play moves as an approval given elsewhere does. */
+const elsewhere = waitingRead();
+
+/** Approved elsewhere while the field stood open with nobody named: the undo answers nothing, so it goes. */
+export const UndoneAfterAnother: Story = {
+  args: { form: 'page' },
+  parameters: {
+    msw: [http.post('/api/namespaces/:namespace/proposals/:name/undo', () => HttpResponse.json(proposal('nemia-und0', 'waiting')))],
+  },
+  render: (args) => <Read client={elsewhere} {...args} />,
+  play: async ({ canvas, canvasElement }) => {
+    const key = proposalQuery(FACTORY, NAME).queryKey;
+    elsewhere.setQueryData(key, proposal(NAME, 'waiting'));
+    await userEvent.click(await canvas.findByRole('button', { name: 'For someone else' }));
+    elsewhere.setQueryData(key, proposal(NAME, 'applied'));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Propose undo' }));
+    await waitFor(() => expect(elsewhere.getQueryData(proposalQuery(FACTORY, 'nemia-und0').queryKey)).toBeDefined());
     await settled(canvasElement);
   },
 };

@@ -2,7 +2,9 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { phone } from 'ui/stories/phone';
 import { settled } from 'ui/stories/play';
-import { CutDialog, CutPress, InDeck } from '@/components/look';
+import { CutPress } from './CutButton';
+import { CutDialog } from './CutDialog';
+import { InDeck } from './InDeck';
 import { fits, settled as dialogSettled } from '../../../.storybook/dialog';
 import { useWhose, WhoseDecision } from './WhoseDecision';
 
@@ -37,7 +39,7 @@ function InADialog() {
  * field opens under the press's line and closes back into it; still under reduced motion, as pictured.
  */
 const meta: Meta<typeof BesideAPress> = {
-  title: 'Run/WhoseDecision',
+  title: 'Look/WhoseDecision',
   component: BesideAPress,
   args: { width: 680 },
 };
@@ -84,6 +86,9 @@ export const NotAName: Story = {
   play: async ({ canvas, canvasElement }) => {
     const field = await says(canvasElement, 'Ann Lee');
     await expect(field).toBeInvalid();
+    const middle = (one: Element) => (one.getBoundingClientRect().top + one.getBoundingClientRect().bottom) / 2;
+    const close = canvas.getByRole('button', { name: 'My own decision' });
+    await expect(Math.abs(middle(close) - middle(field)), 'the way out stays beside the field').toBeLessThanOrEqual(1);
     await expect(canvas.getByRole('button', { name: 'Approve' })).toBeDisabled();
     await settled(canvasElement);
   },

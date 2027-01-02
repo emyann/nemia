@@ -9,7 +9,7 @@ import { flushSync } from 'react-dom';
 import { X } from 'lucide-react';
 import { Body, IconButton, Pressable } from 'ui/ds';
 import { Decision, Moving, MovingGroup, TEXT_LINK } from 'ui/parts';
-import { CutTextField } from '@/components/look';
+import { CutTextField } from './CutTextField';
 import { decidedSaid, userTyped } from '@/lib/decidedSaid';
 import { cn } from '@/lib/utils';
 
@@ -71,7 +71,7 @@ export function WhoseDecision({
       )}
       {isOffered && typed !== null && (
         <Moving key="name" moved="row" className="min-w-0 basis-full">
-          <div className="flex max-w-80 items-end gap-1 pr-1">
+          <div className="flex max-w-80 items-start gap-1 pr-1">
             <CutTextField
               label="Their user name"
               value={typed}
@@ -87,7 +87,15 @@ export function WhoseDecision({
               }}
               className="min-w-0 flex-1"
             />
-            <IconButton size="small" variant="standard" icon={X} aria-label="My own decision" isDisabled={isDisabled} onPress={close} />
+            <IconButton
+              size="small"
+              variant="standard"
+              icon={X}
+              aria-label="My own decision"
+              isDisabled={isDisabled}
+              onPress={close}
+              className="mt-7.25"
+            />
           </div>
         </Moving>
       )}

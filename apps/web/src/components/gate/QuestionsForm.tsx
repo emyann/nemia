@@ -4,6 +4,7 @@
  * checked against what the step asks now and written in the package's words. Beside it, what the rows of the same section share: the words
  * a step asks in (`Asks`), `Use recommended` (`RecommendButton`) and a try just asked for (`AskedRow`).
  */
+import { useWhose, WhoseDecision } from '@/components/look';
 import { useId, useState } from 'react';
 import type { Question } from 'ui/facts/closeoutParts';
 import { askedSaid, type Answer } from '../../lib/asks';
@@ -16,7 +17,6 @@ import type { Frozen } from 'ui/facts/frozen';
 import { Body, Button, Radio, RadioGroup, TextField } from 'ui/ds';
 import { Questions } from 'ui/parts';
 import { AskPress } from './AskPress';
-import { useWhose, WhoseDecision } from './WhoseDecision';
 import { Refusal } from 'ui/parts';
 
 /**

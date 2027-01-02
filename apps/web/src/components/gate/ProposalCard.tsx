@@ -21,7 +21,17 @@ import { useNavigate } from '@tanstack/react-router';
 import { Undo2 } from 'lucide-react';
 import { OWNER_USER, PROPOSAL_OFFERS, countedAgainst, type Decided, type Proposal, type ProposalOffers } from 'objects';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { CutFrame, CutPress, OutcomeTag, TextLink, PendingButton, ReadTrouble } from '@/components/look';
+import {
+  CutFrame,
+  CutPress,
+  OutcomeTag,
+  TextLink,
+  PendingButton,
+  ReadTrouble,
+  useWhose,
+  WhoseDecision,
+  type WhoseHeld,
+} from '@/components/look';
 import { Decision, Glyph, Moving, MovingGroup, ObjectChip, Reading, ReadingLines, WidensMark, Instant } from 'ui/parts';
 import { Markdown } from 'ui/parts';
 import { Body, focusRing, Label, Skeleton, Title } from 'ui/ds';
@@ -36,10 +46,12 @@ import { ChangesContents, ChangesFolded } from './ProposalChanges';
 import { DeclineProposal } from './DeclineProposal';
 import { ProposalDiff } from './ProposalDiff';
 import { ProposalViews } from './ProposalViews';
-import { useWhose, WhoseDecision, type WhoseHeld } from './WhoseDecision';
 
 /** Which judgement a click asked for. */
 type Judgement = 'approve' | 'decline' | 'undo';
+
+/** A judgement as it is sent: an undo answers nothing, so it alone says nothing of whose decision it is. */
+type Judged = { asked: 'undo' } | { asked: Exclude<Judgement, 'undo'>; message?: string | undefined; decided: Decided };
 
 /**
  * The person's judgement as the part draws it: the one out, the last refusal, whose decision it is, whether Decline's form is open, and how
@@ -64,12 +76,12 @@ function useJudging(factory: string, name: string, head: RefObject<HTMLElement |
   const [isDeclining, setDeclining] = useState(false);
   const whose = useWhose();
   const judge = useMutation({
-    mutationFn: ({ asked, message, decided }: { asked: Judgement; message?: string | undefined; decided: Decided }) =>
-      asked === 'approve'
-        ? approveProposal(factory, name, decided)
-        : asked === 'decline'
-          ? declineProposal(factory, name, decided, message)
-          : undoProposal(factory, name),
+    mutationFn: (judged: Judged) => {
+      if (judged.asked === 'undo') return undoProposal(factory, name);
+      return judged.asked === 'approve'
+        ? approveProposal(factory, name, judged.decided)
+        : declineProposal(factory, name, judged.decided, judged.message);
+    },
     onSuccess: (now, { asked }) => {
       flushSync(() => setDeclining(false));
       whose.onTyped(null);
@@ -93,7 +105,8 @@ function useJudging(factory: string, name: string, head: RefObject<HTMLElement |
     },
     onJudge: (asked, message) => {
       judge.reset();
-      if (whose.decided) judge.mutate({ asked, message, decided: whose.decided });
+      if (asked === 'undo') judge.mutate({ asked });
+      else if (whose.decided) judge.mutate({ asked, message, decided: whose.decided });
     },
   } satisfies Judging;
 }

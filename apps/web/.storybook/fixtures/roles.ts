@@ -241,15 +241,32 @@ export const ACCESS_BINDINGS: RoleBinding[] = [
   { ...bindingOf('readers', 'view', [{ kind: 'User', name: 'lee' }], 'ClusterRole'), status: { origin: 'template' } },
 ];
 
+/** The store's bindings with a user among them: `operators`, by a name that is not its role's, to `owner` and a user. */
+export const ACCESS_CLUSTER_BINDINGS: ClusterRoleBinding[] = [
+  ...CLUSTER_BINDINGS,
+  clusterBindingOf('operators', 'operator', [
+    { kind: 'User', name: 'owner' },
+    { kind: 'User', name: 'kim' },
+  ]),
+];
+
 /** Each write a story made, in order: what it wrote, by its plural and name, and the body it sent. */
 export const written: { at: string; body: unknown }[] = [];
 
-/** The factory's roles and bindings as a story's writes left them. */
-const standing = { roles: ACCESS_ROLES, bindings: ACCESS_BINDINGS };
+/** The roles and bindings of the factory and of the store as the fixtures say them. */
+const AT_REST = {
+  roles: ACCESS_ROLES,
+  bindings: ACCESS_BINDINGS,
+  clusterRoles: CLUSTER_ROLES,
+  clusterBindings: ACCESS_CLUSTER_BINDINGS,
+};
+
+/** The same as a story's writes left them. */
+const standing = { ...AT_REST };
 
 /** A story's `beforeEach`: the roles and bindings stand as the fixtures say, and nothing was written. */
 export const accessStands = () => {
-  Object.assign(standing, { roles: ACCESS_ROLES, bindings: ACCESS_BINDINGS });
+  Object.assign(standing, AT_REST);
   written.length = 0;
 };
 
@@ -273,12 +290,39 @@ const named = (items: readonly { metadata: { name: string } }[], name: unknown) 
   return found ? HttpResponse.json(found) : HttpResponse.json(refusal(404, `there is no ${String(name)}`), { status: 404 });
 };
 
+/** A write's answer: what it wrote, by its plural and name, the body it sent, and how it is kept. */
+type Answer = (at: string, body: unknown, keep: () => Role | RoleBinding | ClusterRole | ClusterRoleBinding) => Response;
+
+/** The handlers of the store's roles and bindings, each read as the writes left it, a write answered by `answer`. */
+const storeActs = (answer: Answer) => [
+  http.get('/api/clusterroles', () => HttpResponse.json(listed('ClusterRole', standing.clusterRoles))),
+  http.get('/api/clusterrolebindings', () => HttpResponse.json(listed('ClusterRoleBinding', standing.clusterBindings))),
+  http.get('/api/clusterroles/:name', ({ params }) => named(standing.clusterRoles, params.name)),
+  http.get('/api/clusterrolebindings/:name', ({ params }) => named(standing.clusterBindings, params.name)),
+  http.put<{ name: string }, ClusterRole['spec']>('/api/clusterroles/:name', async ({ params, request }) => {
+    const spec = await request.json();
+    return answer(`clusterroles/${params.name}`, spec, () => {
+      const role = clusterRoleOf(params.name, [...spec.rules]);
+      standing.clusterRoles = withOne(standing.clusterRoles, role);
+      return role;
+    });
+  }),
+  http.put<{ name: string }, ClusterRoleBinding['spec']>('/api/clusterrolebindings/:name', async ({ params, request }) => {
+    const spec = await request.json();
+    return answer(`clusterrolebindings/${params.name}`, spec, () => {
+      const binding = clusterBindingOf(params.name, spec.roleRef.name, spec.subjects);
+      standing.clusterBindings = withOne(standing.clusterBindings, binding);
+      return binding;
+    });
+  }),
+];
+
 /**
  * The handlers of what the page's actions read and write, ahead of `reads`: the access review, which refuses the write of each plural of
  * `no`; the users; and each role and binding, read as the writes left it. A write is kept, or refused in the words `refused`.
  */
 export const acts = ({ no = [], refused: words }: { no?: readonly string[]; refused?: string } = {}) => {
-  const answer = (at: string, body: unknown, keep: () => Role | RoleBinding) => {
+  const answer: Answer = (at, body, keep) => {
     if (words !== undefined) return HttpResponse.json(refusal(403, words, 'Escalates'), { status: 403 });
     written.push({ at, body });
     return HttpResponse.json(keep());
@@ -309,7 +353,7 @@ export const acts = ({ no = [], refused: words }: { no?: readonly string[]; refu
     http.get(`/api/namespaces/${FACTORY}/rolebindings`, () => HttpResponse.json(listed('RoleBinding', standing.bindings))),
     http.get(`/api/namespaces/${FACTORY}/roles/:name`, ({ params }) => named(standing.roles, params.name)),
     http.get(`/api/namespaces/${FACTORY}/rolebindings/:name`, ({ params }) => named(standing.bindings, params.name)),
-    http.get('/api/clusterroles/:name', ({ params }) => named(CLUSTER_ROLES, params.name)),
+    ...storeActs(answer),
     http.put<{ name: string }, Role['spec']>(`/api/namespaces/${FACTORY}/roles/:name`, async ({ params, request }) => {
       const spec = await request.json();
       return answer(`roles/${params.name}`, spec, () => {

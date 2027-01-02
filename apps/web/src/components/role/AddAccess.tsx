@@ -7,8 +7,8 @@ import { BindRole } from './BindRole';
 import { CreateRole } from './CreateRole';
 
 /**
- * A factory's Roles page's floating action: a FAB menu of Bind a role and Create a role, each opening its dialog. Where the viewer may do
- * one of them alone it is a FAB with that one's words, and where neither, nothing.
+ * The Roles page's floating action, a factory's or the store's: a FAB menu of Bind a role and Create a role, each opening its dialog. Where
+ * the viewer may do one of them alone it is a FAB with that one's words, and where neither, nothing.
  */
 export function AddAccess({
   factory,
@@ -17,12 +17,13 @@ export function AddAccess({
   taken,
   mayCreate,
 }: {
-  factory: string;
+  /** The factory the page is of, null for the whole store. */
+  factory: string | null;
   /** The roles the viewer may bind, none where they may bind none. */
   roles: readonly HeldRole[];
-  /** The factory's bindings, which say who holds a role already. */
+  /** The page's bindings, which say who holds a role already. */
   bindings: readonly HeldBinding[];
-  /** The names the factory's roles have. */
+  /** The names the roles of the factory, or of the store, have. */
   taken: readonly string[];
   mayCreate: boolean;
 }) {

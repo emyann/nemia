@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
-import { accessStands, acts, ESCALATES, FACTORY, written } from '../../../.storybook/fixtures/roles';
+import { accessStands, acts, CLUSTER_ROLES, ESCALATES, FACTORY, written } from '../../../.storybook/fixtures/roles';
 import { phone } from 'ui/stories/phone';
 import { settled } from 'ui/stories/play';
 import { CreateRole } from './CreateRole';
 
-/** The dialog that creates a role, open: at rest, two rules sent, a name taken, refused, and in a narrow window. */
+/** The dialog that creates a role, open: at rest, two rules sent, a name taken, refused, for the whole store, and in a narrow window. */
 const meta: Meta<typeof CreateRole> = {
   title: 'Factory/CreateRole',
   component: CreateRole,
@@ -146,6 +146,26 @@ export const TakenSince: Story = {
     await expect(await dialog.findByRole('alert')).toHaveTextContent('signer');
     await expect(written).toEqual([]);
     await expect(args.onClose).not.toHaveBeenCalled();
+    await settled(document.body);
+  },
+};
+
+/** For the whole store: a name one of its roles has, a built-in one's too, is said taken, and a free one writes a role of the store. */
+export const ForTheStore: Story = {
+  args: { factory: null, taken: CLUSTER_ROLES.map((role) => role.metadata.name) },
+  play: async ({ args }) => {
+    const dialog = await opened();
+    const name = dialog.getByRole('textbox', { name: 'Name' });
+    await picks(1, 'runs');
+    await ticks(1, 'get');
+    await userEvent.type(name, 'view');
+    await expect(dialog.getByRole('alert')).toHaveTextContent('Name taken');
+    await userEvent.type(name, 'er');
+    await userEvent.click(dialog.getByRole('button', { name: 'Create' }));
+    await waitFor(() => expect(args.onClose).toHaveBeenCalled());
+    await expect(written).toEqual([
+      { at: 'clusterroles/viewer', body: { rules: [{ resources: ['runs'], resourceNames: [], verbs: ['get'] }] } },
+    ]);
     await settled(document.body);
   },
 };

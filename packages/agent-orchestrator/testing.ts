@@ -109,6 +109,7 @@ export { taskStoreOps } from './src/runtime-client.ts';
 
 /** A run's id as the Run door takes it. */
 export { RunId } from './src/record/record.model.ts';
+export { chatDropped, chatMended, chatPlanted, chatUnreadable, type PlantedChat } from './test/chat-planted.ts';
 export { passesPlanted, scheduleTryPlanted, standingPlanted } from './test/daemon-state-planted.ts';
 export { diskOnce, freshDiskMemory, leftListed } from './test/left-listed.ts';
 

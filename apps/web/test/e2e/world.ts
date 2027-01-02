@@ -263,6 +263,25 @@ export function storeScheduleTry(schedule: { factory: string; workflow: string }
 }
 
 /**
+ * Lines added at the end of Nemia's chat at the store the api serves, each part written as its one writer writes it.
+ * @param what The lines of each part (`outbox`, `delivered`, `stops`, `asks`, `answers`, `closed`), and the read mark (`read`).
+ */
+export function storeChat(what: object) {
+  inApi('t.chatPlanted(root, input);', what);
+}
+
+/** All of Nemia's chat at the store the api serves taken away. */
+export function dropStoredChat() {
+  inApi('t.chatDropped(root);', null);
+}
+
+/** Nemia's chat at the store the api serves made one no read takes; answers what mends it. */
+export function storedChatBroken() {
+  inApi('t.chatUnreadable(root);', null);
+  return () => void inApi('t.chatMended(root);', null);
+}
+
+/**
  * The task `taskId` taken out of the store at `root` with its events, there or not.
  * @param root The store's root folder.
  * @param taskId The task.

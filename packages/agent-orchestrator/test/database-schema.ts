@@ -76,6 +76,9 @@ export const TABLE_ABOUT: Record<string, string> = {
   passes: 'What the last 150 passes of the tick cost and saw, one row for each.',
   schedule_tries: 'The last try to start each scheduled workflow of a factory, one row for each, with the fire it was for.',
   program_tasks: 'The tasks the programs of factories run as, one row for each, with the factories it serves.',
+  chat_lines:
+    'What the store keeps of each chat with a long-lived agent, one row for each line: the words sent to it, its questions, the answers, and the marks of what was carried.',
+  chat_reads: 'How far the person has read each chat, one row for each chat.',
   card_tries: 'The tick’s last try to start each inbox card, one row for each card it tried.',
   cards: 'The inbox cards, one row for each, with when it was filed and its document.',
   catalogs: 'The skill catalogs a factory reads, one row for each, with when each was last read.',

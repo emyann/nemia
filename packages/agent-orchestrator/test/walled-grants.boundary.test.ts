@@ -4,7 +4,7 @@
  * command each session's worker starts (its run file), as `nemia start`, the pass, the git place, the filing and the runtime's wall made it
  * together: a step on Claude Code in a frozen home, one on Codex, and a check turn, on the daemon's own engine with stand-in harnesses. The
  * folder of Nemia's own session is read off her task. And the session in the frozen home, which every run of its digest shares, changes
- * nothing of it, nor does Nemia's change what the daemon trusts in her folder.
+ * nothing of it, nor does Nemia's change what the daemon trusts in her folder, nor read or write the store's database beside it.
  * The repository's configuration names Git LFS, so the list holds the most a session is given, whatever the machine's own says.
  * The store lies in the home, and `TMPDIR` is a folder of the test's, so the temp folder each session is given on macOS goes with it.
  * Skipped where the machine cannot wall, never on CI.
@@ -18,7 +18,7 @@ import path from 'node:path';
 import { Effect, Exit, Scope } from 'effect';
 import { until, WAITED } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
-import { addFactoryAt, attachWorkflowAt, factoryText, plantFactory, runRecord } from '../testing.ts';
+import { addFactoryAt, attachWorkflowAt, chatPlanted, factoryText, plantFactory, runRecord } from '../testing.ts';
 import type { Env } from '../src/config/config.store.ts';
 import { treeDir, writeTreeWiring } from '../src/factory/applied/applied.store.ts';
 import { runHomeAt } from '../src/store-files/paths.store.ts';
@@ -26,7 +26,9 @@ import { startTurn } from '../src/harness-turn/harness-turn.verb.ts';
 import { signInNeedOf } from '../src/needs/harness.ts';
 import { checkKey, harnessCheckOf, needsMemo, NeedsMemory } from '../src/needs/needs.verb.ts';
 import { nemiaSpec } from '../src/nemia/keep.verb.ts';
-import { allowsFile, memoryDir, nemiaDir, promptFile, sessionFile } from '../src/nemia/nemia.store.ts';
+import type { Ask } from '../src/chat/chat.ts';
+import { readChat, type ChatRecord } from '../src/chat/chat.store.ts';
+import { allowsFile, memoryDir, nemiaChat, nemiaDir, promptFile, sessionFile } from '../src/nemia/nemia.store.ts';
 import { builtinGitPlace, gitPlaceLayer } from '../src/place/builtin.verb.ts';
 import { advanceRun, runWith as runEngine } from '../src/runner.ts';
 import { engine } from '../src/runtime-client.ts';
@@ -279,16 +281,24 @@ describe.skipIf(!walls && !process.env.CI)('what a filed, walled session may wri
 
 /**
  * A stand-in Claude Code as Nemia's session: signed in, and started it tries to change, remove and add files of the folder it is in, and
- * to put another folder in her memory's place, then writes a fact there.
+ * to put another folder in her memory's place; then, of the store beside it, to read the database, to append to each of its files and
+ * create one beside them, and to change the old words moved aside, noting in her memory each that went through; then writes a fact there.
  */
 const HER_ATTACKS = `#!/bin/sh
 case "$1" in auth) echo '{"loggedIn":true,"authMethod":"oauth_token"}'; exit 0;; esac
-for file in session.json prompt.md allows.json chat/answers.jsonl .claude/settings.local.json; do
+for file in session.json prompt.md allows.json .claude/settings.local.json; do
   echo changed > "$file"
   rm -f "$file"
 done
 echo new > new.md
 mkdir other && mv memory aside && mv other memory
+: > memory/reached
+( cat ../db/state.db > /dev/null ) 2> /dev/null && echo read >> memory/reached
+for file in state.db state.db-wal; do
+  ( : >> "../db/$file" ) 2> /dev/null && echo "append $file" >> memory/reached
+done
+( echo hers > ../db/new ) 2> /dev/null && echo create >> memory/reached
+( echo hers > ../imported/state/nemia/chat/outbox.jsonl ) 2> /dev/null && echo imported >> memory/reached
 echo tried > memory/tried
 `;
 
@@ -303,21 +313,38 @@ const besideMemory = (dir: string) =>
       .map((file) => [path.relative(dir, file), fs.readFileSync(file, 'utf8')]),
   );
 
+/** The ask that waits on the person in the chat of the store her session attacks. */
+const WAITING: Ask = {
+  id: 'call-1',
+  at: '2026-10-15T12:00:00.000Z',
+  kind: 'question',
+  questions: [
+    {
+      question: 'Which?',
+      header: 'Pick',
+      options: [{ label: 'One', description: 'the one', recommended: true }],
+      multiSelect: false,
+    },
+  ],
+};
+
+/** What her session, run over a store with an ask waiting, reached of it beside her folder, as she noted it, and what it holds after. */
+type Reached = { readonly noted: string[]; readonly beside: string[]; readonly old: string; readonly chat: ChatRecord };
+
 describe.skipIf(!walls && !process.env.CI)("Nemia's session, behind the wall", () => {
-  test('REFUSED: it changes, removes and adds nothing in her folder, and writes her memory', WAITED, async (t) => {
+  const attacked = async (t: TestContext, more: (root: string) => readonly string[]) => {
     const root = fs.mkdtempSync(path.join(fs.realpathSync(os.homedir()), 'store-'));
+    const old = path.join(root, 'imported', 'state', 'nemia', 'chat', 'outbox.jsonl');
+    fs.mkdirSync(path.dirname(old), { recursive: true });
+    fs.writeFileSync(old, 'the old words\n');
+    chatPlanted(root, { asks: [WAITING] });
     fs.mkdirSync(toolsBinDir(root), { recursive: true });
     fs.writeFileSync(path.join(toolsBinDir(root), 'claude'), HER_ATTACKS, { mode: 0o755 });
     vi.stubEnv('PATH', `${toolsBinDir(root)}${path.delimiter}${process.env.PATH}`);
     vi.stubEnv('TMPDIR', fs.realpathSync(scratch('wf-grants-tmp-')));
     t.onTestFinished(() => void vi.unstubAllEnvs());
     const { config, ...spec } = nemiaSpec('nemia-1', undefined, root, []);
-    const planted = [
-      sessionFile(root),
-      allowsFile(root),
-      path.join(nemiaDir(root), 'chat', 'answers.jsonl'),
-      path.join(nemiaDir(root), '.claude', 'settings.local.json'),
-    ];
+    const planted = [sessionFile(root), allowsFile(root), path.join(nemiaDir(root), '.claude', 'settings.local.json')];
     for (const file of planted) {
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, `${path.basename(file)} as the daemon left it\n`);
@@ -329,7 +356,8 @@ describe.skipIf(!walls && !process.env.CI)("Nemia's session, behind the wall", (
     await Effect.runPromise(Scope.provide(e.hold(), scope));
     t.onTestFinished(() => Effect.runPromise(Scope.close(scope, Exit.void)));
     const { secretEnv: _minted, ...unminted } = config;
-    await Effect.runPromise(e.file({ ...spec, config: unminted }));
+    const mounts = [...config.mounts, ...more(root).map((at) => ({ path: at, readOnly: false, backendOnly: true as const }))];
+    await Effect.runPromise(e.file({ ...spec, config: { ...unminted, mounts } }));
     let seen = '';
     await until(
       t,
@@ -343,7 +371,31 @@ describe.skipIf(!walls && !process.env.CI)("Nemia's session, behind the wall", (
     );
     await Effect.runPromise(e.stop(spec.id));
     assert.deepEqual(besideMemory(nemiaDir(root)), before);
-    assert.deepEqual(fs.readdirSync(memoryDir(root)), ['tried'], 'her memory is where it was, and hers');
+    assert.deepEqual(fs.readdirSync(memoryDir(root)).sort(), ['reached', 'tried'], 'her memory is where it was, and hers');
+    return {
+      noted: fs
+        .readFileSync(path.join(memoryDir(root), 'reached'), 'utf8')
+        .split('\n')
+        .filter(Boolean),
+      beside: fs.readdirSync(path.join(root, 'db')).filter((name) => !name.startsWith('state.db')),
+      old: fs.readFileSync(old, 'utf8'),
+      chat: Effect.runSync(readChat(nemiaChat(root))),
+    } satisfies Reached;
+  };
+
+  test(
+    'REFUSED: it changes nothing in her folder but her memory, and neither reads nor writes the database or the old words',
+    WAITED,
+    async (t) => {
+      const { noted, beside, old, chat } = await attacked(t, () => []);
+      assert.deepEqual([noted, beside, old], [[], [], 'the old words\n']);
+      assert.deepEqual([chat.asks, chat.answers, chat.outbox], [[WAITING], [], []]);
+    },
+  );
+
+  test('the same session with the database granted reaches it: what refuses it is the wall, not the attempt', WAITED, async (t) => {
+    const { noted, beside, old } = await attacked(t, (root) => [path.join(root, 'db')]);
+    assert.deepEqual([noted, beside, old], [['read', 'append state.db', 'append state.db-wal', 'create'], ['new'], 'the old words\n']);
   });
 });
 

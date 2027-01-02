@@ -4,11 +4,8 @@
  * `schedules/<factory>/<workflow>.json` and `programs.json`. Each table is then written and read by the folder that owns it.
  *
  * A file whose every record reads is moved under `imported/state/`, whose notice and removal are the disk sweep's. One that does not
- * read, or not whole, stays where it is, its records that read made rows, and a mark (`STATE_LEFT`) names it for the sweep to say on the
- * feed: nothing is dropped unsaid, and no file stops the open. The files move before the Migrator commits, so each is looked for at its
- * old place, then under `imported/state/`: an open cut in between is made again whole by the next.
+ * read, or not whole, stays where it is, its records that read made rows, and the feed says it (`state-files.store.ts`).
  */
-import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Option, Schema } from 'effect';
 import { SqlClient } from 'effect/sql';
@@ -16,19 +13,17 @@ import { ScheduleTrySchema } from '../factory/schedule/schedule-try.model.ts';
 import { RecentPassSchema } from '../meter/passes.model.ts';
 import { KeptProgramSchema, type KeptProgram } from '../program/record.model.ts';
 import { StoodReadSchema, stoodRow } from '../standing/standing.model.ts';
-import { STATE_LEFT, type StateFileLeft } from '../store-files/index.ts';
+import type { StateFileLeft } from '../store-files/imported.model.ts';
 import { StoreOpened } from './headers-moved.store.ts';
+import { IMPORTED_STATE, importEnded, movedAside, namesIn, oldText, removedEmpty, UNREAD, unreadOf } from './state-files.store.ts';
 
 /** What a file came to: its rows written, and why it is not to be moved aside, where it did not read whole. */
-type Taken = { readonly rows: Effect.Effect<unknown, unknown>; readonly left?: string };
+type Taken = { readonly rows: Effect.Effect<unknown, unknown>; readonly left: string | undefined };
 
 /** What takes the text of one old file. */
 type Take = (sql: SqlClient.SqlClient, text: string) => Taken;
 
-const UNREAD: Taken = { rows: Effect.void, left: 'it does not read' };
-
-/** Why a file of `all` records stays where only `read` of them read, nothing where each did. */
-const leftOf = (all: number, read: number) => (read === all ? {} : { left: `${all - read} of its ${all} records do not read` });
+const NONE: Taken = { rows: Effect.void, left: UNREAD };
 
 const jsonIn = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 const listIn = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Array(Schema.Unknown)));
@@ -38,7 +33,7 @@ const standingIn = Schema.decodeUnknownOption(
 
 const standingTaken: Take = (sql, text) => {
   const file = Option.getOrUndefined(standingIn(text));
-  if (file === undefined) return UNREAD;
+  if (file === undefined) return NONE;
   const places = file.places.flatMap((place) => Option.toArray(Schema.decodeUnknownOption(StoodReadSchema)(place))).map(stoodRow);
   return {
     rows: Effect.andThen(
@@ -48,17 +43,17 @@ const standingTaken: Take = (sql, text) => {
       ),
       sql`INSERT INTO standing_read (id, at) VALUES (1, ${file.at})`,
     ),
-    ...leftOf(file.places.length, places.length),
+    left: unreadOf(file.places.length, places.length),
   };
 };
 
 const passesTaken: Take = (sql, text) => {
   const all = Option.getOrUndefined(listIn(text));
-  if (all === undefined) return UNREAD;
+  if (all === undefined) return NONE;
   const passes = all.filter(Schema.is(RecentPassSchema));
   return {
     rows: Effect.forEach(passes, (pass) => sql`INSERT INTO passes (at, doc) VALUES (${pass.at}, ${JSON.stringify(pass)})`),
-    ...leftOf(all.length, passes.length),
+    left: unreadOf(all.length, passes.length),
   };
 };
 
@@ -71,14 +66,14 @@ const bareTask = Effect.fnUntraced(function* (sql: SqlClient.SqlClient, id: stri
 
 const programsTaken: Take = (sql, text) => {
   const all = Option.getOrUndefined(listIn(text));
-  if (all === undefined) return UNREAD;
+  if (all === undefined) return NONE;
   const tasks = all.flatMap<Effect.Effect<KeptProgram, unknown>>((one) =>
     typeof one === 'string'
       ? [bareTask(sql, one)]
       : Option.toArray(Schema.decodeUnknownOption(KeptProgramSchema)(one)).map((task) => Effect.succeed(task)),
   );
   const kept = (task: KeptProgram) => sql`INSERT OR REPLACE INTO program_tasks (id, doc) VALUES (${task.id}, ${JSON.stringify(task)})`;
-  return { rows: Effect.forEach(tasks, (task) => Effect.flatMap(task, kept)), ...leftOf(all.length, tasks.length) };
+  return { rows: Effect.forEach(tasks, (task) => Effect.flatMap(task, kept)), left: unreadOf(all.length, tasks.length) };
 };
 
 /** What takes the last try of the schedule of `workflow` in `factory`. */
@@ -86,22 +81,13 @@ const tryTaken = (factory: string, workflow: string) => {
   const take: Take = (sql, text) => {
     const tried = Option.flatMap(jsonIn(text), Schema.decodeUnknownOption(ScheduleTrySchema));
     return Option.isNone(tried)
-      ? UNREAD
-      : { rows: sql`INSERT INTO schedule_tries (factory, workflow, doc) VALUES (${factory}, ${workflow}, ${JSON.stringify(tried.value)})` };
+      ? NONE
+      : {
+          rows: sql`INSERT INTO schedule_tries (factory, workflow, doc) VALUES (${factory}, ${workflow}, ${JSON.stringify(tried.value)})`,
+          left: undefined,
+        };
   };
   return take;
-};
-
-/** Where the files made rows go, from the store's root. */
-const IMPORTED_STATE = 'imported/state';
-
-/** What `dir` lists, nothing where it is not there or is no folder. */
-const namesIn = (dir: string) => {
-  try {
-    return fs.readdirSync(dir);
-  } catch {
-    return [];
-  }
 };
 
 /** The old files of the store `home`, each from its root, with what takes it: those at their old place or already moved aside. */
@@ -121,50 +107,10 @@ const filesOf = (home: string) => {
   return files;
 };
 
-/** What the file at `at` holds, undefined where there is none, or why it could not be read. */
-const textAt = (at: string) => {
-  try {
-    return { text: fs.readFileSync(at, 'utf8') };
-  } catch (err) {
-    const { code } = err as NodeJS.ErrnoException;
-    return code === 'ENOENT' ? undefined : { left: `it could not be read (${code ?? 'no reason given'})` };
-  }
-};
-
-/** Whether `rel`, or a folder on the way to it from `home`, is a link, which leads out of what the store holds. */
-const linked = (home: string, rel: string) => {
-  const names = rel.split(path.sep);
-  return names.some(
-    (_, i) => fs.lstatSync(path.join(home, ...names.slice(0, i + 1)), { throwIfNoEntry: false })?.isSymbolicLink() === true,
-  );
-};
-
-/** The file `rel` of `home` moved aside where it is at its old place: why it was not, or undefined. */
-const movedAside = (home: string, rel: string) => {
-  if (!fs.existsSync(path.join(home, rel))) return undefined;
-  const aside = path.join(IMPORTED_STATE, rel);
-  if (linked(home, rel) || linked(home, aside))
-    return 'its records are in the database, and it is reached through a link, which Nemia does not move';
-  try {
-    fs.mkdirSync(path.join(home, path.dirname(aside)), { recursive: true });
-    fs.renameSync(path.join(home, rel), path.join(home, aside));
-    return undefined;
-  } catch (err) {
-    return `its records are in the database, and it could not be moved (${(err as NodeJS.ErrnoException).code ?? 'no reason given'})`;
-  }
-};
-
-/** The folder `dir` removed where nothing is left in it. */
-const removedEmpty = (dir: string) => {
-  try {
-    fs.rmdirSync(dir);
-  } catch {}
-};
-
 /** One old file made rows, then moved aside where it read whole: why it stays, or undefined where it does not. */
 const taken = Effect.fnUntraced(function* (home: string, rel: string, take: Take) {
   const sql = yield* SqlClient.SqlClient;
-  const read = textAt(path.join(home, rel)) ?? textAt(path.join(home, IMPORTED_STATE, rel));
+  const read = oldText(home, rel);
   if (read === undefined) return undefined;
   const { rows, left } = read.text === undefined ? { rows: Effect.void, left: read.left } : take(sql, read.text);
   yield* rows;
@@ -173,7 +119,6 @@ const taken = Effect.fnUntraced(function* (home: string, rel: string, take: Take
 
 /** The old files of the store `home` made rows, those left where they are marked for the feed and said in the log. */
 const imported = Effect.fnUntraced(function* (home: string) {
-  const sql = yield* SqlClient.SqlClient;
   const left: StateFileLeft[] = [];
   for (const [at, take] of filesOf(home)) {
     const why = yield* taken(home, at, take);
@@ -181,10 +126,7 @@ const imported = Effect.fnUntraced(function* (home: string) {
   }
   for (const factory of namesIn(path.join(home, 'schedules'))) removedEmpty(path.join(home, 'schedules', factory));
   removedEmpty(path.join(home, 'schedules'));
-  for (const { at, why } of left) yield* Effect.logWarning(`${path.join(home, at)} was left where it is: ${why}.`);
-  if (left.length > 0)
-    yield* sql`INSERT OR REPLACE INTO conversions (namespace, name, revision, created_revision, doc) SELECT '', ${STATE_LEFT}, head, head, ${JSON.stringify(left)} FROM store_revision`;
-  if (fs.existsSync(path.join(home, IMPORTED_STATE))) yield* sql`DELETE FROM conversions WHERE namespace = '' AND name = 'imported'`;
+  yield* importEnded(home, left);
 });
 
 /**

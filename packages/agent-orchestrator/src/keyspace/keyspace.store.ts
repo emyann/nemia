@@ -20,8 +20,8 @@
  * stats': `src/stats/rows.store.ts`) and how long each factory was idle (`activity_spans`, the stats' too:
  * `src/stats/idle-rows.store.ts`) and what the daemon keeps for itself (`standing_places` and `standing_read`, where the branches stood:
  * `src/standing/standing.store.ts`; `passes`, the recent passes: `src/meter/passes.store.ts`; `schedule_tries`, each schedule's last try:
- * `src/factory/schedule/schedule.store.ts`; `program_tasks`, the programs' tasks: `src/program/record.store.ts`), which are no kind and
- * move no revision.
+ * `src/factory/schedule/schedule.store.ts`; `program_tasks`, the programs' tasks: `src/program/record.store.ts`) and the chats with
+ * long-lived agents (`chat_lines` and `chat_reads`: `src/chat/chat.store.ts`), which are no kind and move no revision.
  *
  * A row that names a File (a larger thing than a row holds) or a frozen record keeps the name in a row of its own (`card_files`,
  * `run_frozen`, a proposal's columns); each write's pointers are judged by `pointersHold` once `keyspaceWrite` decided it, in the same

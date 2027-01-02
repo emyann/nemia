@@ -755,8 +755,8 @@ test('`wf --help` says what nemia watch follows', async () => {
   assert.match(printed, /nemia watch follows what the workflow decides/);
 });
 
-describe('feedWords says each run and step in the word nemia get runs prints, with its prune, its wait on a person and its slot', () => {
-  test('feedWords says the run with its prune, what waits on a person as a note, and a slot wait without its count', () => {
+describe('feedWords says each run and step in the word nemia get runs prints, with its wait on a person and its slot', () => {
+  test('feedWords says a pruned run as it ended, what waits on a person as a note, and a slot wait without its count', () => {
     const steps = [{ name: 'plan', kind: 'step' as const, after: [], brief: 'plan it' }] as unknown as Parameters<
       typeof listing
     >[0]['steps'];
@@ -803,7 +803,7 @@ describe('feedWords says each run and step in the word nemia get runs prints, wi
     );
     assert.deepEqual(feedWords(other, run, { status: 'running' }), a, 'the count in flight moving is not a change');
     assert.deepEqual(feedWords(held, { steps: {}, pruned: { at: '', worktrees: [] } }, { status: 'succeeded' }).run, {
-      word: 'succeeded (pruned)',
+      word: 'succeeded',
       reason: 'Succeeded',
     });
     assert.deepEqual(
@@ -813,7 +813,7 @@ describe('feedWords says each run and step in the word nemia get runs prints, wi
     );
     assert.deepEqual(
       feedWords(held, { steps: {}, pruned: { at: '', worktrees: [] } }, { status: 'waiting' }).run,
-      { word: 'waiting (pruned)', reason: 'AwaitingAnswer' },
+      { word: 'waiting', reason: 'AwaitingAnswer' },
       'pruned too',
     );
     assert.deepEqual(
@@ -1244,12 +1244,21 @@ describe('foldFeed keeps the last word of each run and step, forgets a removed r
       [upgraded({ at, run: 'r-2', word: 'removed' })],
       'a run gone from the store is removed, at rest or not',
     );
-    const pruned = { word: 'succeeded (pruned)', reason: 'Succeeded' as const };
+    const failed = { word: 'failed', reason: 'Failed' as const };
     assert.deepEqual(
-      feedChanges(fold, new Map([['r-1', { run: pruned, steps: [], atRest: true as const }]]), at),
-      [upgraded({ at, run: 'r-1', ...pruned })],
-      "a run's word that moved is said at rest, though its reason stands",
+      feedChanges(fold, new Map([['r-1', { run: failed, steps: [], atRest: true as const }]]), at),
+      [upgraded({ at, run: 'r-1', ...failed })],
+      "a run's word that moved is said at rest",
     );
+  });
+  test('REFUSED: a run pruned owes no line for it, though the pass found it not at rest, nor where an older feed said the prune', () => {
+    const at = '2027-01-01T01:21:00.000Z';
+    const pruned: FeedWords = { run: { word: 'failed', reason: 'Failed' }, steps: [], pruned: true };
+    const owes = (said: { word: string; note?: string }) =>
+      feedChanges(foldFeed(freshFold(), [upgraded({ at, run: 'r-1', ...said })]), new Map([['r-1', pruned]]), at);
+    assert.deepEqual(owes({ word: 'failed', note: 'waiting on you: plan' }), [], 'its wait on a person gone');
+    assert.deepEqual(owes({ word: 'failed (pruned)' }), [], 'said pruned by an older feed');
+    assert.equal(owes({ word: 'running' }).length, 1, 'a status that moved is still said');
   });
 });
 

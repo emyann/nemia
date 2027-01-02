@@ -1,9 +1,8 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { chatFieldOf, herChat, openChat, photograph, themeOf } from '../board.ts';
 import { expectCount, expectNone, expectVisible, idle, Refused, settled } from '../checks.ts';
 import type { PageSpec } from '../visit.ts';
-import { OUT, store } from '../world.ts';
+import { OUT, storeChat } from '../world.ts';
 
 /** A permission's three choices, as the runtime offers them, each with its one line. */
 const [ALLOW, ALWAYS, DENY] = [
@@ -30,17 +29,15 @@ const EDIT = {
 const WORDS = 'Not dist: clean out/ instead';
 
 /**
- * Her chat's asks file with two permissions of hers on it, as the keeper copies a held call into it (`kind: 'permission'`, the
- * orchestrator's `chat.store.ts`): the edit first, then the run. Taken back with her folder by `herChat`'s take-back.
+ * Two permissions of hers in her chat, as the keeper copies a held call into it (`kind: 'permission'`, the orchestrator's
+ * `chat.store.ts`): the edit first, then the run. Taken back by `herChat`'s take-back.
  */
 function permissions() {
-  const chat = path.join(store!, 'nemia', 'chat');
-  fs.mkdirSync(chat, { recursive: true });
   const at = (seconds: number) => new Date(Date.now() - 200_000 + seconds * 1000).toISOString();
   const ask = (title: string, options: readonly (typeof ALLOW)[]) => [
     { question: title, header: 'Permission', options, multiSelect: false },
   ];
-  const lines = [
+  const asks = [
     {
       id: 'call-edit',
       at: at(0),
@@ -56,7 +53,7 @@ function permissions() {
       permission: { tool: 'Bash', ...RUN, always: true, defaultToNo: false },
     },
   ];
-  fs.writeFileSync(path.join(chat, 'asks.jsonl'), lines.map((line) => `${JSON.stringify(line)}\n`).join(''));
+  storeChat({ asks });
 }
 
 export default {
@@ -67,8 +64,8 @@ export default {
    * other answered in the person's own words, each answer is filed and drawn on its ask.
    *
    * Everything here is the real road: the permissions are written where the keeper writes them, and each answer goes through
-   * `POST /api/nemia/chat/answer` to her chat's own file, which the stream brings back as the choice on the ask. Her task, her level
-   * and her chat's files are taken back after.
+   * `POST /api/nemia/chat/answer` to her chat's own record, which the stream brings back as the choice on the ask. Her task, her level
+   * and her chat are taken back after.
    */
   name: 'chat-permission',
   route: '/',

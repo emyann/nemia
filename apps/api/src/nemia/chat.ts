@@ -18,7 +18,7 @@
  *   then `chat`, each event new or changed (an event is replaced by its id), the cursor the id of each read's last. It lists once from the
  *   Last-Event-ID an EventSource sends when it reconnects, else from `after`, else sends the history whole; a cursor no read gave is a 422
  *   before the stream opens. Then it follows her (`followChat`): her session's moments on the one upstream the app holds for her task,
- *   the person's words, her asks and their answers, the read mark and the keeper's markers as her chat's files are written, and the
+ *   the person's words, her asks and their answers, the read mark and the keeper's markers as her chat is written, and the
  *   record read again on a beat (`Beats.chat`) where her session cannot be followed. A read that fails once the stream is open is an
  *   `unreadable` event with `retrying: true` — the next look reads again, and gives up on nothing — and the first that works after one
  *   says `readable`, which takes the notice off the page.
@@ -126,7 +126,7 @@ export const chatPage = (query: { readonly before?: string; readonly limit?: str
 export const chatStream = (after: string | undefined) =>
   answered(async (s) => {
     const follow: ChatFollow = (taskId, caught) => s.followings.follow(s.e, { kind: 'task', taskId }, caught);
-    const paces = { ...(s.beats.chat ? { beatMs: s.beats.chat } : {}), ...(s.beats.chatFiles ? { filesMs: s.beats.chatFiles } : {}) };
+    const paces = { ...(s.beats.chat ? { beatMs: s.beats.chat } : {}), ...(s.beats.chatLook ? { lookMs: s.beats.chatLook } : {}) };
     const { first, rest } = await s.inRequest(followChat(() => nemiaChatPlace(s.home), after, follow, paces));
     const opening = framesOf(first, '');
     const relayed = placed(s)(rest).pipe(Stream.mapAccum(() => opening.shown, framesAfter));

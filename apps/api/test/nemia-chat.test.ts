@@ -24,7 +24,8 @@ import { Effect, Layer } from 'effect';
 import { TOKEN_COOKIE, type Status } from 'objects';
 import { app, appOf, liveOf } from '../src/app.ts';
 import { Beats } from '../src/layer.ts';
-import { FILES_CHECK_MS, RECORD_BEAT_MS, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
+import { CHAT_LOOK_MS, RECORD_BEAT_MS, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
+import { chatMended, chatPlanted, chatUnreadable } from 'agent-orchestrator/testing';
 
 const BOARD = { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin' };
 
@@ -251,17 +252,14 @@ const ASK: Ask = {
 
 /** Plants `ask` in her chat, where the keeper's copy of her session's questions lives. */
 function waiting(ask: Ask = ASK) {
-  const file = path.join(root, 'nemia', 'chat', 'asks.jsonl');
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.appendFileSync(file, `${JSON.stringify(ask)}\n`);
+  chatPlanted(root, { asks: [ask] });
   return ask;
 }
 
 test('a question whose call was cut is served with the moment it was, and waits on nobody', async () => {
   withHer(['One.']);
   const ask = waiting();
-  const marks = path.join(root, 'nemia', 'chat', 'asks-closed.jsonl');
-  fs.writeFileSync(marks, `${JSON.stringify({ id: ask.id, how: 'cut', at: at(5) })}\n`);
+  chatPlanted(root, { closed: [{ id: ask.id, how: 'cut', at: at(5) }] });
   const page = (await asked('GET', '/api/nemia/chat')).body as unknown as ChatHistory;
   const drawn = page.events.find((e: ChatEvent) => e.kind === 'question');
   assert.equal(drawn?.kind === 'question' ? drawn.cutAt : undefined, at(5), 'the board is told her call is no longer waiting');
@@ -334,33 +332,29 @@ describe('REFUSED: a write to her chat before it reaches her — an answer or a 
 });
 
 /**
- * The beat a test's own chat stream reads the record again on (`Beats.chat`), and looks at her chat's files on (`Beats.chatFiles`),
- * shorter than the shipped `RECORD_BEAT_MS` and `FILES_CHECK_MS`.
+ * The beat a test's own chat stream reads the record again on (`Beats.chat`), and looks at her chat's record on (`Beats.chatLook`),
+ * shorter than the shipped `RECORD_BEAT_MS` and `CHAT_LOOK_MS`.
  */
 const BEAT_MS = 100;
 
 test('a read that fails under an open stream is `unreadable` with retrying, and the first beat that works after it says `readable`', async (t) => {
-  assert.ok(BEAT_MS < RECORD_BEAT_MS && BEAT_MS < FILES_CHECK_MS, 'read again on a beat shorter than shipped, never longer');
-  const own = appOf(Layer.merge(liveOf(), Layer.succeed(Beats)({ ...Beats.defaultValue(), chat: BEAT_MS, chatFiles: BEAT_MS })));
+  assert.ok(BEAT_MS < RECORD_BEAT_MS && BEAT_MS < CHAT_LOOK_MS, 'read again on a beat shorter than shipped, never longer');
+  const own = appOf(Layer.merge(liveOf(), Layer.succeed(Beats)({ ...Beats.defaultValue(), chat: BEAT_MS, chatLook: BEAT_MS })));
   t.onTestFinished(() => own.runtime.dispose());
   const { sessionId } = withHer(['One.']);
-  const outbox = path.join(root, 'nemia', 'chat', 'outbox.jsonl');
-  fs.mkdirSync(path.dirname(outbox), { recursive: true });
-  const mended = fs.rmSync.bind(null, outbox, { force: true });
   let broken = false;
   let whole = false;
   const beats = await streamed(await own.app.request('/api/nemia/chat/stream'), (got) => {
     if (!broken && textsOf(got).length >= 1) {
       broken = true;
-      fs.writeFileSync(outbox, '{"id":"half-written"}\n');
+      chatUnreadable(root);
     } else if (broken && !whole && got.some((b) => b.event === 'unreadable')) {
       whole = true;
-      mended();
+      chatMended(root);
       said(sessionId, ['Two.'], 1);
     }
     return textsOf(got).includes('Two.');
   });
-  mended();
   const notice = JSON.parse(beats.find((b) => b.event === 'unreadable')!.data) as { error: string; retrying: boolean };
   assert.equal(notice.retrying, true, 'a read that failed is a notice: the next beat reads again');
   assert.ok(notice.error.length > 0, 'and it says what the api could not read');

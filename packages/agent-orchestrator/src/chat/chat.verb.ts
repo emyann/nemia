@@ -2,21 +2,19 @@
  * A chat with a long-lived task, read and written as the board asks: its history a page at a time with where the task is
  * (`chatHistory`), the same followed from a stream's cursor (`followChat`), the person's words put in the outbox (`chatSay`), their read
  * mark moved (`chatRead`) and the turn it is answering stopped (`chatStop`). A read projects from the task's record, its transcripts and
- * the chat's files (`projectChat`).
+ * the chat's own record (`projectChat`).
  *
  * **A follower lists once, then folds what moves.** `followChat` reads the whole record once from the reader's cursor, as a
  * list-then-watch does, then holds the sources in memory and re-reads only what changed: the task's session through the follow its
  * caller shares between every reader of it (its events appended by id, its view read again when its state or attempt moves), the
- * chat's own files when the folder's sizes or times move, and the runs that wait on the person when a run's line reaches the feed. It
- * stays level-triggered: the files and the runtime are the record and the reader carries only its cursor, so a reader that joins or
+ * chat's own record when something is written to it, and the runs that wait on the person when a run's line reaches the feed. It
+ * stays level-triggered: the database and the runtime are the record and the reader carries only its cursor, so a reader that joins or
  * rejoins lists from it. Where the follow is refused or ends (her session ended, a harness that cannot follow), it reads the record on a
  * beat, the last session's transcript from the runtime's cursor, and asks for the follow again each beat.
  *
  * A verb: it reaches the runtime through the client, and is the one writer of the outbox, of the read mark and of the stops.
  */
 import { randomBytes } from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
 import { Cause, Duration, Effect, Exit, Stream } from 'effect';
 import { EngineService, asked, tried, type Engine, type TranscriptEvent } from '../runtime-client.ts';
 import { isRunLine } from '../feed/index.ts';
@@ -26,20 +24,8 @@ import { writesPublished } from '../pace/pace.store.ts';
 import type { StepMoment } from '../following/following.ts';
 import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import { runsWaiting } from '../run-list/run-list.verb.ts';
-import {
-  appendAnswer,
-  appendOutbox,
-  appendStop,
-  chatDir,
-  readAnswers,
-  readAsks,
-  readAsksClosed,
-  readDelivered,
-  readOutbox,
-  readReadMark,
-  readStops,
-  writeReadMark,
-} from './chat.store.ts';
+import type { ChatAt } from './chat.model.ts';
+import { appendAnswer, appendOutbox, appendStop, chatStamp, readChat, writeReadMark, type ChatRecord } from './chat.store.ts';
 import {
   answerFor,
   CHAT_TEXT_MAX,
@@ -73,12 +59,11 @@ import type { ProposalCaller } from '../caller/index.ts';
 
 /**
  * Which chat: the tasks of the long-lived agent it is with, oldest first, each continuing the last's session, the last its current one
- * (none while none was named); the folder its files are kept in; and whether a message to it starts its agent where no task is open
+ * (none while none was named); where its record is kept (`ChatAt`); and whether a message to it starts its agent where no task is open
  * (`wakes`), and why not where it does not (`whyNot`).
  */
-export type ChatPlace = {
+export type ChatPlace = ChatAt & {
   readonly tasks: readonly string[];
-  readonly dir: string;
   readonly wakes: boolean;
   readonly whyNot: string | null;
 };
@@ -107,39 +92,26 @@ const sessionOf = (task: string, attempt: { n: number; startedAt: string }, offs
     } satisfies ChatSession;
   });
 
-/** The chat's own files at `place`, as their files keep them. */
-const filesNow = (place: ChatPlace) => ({
-  outbox: readOutbox(place.dir),
-  delivered: readDelivered(place.dir),
-  stops: readStops(place.dir),
-  asks: readAsks(place.dir),
-  answers: readAnswers(place.dir),
-  closed: readAsksClosed(place.dir),
-});
-
-/** The chat's own files, as their files keep them. */
-type Files = ReturnType<typeof filesNow>;
-
-/** The chat's own files at `place`, read now. */
-const filesOf = (place: ChatPlace) => tried(() => filesNow(place));
-
-/** What a chat is projected from with the files numbered across its tasks (`spanned`). */
-const joined = (sources: ChatSources, spans: readonly TaskSpan[], files: Files) =>
+/** What a chat is projected from with its own record `kept`, its marks numbered across its tasks (`spanned`). */
+const joined = (sources: ChatSources, spans: readonly TaskSpan[], kept: ChatRecord) =>
   ({
     ...sources,
-    ...files,
-    ...spanned(spans, files.delivered, files.stops),
+    outbox: kept.outbox,
+    asks: kept.asks,
+    answers: kept.answers,
+    closed: kept.closed,
+    ...spanned(spans, kept.delivered, kept.stops),
   }) satisfies ChatSources;
 
 /**
  * What the chat at `place` is projected from, read now: each filed task's sessions, numbered across its tasks, and the words said to
- * them; the chat's files; and its current task's phase, null where it is not filed. Beside it, the tasks as the chat spans them and the
- * files as kept.
+ * them; the chat's own record; and its current task's phase, null where it is not filed. Beside it, the tasks as the chat spans them and
+ * the record as kept.
  */
 const listed = (place: ChatPlace) =>
   Effect.gen(function* () {
     const e = yield* EngineService;
-    const files = yield* filesOf(place);
+    const kept = yield* readChat(place);
     const spans: TaskSpan[] = [];
     const sessions: ChatSession[] = [];
     let phase: ChatSources['phase'] = null;
@@ -151,19 +123,13 @@ const listed = (place: ChatPlace) =>
       sessions.push(...(yield* Effect.forEach(view.state.attempts, (a) => sessionOf(task, a, offset), { concurrency: 4 })));
       spans.push({ task, offset, attempts: view.state.attempts.map((a) => a.n), said: view.state.said });
     }
-    const empty: ChatSources = { sessions, said: [], ...files, phase };
-    return { sources: joined(empty, spans, files), spans, files };
+    const empty: ChatSources = { sessions, said: [], outbox: [], delivered: [], stops: [], asks: [], answers: [], closed: [], phase };
+    return { sources: joined(empty, spans, kept), spans, kept };
   });
 
-/** What the chat at `place` is projected from, read now. */
-const sourcesOf = (place: ChatPlace) => Effect.map(listed(place), (read) => read.sources);
-
-/** Where the task is, off its sources and their projection. */
-const presenceNow = (place: ChatPlace, sources: ChatSources, events: readonly ChatEvent[]) =>
-  Effect.gen(function* () {
-    const mark = yield* tried(() => readReadMark(place.dir));
-    return presenceOf(sources.phase ?? undefined, yield* runsWaiting, events, mark, place.wakes, place.whyNot);
-  });
+/** Where the task is, off its sources, their projection and the person's read mark. */
+const presenceNow = (place: ChatPlace, sources: ChatSources, events: readonly ChatEvent[], mark: ReadMark | undefined) =>
+  Effect.map(runsWaiting, (waiting) => presenceOf(sources.phase ?? undefined, waiting, events, mark, place.wakes, place.whyNot));
 
 /**
  * A page of the chat at `place`: the `limit` events before the event `before`, or the last ones, with the cursor a stream resumes from
@@ -173,10 +139,10 @@ export const chatHistory = Effect.fn('chatHistory')(function* (
   place: ChatPlace,
   page: { readonly before?: string; readonly limit?: number } = {},
 ) {
-  const sources = yield* sourcesOf(place);
+  const { sources, kept } = yield* listed(place);
   const events = projectChat(sources);
   const { events: shown, before } = yield* tried(() => chatPage(events, page.before, page.limit));
-  const presence = yield* presenceNow(place, sources, events);
+  const presence = yield* presenceNow(place, sources, events, kept.read);
   return { events: shown, before, cursor: chatCursor(cursorOf(sources)), presence } satisfies ChatHistory;
 });
 
@@ -192,23 +158,11 @@ export type ChatFollow = (taskId: string, caught: Effect.Effect<ChatFollowed | u
 /** What a follower of the chat is sent once it has listed: what changed, or that the chat could not be read, or that it can again. */
 export type ChatSent = { kind: 'changes'; changes: ChatChanges } | { kind: 'unreadable'; error: string } | { kind: 'readable' };
 
-/** How often a follower looks at the sizes and times of the chat's files, to read those that moved (`followChat`). */
-export const FILES_CHECK_MS = 1000;
+/** How often a follower looks at where the chat's record ends, to read it again where it moved (`followChat`). */
+export const CHAT_LOOK_MS = 1000;
 
 /** How often a follower reads the record again where no follow of the session can be had (`followChat`), unless its caller gives one. */
 export const RECORD_BEAT_MS = 2000;
-
-/** The chat folder's files at `place` as their names, sizes and times: what moves when one is written. */
-const filesStamp = (place: ChatPlace) => {
-  const dir = chatDir(place.dir);
-  const names = fs.existsSync(dir) ? fs.readdirSync(dir).sort() : [];
-  return names
-    .map((name) => {
-      const st = fs.statSync(path.join(dir, name), { throwIfNoEntry: false });
-      return st ? `${name}:${st.size}:${st.mtimeMs}` : name;
-    })
-    .join('|');
-};
 
 /** The words of a failure's cause. */
 const wordsOfCause = (cause: Cause.Cause<unknown>) => {
@@ -216,24 +170,22 @@ const wordsOfCause = (cause: Cause.Cause<unknown>) => {
   return err instanceof Error ? err.message : String(err);
 };
 
-/** What moves a follower to read again: a moment of the session, the beat that reads the record, a look at the files, a run's line. */
-type Moved = { kind: 'moment'; m: ChatFollowed } | { kind: 'beat' } | { kind: 'files' } | { kind: 'runs' };
+/** What moves a follower to read again: a moment of the session, the beat that reads the record, a look at the chat's own, a run's line. */
+type Moved = { kind: 'moment'; m: ChatFollowed } | { kind: 'beat' } | { kind: 'look' } | { kind: 'runs' };
 
 /**
- * What one follower of a chat holds between what moves: where the chat is, the stamp of its files, its tasks as it spans them, its files
- * as kept, the sources listed and folded since,
- * their projection last sent, the read mark, the runs waiting, the presence last sent, and the words of a read that failed, until one
- * works.
+ * What one follower of a chat holds between what moves: where the chat is, where its record ended (`stamp`), its tasks as it spans them,
+ * its record as kept, the sources listed and folded since, their projection last sent, the runs waiting, the presence last sent, and the
+ * words of a read that failed, until one works.
  */
 type Held = {
   readonly e: Engine;
   place: ChatPlace;
   stamp: string;
   spans: TaskSpan[];
-  files: Files;
+  kept: ChatRecord;
   sources: ChatSources;
   events: ChatEvent[];
-  mark: ReadMark | undefined;
   waiting: number;
   shown: string;
   unread: string | null;
@@ -259,9 +211,9 @@ const caughtOf = (h: Held, task: string) => {
   ) satisfies Effect.Effect<ChatFollowed | undefined>;
 };
 
-/** The files `h` holds numbered again across its tasks, into its sources. */
+/** The record `h` holds numbered again across its tasks, into its sources. */
 const respanned = (h: Held) => {
-  h.sources = joined(h.sources, h.spans, h.files);
+  h.sources = joined(h.sources, h.spans, h.kept);
 };
 
 /**
@@ -302,42 +254,40 @@ const lastRead = (h: Held) =>
     if (read) h.sources = withEvents(h.sources, at.attempt, read.events, read.cursor);
   });
 
-/** The chat's files and the read mark read again into `h`. */
-const filesRead = (h: Held) =>
+/** The chat's own record read again into `h`. */
+const keptRead = (h: Held) =>
   Effect.gen(function* () {
-    h.files = yield* filesOf(h.place);
+    h.kept = yield* readChat(h.place);
     respanned(h);
-    h.mark = yield* tried(() => readReadMark(h.place.dir));
   });
 
 /**
- * A look at the chat's files: its tasks listed again whole where `placeOf` names others, else the files and the view read where they
- * moved, or while a read fails; whether a message wakes its agent taken as `placeOf` says it.
+ * A look at the chat: its tasks listed again whole where `placeOf` names others, else its record and the view read where the record moved,
+ * or while a read fails; whether a message wakes its agent taken as `placeOf` says it.
  */
 const looked = (h: Held, placeOf: () => ChatPlace) =>
   Effect.gen(function* () {
     const now = placeOf();
     const moved = now.tasks.join('\n') !== h.place.tasks.join('\n');
     h.place = now;
+    const stamp = yield* chatStamp(now);
     if (moved) {
-      h.stamp = filesStamp(now);
+      h.stamp = stamp;
       const read = yield* listed(now);
-      [h.sources, h.spans, h.files] = [read.sources, read.spans, read.files];
-      h.mark = yield* tried(() => readReadMark(now.dir));
+      [h.sources, h.spans, h.kept] = [read.sources, read.spans, read.kept];
       return;
     }
-    const stamp = filesStamp(h.place);
     if (stamp === h.stamp && h.unread === null) return;
     h.stamp = stamp;
-    yield* Effect.all([filesRead(h), viewed(h)], { discard: true });
+    yield* Effect.all([keptRead(h), viewed(h)], { discard: true });
   });
 
 /** What `moved` asks read, folded into what `h` holds. */
 const folded = (h: Held, placeOf: () => ChatPlace, moved: Moved) =>
   Effect.gen(function* () {
     if (moved.kind === 'runs') h.waiting = yield* runsWaiting;
-    else if (moved.kind === 'beat') yield* Effect.all([viewed(h), lastRead(h), filesRead(h)], { discard: true });
-    else if (moved.kind === 'files') {
+    else if (moved.kind === 'beat') yield* Effect.all([viewed(h), lastRead(h), keptRead(h)], { discard: true });
+    else if (moved.kind === 'look') {
       h.waiting = yield* runsWaiting;
       yield* looked(h, placeOf);
     } else if (moved.m.kind === 'events') {
@@ -351,7 +301,7 @@ const changesOf = (h: Held) => {
   const now = projectChat(h.sources);
   const changed = changedSince(h.events, now);
   h.events = now;
-  const presence = presenceOf(h.sources.phase ?? undefined, h.waiting, now, h.mark, h.place.wakes, h.place.whyNot);
+  const presence = presenceOf(h.sources.phase ?? undefined, h.waiting, now, h.kept.read, h.place.wakes, h.place.whyNot);
   const shown = JSON.stringify(presence);
   if (!changed.length && shown === h.shown) return [] satisfies ChatSent[];
   h.shown = shown;
@@ -392,34 +342,33 @@ const following = (h: Held, follow: ChatFollow, beatMs: number): Stream.Stream<M
  *
  * `rest` holds the sources it listed and folds into them only what moved: each moment of the task's session from `follow` (its events by
  * id into the session followed; its view read again on a state, a move or its end, which brings a new attempt, read whole, the words
- * said to it and its phase), the chat's files read again when the folder's sizes or times move (looked at every `filesMs`), and the runs
- * that wait on the person counted again (`runsWaiting`) when a run's line reaches the feed and on each look at the files, since a run's
+ * said to it and its phase), the chat's own record read again when it moves (looked at every `lookMs`: another process may write it), and
+ * the runs that wait on the person counted again (`runsWaiting`) when a run's line reaches the feed and on each look, since a run's
  * status may be written after its line. Where the follow is refused or ends, it reads the record
- * every `beatMs` — the view, the last session's transcript from its cursor, the files — and asks for the follow again. A task other
- * than the one listed (`placeOf` read on each look at the files) is listed again whole. A read that fails is sent as `unreadable` and
+ * every `beatMs` — the view, the last session's transcript from its cursor, the chat's own record — and asks for the follow again. A task
+ * other than the one listed (`placeOf` read on each look) is listed again whole. A read that fails is sent as `unreadable` and
  * read again on the next look until it works, then `readable`; `rest` itself never fails.
  */
 export const followChat = Effect.fn('followChat')(function* (
   placeOf: () => ChatPlace,
   after: string | undefined,
   follow: ChatFollow,
-  { filesMs = FILES_CHECK_MS, beatMs = RECORD_BEAT_MS }: { readonly filesMs?: number; readonly beatMs?: number } = {},
+  { lookMs = CHAT_LOOK_MS, beatMs = RECORD_BEAT_MS }: { readonly lookMs?: number; readonly beatMs?: number } = {},
 ) {
   const e = yield* EngineService;
   const feedEnd = yield* (yield* FeedDoor).lines.end();
   const place = placeOf();
-  const stamp = filesStamp(place);
-  const { sources, spans, files } = yield* listed(place);
+  const stamp = yield* chatStamp(place);
+  const { sources, spans, kept } = yield* listed(place);
   const events = projectChat(sources);
   const then = after === undefined ? [] : projectChat(yield* tried(() => sourcesAt(sources, readChatCursor(after), after)));
-  const mark = yield* tried(() => readReadMark(place.dir));
   const waiting = yield* runsWaiting;
-  const presence = presenceOf(sources.phase ?? undefined, waiting, events, mark, place.wakes, place.whyNot);
+  const presence = presenceOf(sources.phase ?? undefined, waiting, events, kept.read, place.wakes, place.whyNot);
   const first: ChatChanges = { events: changedSince(then, events), cursor: chatCursor(cursorOf(sources)), presence };
-  const h: Held = { e, place, stamp, spans, files, sources, events, mark, waiting, shown: JSON.stringify(presence), unread: null };
-  const looks = Stream.tick(Duration.millis(filesMs)).pipe(
+  const h: Held = { e, place, stamp, spans, kept, sources, events, waiting, shown: JSON.stringify(presence), unread: null };
+  const looks = Stream.tick(Duration.millis(lookMs)).pipe(
     Stream.drop(1),
-    Stream.map(() => ({ kind: 'files' }) satisfies Moved),
+    Stream.map(() => ({ kind: 'look' }) satisfies Moved),
   );
   const runs = followFeed(feedEnd).pipe(
     Stream.filter((f) => f.kind === 'line' && isRunLine(f.line)),
@@ -480,23 +429,23 @@ export const chatSay = Effect.fn('chatSay')(function* (place: ChatPlace, text: s
     );
   const at = new Date().toISOString();
   const entry: OutboxEntry = speaker.kind === 'agent' ? { id: entryId(), at, text, from: speaker } : { id: entryId(), at, text };
-  yield* tried(() => appendOutbox(place.dir, entry));
+  yield* appendOutbox(place, entry);
   yield* writesPublished([CHAT_WRITTEN]);
   return entry;
 });
 
 /**
- * The person's answer to the ask `id` of the chat at `place` recorded, and the answer as its record keeps it: a file of their own, which
+ * The person's answer to the ask `id` of the chat at `place` recorded, and the answer as its record keeps it: a line of its own, which
  * the keeper carries to her — back through the call she holds open, or said to her as words where no call of it is waiting any more
  * (`answersDue`). The keeper carries it, never this verb: an answer whose delivery depended on a live holder would be lost where the
- * holder is busy, and a restart owes exactly what the files say.
+ * holder is busy, and a restart owes exactly what the record says.
  *
  * Refused (`NotFound`) for an ask the chat does not hold, (`Conflict`) for one already answered, and (`Invalid`) as `answerFor` refuses
  * the picks — a question left out, a label that is no choice of it, blank words, several labels for a question that takes one.
  */
 export const chatAnswer = Effect.fn('chatAnswer')(function* (place: ChatPlace, given: { id: string; picks: readonly AskPick[] }) {
-  const asks = yield* tried(() => readAsks(place.dir));
-  const ask = asks.find((one) => one.id === given.id);
+  const kept = yield* readChat(place);
+  const ask = kept.asks.find((one) => one.id === given.id);
   if (ask === undefined)
     return yield* Effect.fail(
       new NotFound({
@@ -504,8 +453,7 @@ export const chatAnswer = Effect.fn('chatAnswer')(function* (place: ChatPlace, g
         details: { causes: [{ reason: 'FieldValueNotFound', field: 'id' }] },
       }),
     );
-  const answered = yield* tried(() => readAnswers(place.dir));
-  const already = answered.find((one) => one.id === given.id);
+  const already = kept.answers.find((one) => one.id === given.id);
   if (already !== undefined)
     return yield* Effect.fail(
       new Conflict({
@@ -515,14 +463,14 @@ export const chatAnswer = Effect.fn('chatAnswer')(function* (place: ChatPlace, g
     );
   const answers = yield* tried(() => answerFor(ask, given.picks));
   const answer: AskAnswer = { id: given.id, at: new Date().toISOString(), answers };
-  yield* tried(() => appendAnswer(place.dir, answer));
+  yield* appendAnswer(place, answer);
   yield* writesPublished([CHAT_WRITTEN]);
   return answer;
 });
 
 /**
  * The turn the current task of the chat at `place` is answering stopped, and the stop as its record keeps it: the runtime ends the turn
- * through its harness and leaves the session open, and the stop is appended to the chat's own `stops.jsonl`, which the projection draws as
+ * through its harness and leaves the session open, and the stop is appended to the chat's own stops, which the projection draws as
  * the keeper's quiet marker. The turn is ended before the line is written: a stop on the record is a turn the runtime stopped.
  *
  * Refused (`Conflict`) where no task is filed, and in the runtime's own words where it will not end the turn — she is not answering,
@@ -547,7 +495,7 @@ export const chatStop = Effect.fn('chatStop')(function* (place: ChatPlace) {
     }),
   );
   const stop: SourceStop = { at: ended.at, attempt: ended.attempt, task };
-  yield* tried(() => appendStop(place.dir, stop));
+  yield* appendStop(place, stop);
   return stop;
 });
 
@@ -556,7 +504,8 @@ export const chatStop = Effect.fn('chatStop')(function* (place: ChatPlace) {
  * kept answers the one kept. Refused (`NotFound`) for an id the chat does not hold.
  */
 export const chatRead = Effect.fn('chatRead')(function* (place: ChatPlace, through: string) {
-  const events = projectChat(yield* sourcesOf(place));
+  const { sources, kept } = yield* listed(place);
+  const events = projectChat(sources);
   const at = events.findIndex((e) => e.id === through);
   if (at < 0)
     return yield* Effect.fail(
@@ -565,9 +514,9 @@ export const chatRead = Effect.fn('chatRead')(function* (place: ChatPlace, throu
         details: { causes: [{ reason: 'FieldValueNotFound', field: 'through' }] },
       }),
     );
-  const kept = yield* tried(() => readReadMark(place.dir));
-  if (kept !== undefined && events.findIndex((e) => e.id === kept.through) >= at) return kept;
+  const before = kept.read;
+  if (before !== undefined && events.findIndex((e) => e.id === before.through) >= at) return before;
   const mark: ReadMark = { through, at: new Date().toISOString() };
-  yield* tried(() => writeReadMark(place.dir, mark));
+  yield* writeReadMark(place, mark);
   return mark;
 });

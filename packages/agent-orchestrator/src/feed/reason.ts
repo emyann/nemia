@@ -280,7 +280,7 @@ const BLOCKED_END = `${PART}BLOCKED`;
 const UNREADABLE_END = `${PART}closeout unreadable`;
 const DONE_END = `${PART}done`;
 
-/** What `nemia get runs` adds to a pruned run's word, and the feed with it: a decoration of the message, and no reason of its own. */
+/** What a line written before a prune stopped being said adds to a pruned run's word: no reason of its own. */
 const PRUNED = ' (pruned)';
 
 /**

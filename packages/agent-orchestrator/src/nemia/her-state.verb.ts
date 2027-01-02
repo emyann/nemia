@@ -1,7 +1,7 @@
 /**
  * Where Nemia is, gathered in one place: the bindings that name her, the keeper's record of her session (`readSession`, her tasks by
  * `herTasks`), her current task off the engine (its view, whether her session is live and idle, the words said to it, the questions it
- * holds), her subscription off the store, her folder's trust and her chat's files, and her state worked out of them (`nemiaStateOf`). The
+ * holds), her subscription and her chat off the store, her folder's trust, and her state worked out of them (`nemiaStateOf`). The
  * keeper (`keep.verb.ts`) acts on what it gathers and `nemia status` (`status.verb.ts`) says it, so the two cannot read her from different
  * facts. A verb: its reads of files and of the engine are not the pure file's.
  */
@@ -13,8 +13,8 @@ import { SubscriptionDoor } from '../subscription/subscription.store.ts';
 import { asked, tried, trustedFolder, type Engine } from '../runtime-client.ts';
 import { answersOwed, closesOwed, outboxOwed } from '../chat/say.verb.ts';
 import { upOf } from '../chat/index.ts';
-import { readAnswers, readOutbox } from '../chat/chat.store.ts';
-import { herTasks, nemiaDir, readSession, readUnkept, builtinDefinition } from './nemia.store.ts';
+import { readChat } from '../chat/chat.store.ts';
+import { herTasks, nemiaChat, nemiaDir, readSession, readUnkept, builtinDefinition } from './nemia.store.ts';
 import {
   NEMIA_AGENT,
   NEMIA_SELECTORS,
@@ -93,15 +93,12 @@ export const herState = (e: Engine) =>
     const asks = view?.asks ?? [];
     const said = (view?.state.said ?? []).map((one) => one.at);
     const subscribed = yield* herSubscription();
-    const answers = yield* tried(() => readAnswers(dir));
-    const outbox = yield* tried(() => readOutbox(dir));
+    const chat = yield* readChat(nemiaChat(home));
     const trusted = yield* tried(() => trustedFolder(DEFAULT_HARNESS, dir));
     const unkept = yield* tried(() => readUnkept(home));
-    const owed = yield* tried(() => outboxOwed(dir));
-    const answered = yield* tried(() => answersOwed(dir));
-    const closing = view === undefined ? false : yield* tried(() => closesOwed(dir, view.asks));
+    const closing = view !== undefined && closesOwed(chat, view.asks);
     const seen = latest([record?.stoppedSeen]);
-    const spoke = latest([...outbox.map((entry) => entry.at), ...answers.map((a) => a.at), ...bindings.map((one) => one.since)]);
+    const spoke = latest([...chat.outbox.map((entry) => entry.at), ...chat.answers.map((a) => a.at), ...bindings.map((one) => one.since)]);
     const facts = {
       bound,
       ...(id === undefined ? {} : { task: id }),
@@ -109,8 +106,8 @@ export const herState = (e: Engine) =>
       ...(unkept === undefined ? {} : { unkept: true }),
       rested: record?.rested !== undefined,
       heard: seen !== null && spoke !== null && spoke > seen,
-      owed,
-      answered,
+      owed: outboxOwed(chat),
+      answered: answersOwed(chat),
     } satisfies NemiaFacts;
     return {
       home,
@@ -127,7 +124,7 @@ export const herState = (e: Engine) =>
       said,
       asking: asks.length > 0,
       closing,
-      answers,
+      answers: chat.answers,
       stoppedMarked: seen !== null,
       outdated: outdatedOf(record, yield* tried(() => builtinDefinition())),
       facts,

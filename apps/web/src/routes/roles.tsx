@@ -16,5 +16,5 @@ export const Route = createFileRoute('/roles')({
       context.queryClient.prefetchQuery(ungrantedQuery()),
     ]),
   component: () => <RolesPage />,
-  errorComponent: ({ error }) => <ReadTrouble what="the roles" error={error} className="p-4" />,
+  errorComponent: ({ error }) => <ReadTrouble what="the roles" error={error} />,
 });

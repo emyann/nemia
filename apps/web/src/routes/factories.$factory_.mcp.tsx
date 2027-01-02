@@ -22,7 +22,7 @@ export const Route = createFileRoute('/factories/$factory_/mcp')({
       await context.queryClient.prefetchQuery({ ...factoryServersQuery(params.factory), staleTime: OPENED[cause] });
   },
   component: FactoryMcp,
-  errorComponent: ({ error }) => <ReadTrouble what="the factories" error={error} className="p-4" />,
+  errorComponent: ({ error }) => <ReadTrouble what="the factories" error={error} />,
 });
 
 /**

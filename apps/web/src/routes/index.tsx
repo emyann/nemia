@@ -34,5 +34,5 @@ export const Route = createFileRoute('/')({
   },
   staticData: { frame: 'reading' },
   component: Home,
-  errorComponent: ({ error }) => <ReadTrouble what="the factories and their runs" error={error} className="p-4" />,
+  errorComponent: ({ error }) => <ReadTrouble what="the factories and their runs" error={error} />,
 });

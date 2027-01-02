@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { FactorySettings } from '@/components/factory/FactorySettings';
-import { ReadTrouble } from '@/components/look';
+import { FrameGrid, ReadTrouble } from '@/components/look';
 import { factoriesQuery, factoryInstructionQuery, factoryRulesQuery, factoryTriggersQuery } from '@/lib/api/factories';
 import { factoryProgramsQuery } from '@/lib/api/programs';
 import { ensured } from '@/lib/ensured';
@@ -39,7 +39,11 @@ export const Route = createFileRoute('/factories/$factory_/settings')({
       ]);
   },
   component: SettingsPage,
-  errorComponent: ({ error }) => <ReadTrouble what="the factories" error={error} className="p-4" />,
+  errorComponent: ({ error }) => (
+    <FrameGrid span="wide">
+      <ReadTrouble what="the factories" error={error} />
+    </FrameGrid>
+  ),
 });
 
 /** The settings page of the factory its path names, its tab and reader read off the address. */

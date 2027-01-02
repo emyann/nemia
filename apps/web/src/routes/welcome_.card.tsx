@@ -12,5 +12,5 @@ export const Route = createFileRoute('/welcome_/card')({
   staticData: { frame: 'reading' },
   loader: ({ context }) => ensured(() => context.queryClient.ensureQueryData(factoriesQuery)),
   component: FirstCard,
-  errorComponent: ({ error }) => <ReadTrouble what="this server's factories" error={error} className="p-4" then="Open the board at /." />,
+  errorComponent: ({ error }) => <ReadTrouble what="this server's factories" error={error} then="Open the board at /." />,
 });

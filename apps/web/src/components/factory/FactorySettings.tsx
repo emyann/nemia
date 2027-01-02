@@ -31,7 +31,10 @@ import { SettingsGlance } from './SettingsGlance';
 import { SettingsWaits } from './SettingsWaits';
 import { TemplateTab } from './template/TemplateTab';
 
-/** The ⋯ beside the name: the session command, copied. The menu closes as it copies, so the snackbar says what came of it. */
+/**
+ * The ⋯ at the right end of the line that says what a factory is: the session command, copied. The menu closes as it copies, so the
+ * snackbar says what came of it.
+ */
 function HeadMenu({ line }: { line: string }) {
   return (
     <Menu

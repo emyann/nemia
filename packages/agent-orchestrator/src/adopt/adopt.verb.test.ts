@@ -15,6 +15,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
+import { parse, stringify } from 'yaml';
 import { setKey } from '../../test/step-key.ts';
 import { staged, story } from '../../test/story.ts';
 import { teamCopy } from '../../test/team.ts';
@@ -365,11 +366,29 @@ describe('what nemia factory adopt refuses, each with nothing written', () => {
       }),
     );
   });
-  test('a --set of a parameter the template does not declare: Invalid, naming it', async () => {
+  test('a --set of a parameter the template does not declare, or of a value its setting does not list: Invalid, at the setting', async () => {
     await madeByHand('unset', repo);
     await nothingWritten(
       ['factory', 'adopt', 'unset', '--template', dir, '--set', 'nothing=1', '--plan', 'sha256:0'],
-      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Factory', name: 'unset', fixes: ['Leave nothing out'] }),
+      refusedFor('Invalid', 'FieldValueNotFound', {
+        kind: 'Factory',
+        name: 'unset',
+        field: 'settings.nothing',
+        fixes: ['Leave nothing out'],
+      }),
+    );
+    const voiced = path.join(scratch('wf-adopt-voiced-'), 'team');
+    fs.cpSync(dir, voiced, { recursive: true });
+    const page = path.join(voiced, 'nemia.yaml');
+    const manifest = parse(fs.readFileSync(page, 'utf8'));
+    manifest.spec.settings = {
+      ...manifest.spec.settings,
+      voice: { type: 'string', description: 'How it speaks.', default: 'Soft', oneOf: [{ const: 'Soft', description: 'Softly.' }] },
+    };
+    fs.writeFileSync(page, stringify(manifest, { lineWidth: 0 }));
+    await nothingWritten(
+      ['factory', 'adopt', 'unset', '--template', voiced, '--set', 'voice=Loud', '--plan', 'sha256:0'],
+      refusedFor('Invalid', 'FieldValueNotSupported', { kind: 'Factory', name: 'unset', field: 'settings.voice' }),
     );
   });
 });

@@ -31,7 +31,7 @@ import { StoreRoot } from '../config/root.store.ts';
 import { nemiaWrites } from '../audit/ledger.store.ts';
 import type { Factory, FactoryTemplate } from '../factory/factory.ts';
 import { homeJudged, renderedAt } from '../factory/applied/rendered.verb.ts';
-import { problemsSaid, type Unrendered } from '../factory/applied/index.ts';
+import { problemsSaid, settingCauses, type Unrendered } from '../factory/applied/index.ts';
 import { builtinSettings } from '../factory/settings/declared.verb.ts';
 import { treeDir } from '../factory/applied/applied.store.ts';
 import { filedByAPerson } from '../factory/upgrade/filer.verb.ts';
@@ -134,7 +134,10 @@ const takeoverAsked = Effect.fn('takeoverAsked')(function* (args: Args, verb: st
         details: {
           kind: 'Factory',
           name,
-          causes: problems.map((message) => ({ reason: 'FieldValueInvalid', message })),
+          causes:
+            settingsRefused === undefined
+              ? problems.map((message) => ({ reason: 'FieldValueInvalid', message }))
+              : settingCauses(settingsRefused),
           remedies: settingsRefused === undefined ? otherTemplateFixes(call) : settingFixes({ factory: name, call }, sets, settingsRefused),
         },
         message: `${verb}: ${source} cannot take ${name} over, with ${problems.length} problem${problems.length === 1 ? '' : 's'}:\n${problems.join('\n')}\n${notDone}`,

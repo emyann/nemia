@@ -136,15 +136,16 @@ nemia factory words pipao --clear-rules        # remove them
 ## Its instruction
 
 A factory has one instruction file: what Nemia should know about this body of work, in Markdown. By default it is `NEMIA.md` at the
-root of the factory's first repository. The factory's file can name another file there instead, or keep the text in your store.
+root of the factory's first repository, edited alongside the code. The factory's file can name another file there,
+or keep the text in your store, for a repository you'd rather not write to.
 
 - [Nemia](/docs/nemia/) reads it before she acts in the factory.
-- The board shows it on the factory's settings page, and the API serves it
+- The board shows it in the factory's settings, and the API serves it
   (`packages/agent-orchestrator/src/factory/instruction.store.ts`).
 - Steps don't receive it. What every agent hired into the factory must know belongs in [its rules](#its-rules). What applies in one
-  repository belongs in the files the harness reads there, `CLAUDE.md` or `AGENTS.md`. Those are the fourth and the third of an
+  repository belongs in its `CLAUDE.md` or `AGENTS.md`. Those are the fourth and the third of an
   agent's [instruction layers](/docs/agents/#what-an-agent-is-told-five-layers).
-- A template can ship one, for each factory made from it. An upgrade merges its changes, and never adds one.
+- A template can ship one for new factories. An upgrade merges its changes, and never adds one.
 
 ## Its revisions
 

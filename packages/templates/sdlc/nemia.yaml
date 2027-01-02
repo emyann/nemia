@@ -12,7 +12,7 @@ spec:
   settings:
     involvement:
       type: string
-      description: "How involved you want to be, as picked when the factory was made: only the first line of its instruction counts."
+      description: "How involved you want to be. Only the first line of the factory's instruction counts."
       default: Direction
       ask: true
       oneOf:

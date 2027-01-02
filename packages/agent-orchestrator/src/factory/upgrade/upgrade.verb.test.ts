@@ -581,7 +581,13 @@ describe("a factory's own instruction, through an upgrade to a template that shi
       assert.equal(textIn(treeDir(ROOT, name), RULES), 'Never push on a Friday.\n');
       released(dir, '0.3.0', 6);
       await main(['factory', 'upgrade', name, '--to', '0.3.0'], noEngine());
-      assert.deepEqual([(await reconciled(templated(name))).version, wordsOf(name)], ['0.3.0', own], 'nor at the next upgrade');
+      assert.deepEqual([(await reconciled(templated(name))).version, wordsOf(name)], ['0.3.0', own], 'nor where the text stays');
+      released(dir, '0.4.0', 7);
+      fs.writeFileSync(path.join(dir, 'NEMIA.md'), '# Voice: ${{ settings.voice }}\n\nSpeak otherwise.\n');
+      await main(['factory', 'upgrade', name, '--to', '0.4.0'], noEngine());
+      const asked = await reconciled(templated(name));
+      assert.deepEqual([asked.version, asked.upgrade?.conflicts.map((one) => one.ours)], ['0.3.0', [own]], 'a later text is asked');
+      assert.equal(wordsOf(name), own, 'and nothing is written meanwhile');
     });
 
   test('a line changed in the instruction is what is read, whatever the setting it was made from comes to hold; a line removed stays so', async () => {
@@ -594,8 +600,13 @@ describe("a factory's own instruction, through an upgrade to a template that shi
     await runWith(noEngine(), FACTORY_WORDS.handler({ factory: 'heard', instruction: '# Voice: Loud\n\nSpeak so.\n' }));
     const { digest } = (await previewOf('heard', '--set', 'voice=Plain')).next;
     await main(['factory', 'upgrade', 'heard', '--set', 'voice=Plain', '--plan', digest], noEngine());
-    await reconciled(templated('heard'));
+    const { upgrade } = await reconciled(templated('heard'));
     assert.equal(templated('heard').settings?.voice, 'Plain');
+    assert.deepEqual(
+      upgrade?.conflicts.map(({ ours, theirs }) => [ours, theirs]),
+      [['# Voice: Loud\n', '# Voice: Plain\n']],
+      'the two words are asked, not merged',
+    );
     assert.equal(wordsOf('heard'), '# Voice: Loud\n\nSpeak so.\n');
     await runWith(noEngine(), FACTORY_WORDS.handler({ factory: 'heard', clearInstruction: true }));
     await reconciled(templated('heard'));

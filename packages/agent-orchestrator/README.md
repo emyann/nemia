@@ -2596,8 +2596,7 @@ condition took or, at its gate, proposes, with who answered it (`by`: table, scr
 condition that took another route and which. No reader takes it from the step's sentence.
 
 Any kind may answer `unsure` with its reason instead: the condition reads `blocked`, and a person names the route. A table or a script
-condition names no `agent:`. A step after a condition takes its workspace as if it followed the condition's first parent, whose work the
-condition adds nothing to; load refuses `workspace:`, `check:`, `retries:` and `resume:` on it. A script runs where a command node there
+condition names no `agent:`. A step after a condition takes its workspace as if it followed the condition's first parent; load refuses `workspace:`, `check:`, `retries:` and `resume:` on it. A script runs where a command node there
 would (`commandHome`, *A command node*, below), its first parent by name asked first, and never in a person's clone. Where no step before
 it stood in a workspace of the run's, it is cut one as a first command is: its record keeps it, what the script leaves there is handed off
 under the condition's name, and the step it starts continues there. `nemia retry` runs the script again, in the same place.

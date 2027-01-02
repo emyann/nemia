@@ -1,8 +1,8 @@
 /**
- * Where a command node (`run:`) and a script condition (`route: { script }`) work, on real folders and real git: each command runs on the runtime's own command harness, in the
- * workspace the pass filed it in, and each session is settled by hand on the stand-in. First in a run, it is given a workspace of the
- * run's with the run's inputs, never the person's clone; after a step, it runs where that step worked; and the step after it continues
- * there and finds what it wrote, committed on the run's branch in a repository run.
+ * Where a command node (`run:`) and a script condition (`route: { script }`) work, on real folders and real git: each command runs on
+ * the runtime's own command harness, in the workspace the pass filed it in, and each session is settled by hand on the stand-in. First in a
+ * run, it is given a workspace of the run's with the run's inputs, never the person's clone; after a step, it runs where that step worked;
+ * and the step after it continues there and finds what it wrote, committed on the run's branch in a repository run.
  *
  * The store is the file's own, at `ROOT`, given as `ENV`.
  */

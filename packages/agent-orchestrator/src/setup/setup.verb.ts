@@ -284,9 +284,9 @@ export const cutFor = Effect.fnUntraced(function* (home: string, f: Setting, ste
 
 /**
  * Where a command node or a script condition runs, and what that workspace needs besides itself (`besideHeard`): where it ran before, for
- * a try of one whose record says it; else the workspace of the nearest step before it that stood in one of the run's (`homeOf`); else one cut for it as a
- * first session step's is (`cutFor`), off the run's base and never off the steps it waits on, none of which stood in any. Undefined,
- * and noted, where the place did not answer or what it is cut from is not ready. Never the repository's own checkout.
+ * a try of one whose record says it; else the workspace of the nearest step before it that stood in one of the run's (`homeOf`); else
+ * one cut for it as a first session step's is (`cutFor`), off the run's base and never off the steps it waits on, none of which stood in
+ * any. Undefined, and noted, where the place did not answer or what it is cut from is not ready. Never the repository's own checkout.
  * @param f The pass's filing, whose run is written where one is cut.
  * @param step The command node or the script condition.
  * @param tried The record of the try behind it, for a try; absent for a node filed for the first time.

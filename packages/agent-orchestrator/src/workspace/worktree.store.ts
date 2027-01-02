@@ -614,9 +614,9 @@ export const workspaceAt = (home: string, run: Run, frozen: readonly StepSpec[],
  * merges (`main-worktree/HEAD` in git's words) is then the remote's, whoever merged into it, and a checkout that cannot be moved is left
  * as it is and said in the notes, what to do with it.
  *
- * A step is cut from the parents that ran (`ranShape`): a condition cuts no worktree, so a step after one is cut as if it followed the
- * condition's first parent, and a parent never filed — skipped, off the route taken — is left out, so a fan-in merges only what ran and
- * forks from the one parent that did.
+ * A step is cut from the parents that ran (`ranShape`): a step after a condition is cut as if it followed the condition's first parent,
+ * or the condition itself where its script was cut a worktree of its own, and a parent never filed — skipped, off the route taken — is left
+ * out, so a fan-in merges only what ran and forks from the one parent that did.
  */
 export const workspaceFor = Effect.fn('workspaceFor')(function* (
   home: string,

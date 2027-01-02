@@ -7,6 +7,7 @@
  * restarted daemon starts with none and loads every run the store marks open. A verb: in process memory, reading no file.
  */
 import { Effect, PubSub } from 'effect';
+import type { RecentPass } from '../meter/index.ts';
 import type { Run } from '../record/record.ts';
 import { cardReadsMemo, type CardReads } from '../inbox/index.ts';
 import { freshStandingMemo, type PassStanding, type StandingMemo } from '../standing/standing.verb.ts';
@@ -63,6 +64,8 @@ export type WorkingSet = {
   readonly standing: StandingMemo;
   /** Where the branches stood as the reconcile of this step read them, which the store step of the same step takes as its own. */
   stood: PassStanding | undefined;
+  /** The recent passes, oldest first, as the store keeps them: undefined until the first pass reads them. */
+  passes: readonly RecentPass[] | undefined;
   /** Where the daemon says a run reached finished; none where nothing sweeps. */
   finished: PubSub.PubSub<string> | undefined;
 };
@@ -90,6 +93,7 @@ export const freshWorkingSet = (hubs: { finished?: PubSub.PubSub<string> } = {})
     cursor: undefined,
     standing: freshStandingMemo(),
     stood: undefined,
+    passes: undefined,
     finished: hubs.finished,
   } satisfies WorkingSet as WorkingSet;
 };

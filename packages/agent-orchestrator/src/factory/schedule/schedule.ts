@@ -5,7 +5,7 @@
 import { durationWord } from '../../usage/usage.ts';
 
 /**
- * What the tick keeps of a schedule's last try (`schedules/<factory>/<workflow>.json`): the fire it was for (`due`), when (`at`), and the
+ * What the tick keeps of a schedule's last try (its row of `schedule_tries`): the fire it was for (`due`), when (`at`), and the
  * run it started, or why it did not — `refused` a lasting refusal, kept until the next fire, else a failure tried again next pass.
  */
 export type ScheduleTry = { due: string; at: string; run?: string; why?: string; refused?: boolean };

@@ -37,8 +37,8 @@ import type { StoreConfig } from '../src/config/config.store.ts';
 import type { ProposalsAct } from '../src/apply/act.verb.ts';
 import { startRun, runWith as runEngine } from '../src/runner.ts';
 import { tickRun } from '../src/tick/tick.verb.ts';
-import { PHASES, passCost } from '../src/meter/meter.ts';
-import { recentPasses, recordRecentPass } from '../src/daemon/daemon.store.ts';
+import { PHASES, passCost, recentOf } from '../src/meter/meter.ts';
+import { recentPasses, recordRecentPass } from '../src/meter/passes.store.ts';
 import { keepSeries, seriesRead } from '../src/series/series.store.ts';
 import { DEFAULT_NAMESPACE } from '../src/factory/factory.ts';
 
@@ -129,22 +129,26 @@ function _tickProgramTypes(e: Engine) {
 
 test('a pass whose series cannot be written keeps its own cost and says so: the series are lost, never the pass; the quota read rides on it', async () => {
   const old = new Date(Date.now() - 3_600_000).toISOString();
-  recordRecentPass(
-    ROOT,
-    passCost({
-      at: old,
-      ms: 5,
-      phases: Object.fromEntries(PHASES.map((p) => [p, { ms: 0, calls: 0, bytes: 0, reads: 0, spawned: 0 }])) as never,
-      harnesses: {},
-      records: 0,
-      overheadMs: 0,
-      runs: 0,
-      tasks: 0,
-      queued: 0,
-      admitted: 0,
-      waitMs: 0,
-      load: 0,
-    }),
+  Effect.runSync(
+    recordRecentPass(
+      ROOT,
+      recentOf(
+        passCost({
+          at: old,
+          ms: 5,
+          phases: Object.fromEntries(PHASES.map((p) => [p, { ms: 0, calls: 0, bytes: 0, reads: 0, spawned: 0 }])) as never,
+          harnesses: {},
+          records: 0,
+          overheadMs: 0,
+          runs: 0,
+          tasks: 0,
+          queued: 0,
+          admitted: 0,
+          waitMs: 0,
+          load: 0,
+        }),
+      ),
+    ),
   );
   fs.rmSync(path.join(ROOT, 'metrics'), { recursive: true, force: true });
   fs.writeFileSync(path.join(ROOT, 'metrics'), 'not a folder');
@@ -159,7 +163,7 @@ test('a pass whose series cannot be written keeps its own cost and says so: the 
     said().some((x) => x.startsWith('nemia: the series were not kept on this pass: ')),
     said().join(''),
   );
-  const last = recentPasses(ROOT).at(-1)!;
+  const last = Effect.runSync(recentPasses(ROOT)).at(-1)!;
   assert.deepEqual([last.at, last.quota], [pass.cost.at, { h: { w: 12 } }]);
 });
 
@@ -174,7 +178,7 @@ test('a pass handed a reading of the disk keeps it as it is and measures nothing
     ],
   };
   const pass = await runWith(e, tickRun({ repo: ROOT, disk: () => reading }));
-  const kept = recentPasses(ROOT).at(-1)!;
+  const kept = Effect.runSync(recentPasses(ROOT)).at(-1)!;
   assert.deepEqual([kept.at, kept.disk], [pass.cost!.at, reading], 'read back off the store, typed');
   assert.deepEqual(Object.keys(kept.phases), [...PHASES], 'the pass has the phases it had');
   assert.deepEqual(
@@ -182,7 +186,7 @@ test('a pass handed a reading of the disk keeps it as it is and measures nothing
     [],
   );
   await runWith(e, tickRun({ repo: ROOT, disk: () => undefined }));
-  assert.equal('disk' in recentPasses(ROOT).at(-1)!, false, 'a pass handed no reading keeps none');
+  assert.equal('disk' in Effect.runSync(recentPasses(ROOT)).at(-1)!, false, 'a pass handed no reading keeps none');
   const imports = importsIn(fs.readFileSync(path.join(import.meta.dirname, '..', 'src', 'tick', 'tick.verb.ts'), 'utf8'));
   assert.ok(
     imports.some((i) => i.spec === '../meter/meter.verb.ts'),
@@ -213,21 +217,21 @@ test('a check filed by a pass is kept with its labels among the recent passes, a
   fs.writeFileSync(path.join(folder, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(folder, 'work.md'), '---\nkind: step\nplace: git\nharness: codex\ncheck: node -e 0\n---\nwork it\n');
   const run = await runPlaced(startRun({ brief: 'a checked run', repo: REPO, workflowDir: folder }));
-  const before = recentPasses(ROOT).length;
+  const before = Effect.runSync(recentPasses(ROOT)).length;
   for (let k = 0; k < 8 && !runRecord(ROOT, run.id).steps.work?.check; k++) {
     await runWith(e, tickRun({ repo: ROOT }));
     signAll();
   }
   assert.ok(runRecord(ROOT, run.id).steps.work?.check, 'the pass filed the check');
   const labels = { factory: DEFAULT_NAMESPACE, workflow: path.basename(runRecord(ROOT, run.id).workflowDir), step: 'work', agent: '' };
-  const kept = recentPasses(ROOT).slice(before);
+  const kept = Effect.runSync(recentPasses(ROOT)).slice(before);
   assert.deepEqual(
     kept.flatMap((p) => p.checks ?? []),
     [labels],
     'the pass that filed it carries its labels',
   );
   const later = Date.now() + 120_000;
-  keepSeries(ROOT, recentPasses(ROOT), settingsOf(ENV), later);
+  keepSeries(ROOT, Effect.runSync(recentPasses(ROOT)), settingsOf(ENV), later);
   assert.deepEqual(
     seriesRead(ROOT, '24h', undefined, later)
       .series.filter((x) => x.s === 'check.load')

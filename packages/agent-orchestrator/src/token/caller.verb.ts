@@ -61,6 +61,6 @@ export const sessionCaller = Effect.fn('sessionCaller')(function* (token: string
   const caller: CallerOf = callerOf(true, need, standing, record, live, now);
   if (caller.kind !== 'agent' || record === null || record.holds !== 'program' || record.factory !== null) return caller;
   const home = yield* StoreRoot;
-  const serves = yield* Effect.sync(() => factoriesServed(home, record.task));
+  const serves = yield* factoriesServed(home, record.task);
   return { ...caller, shared: { task: record.task, serves } } satisfies ProposalCaller;
 });

@@ -36,7 +36,7 @@ import { RunId } from '../src/record/record.model.ts';
 import { freeingMany, judgingMany, prune } from '../src/forget/prune/prune.verb.ts';
 import { EngineService, engineOf } from '../src/runtime-client.ts';
 import { up } from '../src/daemon/up.verb.ts';
-import { recentPasses } from '../src/daemon/daemon.store.ts';
+import { recentPasses } from '../src/meter/passes.store.ts';
 import { DEFAULT_NAMESPACE } from '../src/factory/factory.ts';
 import { hold, unhold } from '../src/wait/wait.verb.ts';
 import { told } from './typed.ts';
@@ -696,7 +696,7 @@ describe('an ended run gives back its worktree once it is due, and says what it 
         ),
       );
       t.onTestFinished(() => Effect.runPromise(Fiber.interrupt(daemon)));
-      const kept = () => recentPasses(ROOT).filter((pass) => pass.at >= from);
+      const kept = () => Effect.runSync(recentPasses(ROOT)).filter((pass) => pass.at >= from);
       const read = await until(t, () => kept().find((pass) => pass.disk), 'a pass of the daemon keeps a reading of the disk', {
         everyMs: 20,
       });

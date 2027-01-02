@@ -153,7 +153,7 @@ of its kind, never from an older file that looks alike:
   The steps that hold what a `Conflict` is about are `details.users`; a `Forbidden`'s reason is
   `details.causes[0].reason`, and its `details` is required. A cause code is added only under `packages/objects/CLAUDE.md`'s rule.
 - **A cause's `field` where no served object is refused** is the flag by its key (`timeout`, `take-over`, `bind`), an environment variable as
-  `env.<NAME>`, a file of the store by its name (`a2a-agents.json`, `standing.json`), and an api body or query key as `payload.<key>` or
+  `env.<NAME>`, a file of the store by its name (`a2a-agents.json`, `models.json`), and an api body or query key as `payload.<key>` or
   `query.<key>`. A refusal that is no key's names its cause by `StoreHeld`, `NotTicking`, `ServiceFailed` or `InstalledStore`.
 - **A create that meets a taken name throws `AlreadyExists`**, never `Conflict`; a client that read `Conflict` to mean "there already"
   reads `AlreadyExists` in the same change. Only `apps/cli/src/objects.ts`'s `answerOf` reads `reason === 'Conflict'`; these take an `AlreadyExists` (answered as the

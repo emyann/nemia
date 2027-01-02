@@ -25,6 +25,7 @@ import {
   taskJournalWritten,
   plantCard,
   plantFactory,
+  standingPlanted,
 } from 'agent-orchestrator/testing';
 import { statusPassOver } from './served.ts';
 import { afterAll, test } from 'vitest';
@@ -165,7 +166,7 @@ journal('t-working', [
 ]);
 /**
  * A run of the one step `build`, its task `taskId`, with `more` on its record and `step` on its step's: the seed of `nemia get runs`'s
- * lines around and under its table — `standing.json` read long ago, a finished run's result branch, a run whose journal does not read,
+ * lines around and under its table — the branches read long ago, a finished run's result branch, a run whose journal does not read,
  * and a step blocked asking two questions its folder's `output:` declares a field of.
  */
 const oneStepRun = (id: string, taskId: string, more: object = {}, step: object = {}) =>
@@ -184,7 +185,7 @@ const oneStepRun = (id: string, taskId: string, more: object = {}, step: object 
       ...more,
     }),
   );
-write(path.join(root, 'standing.json'), JSON.stringify({ v: 1, at: at(0), places: [] }));
+standingPlanted(root, at(0));
 oneStepRun('r-merged', 't-merged', {}, { branch: 'wf/r-merged/build' });
 settled('t-merged', { outcome: 'done', summary: 'Built it.', needs: null, artifacts: [] }, 210);
 const outliner = path.join(root, 'outliner');

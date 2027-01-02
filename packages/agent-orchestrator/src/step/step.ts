@@ -382,7 +382,10 @@ export type StepSpec = {
   routes?: Record<string, string[]>;
   /** How a condition answers (`RouteEval`): a closed table over a producer's fact field, a script, or a read-only judge. */
   route?: RouteEval;
-  /** `workflow: build`: this node is a route to a workflow, and starts a run of it handed this run as context, then reads `sent`. */
+  /**
+   * `workflow: build`: this node is a route to a workflow, and starts a run of it handed this run as context, then reads `sent`. On a card
+   * node with a `forEach:` it is the workflow a card it files is for, where the item names none; nothing is started.
+   */
   workflow?: string;
   /**
    * `brief: card`: what a `workflow:` node briefs the run it starts with (`NODE_BRIEFS`): `title`, the title its condition's producer
@@ -685,7 +688,7 @@ export const NODE_KIND_KEYS: typeof SERVED_NODE_KIND_KEYS = {
   ],
   condition: ['after', 'consumes', 'place', 'gate', 'routes', 'route', ...SESSION_KEYS, 'produces', 'output', 'view', 'gateView', 'tally'],
   workflow: ['after', 'consumes', 'place', 'workflow', 'brief', 'forEach'],
-  card: ['after', 'place', 'relabel', 'forEach'],
+  card: ['after', 'place', 'workflow', 'relabel', 'forEach'],
   command: [
     'after',
     'consumes',
@@ -828,7 +831,7 @@ export const NODE_KEY_MEANINGS: Readonly<Record<NodeKey, string>> = {
   route:
     "how this condition answers: a table over a producer's fact field (`{ from: <step>.<field>, table: { <value>: <route> } }`), a script (`{ script: <path> }`), or `judge`, a read-only agent",
   workflow:
-    'the workflow this node routes to: it starts a run of it, handed this run as context and each thing it `consumes:` by name, and reads `sent`',
+    'the workflow this node routes to: it starts a run of it, handed this run as context and each thing it `consumes:` by name, and reads `sent`; on a card node with a list, the workflow of each card it files that names none',
   brief:
     "what a `workflow:` node briefs the run it starts with: `title`, its producer's title (the default); `card`, the run's own card as given",
   forEach:

@@ -253,7 +253,7 @@ export const breakdownLines = (c: PassCostRead) => {
 };
 
 /**
- * One pass as the store keeps it among the recent (`tick-recent.json`): when, its time, what it saw (`Seen`, its wait and load absent from
+ * One pass as the store keeps it among the recent (`passes.store.ts`): when, its time, what it saw (`Seen`, its wait and load absent from
  * a pass an older tick kept), the run records it read and the runs it answered from memory, its journal reads (`reads`, those of its
  * `journals` phase), and each phase's time; with them, the quota the daemon last read (`Reading`), the labels of each check it filed, and
  * what the daemon's last sweep of the store's disk read (`disk`), none before any.

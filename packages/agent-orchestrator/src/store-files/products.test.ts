@@ -19,6 +19,7 @@ import { keyspaceFile, memoryKeyspace, type Keyspace } from '../keyspace/keyspac
 import { runPut } from '../runs/rows.store.ts';
 import { productMove } from './products.ts';
 import { RUNS_A_PASS } from './products.verb.ts';
+import { NO_DAEMON_STATE } from '../../test/daemon-state-before.ts';
 
 const AT = '2026-12-30T10:00:00.000Z';
 const run = Effect.runPromise;
@@ -265,7 +266,7 @@ describe('the runs of a pass', () => {
     });
     const db = new DatabaseSync(file);
     try {
-      db.exec(`DROP INDEX runs_products_due_index; ALTER TABLE runs DROP COLUMN products_seen; DROP TABLE products; DROP TABLE product_folders; DROP TABLE run_folders; DROP TABLE factory_deletions; DROP TABLE rebuild_owed; DROP TABLE strays; DROP TABLE retention; ALTER TABLE runs DROP COLUMN letGo; ALTER TABLE runs DROP COLUMN folders_not_before;
+      db.exec(`${NO_DAEMON_STATE} DROP INDEX runs_products_due_index; ALTER TABLE runs DROP COLUMN products_seen; DROP TABLE products; DROP TABLE product_folders; DROP TABLE run_folders; DROP TABLE factory_deletions; DROP TABLE rebuild_owed; DROP TABLE strays; DROP TABLE retention; ALTER TABLE runs DROP COLUMN letGo; ALTER TABLE runs DROP COLUMN folders_not_before;
         DELETE FROM effect_sql_migrations WHERE migration_id > 26`);
     } finally {
       db.close();

@@ -136,7 +136,7 @@ export type Unjudged = { said: string; steps: Array<{ name: string; message: str
 
 /**
  * `nemia get runs`'s answer (`runsListed` in list.verb.ts): each run with its record, judged or left unjudged, and its result branches
- * (`resultBranches`); whether a nemia up ticks the store; when the tick's last pass read where the branches stand (`standing.json`), or
+ * (`resultBranches`); whether a nemia up ticks the store; when the tick's last pass read where the branches stand, or
  * that none has; while the store is paused, the pause and the checks it holds; and the factories' schedules.
  */
 export type RunsListed = {
@@ -148,7 +148,7 @@ export type RunsListed = {
   schedules?: ScheduleListed[];
 };
 
-/** When the tick's last pass read where the branches stand, as `standing.json` says (`at`), or that no pass has (`none`). */
+/** When the tick's last pass read where the branches stand (`at`), or that no pass has (`none`). */
 export type ListedStanding = { at: string } | { none: true };
 
 /**

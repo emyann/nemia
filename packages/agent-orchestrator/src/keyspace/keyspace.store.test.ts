@@ -21,6 +21,7 @@ import { KEYSPACE_FLOOR, KEYSPACE_MIGRATIONS, KEYSPACE_SCHEMA } from './schema.s
 import { tableRowOf } from './keyspace.ts';
 import { BINDINGS_NAMING_SQL, SESSION_PAGE_SQL, SESSION_TASK_SQL, SESSION_TOKEN_SQL, STANDING_TOKEN_SQL } from './access-tables.store.ts';
 import { DOC_RANGE_SQL } from './tables.store.ts';
+import { NO_DAEMON_STATE } from '../../test/daemon-state-before.ts';
 
 /** A fresh keyspace file of its own. */
 const fileOf = () => path.join(scratch('wf-keyspace-'), 'db', 'state.db');
@@ -288,7 +289,7 @@ describe('a pointer never dangles', () => {
 const BASELINE = 13;
 
 /** What takes a file back to before `0034_deletions`: no file kept of a run that is gone, and no factory's delete. */
-const NO_DELETIONS = `DROP TABLE factory_deletions; DROP INDEX product_folders_gone_index; DROP INDEX product_folders_former_index;
+const NO_DELETIONS = `${NO_DAEMON_STATE} DROP TABLE factory_deletions; DROP INDEX product_folders_gone_index; DROP INDEX product_folders_former_index;
   ALTER TABLE product_folders DROP COLUMN run_gone; ALTER TABLE product_folders DROP COLUMN former_factory;`;
 
 /** What takes a file back to before `0033_strays`: no row of a file no run names. */
@@ -417,7 +418,7 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
       raw(file, 'SELECT migration_id FROM effect_sql_migrations ORDER BY migration_id').map((r) => r.migration_id),
       Object.keys(KEYSPACE_MIGRATIONS).map((key) => Number.parseInt(key, 10)),
     );
-    assert.equal(KEYSPACE_SCHEMA, 37);
+    assert.equal(KEYSPACE_SCHEMA, 38);
     assert.ok(tablesOf(file).includes('run_frozen'));
     for (const gone of ['kine', 'kine_pointers', 'kind_moves', 'task_imports'])
       assert.ok(!tablesOf(file).includes(gone), `${gone} is not there`);

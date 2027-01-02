@@ -87,7 +87,7 @@ const stage = staged({ runWith: runEngine, main: told, engineOf, env: ENV });
 const { runWith, runPlaced } = stage;
 /** Whether the wait on the run `id` is released now. */
 const releasedNow = (id: string) => parentRead(id).pipe(Effect.map((p) => p.standing.kind === 'released'));
-/** A pass's read of where every run's branches stand, written to `standing.json` as the tick writes it: what `nemia get runs` reads. */
+/** A pass's read of where every run's branches stand, written to the store as the tick writes it: what `nemia get runs` reads. */
 const aPass = (e: Engine) => runWith(e, passStanding(listRuns(ROOT)));
 /** One pass of the tick over the run `id`. */
 const tick = (e: Engine, id: string) => runWith(e, advanceRun(runRecord(ROOT, id)));

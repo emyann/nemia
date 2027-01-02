@@ -247,7 +247,7 @@ export function SkillSourceBadge({ from, foundIn = null }: { from: SkillSource |
   return (
     <FromBadge
       word={folder ? SOURCE_BADGES.repo : from ? SOURCE_BADGES[from] : 'not found'}
-      tone={lost ? 'failure' : from === 'builtin' ? 'hairline' : 'quiet'}
+      tone={lost ? 'failure' : from === 'builtin' ? 'hairline' : from === 'factory' ? 'bare' : 'quiet'}
       data-skill-from={folder ? 'folder' : (from ?? 'none')}
       className="shrink-0"
     />

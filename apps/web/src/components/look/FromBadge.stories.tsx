@@ -23,5 +23,8 @@ export const Quiet: Story = {};
 /** A hairline alone: what Nemia comes with. */
 export const Hairline: Story = { args: { word: 'Built in', tone: 'hairline' } };
 
+/** Its word alone, in the ink around it: a factory's own skill. */
+export const Bare: Story = { args: { word: "the factory's", tone: 'bare' } };
+
 /** Found nowhere. */
 export const Failure: Story = { args: { word: 'not found', tone: 'failure' } };

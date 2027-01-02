@@ -7,7 +7,7 @@
  */
 import type { ReactNode, Ref, RefObject } from 'react';
 import type { FactoryAddPlan, FactoryUpgradePlan, FactoryUpgradeWrite } from 'objects';
-import { CutPress, PendingButton } from '@/components/look';
+import { CutPress } from '@/components/look';
 import { Moving, MovingGroup } from 'ui/parts';
 import { RefusalBox } from '@/components/remedy/RefusalBox';
 import { WallFixes } from '@/components/setup/WallRow';
@@ -347,15 +347,15 @@ export function UpgradePreview({ factory, ask }: { factory: string; ask: Factory
   return (
     <div className="flex min-w-0 flex-col gap-3" data-upgrade-preview>
       <div>
-        <PendingButton
+        <Button
           variant="outlined"
           data-upgrade-preview-press
-          pending={reading}
+          isLoading={reading}
           isDisabled={pressing}
           onPress={() => preview({ ask, pressed: false })}
         >
           Preview
-        </PendingButton>
+        </Button>
       </div>
       <UpgradeRefused factory={factory} refused={refused} line={line} notFiled="Not upgraded" />
       <MovingGroup>

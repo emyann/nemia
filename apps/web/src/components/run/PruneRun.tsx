@@ -8,7 +8,7 @@ import { awaitingOf, firstChoice, pruneOffer, pruneQuestion, type PruneChoice, t
 import { cn } from '../../lib/utils';
 import { runsMoved } from '@/lib/runWrites';
 import { sayWritten } from '@/lib/written';
-import { PendingButton, PendingLine } from '@/components/look';
+import { PendingLine } from '@/components/look';
 import { Refusal } from 'ui/parts';
 import { Button, Radio, RadioGroup, Title } from 'ui/ds';
 import { CHOICE } from '@/lib/classes';
@@ -151,8 +151,8 @@ function PruneForm({ id, offer, onClose }: { id: string; offer: PruneOffer; onCl
 /** The Prune that answers the question: `Pruning…` while its press is out, which takes no second one. */
 function PrunePress({ pending, onPress }: { pending: boolean; onPress: () => void }) {
   return (
-    <PendingButton pending={pending} variant="tonal" color="error" size="xsmall" onPress={onPress}>
+    <Button isLoading={pending} variant="tonal" color="error" size="xsmall" onPress={onPress}>
       {pending ? 'Pruning…' : 'Prune'}
-    </PendingButton>
+    </Button>
   );
 }

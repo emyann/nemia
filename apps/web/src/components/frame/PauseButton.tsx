@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 import { useNow } from 'ui/parts';
 import type { Actor as ActorRead } from 'objects';
 import { Reading, ReadingLines, Actor } from 'ui/parts';
-import { Form, FormField, PendingButton } from '@/components/look';
+import { Form, FormField } from '@/components/look';
 import { troubleLine } from '@/lib/api/read';
 
 /** The trigger's icon for each icon the pause's state offers (`PAUSE_OFFERS`). */
@@ -177,16 +177,9 @@ function PauseFacts({
         )}
         {offers.resume && (
           <li>
-            <PendingButton
-              pending={isPending}
-              variant="outlined"
-              size="xsmall"
-              icon={Play}
-              className="w-full justify-start"
-              onPress={onResume}
-            >
+            <Button isLoading={isPending} variant="outlined" size="xsmall" icon={Play} className="w-full justify-start" onPress={onResume}>
               Resume
-            </PendingButton>
+            </Button>
           </li>
         )}
       </ul>

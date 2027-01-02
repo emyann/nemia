@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { PendingButton } from '@/components/look';
+import { Button } from 'ui/ds';
 import { signOut } from '@/lib/api/session';
 
 /** Reloads the page, where every read is made again with no token, and a Nemia that asks for one shows the token page. */
@@ -16,9 +16,9 @@ export function ForgetToken() {
     <section data-forget-token className="flex flex-col gap-2">
       <h2 className="text-title-medium">This browser</h2>
       <div title="This browser stops sending it; the token stays valid.">
-        <PendingButton pending={forget.isPending} variant="outlined" data-forget-token-press onPress={() => forget.mutate()}>
+        <Button isLoading={forget.isPending} variant="outlined" data-forget-token-press onPress={() => forget.mutate()}>
           Forget token
-        </PendingButton>
+        </Button>
       </div>
       {forget.isError && (
         <p role="alert" data-forget-token-refused className="text-body-small break-words text-failure">

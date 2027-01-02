@@ -7,7 +7,7 @@
  */
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Body, Button, Disclosure, DisclosurePanel, Radio, RadioGroup, TextField } from 'ui/ds';
-import { CutPress, InDeck, PendingButton, useWhose, WhoseDecision, type WhoseHeld } from '@/components/look';
+import { CutPress, InDeck, useWhose, WhoseDecision, type WhoseHeld } from '@/components/look';
 import { RollingCount, Refusal } from 'ui/parts';
 import type { RetryMode } from '../../lib/api/asks.ts';
 import type { Decided } from 'objects';
@@ -128,14 +128,14 @@ function SendBack({
         />
       </div>
       {modes && <TryHow step={step} mode={mode} onMode={onMode} />}
-      <PendingButton
-        pending={sending.isPending}
+      <Button
+        isLoading={sending.isPending}
         type="submit"
         variant="tonal"
         isDisabled={busy || waits.length > 0 || !(objection.trim() || bare)}
       >
         {sending.isPending ? 'Sending back…' : 'Send it back'}
-      </PendingButton>
+      </Button>
       {waits.length > 0 && (
         <Body size="small" data-send-waits colorRole="on-surface-variant" className="break-words">
           Not answered: {waits.join(' · ')}

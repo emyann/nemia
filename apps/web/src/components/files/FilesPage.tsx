@@ -9,7 +9,7 @@
 import { useRef, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { Product, ProductList } from 'objects';
-import { CutFrame, PendingButton, ReadTrouble, Rereading } from '@/components/look';
+import { CutFrame, ReadTrouble, Rereading } from '@/components/look';
 import { Body, Button, Skeleton } from 'ui/ds';
 import { focusRing } from 'ui/ds/utils';
 import { Moving, MovingGroup, Reading, Refusal, useEmptied } from 'ui/parts';
@@ -101,9 +101,9 @@ function Rows({
 /** What reads the next page of the list. */
 const ShowMore = ({ reading, onPress }: { reading: boolean; onPress: () => void }) => (
   <div>
-    <PendingButton variant="outlined" size="xsmall" data-files-more pending={reading} onPress={onPress}>
+    <Button variant="outlined" size="xsmall" data-files-more isLoading={reading} onPress={onPress}>
       {reading ? 'Reading…' : 'Show more'}
-    </PendingButton>
+    </Button>
   </div>
 );
 

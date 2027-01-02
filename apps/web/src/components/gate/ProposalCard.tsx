@@ -21,20 +21,10 @@ import { useNavigate } from '@tanstack/react-router';
 import { Undo2 } from 'lucide-react';
 import { OWNER_USER, PROPOSAL_OFFERS, countedAgainst, type Decided, type Proposal, type ProposalOffers } from 'objects';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import {
-  CutFrame,
-  CutPress,
-  OutcomeTag,
-  TextLink,
-  PendingButton,
-  ReadTrouble,
-  useWhose,
-  WhoseDecision,
-  type WhoseHeld,
-} from '@/components/look';
+import { CutFrame, CutPress, OutcomeTag, TextLink, ReadTrouble, useWhose, WhoseDecision, type WhoseHeld } from '@/components/look';
 import { Decision, Glyph, Moving, MovingGroup, ObjectChip, Reading, ReadingLines, WidensMark, Instant } from 'ui/parts';
 import { Markdown } from 'ui/parts';
-import { Body, focusRing, Label, Skeleton, Title } from 'ui/ds';
+import { Body, Button, focusRing, Label, Skeleton, Title } from 'ui/ds';
 import { approveProposal, declineProposal, proposalKey, proposalQuery, proposalsKey, undoProposal } from '@/lib/api/proposals';
 import { readGone } from '@/lib/api/gone';
 import { messageToneOf, proposalSaid, statusBoxOf } from '@/lib/proposalStatus';
@@ -337,8 +327,8 @@ function Judge({ offers, count, judging }: { offers: ProposalOffers; count: numb
           )}
           {offers.undo && (
             <Moving key="undo" as="span" moved="card" className="inline-flex">
-              <PendingButton
-                pending={out === 'undo'}
+              <Button
+                isLoading={out === 'undo'}
                 data-proposal-undo
                 variant="outlined"
                 icon={Undo2}
@@ -346,7 +336,7 @@ function Judge({ offers, count, judging }: { offers: ProposalOffers; count: numb
                 onPress={() => onJudge('undo')}
               >
                 Propose undo
-              </PendingButton>
+              </Button>
             </Moving>
           )}
         </MovingGroup>

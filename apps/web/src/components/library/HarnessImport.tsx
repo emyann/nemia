@@ -1,7 +1,7 @@
-import { PendingButton, ReadTrouble } from '@/components/look';
+import { ReadTrouble } from '@/components/look';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Body, Tag } from 'ui/ds';
+import { Body, Button, Tag } from 'ui/ds';
 import {
   agentSourcesQuery,
   importablesOf,
@@ -84,8 +84,8 @@ function ImportRow({ one, pending, held, onImport }: { one: Importable; pending:
           in the library
         </Tag>
       ) : (
-        <PendingButton
-          pending={pending}
+        <Button
+          isLoading={pending}
           size="xsmall"
           variant="outlined"
           className="ml-auto"
@@ -94,7 +94,7 @@ function ImportRow({ one, pending, held, onImport }: { one: Importable; pending:
           onPress={onImport}
         >
           Import
-        </PendingButton>
+        </Button>
       )}
     </li>
   );

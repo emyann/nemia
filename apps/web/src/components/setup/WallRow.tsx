@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CircleAlert, type LucideIcon, ShieldCheck, ShieldOff } from 'lucide-react';
 import { type BareAllowed, type Wall, WALL_NEED } from 'objects';
-import { MeaningTag, PendingButton, PendingSwitch } from '@/components/look';
+import { MeaningTag, PendingSwitch } from '@/components/look';
 import { Moving, MovingGroup, Instant } from 'ui/parts';
 import { Body, Button, TextField } from 'ui/ds';
 import { allowBare, disallowBare, wallQuery } from '@/lib/api/wall';
@@ -61,9 +61,9 @@ function Ask({ onAllow, onCancel, isPending }: { onAllow: (why: string) => void;
         <TextField label="Why (optional)" value={why} onChange={setWhy} onKeyDown={escapes} maxLength={200} isReadOnly={isPending} />
       </div>
       <div className="flex flex-wrap gap-2">
-        <PendingButton type="submit" variant="outlined" size="xsmall" pending={isPending} onKeyDown={escapes}>
+        <Button type="submit" variant="outlined" size="xsmall" isLoading={isPending} onKeyDown={escapes}>
           Allow
-        </PendingButton>
+        </Button>
         <Button variant="outlined" size="xsmall" isDisabled={isPending} onKeyDown={escapes} onPress={onCancel}>
           Cancel
         </Button>

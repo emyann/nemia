@@ -7,8 +7,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Ellipsis } from 'lucide-react';
 import { Fragment, useId } from 'react';
 import { Glyph } from 'ui/parts';
-import { RankTag, TextLink, PendingIconButton, PendingSwitch } from '@/components/look';
-import { Body, Card, CardContent, Divider, Menu, Title, Tooltip, TooltipTrigger } from 'ui/ds';
+import { RankTag, TextLink, PendingSwitch } from '@/components/look';
+import { Body, Card, CardContent, Divider, IconButton, Menu, Title, Tooltip, TooltipTrigger } from 'ui/ds';
 import { type Factory, type FactoryVolume, volumeNamed } from '@/lib/api/factories';
 import { volumes } from '@/lib/api/objects';
 import { ink } from 'ui/facts/meaning';
@@ -108,8 +108,8 @@ function FolderRow({
       <Menu
         placement="bottom end"
         triggerButton={
-          <PendingIconButton
-            pending={removing}
+          <IconButton
+            isLoading={removing}
             variant="standard"
             size="xsmall"
             icon={Ellipsis}

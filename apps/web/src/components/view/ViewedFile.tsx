@@ -26,9 +26,9 @@ import { isGone } from 'ui/facts/goneWord';
 import { namedFilesOf, notNamed } from '@/lib/stepPart';
 import { useFileRead } from '@/lib/useFileRead';
 import { type RunFileAt, viewOpened, viewValue } from '@/lib/viewAddress';
-import { Body } from 'ui/ds';
+import { Body, Button } from 'ui/ds';
 import { FilesFrame, Glyph } from 'ui/parts';
-import { FileTree, FileView, type FileContent, PendingButton, ReadTrouble } from '@/components/look';
+import { FileTree, FileView, type FileContent, ReadTrouble } from '@/components/look';
 import { Markdown } from 'ui/parts';
 import { FileReading } from './FileReading';
 
@@ -175,9 +175,9 @@ function Opened({ at, files, file, more }: { at: RunFileAt; files: readonly File
           }}
         />
         {more && (
-          <PendingButton variant="outlined" size="xsmall" data-files-more pending={more.pending} onPress={more.read} className="mt-3">
+          <Button variant="outlined" size="xsmall" data-files-more isLoading={more.pending} onPress={more.read} className="mt-3">
             {more.pending ? 'Reading…' : 'Show more'}
-          </PendingButton>
+          </Button>
         )}
       </div>
       <div ref={place} className="min-w-0">

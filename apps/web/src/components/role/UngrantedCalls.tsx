@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UngrantedRow } from 'objects';
-import { Body, Cell, Row, Table, TableBody, TableHeader } from 'ui/ds';
+import { Body, Button, Cell, Row, Table, TableBody, TableHeader } from 'ui/ds';
 import { cn } from 'ui/ds/utils';
-import { CutFrame, FRAMED_ROW, FRAMED_TABLE, PendingButton, TableAtCut, TextLink } from '@/components/look';
+import { CutFrame, FRAMED_ROW, FRAMED_TABLE, TableAtCut, TextLink } from '@/components/look';
 import { Refusal } from 'ui/parts';
 import { ACCESS_KEY, addRuleTo, createGrant } from '@/lib/api/roles';
 import {
@@ -91,32 +91,32 @@ function Offer({
     return (
       <div className="flex flex-wrap gap-2">
         {[...new Map(offer.roles.map((to) => [roleKey(to), to])).values()].map((to) => (
-          <PendingButton
+          <Button
             key={roleKey(to)}
             variant="outlined"
             size="xsmall"
             data-offer-add={to.name}
-            pending={pressed === buttonOf(roleKey(to))}
+            isLoading={pressed === buttonOf(roleKey(to))}
             isDisabled={pressed !== null}
             onPress={() => onPress({ button: buttonOf(roleKey(to)), call, to })}
           >
             Add to {to.name}
-          </PendingButton>
+          </Button>
         ))}
       </div>
     );
   return (
     <div className="flex flex-col items-start gap-1">
-      <PendingButton
+      <Button
         variant="outlined"
         size="xsmall"
         data-offer-create
-        pending={pressed === buttonOf('create')}
+        isLoading={pressed === buttonOf('create')}
         isDisabled={pressed !== null}
         onPress={() => onPress({ button: buttonOf('create'), call, create: offer })}
       >
         New role
-      </PendingButton>
+      </Button>
       <span data-offer-words className="text-on-surface-variant">
         {createWords(offer)}
       </span>

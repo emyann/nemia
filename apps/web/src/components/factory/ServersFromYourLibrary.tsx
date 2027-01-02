@@ -8,7 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AddServer, UpdateServer } from './AddServer';
 import { ServerRuns, ServerStanding, ServerStart } from './ServerRuns';
 import { ServerSignIn } from './ServerSignIn';
-import { CutFrame, CutPress, PendingButton, ReadTrouble } from '@/components/look';
+import { CutFrame, CutPress, ReadTrouble } from '@/components/look';
 import { LOCAL_TRANSPORT } from 'objects';
 import { Moving, MovingGroup, Reading, ReadingLines, Refusal } from 'ui/parts';
 import { Body, Button, Label, Tag, Title } from 'ui/ds';
@@ -149,8 +149,8 @@ function AddedServer({
         </div>
         {listed !== undefined && <ServerStanding server={listed} />}
         <AddState add={add} updates={held !== undefined} pending={pending} onUpdate={onUpdate} onGone={keepFocus} />
-        <PendingButton
-          pending={removing}
+        <Button
+          isLoading={removing}
           variant="outlined"
           size="xsmall"
           aria-label={`Remove ${add.item}`}
@@ -159,7 +159,7 @@ function AddedServer({
           onPress={onRemove}
         >
           Remove
-        </PendingButton>
+        </Button>
       </div>
       {listed !== undefined && listed.type !== LOCAL_TRANSPORT && (
         <ServerSignIn factory={factory} server={add.item} state={listed.state} oauth={listed.oauth !== undefined} />

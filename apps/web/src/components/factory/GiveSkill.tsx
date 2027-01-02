@@ -11,8 +11,8 @@
 import { useEffect, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Reading, ReadingLines } from 'ui/parts';
-import { TextLink, PendingButton, ReadTrouble } from '@/components/look';
-import { Body, SideSheet, Tag, Title } from 'ui/ds';
+import { TextLink, ReadTrouble } from '@/components/look';
+import { Body, Button, SideSheet, Tag, Title } from 'ui/ds';
 import { invalidateSkills } from '@/lib/agentWrites';
 import { proposalsKey } from '@/lib/api/proposals';
 import { definitionLink, workflowLink } from '@/lib/factoryAddress';
@@ -71,15 +71,15 @@ function HolderOffer({
       </TextLink>
     );
   return (
-    <PendingButton
-      pending={press.isPending}
+    <Button
+      isLoading={press.isPending}
       variant={named ? 'outlined' : 'tonal'}
       size="xsmall"
       aria-label={named ? `Take back ${skill} from ${holderKeyOf(holder)}` : `Give ${skill} to ${holderKeyOf(holder)}`}
       onPress={() => press.mutate(!named)}
     >
       {named ? 'Take back' : 'Give'}
-    </PendingButton>
+    </Button>
   );
 }
 

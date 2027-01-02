@@ -1,9 +1,9 @@
 import { Fragment, useState, type ReactNode } from 'react';
 import { CircleAlert, CircleCheck, CircleDashed, CircleHelp, Play, Power, type LucideIcon } from 'lucide-react';
 import { type FixStart, type Readiness, type ReadinessFix, type ReadinessPiece, type ReadinessState, WALL_NEED } from 'objects';
-import { CutFrame, CutTextField, Form, FormFields, PendingButton } from '@/components/look';
+import { CutFrame, CutTextField, Form, FormFields } from '@/components/look';
 import { Reading, ReadingLines } from 'ui/parts';
-import { Skeleton } from 'ui/ds';
+import { Button, Skeleton } from 'ui/ds';
 import { cn } from 'ui/ds/utils';
 import { container, dotted, ringed } from 'ui/facts/meaning';
 import { answered, AREA_WORDS, fixKeyOf, piecesByArea, shownFixes, startOf } from '@/lib/setup';
@@ -84,8 +84,8 @@ function StartableFix({ piece, fix, i, starts }: { piece: ReadinessPiece; fix: R
       ) : (
         <>
           <div>
-            <PendingButton
-              pending={pending}
+            <Button
+              isLoading={pending}
               variant="outlined"
               size="xsmall"
               icon={fix.kind === 'removes' ? Power : Play}
@@ -93,7 +93,7 @@ function StartableFix({ piece, fix, i, starts }: { piece: ReadinessPiece; fix: R
               onPress={asks.length > 0 ? () => setOpen(true) : start}
             >
               {pressWord(fix, pending)}
-            </PendingButton>
+            </Button>
           </div>
           {refusal}
         </>

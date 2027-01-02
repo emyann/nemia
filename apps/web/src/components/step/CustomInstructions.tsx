@@ -8,7 +8,7 @@ import {
 } from '../../lib/api/agents.ts';
 import { AgentRefused } from '../agent/AgentParts';
 import { FailureBox, Reading } from 'ui/parts';
-import { Form, FormField, PendingButton, ReadTrouble } from '@/components/look';
+import { Form, FormField, ReadTrouble } from '@/components/look';
 import { Button, Skeleton } from 'ui/ds';
 
 /**
@@ -225,9 +225,9 @@ function Clear({
   return (
     <span data-custom-clear-asks className="flex flex-wrap items-center gap-2 text-body-small text-on-surface-variant">
       {asks}
-      <PendingButton pending={pending} isDisabled={held} variant="outlined" color="error" onPress={onClear}>
+      <Button isLoading={pending} isDisabled={held} variant="outlined" color="error" onPress={onClear}>
         {pending ? 'Clearing…' : 'Clear'}
-      </PendingButton>
+      </Button>
       <Button variant="outlined" onPress={() => onAsk(false)} isDisabled={pending || held}>
         Keep them
       </Button>

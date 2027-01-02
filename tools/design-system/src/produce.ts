@@ -12,10 +12,10 @@ import type { Cap } from '../contracts/produce.contract.ts';
 import { capsNear, capsPassed } from './decide.ts';
 import { SCRIPT_CAP } from './limits.ts';
 import { bundleOf, scriptOf } from './bundle/bundle.ts';
-import { writeEntry, type BoardCard } from './bundle/entry.ts';
+import { writeEntry, type BoardPart } from './bundle/entry.ts';
 import { boardIcons } from './bundle/icons.ts';
 import { inertModule } from './bundle/seams.ts';
-import { cardScript, heightOf, pageOf, type Card } from './cards/previews.ts';
+import { cardScript, cardsOf, heightOf, pageOf, type Card } from './cards/previews.ts';
 import type { CellReport } from './cards/runner.ts';
 import { writeDocs, type Told } from './docs/docs.ts';
 import { COVER } from './docs/cover.ts';
@@ -23,7 +23,7 @@ import { kitCards, type KitCard } from './kit/cards.ts';
 import { kitStories, kitVersion } from './kit/kit.ts';
 import { changeLines, changesSince, lastManifest, manifestOf, recordManifest } from './manifest/manifest.ts';
 import { REPO, WORK, filesUnder, layout, writeIn, type Layout } from './paths.ts';
-import { boardStories } from './stories/stories.ts';
+import { boardStories, hasCard } from './stories/stories.ts';
 import { boardFaces, copyFaces, type Face } from './stylesheet/fonts.ts';
 import { stylesheetOf } from './stylesheet/stylesheet.ts';
 import { tokensOf } from './tokens/tokens.ts';
@@ -47,10 +47,10 @@ const warn = (said: string) => {
   if (process.env.GITHUB_ACTIONS === 'true') console.log(`::warning title=design-system::${said}`);
 };
 
-/** What the cards' scripts are built from, besides their stories. */
+/** What the cards' scripts are built from, besides their stories; `board` is every story file, with a card or none. */
 type Built = {
   entry: string;
-  board: BoardCard[];
+  board: BoardPart[];
   kit: KitCard[];
   kitFolder: string;
   kitVersion: string;
@@ -66,39 +66,25 @@ const buildParts = async (where: Layout) => {
   const kitFolder = await kitStories(version);
   const inert = inertModule(kitFolder);
   const icons = boardIcons();
-  const { entry, cards: board, shared } = await writeEntry(boardStories(), inert, icons, kitFolder);
+  const { entry, parts: board, shared } = await writeEntry(boardStories(), inert, icons, kitFolder);
   const kit = kitCards(kitFolder);
-  const twice = board.filter((card) => kit.some((one) => one.name === card.base)).map((card) => card.base);
-  if (twice.length) throw new Error(`a board card and a kit card share a name: ${twice.join(', ')}: rename the board's story file`);
+  const twice = board.filter((part) => kit.some((one) => one.name === part.base)).map((part) => part.base);
+  if (twice.length)
+    throw new Error(`a story file of the board and a kit card share a name: ${twice.join(', ')}: rename the board's story file`);
   const { body, exported } = await bundleOf(entry);
   const faces = boardFaces();
   copyFaces(where.project, faces);
   const sources = [path.join(kitFolder, 'stories'), WORK, path.join(import.meta.dirname, 'cards')];
   writeIn(path.join(where.project, 'components', 'bundle.css'), await stylesheetOf(faces, sources));
   const components = Object.fromEntries(
-    board.flatMap((card) =>
-      card.from ? [[card.base, card.door ? path.join(path.dirname(card.from), `${card.base}.tsx`) : card.from]] : [],
+    board.flatMap((part) =>
+      part.from ? [[part.base, part.door ? path.join(path.dirname(part.from), `${part.base}.tsx`) : part.from]] : [],
     ),
   );
   writeIn(path.join(where.project, 'tokens.json'), tokensOf(faces, components, version));
   writeIn(path.join(where.project, 'components', 'index.d.ts'), typesOf(entry, icons, shared));
   return { entry, board, kit, kitFolder, kitVersion: version, icons, body, exported, faces, inert } satisfies Built & { inert: string };
 };
-
-/** The cards of the artifact: one a board story file, then the kit's. */
-const cardsOf = (built: Built) => [
-  ...built.board.map(
-    (card) =>
-      ({
-        name: card.base,
-        group: card.group,
-        rooted: true,
-        page: !card.component,
-        files: [{ file: card.file, shown: card.stories }],
-      }) satisfies Card,
-  ),
-  ...built.kit.map((card) => ({ name: card.name, group: card.group, rooted: false, page: false, files: card.files }) satisfies Card),
-];
 
 /** Writes every card's page at `heights`, eight scripts built at once, and returns each card's script. */
 const writeCards = async (where: Layout, cards: readonly Card[], built: Built & { inert: string }) => {
@@ -117,7 +103,7 @@ const writeCards = async (where: Layout, cards: readonly Card[], built: Built & 
 };
 
 /** Each board card with the stories its card drew and the ones it left out, from what its page reported. */
-const toldOf = (board: readonly BoardCard[], reports: Readonly<Record<string, CellReport[]>>) =>
+const toldOf = (board: readonly BoardPart[], reports: Readonly<Record<string, CellReport[]>>) =>
   board.map((card) => {
     const reported = reports[card.base] ?? [];
     return {
@@ -135,12 +121,13 @@ const secondsOf = (ms: number) => `${Math.round(ms / 1000)} s`;
 const produce = async (where: Layout) => {
   const started = performance.now();
   const built = await buildParts(where);
-  const cards = cardsOf(built);
+  const cards = cardsOf(built.board, built.kit);
+  const listedParts = built.board.filter(hasCard);
   writeIn(
     path.join(where.project, 'components', 'bundle.js'),
     scriptOf(
       built.body,
-      [...new Set([...built.board.filter((card) => card.component).map((card) => card.base), ...built.kit.map((card) => card.name)])],
+      [...new Set([...listedParts.filter((card) => card.component).map((card) => card.base), ...built.kit.map((card) => card.name)])],
       built.exported,
     ),
   );
@@ -152,7 +139,7 @@ const produce = async (where: Layout) => {
     { name: 'Cover', rooted: false },
   ]);
   const drawnAt = performance.now();
-  const told = toldOf(built.board, verified.reports);
+  const told = toldOf(listedParts, verified.reports);
   for (const card of cards) {
     const dir = path.join(where.project, 'components', card.name);
     if (isHeld(card, verified.reports))
@@ -198,7 +185,7 @@ const produce = async (where: Layout) => {
   const left = SCRIPT_CAP - scriptBytes;
   const drawn = told.filter((card) => card.kept.length > 0).length;
   console.log(
-    `design-system: ${drawn} board cards, ${built.kit.length} kit cards and the cover; bundle.js ${scriptBytes} bytes, ${left} left under its cap (${((left / SCRIPT_CAP) * 100).toFixed(1)}%); grounds ${JSON.stringify(verified.grounds)}`,
+    `design-system: ${drawn} cards of the look, ${built.kit.length} kit cards and the cover; bundle.js ${scriptBytes} bytes, ${left} left under its cap (${((left / SCRIPT_CAP) * 100).toFixed(1)}%); grounds ${JSON.stringify(verified.grounds)}`,
   );
   for (const cap of capsNear(measured)) warn(`the ${cap} has under 5% of its cap left: ${ADVICE[cap]}`);
   return faults;

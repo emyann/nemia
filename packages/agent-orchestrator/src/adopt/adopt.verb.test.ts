@@ -8,7 +8,7 @@
  * `nemia factory adopt` refuses, each with nothing written.
  * The test's own store is at `ROOT`, its settings given as `ENV`.
  */
-import { factoryText, plantCard, plantFactory, plantRun, runRecord, runText, dropCard } from '../../testing.ts';
+import { factoriesNow, factoryText, plantCard, plantFactory, plantRun, runRecord, runText, dropCard } from '../../testing.ts';
 import { beforeAll, describe, test, vi } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -26,6 +26,7 @@ import { told, type StartedAnswer } from '../../test/typed.ts';
 import { refusedFor } from '../../test/assessed.ts';
 import { engineOf, runWith } from '../runtime-client.ts';
 import { FACTORY_ADOPT } from './adopt.verb.ts';
+import { FACTORY_WORDS, factoryInstruction } from '../factory/words.verb.ts';
 import { withBuiltins } from '../../test/templated.ts';
 import type { Env } from '../config/config.store.ts';
 
@@ -194,6 +195,35 @@ describe('a hand-made factory taken over by a template: previewed, written, its 
     const { digest: again } = await previewed('crew', dir);
     await printedBy('factory', 'adopt', 'crew', '--template', dir, '--plan', again);
     assert.equal((fileOf('crew').template as { source: string }).source, dir);
+  });
+});
+
+describe("a hand-made factory's own instruction, through a takeover by a template that ships one", () => {
+  let repo!: string;
+  let dir!: string;
+  beforeAll(() => {
+    ({ repo, dir } = repoAndTemplate());
+    const manifest = path.join(dir, 'nemia.yaml');
+    fs.writeFileSync(manifest, fs.readFileSync(manifest, 'utf8').replace(/^spec:\n/m, 'spec:\n  instruction: { path: NEMIA.md }\n'));
+    fs.writeFileSync(path.join(dir, 'NEMIA.md'), "The template's words.\n");
+  });
+  const readAfter = async (name: string) => {
+    const { digest } = await previewed(name, dir);
+    await printedBy('factory', 'adopt', name, '--template', dir, '--plan', digest);
+    return factoriesNow(ROOT, factoryInstruction(ROOT, name)).words;
+  };
+  test('the words written for it stay, and a takeover stopped before its file is finished by the next', async () => {
+    await madeByHand('voiced', repo);
+    await printedBy('factory', 'words', 'voiced', '--store');
+    await stage.runWith(stage.board().e, FACTORY_WORDS.handler({ factory: 'voiced', instruction: 'Ask me before anything ships.\n' }));
+    const before = fileOf('voiced');
+    assert.equal(await readAfter('voiced'), 'Ask me before anything ships.\n');
+    plantFactory(ROOT, 'voiced', `${JSON.stringify(before, null, 2)}\n`);
+    assert.equal(await readAfter('voiced'), 'Ask me before anything ships.\n');
+  });
+  test('a factory with none is given none', async () => {
+    await madeByHand('silent', repo);
+    assert.equal(await readAfter('silent'), null);
   });
 });
 

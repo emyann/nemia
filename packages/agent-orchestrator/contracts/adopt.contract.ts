@@ -2,8 +2,8 @@
  * A hand-made factory taken over by a template, judged (agent-orchestrator, src/adopt/adopt.ts): why a takeover is refused
  * (`adoptRefusal`), and the factory after one it accepts (`adopted`). The refusal's laws are what a takeover must not break: a factory
  * made from a template already is upgraded, not taken over; a card filed and not started, or a schedule, must still find its workflow
- * in the template's wiring; and a base or tree already on disk is the render's own (a takeover that stopped half way) or it is refused.
- * The words of each refusal are nobody's law, only that they are a sentence.
+ * in the template's wiring; and a base or tree already on disk is what the takeover writes there (one that stopped half way) or it is
+ * refused. The words of each refusal are nobody's law, only that they are a sentence.
  */
 import { assume, type Implementation, spec } from '@emyann/tsverify';
 import type { Factory, FactoryTemplate, Hires, RevisionsPolicy } from '../src/factory/factory.ts';
@@ -15,18 +15,19 @@ export type Wiring = { readonly workflows: readonly string[]; readonly hires: Hi
 
 /**
  * What a takeover is judged against, read off the disk: the render's wiring, the cards filed for the factory, the digest of the base and
- * of the tree already there (null where there is none), and the digest of the render.
+ * of the tree already there (null where there is none), and the digest of what it writes as each: the base, which is the render, and the
+ * tree, which is the render but for the factory's own instruction.
  */
 export type Adoption = {
   readonly wiring: Wiring;
   readonly cards: readonly AdoptedCard[];
   readonly leftovers: { readonly base: string | null; readonly tree: string | null };
-  readonly render: string;
+  readonly written: { readonly base: string; readonly tree: string };
 };
 
 /**
  * What a takeover is refused as: a factory made from a template already (`Templated`), a filed card or a schedule its workflow would be
- * gone from (`Stranded`), and a base or tree already there that is not the render (`Leftover`).
+ * gone from (`Stranded`), and a base or tree already there that is not what it writes (`Leftover`).
  */
 export type AdoptRefused = { readonly kind: 'Templated' | 'Stranded' | 'Leftover'; readonly message: string };
 
@@ -46,10 +47,10 @@ const strandsACard = (adoption: Adoption) =>
 const strandsASchedule = (factory: Factory, adoption: Adoption) =>
   Object.keys(factory.schedules).some((w) => !adoption.wiring.workflows.includes(w));
 
-/** Whether a base or a tree is on disk already with other content than the render. */
+/** Whether a base or a tree is on disk already with other content than the takeover writes there. */
 const leavesAForeignFolder = (adoption: Adoption) =>
-  (adoption.leftovers.base !== null && adoption.leftovers.base !== adoption.render) ||
-  (adoption.leftovers.tree !== null && adoption.leftovers.tree !== adoption.render);
+  (adoption.leftovers.base !== null && adoption.leftovers.base !== adoption.written.base) ||
+  (adoption.leftovers.tree !== null && adoption.leftovers.tree !== adoption.written.tree);
 
 /** Whether two values are the same, a NaN the same as a NaN. */
 const same = (a: string | number | boolean | undefined, b: string | number | boolean | undefined) => a === b || (a !== a && b !== b);
@@ -99,7 +100,7 @@ const adoptRefusalSpec = spec<(factory: Factory, adoption: Adoption) => AdoptRef
       condition: ({ input: [factory, adoption], output }) => !strandsASchedule(factory, adoption) || output !== null,
     },
     foreignLeftoverRefused: {
-      description: 'A base or a tree already there with other content than the render is refused',
+      description: 'A base or a tree already there with other content than the takeover writes there is refused',
       condition: ({ input: [, adoption], output }) => !leavesAForeignFolder(adoption) || output !== null,
     },
     acceptedOtherwise: {

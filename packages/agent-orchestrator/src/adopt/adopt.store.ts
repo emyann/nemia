@@ -1,19 +1,20 @@
 /**
  * A takeover's reads and writes on the store `home`: what it is judged against (`adoptionAt`) — the render's wiring, the cards filed for
  * the factory and whether each was started, a base or tree already there, the store's rules it would leave
- * unread — the digest of the plan a person previewed (`planDigest`), and the render staged as the factory's base and tree
- * (`stageAdoption`). The judgement is `adopt.ts`'s; the verbs, `adopt.verb.ts`'s.
+ * unread — the digest of the plan a person previewed (`planDigest`), and the render staged as the factory's base, and as its tree with the
+ * factory's own instruction (`stageAdoption`). The judgement is `adopt.ts`'s; the verbs, `adopt.verb.ts`'s.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { Effect } from 'effect';
 import { otherTemplateFixes, type RefusedCall } from '../fixes/index.ts';
-import { Invalid } from '../refusal/refusal.ts';
+import { Conflict, Invalid } from '../refusal/refusal.ts';
 import { CardDoor } from '../cards/cards.store.ts';
 import { RunDoor, runRefs } from '../runs/runs.store.ts';
 import { holdsItsCard, parseInboxCard } from '../inbox/index.ts';
-import type { Factory, FactoryTemplate } from '../factory/factory.ts';
+import { DEFAULT_INSTRUCTION, type Factory, type FactoryTemplate } from '../factory/factory.ts';
+import { ownInstruction } from '../factory/own-instruction.verb.ts';
 import { readRules, rulesAtHome } from '../factory/rules/rules.store.ts';
 import { appliedDir, digestOf, entriesIn, stageFolder, treeDir, treeWiringOf, type Entry } from '../factory/applied/applied.store.ts';
 import type { Adoption, AdoptedCard } from './adopt.ts';
@@ -21,8 +22,18 @@ import type { Adoption, AdoptedCard } from './adopt.ts';
 /** A template rendered with a factory's settings, as `renderedAt` answers it: its version, its settings, and its files. */
 type RenderedAt = { version: string; params: Readonly<Record<string, string | number | boolean>>; entries: readonly Entry[] };
 
-/** What a takeover of a factory reads besides its judgement's input: its store rules' file, where they say words. */
-type AdoptionRead = { adoption: Adoption; rules: string | null };
+/**
+ * What a takeover of a factory reads besides its judgement's input: its store rules' file, where they say words; whether it has an
+ * instruction of its own; and the tree it will run from.
+ */
+type AdoptionRead = { adoption: Adoption; rules: string | null; instruction: boolean; tree: readonly Entry[] };
+
+/** The tree of a takeover: the render's `entries`, the factory's own instruction in place of theirs, and none where it has `none`. */
+const treeKeeping = (entries: readonly Entry[], instruction: string | null) =>
+  [
+    ...entries.filter(({ path: at }) => at !== DEFAULT_INSTRUCTION),
+    ...(instruction === null ? [] : [{ path: DEFAULT_INSTRUCTION, bytes: Buffer.from(instruction) }]),
+  ].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)) satisfies Entry[];
 
 /** The digest of the folder `dir`, or null where it is not there. */
 const folderDigest = (dir: string) => (fs.existsSync(dir) ? digestOf(entriesIn(dir)) : null);
@@ -40,8 +51,9 @@ function cardIn(file: string, text: string) {
 /**
  * What taking `factory` over by `render` is judged against, read off the store `home` and its doors (`AdoptionRead`). A card counts when
  * its `factory:` names this factory, its workflow by its folder's name as a start judges it attached, and started where a run's record
- * says it was started from it. Refused: a render that holds no `factory.json`, or one that does not read (`Invalid`), then `notDone`, its
- * way out another template in `call` made again.
+ * says it was started from it. Refused: a render that holds no `factory.json`, or one that does not read (`Invalid`), its
+ * way out another template in `call` made again; and an instruction of the factory's own that is there and does not read (`Conflict`),
+ * since its tree would lose it; each then `notDone`.
  */
 export const adoptionAt = Effect.fn('adoptionAt')(function* (
   home: string,
@@ -63,6 +75,10 @@ export const adoptionAt = Effect.fn('adoptionAt')(function* (
         message: `the template's render ${'error' in read ? `has a factory.json that does not read: ${read.error}` : 'holds no factory.json, the wiring a tree runs by'}. ${notDone}`,
       }),
     );
+  const own = yield* ownInstruction(factory);
+  if (own.error !== null)
+    return yield* Effect.fail(new Conflict({ message: `${own.error} ${notDone}`, details: { kind: 'Factory', name: factory.name } }));
+  const tree = treeKeeping(render.entries, own.words);
   const claims = yield* (yield* RunDoor).runs.claims();
   const runs = yield* runRefs({ fromCard: true });
   const startedFrom = new Set(runs.flatMap((r) => (r.from === undefined || !holdsItsCard(r, claims) ? [] : [r.from.inbox])));
@@ -82,11 +98,13 @@ export const adoptionAt = Effect.fn('adoptionAt')(function* (
     wiring: read.wiring,
     cards,
     leftovers: { base: folderDigest(appliedDir(home, factory.name)), tree: folderDigest(treeDir(home, factory.name)) },
-    render: digestOf(render.entries),
+    written: { base: digestOf(render.entries), tree: digestOf(tree) },
   };
   return {
     adoption,
     rules: readRules(rulesFile).words === null ? null : rulesFile,
+    instruction: own.words !== null,
+    tree,
   } satisfies AdoptionRead;
 });
 
@@ -125,13 +143,14 @@ export function addPlanDigest(name: string, render: RenderedAt, template: Pick<F
 }
 
 /**
- * The render `entries` staged as the factory `name`'s base, read-only, then as its tree: each staged whole and renamed into place, and
- * left as it is where it is there already (`stageFolder`), so a takeover stopped half way is finished by the next.
+ * The render `entries` staged as the factory `name`'s base, read-only, then `tree` as its tree: each staged whole and renamed into place,
+ * and left as it is where it is there already (`stageFolder`), so a takeover stopped half way is finished by the next.
  * @param home The store's root.
  * @param name The factory's name.
- * @param entries The render's files, staged as the factory's base and tree.
+ * @param entries The render's files, staged as the factory's base.
+ * @param tree The files of the tree it runs from, its own instruction among them (`adoptionAt`).
  */
-export function stageAdoption(home: string, name: string, entries: readonly Entry[]) {
+export function stageAdoption(home: string, name: string, entries: readonly Entry[], tree: readonly Entry[]) {
   stageFolder(appliedDir(home, name), entries, true);
-  stageFolder(treeDir(home, name), entries, false);
+  stageFolder(treeDir(home, name), tree, false);
 }

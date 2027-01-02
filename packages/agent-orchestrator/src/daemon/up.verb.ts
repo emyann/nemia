@@ -48,7 +48,7 @@ import { outsideEditSweep } from '../audit/outside-edit.verb.ts';
 import { compaction, definitionSweep } from '../keyspace/compact.verb.ts';
 import { keyspacesClosed, storeKeyspace } from '../keyspace/keyspace.store.ts';
 import { disk } from '../disk/disk.verb.ts';
-import type { DiskReading } from '../disk/disk.ts';
+import type { DiskReading } from '../disk/index.ts';
 import { leaseRelease } from '../release/index.ts';
 import { runningRelease } from '../release/version.verb.ts';
 import { factoryDeletionSweep } from '../factory/deletion/deletion.verb.ts';

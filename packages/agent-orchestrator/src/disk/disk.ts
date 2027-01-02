@@ -1,22 +1,15 @@
 /**
- * What the store takes on the disk, the pure half: its parts (`DISK_PARTS`), which part a name of the store's root is (`partOf`), the
- * kinds inside each part (`DISK_KINDS`) and the kind of a name by its parent's (`kindAt`, `kindIn`), which run a name under a part kept
+ * What the store takes on the disk, the pure half: which part a name of the store's root is (`partOf`), of which kind inside it
+ * (`otherKind`) and the kind of a name by its parent's (`kindAt`, `kindIn`), which run a name under a part kept
  * by run is (`runOf`), a walk's answers summed into a reading by part, factory and kind (`readingOf`), what the
  * runtime keeps by task laid over it (`withKept`), the runs that take the most (`largestOf`), and the label sets said before that a
  * reading no longer has (`vanished`) and which roots a sweep walks again (`diskWalked`). The listing is `disk.store.ts`'s and the
  * sweep `disk.verb.ts`'s.
  */
+import { ALL_KINDS, DISK_KINDS, DISK_PARTS, type DiskKind, type DiskPart } from 'objects';
 import type { DiskWalked } from '../../contracts/disk-walked.contract.ts';
+import type { ReleaseStands } from '../../contracts/release-stands.contract.ts';
 import type { FolderMeasure } from '../store-files/index.ts';
-
-/**
- * The parts a reading is said by: the runs' worktrees, their records and files, the content they froze and share (`frozen/`), the
- * folder handed to the runtime, `sessions`, the
- * records the runtime's tasks left outside the store, which the runtime alone finds and measures, the checks' output, the series, and
- * `other` for every other name of the store's root and the root itself.
- */
-export const DISK_PARTS = ['worktrees', 'runs', 'frozen', 'engine', 'sessions', 'checks', 'series', 'other'] as const;
-export type DiskPart = (typeof DISK_PARTS)[number];
 
 /** The parts whose names each belong to a run, and through it to a factory. */
 export const PER_RUN: readonly DiskPart[] = ['worktrees', 'runs'];
@@ -40,35 +33,28 @@ const PART_OF: Readonly<Record<string, DiskPart>> = {
  */
 export const partOf = (name: string) => (Object.hasOwn(PART_OF, name) ? PART_OF[name] : undefined) ?? 'other';
 
+/** The kind of each folder of a run: its handed files, its frozen inputs, and the folders its steps worked in with its cache. */
+const RUN_FOLDERS: Readonly<Record<string, DiskKind>> = { artifacts: 'handed', inputs: 'inputs', work: 'work', cache: 'work' };
+
+/** The kind of each name of the store's root in `other` that is a kind of its own, but `releases/`, each release of which is one. */
+const OTHER_KINDS: Readonly<Record<string, DiskKind>> = {
+  clones: 'clones',
+  repositories: 'clones',
+  tools: 'tools',
+  imported: 'imported',
+  files: 'uploads',
+  caches: 'caches',
+  db: 'database',
+  factories: 'factories',
+};
+
 /**
- * The kinds of each part, each kind inside one part, so a part's kinds add up to the part:
- *
- * - `worktrees`: a run's `checkout`, and its `dependencies`, everything under a name `node_modules`;
- * - `runs`: a step's handed files, `pictures` by their image type and the rest `handed`; the `inputs` frozen for a run;
- *   its `records`; a person's words and `marks` beside them (`<id>.asks`, `.pruned`, `.cancelled`); and `runs-other`, any other name;
- * - `engine`, as the runtime says what each file is: a session's output (`session-output`) and a check's (`check-output`), the rest
- *   a session keeps (`session-files`), the `journals`, the `bodies`, and `engine-other`, what no task names;
- * - `sessions`: the harness's own records of the sessions (`harness-records`);
- * - `frozen`: the content runs share, one kind (`frozen`), which no run owns;
- * - `checks`, `series` and `other`: one kind each, of the part's name.
+ * The kind of a name of the store's root in `other`: its own, `unknown` for one Nemia does not know, and `other` for the rest.
+ * @param name The name, directly under the store's root.
+ * @param known Whether Nemia knows it (`storeNameKnown`).
  */
-export const DISK_KINDS = {
-  worktrees: ['checkout', 'dependencies'],
-  runs: ['pictures', 'handed', 'inputs', 'records', 'marks', 'runs-other'],
-  frozen: ['frozen'],
-  engine: ['session-output', 'check-output', 'session-files', 'journals', 'bodies', 'engine-other'],
-  sessions: ['harness-records'],
-  checks: ['checks'],
-  series: ['series'],
-  other: ['other'],
-} as const satisfies Record<DiskPart, readonly string[]>;
-export type DiskKind = (typeof DISK_KINDS)[DiskPart][number];
-
-/** Every kind, in the parts' order. */
-export const ALL_KINDS: readonly DiskKind[] = DISK_PARTS.flatMap((part) => DISK_KINDS[part]);
-
-/** The kind a folder of a run's names its handed files and its frozen inputs by. */
-const RUN_FOLDERS: Readonly<Record<string, DiskKind>> = { artifacts: 'handed', inputs: 'inputs' };
+export const otherKind = (name: string, known: boolean) =>
+  (Object.hasOwn(OTHER_KINDS, name) ? OTHER_KINDS[name] : undefined) ?? (known ? 'other' : 'unknown');
 
 /** The ends of a name that is a picture, by its image type, in lower case. */
 const PICTURE_ENDS = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif', '.bmp', '.svg'];
@@ -98,8 +84,8 @@ export function kindAt(part: DiskPart, name?: string) {
 }
 
 /**
- * The kind of the name `name` inside a folder of kind `kind`: under `runs-other`, a run's folder, `artifacts` and `inputs`
- * are their kinds; under the handed files a picture by its end is `pictures` and any other name `handed`; under a checkout a name
+ * The kind of the name `name` inside a folder of kind `kind`: under `runs-other`, a run's folder, `artifacts`, `inputs`, `work` and
+ * `cache` are their kinds; under the handed files a picture by its end is `pictures` and any other name `handed`; under a checkout a name
  * `node_modules` is `dependencies`, and everything under it; any other name keeps its folder's kind.
  * @param kind The kind of the folder the name is in.
  * @param name The name inside it.
@@ -254,14 +240,17 @@ export function runOf(name: string, ids: ReadonlySet<string>) {
 
 /**
  * One thing a sweep sizes: its part, its kind (`kindAt`), its name where it is one name under a part kept by run, its spot where neither
- * says it (`placed`), and its path. One
- * with `own` is a folder counted for itself alone, `own` its bytes, and not walked: the names under it are roots of their own.
+ * says it (`placed`), and its path. `factory` is there where the root is a factory's and no run's, and `item` where the reading names it
+ * (`DiskItem`). One with `own` is a folder counted for itself alone, `own` its bytes, and not walked: the names under it are roots of their
+ * own.
  */
 export type DiskRoot = {
   readonly part: DiskPart;
   readonly kind: DiskKind;
   readonly name?: string;
   readonly spot?: string;
+  readonly factory?: string;
+  readonly item?: { readonly name: string; readonly stands?: ReleaseStands };
   readonly path: string;
   readonly own?: number;
 };
@@ -283,8 +272,20 @@ export type Walked = {
  */
 export type DiskEntry = { part: DiskPart; kind?: DiskKind; factory?: string; bytes?: number; unread: number };
 
-/** One reading of the store's disk: when, the bytes free on its file system and the file system's size, and each part's entries. */
-export type DiskReading = { at: string; free: number; size: number; entries: DiskEntry[] };
+/**
+ * One name a reading says apart, its bytes in its kind's entry already: an installed release, with where it stood for the sweep that
+ * removes releases (`stands`), or a name Nemia does not know. `bytes` is absent where it did not read.
+ */
+export type DiskItem = { kind: DiskKind; name: string; bytes?: number; unread: number; stands?: ReleaseStands };
+
+/**
+ * One reading of the store's disk: when, the bytes free on its file system and the file system's size, each part's entries, and the names
+ * said apart, absent in a pass an earlier release kept.
+ */
+export type DiskReading = { at: string; free: number; size: number; entries: DiskEntry[]; items?: DiskItem[] };
+
+/** How many names Nemia does not know a reading says apart, the largest first: the rest are in their kind's entry alone. */
+export const UNKNOWN_NAMED = 20;
 
 /** A run a reading names: its id, or the name of a folder of no run known; its factory where known; and its bytes over its parts. */
 export type DiskRun = { run: string; factory?: string; bytes: number };
@@ -300,7 +301,7 @@ const told = (roots: readonly DiskRoot[], walked: Walked, ids: ReadonlySet<strin
     return {
       root,
       run,
-      factory: run === undefined ? undefined : factoryOf(run),
+      factory: run === undefined ? root.factory : factoryOf(run),
       bytes,
       kinds: Object.entries(walked.kinds?.[k] ?? { [root.kind]: bytes }) as [DiskKind, number][],
       unread: walked.unread[k] ?? 0,
@@ -308,11 +309,24 @@ const told = (roots: readonly DiskRoot[], walked: Walked, ids: ReadonlySet<strin
     };
   });
 
+/** The names a reading says apart: each release, in the roots' order, and the `UNKNOWN_NAMED` largest names Nemia does not know. */
+const itemsOf = (roots: readonly DiskRoot[], walked: Walked) => {
+  const items = roots.flatMap((root, k) => {
+    if (root.item === undefined) return [];
+    const bytes = walked.read[k] === true ? { bytes: walked.bytes[k] ?? 0 } : {};
+    return [{ kind: root.kind, ...root.item, ...bytes, unread: walked.unread[k] ?? 0 } satisfies DiskItem];
+  });
+  const unknown = items
+    .filter((item) => item.kind === 'unknown')
+    .sort((a, b) => (b.bytes ?? 0) - (a.bytes ?? 0) || a.name.localeCompare(b.name));
+  return [...items.filter((item) => item.kind !== 'unknown'), ...unknown.slice(0, UNKNOWN_NAMED)];
+};
+
 /**
  * The reading of `roots` as `walked` read them, at `at`, with `space` free: an entry a part, factory and kind met, in `DISK_PARTS`'
- * order and then the order met, each the sum of its roots' bytes of that kind. A root of a run among `ids` is its factory's
- * (`factoryOf`); any other is its part's alone. What did not read under a root is on its own kind's entry, and an entry none of whose
- * roots read has no `bytes`, never zero.
+ * order and then the order met, each the sum of its roots' bytes of that kind; and the names said apart (`items`). A root of a run among
+ * `ids` is its factory's (`factoryOf`), one that says its factory is that one's, and any other is its part's alone. What did not read under
+ * a root is on its own kind's entry, and an entry none of whose roots read has no `bytes`, never zero.
  * @param roots The roots of the walk.
  * @param walked What the walk read of each root, in the roots' order.
  * @param runs The ids of the runs known, and the factory of each by its id, undefined where it has none.
@@ -341,6 +355,7 @@ export function readingOf(
     at,
     ...space,
     entries: DISK_PARTS.flatMap((part) => said.filter((entry) => entry.part === part)),
+    items: itemsOf(roots, walked),
   };
   return reading;
 }
@@ -350,13 +365,14 @@ type EngineKind = Exclude<(typeof DISK_KINDS)['engine'][number], 'engine-other'>
 
 /**
  * What the runtime keeps of one task, as the sweep reads its answer: the bytes under the folder handed to the runtime by kind
- * (`engine`), the bytes of the records its sessions left outside the store, absent where none is kept, and how many things did not
- * read.
+ * (`engine`); the bytes of the harness's records of its sessions, in the store (`handed`) and outside it, as in the harness folder of the
+ * machine's user (`home`), each absent where none is kept; and how many things did not read.
  */
 export type TaskKept = {
   readonly taskId: string;
   readonly engine: Readonly<Partial<Record<EngineKind, number>>>;
-  readonly sessions?: number;
+  readonly handed?: number;
+  readonly home?: number;
   readonly unread: number;
 };
 
@@ -386,19 +402,30 @@ const inOrder = (entries: readonly DiskEntry[]) => {
     .map(({ entry }) => entry);
 };
 
+/** Takes up to `bytes` off the entry `at` among `made`, never below zero: how many it took, none where it is not there or did not read. */
+const takenOff = (made: Map<string, DiskEntry>, at: Pick<DiskEntry, 'part' | 'factory' | 'kind'>, bytes: number) => {
+  const entry = made.get(entryKey(at));
+  if (entry?.bytes === undefined) return 0;
+  const taken = Math.min(entry.bytes, bytes);
+  made.set(entryKey(at), { ...entry, bytes: entry.bytes - taken });
+  return taken;
+};
+
 /**
  * `entries`, a walk's, with what the runtime keeps by task (`kept`) laid over them, each task its run's factory's (`factoryOf`, by a
  * task's id) or no factory's:
  *
  * - each kind of `engine` a task names (`TaskKept.engine`), by its factory or alone, the sum of its tasks' bytes of it; and
- *   `engine-other` alone, the walked whole less every byte the tasks named, never below zero since the two were read at two moments:
+ *   `engine-other` alone, the walked whole less every byte the tasks named in it, never below zero since the two were read at two moments:
  *   what no task names;
- * - `sessions` (`harness-records`) by factory, the sum of its tasks' `sessions` bytes, and alone for the tasks of no factory; a task
- *   with no `sessions` adds to none, so with no record kept there is no `sessions` entry at all, never one at zero;
+ * - the records of sessions by factory, and alone for the tasks of no factory: those in the store (`harness-records`, the sum of
+ *   `handed`) come off what the walk read of the folders that hold them, the factory's `harness` entry first and then `engine-other`,
+ *   neither ever below zero, so each byte is in one entry; those outside it (`home-records`, the sum of `home`) come off nothing. A task
+ *   with neither adds to none, so a record nobody keeps has no entry, never one at zero;
  * - a task's `unread` on its factory's `session-files`, or that kind alone, which holds no bytes for it.
  *
- * A kind a task holds nothing of adds no entry. With `kept` undefined, an ask that failed, `engine` stays whole in `engine-other` and
- * `sessions` is one entry with no bytes and one name unread. In order (`inOrder`).
+ * A kind a task holds nothing of adds no entry. With `kept` undefined, an ask that failed, `engine` stays whole in `engine-other`, each
+ * `harness` stays whole too, and `harness-records` is one entry with no bytes and one name unread. In order (`inOrder`).
  * @param entries A walk's entries.
  * @param kept What the runtime keeps of each task, or undefined where the ask failed.
  * @param factoryOf The factory of a task's run, by the task's id, or undefined where it has none.
@@ -422,11 +449,13 @@ export function withKept(
       named += bytes;
     }
     if (task.unread) add('engine', 'session-files', factory, undefined, task.unread);
-    if (task.sessions !== undefined) add('sessions', 'harness-records', factory, task.sessions, 0);
+    if (task.home !== undefined) add('sessions', 'home-records', factory, task.home, 0);
+    if (task.handed === undefined) continue;
+    add('sessions', 'harness-records', factory, task.handed, 0);
+    named +=
+      task.handed - takenOff(made, { part: 'sessions', kind: 'harness', ...(factory === undefined ? {} : { factory }) }, task.handed);
   }
-  const other = entryKey({ part: 'engine', kind: 'engine-other' });
-  const whole = made.get(other);
-  if (whole?.bytes !== undefined) made.set(other, { ...whole, bytes: Math.max(0, whole.bytes - named) });
+  takenOff(made, { part: 'engine', kind: 'engine-other' }, named);
   return inOrder([...made.values()]);
 }
 

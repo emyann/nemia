@@ -7,6 +7,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
+import { HARNESSES } from '../harness/harness.ts';
+import { STORE_FILES } from '../store-files/index.ts';
 import { storeFree, storeRoots } from './disk.store.ts';
 
 const ROOT = path.join(scratch('wf-disk-store-'), 'store');
@@ -51,6 +53,73 @@ describe("`storeRoots` and `storeFree`: the roots a sweep walks, and the room on
       { part: 'worktrees', kind: 'checkout', path: 'worktrees', own: held('worktrees') },
       { part: 'worktrees', kind: 'checkout', name: 'a', path: 'worktrees/a' },
     ]);
+  });
+  test('a name Nemia does not know is said by its name, and no name it writes nor the file a write makes first is', () => {
+    const home = scratch('wf-disk-unknown-');
+    const known = Object.keys(STORE_FILES).map((at) => (at.split('/')[0] ?? '').replace('<harness>', HARNESSES[0] ?? ''));
+    for (const name of [...known, '.store.json.12.ab.tmp']) fs.writeFileSync(path.join(home, name), 'x');
+    const strangers = () =>
+      storeRoots(home).flatMap((root) => (root.kind === 'unknown' ? [[root.item?.name, path.relative(home, root.path)]] : []));
+    assert.deepEqual(strangers(), []);
+    for (const name of ['backups', 'revisions', 'someone-token']) fs.writeFileSync(path.join(home, name), 'x');
+    assert.deepEqual(
+      strangers().sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+      [
+        ['backups', 'backups'],
+        ['revisions', 'revisions'],
+        ['someone-token', 'someone-token'],
+      ],
+    );
+  });
+  test('each release is a root by its tag and where it stands, newest first, and a folder beside them with no release file is unknown', () => {
+    const home = scratch('wf-disk-releases-');
+    const releases = path.join(home, 'releases');
+    const release = (tag: string, builtAt: string) => {
+      fs.mkdirSync(path.join(releases, tag), { recursive: true });
+      fs.writeFileSync(path.join(releases, tag, 'release.json'), JSON.stringify({ tag, commit: 'c', source: 's', builtAt }));
+    };
+    for (const n of [1, 2, 3, 4]) release(`v${n}`, `2027-01-0${n}T00:00:00.000Z`);
+    for (const name of ['mine', '.logs']) fs.mkdirSync(path.join(releases, name));
+    fs.writeFileSync(path.join(releases, 'latest.json'), '{}');
+    const read = () =>
+      storeRoots(home)
+        .filter((root) => root.path.startsWith(releases))
+        .map((root) => [path.relative(releases, root.path), root.kind, root.item?.name, root.item?.stands]);
+    assert.deepEqual(read().slice(1, 5), [
+      ['v4', 'old-release', 'v4', 'Unpointed'],
+      ['v3', 'old-release', 'v3', 'Unpointed'],
+      ['v2', 'old-release', 'v2', 'Unpointed'],
+      ['v1', 'old-release', 'v1', 'Unpointed'],
+    ]);
+    fs.symlinkSync('v2', path.join(releases, 'current'));
+    const roots = read();
+    assert.deepEqual(roots.slice(1, 5), [
+      ['v4', 'old-release', 'v4', 'Newest'],
+      ['v3', 'old-release', 'v3', 'Newest'],
+      ['v2', 'release', 'v2', 'Current'],
+      ['v1', 'old-release', 'v1', 'Older'],
+    ]);
+    assert.deepEqual(
+      roots.slice(5).sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+      [
+        ['.logs', 'other', undefined, undefined],
+        ['current', 'other', undefined, undefined],
+        ['latest.json', 'other', undefined, undefined],
+        ['mine', 'unknown', 'releases/mine', undefined],
+      ],
+    );
+    fs.writeFileSync(path.join(releases, 'v2', 'release.json'), '');
+    assert.deepEqual(
+      read()
+        .filter(([name]) => name === 'v2' || name === 'mine' || name === 'v4')
+        .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+      [
+        ['mine', 'unknown', 'releases/mine', undefined],
+        ['v2', 'release', 'v2', 'Current'],
+        ['v4', 'old-release', 'v4', 'Unpointed'],
+      ],
+      'the release in use is so though its file does not read, and the sweep then removes no other',
+    );
   });
   test('a part kept by run that does not list is one root whole, for the walk to say unread', () => {
     fs.rmSync(path.join(ROOT, 'worktrees'), { recursive: true });

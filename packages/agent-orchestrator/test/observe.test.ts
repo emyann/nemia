@@ -50,7 +50,7 @@ import {
 } from '../src/meter/meter.verb.ts';
 import { TIMELINE_OF, TIMELINE_PARTS } from '../src/timeline/index.ts';
 import { DISK_EVERY, DISK_METRICS, DISK_SPAN, DISK_SPAN_KEYS } from '../src/disk/disk.verb.ts';
-import { ALL_KINDS, DISK_KINDS, DISK_PARTS } from '../src/disk/disk.ts';
+import { ALL_KINDS, DISK_KINDS, DISK_PARTS } from 'objects';
 import { STEP_ATTRIBUTE_KEYS } from '../src/meter/step.ts';
 import { DEFAULT_SERVICE_NAME } from '../src/telemetry/telemetry.ts';
 import { PHASES } from '../src/meter/meter.ts';

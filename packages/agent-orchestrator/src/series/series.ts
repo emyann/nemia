@@ -7,7 +7,8 @@
  * A line is one series over one span: its start `t`, its series `s`, its labels `l`, how many samples `n`, their `sum`, `min`, `max` and
  * `last`, and for a histogram the counts of its buckets `b` with `p50` and `p95` — exact for a minute, to the bucket for a merged span.
  */
-import { unreadByPart, type DiskKind, type DiskPart, type DiskReading } from '../disk/disk.ts';
+import type { DiskKind, DiskPart } from 'objects';
+import { unreadByPart, type DiskReading } from '../disk/index.ts';
 import { PASS_BOUNDS, PHASES, READ_BOUNDS, type Phase, type RecentPass } from '../meter/index.ts';
 
 /** The labels a line may carry: bounded keys, never a run id. A run's own detail stays in its record. */

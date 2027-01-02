@@ -44,6 +44,7 @@ export { readinessOf, liveFacts, type ReadinessFacts, type CommandRead } from '.
 export { startFix, fixOf, followFix, type FixFollowed } from './needs/fix.verb.ts';
 export { startTurn, turnOf } from './harness-turn/harness-turn.verb.ts';
 export { milestonesNow } from './milestones/milestones.verb.ts';
+export { storageNow } from './disk/storage.verb.ts';
 export {
   foldersNamed,
   repositoryMade,

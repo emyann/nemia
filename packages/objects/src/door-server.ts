@@ -57,6 +57,7 @@ export {
   LatestRelease,
   YourStore,
 } from './server-api.ts';
+export { type StorageRow, StoreStorage } from './storage.ts';
 export { SessionAnswer, SessionGroup } from './session.ts';
 export { PreviousRelease, Upgrade, UpgradeStart, UpgradeStreamEvent, UpgradesGroup, UpgradesRead } from './upgrade.ts';
 export { FolderNames, FoldersGroup, RepositoryMade, RepositoryMake, RepositoryNew } from './folders.ts';

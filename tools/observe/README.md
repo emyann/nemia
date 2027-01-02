@@ -113,8 +113,9 @@ Grafana cannot be saved, so edit the JSON here, and Grafana reads it again withi
   factory** (`disk.bytes`, stacked), **Free on the store's disk** (`disk.free`, `disk.size`), **Names that did not read**
   (`disk.unread`: what is in no byte of its part), **On disk, by kind** (`disk.bytes` by `part` and `kind`, stacked bars: a part's
   kinds add up to it, each kind said in the panel's description), and **Largest runs now**, no metric: the `disk.run` spans of the last 30 minutes
-  from Tempo, a bar a run, whatever the dashboard's range. The part `sessions` is the records the runtime's sessions left where their
-  harness keeps them, outside the store and perhaps on another file system, counted only while a task still names them; `engine` and
+  from Tempo, a bar a run, whatever the dashboard's range. The part `sessions` is each factory's harness folder whole,
+  its sessions' records apart from the rest of it, and the records in the harness folder of the machine's user (`home-records`), the one kind
+  outside the store and perhaps on another file system, counted only while a task still names them; `engine` and
   `sessions` are drawn by factory too, as the runtime says them by task, what belongs to no run known left in the part alone. The free space is the file system's that holds the store: under WSL the
   Linux virtual disk, far larger than what it may take. The real limit there is the Windows drive that holds its file, which nothing
   here reads, and space freed inside returns to it only when that file is compacted.

@@ -79,16 +79,24 @@ export function runningAt(root: string) {
 }
 
 /**
+ * The real folder the store's pointer names, whether or not a built release reads there, or null where there is no pointer or no folder.
+ * @param root The store's folder.
+ */
+export function pointedFolder(root: string) {
+  try {
+    return fs.realpathSync(path.join(releasesDir(root), CURRENT));
+  } catch {
+    return null;
+  }
+}
+
+/**
  * The release the store's pointer names, with its real folder, or null where there is no pointer or it names no built release.
  * @param root The store's folder.
  */
 export function currentRelease(root: string) {
-  let dir: string;
-  try {
-    dir = fs.realpathSync(path.join(releasesDir(root), CURRENT));
-  } catch {
-    return null;
-  }
+  const dir = pointedFolder(root);
+  if (dir === null) return null;
   const file = releaseFileOf(dir);
   return file === undefined ? null : { ...file, dir };
 }

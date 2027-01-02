@@ -8,8 +8,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { Effect, Logger } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { keyspaceFile } from '../keyspace/keyspace.store.ts';
-import { PHASES, passCost, recentOf, type RecentPass } from './meter.ts';
-import { recentPasses, recordRecentPass } from './passes.store.ts';
+import { PHASES, passCost, RECENT_KEPT, recentOf, type RecentPass } from './meter.ts';
+import { lastDiskReading, recentPasses, recordRecentPass } from './passes.store.ts';
 
 const pass = (ms: number, more: object = {}) => ({
   ...recentOf(
@@ -65,6 +65,36 @@ test('REFUSED: a pass that does not read is left out, and how many are is said o
   assert.deepEqual(passes, good);
   assert.equal(said.length, 1);
   assert.match(said[0] ?? '', /^3 /);
+});
+
+/** A reading of the disk as an older tick kept it, and as this one does, its names said apart. */
+const READING = { at: 'x', free: 70, size: 100, entries: [{ part: 'other', kind: 'unknown', bytes: 40, unread: 0 }] };
+const SAID = { ...READING, items: [{ kind: 'unknown', name: 'backups', bytes: 40, unread: 0 }] };
+const lastOf = (root: string) => Effect.runSync(lastDiskReading(root));
+
+test('the last reading of the disk outlives the passes kept after it with none, and no longer than the next', () => {
+  assert.equal(lastOf(scratch('wf-recent-')), undefined);
+  assert.equal(lastOf(kept([pass(1, { disk: READING })])), undefined, 'one that says no name apart answers nothing');
+  const silent = Array.from({ length: RECENT_KEPT + 2 }, (_, n) => pass(n + 2));
+  const root = kept([pass(1, { disk: SAID }), ...silent]);
+  assert.deepEqual(lastOf(root), SAID);
+  assert.deepEqual(read(root).passes, silent.slice(-RECENT_KEPT), 'and is none of the recent passes');
+  const next = { ...SAID, at: 'y' };
+  Effect.runSync(recordRecentPass(root, pass(500, { disk: next }) as RecentPass));
+  assert.deepEqual(lastOf(root), next);
+  const db = new DatabaseSync(keyspaceFile(root));
+  const held = db.prepare('SELECT count(*) AS n FROM passes').get();
+  db.close();
+  assert.deepEqual({ ...held }, { n: RECENT_KEPT }, 'the reading before it is let go');
+});
+
+test('REFUSED: a pass of a newer release whose disk holds a kind not known here is left out alone, and refuses nothing', () => {
+  const newer = { ...SAID, entries: [...SAID.entries, { part: 'other', kind: 'holograms', bytes: 1, unread: 0 }] };
+  const root = kept([pass(1, { disk: SAID }), pass(2, { disk: newer }), pass(3)]);
+  assert.deepEqual(read(root).passes, [pass(1, { disk: SAID }), pass(3)]);
+  assert.equal(lastOf(root), undefined, 'the newest reading does not read, so there is none until the next sweep');
+  Effect.runSync(recordRecentPass(root, pass(4, { disk: SAID }) as RecentPass));
+  assert.deepEqual(lastOf(root), SAID);
 });
 
 test('a store that cannot be written loses that pass alone', () => {

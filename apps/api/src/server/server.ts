@@ -4,11 +4,11 @@
  * through the request's services (`inRequest`), every refusal answered by the one map (`answered`, objects/refused.ts).
  *
  * - `GET /api/health` — `{ ok: true }` while the api answers.
- * - `GET /api/server?include=` — the server, in the parts named (all four where none): `version` (`{ version, release, latest? }`: the
+ * - `GET /api/server?include=` — the server, in the parts named (all five where none): `version` (`{ version, release, latest? }`: the
  *   release's version (`VERSION`), the code the api runs (`RELEASE`), and the newest release the daemon's release check read,
  *   `latestRelease`), `upgrades` (the release going back goes to and the last upgrade, `upgradesRead`), `store` (your store's folders,
- *   how a factory is filed in it and how Nemia is turned on, `yourStore`) and `milestones` (`milestonesNow`). 400 for a name that
- *   is no part.
+ *   how a factory is filed in it and how Nemia is turned on, `yourStore`), `milestones` (`milestonesNow`) and `storage` (what the store
+ *   takes on the disk and what becomes of each part, `storageNow`). 400 for a name that is no part.
  * - `GET /api/series` — the system's series over a range, as `nemia series --json` prints it (`SERIES`), a past day off the app's memo
  *   while its file has not moved; `?range=24h` (the default), `7d`, `30d` or `all`, 422 for another.
  * - `GET /api/metrics` — the process's metrics (`metricsOf`), in the registry of the app's runtime: the files the runtime read for each
@@ -76,6 +76,7 @@ import {
   upgradesRead,
   SERIES,
   sessionRanSince,
+  storageNow,
   VERSION,
   WAIT,
   wallNowRead,
@@ -143,6 +144,7 @@ const serverRead = (include: string | undefined) => {
       ...(parts.includes('upgrades') ? { upgrades: await s.inRequest(upgradesRead()) } : {}),
       ...(parts.includes('store') ? { store: yourStore(home) } : {}),
       ...(parts.includes('milestones') ? { milestones: await s.inRequest(milestonesNow()) } : {}),
+      ...(parts.includes('storage') ? { storage: await s.inRequest(storageNow()) } : {}),
     };
   });
 };

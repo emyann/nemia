@@ -1764,8 +1764,9 @@ nemia server [--include <parts>] [--json]
   newest it knows of (version),
   the release going back goes to and its last upgrade (upgrades), the store's
   folders of definitions and the lines that file a factory and turn Nemia on
-  (store), and how far the store is towards its first run that succeeded
-  (milestones). --include <parts>: only those, comma-separated, all four
+  (store), how far the store is towards its first run that succeeded
+  (milestones), and what the store takes on the disk, each part with what
+  becomes of it (storage). --include <parts>: only those, comma-separated, all five
   where none; as YAML, --json: as JSON. nemia version is this machine's
 ```
 

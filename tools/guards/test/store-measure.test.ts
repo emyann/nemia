@@ -1715,17 +1715,18 @@ test("the folders' measure refuses a flag it does not know and a folder that is 
   assert.deepEqual(foldersArgsOf([]), {});
 });
 
-test('on a seed of finished folder runs each work folder has a row that says what a walk says, a second sweep writes nothing, and the run list reads under none', () => {
+test('on a seed of finished folder runs each work folder has a row that says what a walk says, a second sweep writes nothing, and the run list reads under none, nor the read of what the store takes', () => {
   const tmp = scratch('store-measure-folders-tmp-');
   const json = path.join(scratch('store-measure-folders-json-'), 'folders.json');
   const ran = report(['--json', json], { TMPDIR: tmp }, false, FOLDERS);
   assert.equal(ran.status, 0, ran.stderr);
   assert.deepEqual(fs.readdirSync(tmp), [], 'the seed was not left in the temp folder');
-  const { kinds, sweeps, list, refusals } = JSON.parse(fs.readFileSync(json, 'utf8')) as FoldersMeasure;
+  const { kinds, sweeps, list, storage, refusals } = JSON.parse(fs.readFileSync(json, 'utf8')) as FoldersMeasure;
   const { rows, walked } = kinds.work;
   assert.deepEqual({ runs: rows.runs, files: rows.files, bytes: rows.bytes }, walked);
   assert.deepEqual([rows.rows, rows.files, rows.unmeasured], [40, 200, 0]);
-  assert.deepEqual([sweeps.revisions, list.underWork, refusals], [0, 0, []]);
+  assert.deepEqual([sweeps.revisions, list.underWork, storage.listings, refusals], [0, 0, 0, []]);
+  assert.ok((storage.bytes['runs work'] ?? 0) >= walked.bytes, 'and the work folders are a kind of their own');
 });
 
 test.for([

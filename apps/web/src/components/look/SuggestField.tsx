@@ -28,6 +28,15 @@ const READING_FIRST = (
 /** Keeps every suggestion: the caller filters them, by what is typed. */
 const keepsAll = () => true;
 
+/** A suggestion's second text, in mono, as the kit's small body. */
+function Hint({ children }: { children: string }) {
+  return (
+    <Body size="small" component="span" className="font-mono">
+      {children}
+    </Body>
+  );
+}
+
 /**
  * A line of text with suggestions under it, the kit's `ComboBox` over free text: a value no suggestion holds can be given. A pick the
  * caller writes as the text folds the list, which opens again as the text changes. While what was given is `pending` the look's wait
@@ -110,20 +119,7 @@ export function SuggestField({
       >
         {reading && (suggestions.length > 0 ? READING_AGAIN : READING_FIRST)}
         <Collection items={suggestions}>
-          {(one) => (
-            <ComboBoxItem
-              id={one.id}
-              textValue={one.id}
-              label={one.label}
-              trailingIcon={
-                one.hint && (
-                  <Body size="small" component="span" className="font-mono">
-                    {one.hint}
-                  </Body>
-                )
-              }
-            />
-          )}
+          {(one) => <ComboBoxItem id={one.id} textValue={one.id} label={one.label} trailingIcon={one.hint && <Hint>{one.hint}</Hint>} />}
         </Collection>
       </ComboBox>
     </div>

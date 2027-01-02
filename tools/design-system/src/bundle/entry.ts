@@ -74,6 +74,31 @@ const boardPartsOf = (stories: readonly BoardStory[], modules: readonly string[]
   });
 };
 
+/**
+ * The names a door re-exports by value, under the name it gives each.
+ * @param door the door's text.
+ */
+export const doorNames = (door: string) =>
+  [...door.matchAll(/^export \{([^}]*)\}/gm)].flatMap(([, list = '']) =>
+    list
+      .split(',')
+      .map((part) => part.trim())
+      .filter((part) => part && !/^type\s/.test(part))
+      .map((part) => part.split(/\s+as\s+/).at(-1) ?? ''),
+  );
+
+/**
+ * A line for each door of the board's that exports a name the kit's door exports too, naming those: two `export *` of one name export
+ * neither, and the name is the board's until its own part goes.
+ */
+const boardsOwn = () => {
+  const kit = new Set(doorNames(fs.readFileSync(KIT_DOOR, 'utf8')));
+  return [LOOK_DOOR, PARTS_DOOR].flatMap((door) => {
+    const names = doorNames(fs.readFileSync(door, 'utf8')).filter((name) => kit.has(name));
+    return names.length > 0 ? [`export { ${names.join(', ')} } from ${JSON.stringify(door)};`] : [];
+  });
+};
+
 /** NemiaRoot: the children on the stories' stage, under a router in memory and a query client of their own. */
 const ROOT = (stage: string) => `
 import { createContext, createElement, useContext, type ReactNode } from 'react';
@@ -127,6 +152,7 @@ export const writeEntry = async (stories: readonly BoardStory[], inert: string, 
     ),
     `export * from ${JSON.stringify(LOOK_DOOR)};`,
     `export * from ${JSON.stringify(PARTS_DOOR)};`,
+    ...boardsOwn(),
     ...named.map((part) => `export { ${part.base} } from ${JSON.stringify(path.join(REPO, part.from ?? ''))};`),
     `export { NemiaRoot } from ${JSON.stringify(root)};`,
     `export * as Icons from ${JSON.stringify(iconsFile)};`,

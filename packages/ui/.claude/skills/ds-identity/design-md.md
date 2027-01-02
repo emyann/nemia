@@ -232,8 +232,16 @@ the kit knows:
 ````
 
 The kit reads the first `css` fence under `## Reference CSS`, and in it the
-first top-level `:root` rule. The names are the theme's own, 28 of them:
+first top-level `:root` rule. The names are the theme's own, 29 of them:
 
+- **`--md3-corner-shape`**: how a corner is drawn, `round` left out. CSS's
+  `corner-shape`, one to four of `round`, `bevel`, `notch`, `scoop`,
+  `squircle`, `square` and `superellipse(<number>)` (or `infinity`,
+  `-infinity`), a space between, for the top left, top right, bottom right and
+  bottom left corners: `square bevel` cuts two opposite corners at 45° and
+  squares the others. Card, Tag, the dialogs, the FAB, Button and IconButton
+  in their shape `square`, and Table in a frame wear it, each at its own
+  corner size. Padding does not follow that size.
 - **`--md-sys-elevation-1`** to **`-5`**: a `box-shadow` value (several
   layers, a ring, `none`): lengths, colours and keywords, with `var()`,
   `calc()`, `min()`, `max()`, `clamp()`, `--alpha()` and the colour functions
@@ -333,7 +341,7 @@ that keys its dark palette on `.dark` (`preset-editorial`) has no dark scheme.
 ## Warnings
 
 Whatever the file leaves out gets Material's baseline (the baseline type scale
-in Roboto, corners 4/8/12/16/28px and a pill, the 28 values above), never what
+in Roboto, corners 4/8/12/16/28px and a pill, the 29 values above), never what
 a previous run left behind. The kit lists a warning, and still writes the
 theme, for:
 
@@ -458,7 +466,7 @@ Written back beside the generated theme, for agents: the project's front
 matter with every role of the written scheme (a static colour's four
 included), the whole type scale and the
 corners filled in; its prose verbatim, with the reference block's `:root` rule
-written complete (the dark choice, the 28 values the theme was written with,
+written complete (the dark choice, the 29 values the theme was written with,
 the component tokens the project wrote, then the declarations the kit does
 not read) and added when the project wrote
 none; a table of both schemes that says how dark is switched; and the

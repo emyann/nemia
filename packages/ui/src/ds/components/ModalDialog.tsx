@@ -8,6 +8,10 @@ type BaseModalDialogProps = {
   isOpen?: boolean;
   onClose?: () => void;
   variant?: "basic" | "fullscreen";
+  /** Something the dialog started is running: nothing dismisses it, as while
+   *  an action of `actions` is loading. For actions the dialog cannot see: an
+   *  element, or those its content gives (`actions="content"`). */
+  isPending?: boolean;
 };
 
 export type ModalDialogProps = BaseModalDialogProps & DialogProps;
@@ -26,7 +30,8 @@ export type ModalDialogProps = BaseModalDialogProps & DialogProps;
  * not the scrim, not Escape. Close it when the request ends.
  * That holds with content of its own too: give `children` and `actions`
  * together, and the form or the list sits between the headline and the two
- * buttons (see `DialogContent`).
+ * buttons (see `DialogContent`). Where `actions` is an element or `"content"`,
+ * say it with `isPending`.
  *
  * The basic dialog keeps 16dp from the window's edges and is at most 560dp
  * wide, Material's maximum; `className` gives another (`max-w-sm`).
@@ -34,12 +39,13 @@ export type ModalDialogProps = BaseModalDialogProps & DialogProps;
  * Spec: https://m3.material.io/components/dialogs/{overview,specs,guidelines,accessibility}
  */
 export function ModalDialog(props: ModalDialogProps) {
-  const { isOpen, onClose, variant = "basic", ...dialogProps } = props;
+  const { isOpen, onClose, variant = "basic", isPending: isPendingProp, ...dialogProps } = props;
   const { actions } = dialogProps;
   const isPending =
-    !!actions &&
-    "confirm" in actions &&
-    !!(actions.confirm.isLoading || actions.cancel.isLoading);
+    !!isPendingProp ||
+    (typeof actions === "object" &&
+      "confirm" in actions &&
+      !!(actions.confirm.isLoading || actions.cancel.isLoading));
 
   return (
     <Modal

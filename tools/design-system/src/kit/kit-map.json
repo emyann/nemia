@@ -31,10 +31,15 @@
   },
   "SKIPPED": [
     "ButtonShape",
+    "CopyText",
     "FieldRecipe",
-    "Form"
+    "Form",
+    "FormLayout",
+    "RadioTile",
+    "SideScroll"
   ],
   "PAST_DOOR": {
+    "extendLoadingIndicatorRecipe": "components/LoadingIndicator",
     "loadingIndicatorRecipe": "components/LoadingIndicator"
   },
   "PICK": {
@@ -59,6 +64,7 @@
       "ColorStyles",
       "Toggle",
       "Sizes",
+      "Square",
       "Disabled",
       "Contained"
     ],
@@ -143,6 +149,10 @@
       "InAButton",
       "OverContent"
     ],
+    "LoadingLine": [
+      "Default",
+      "LongWordsWrap"
+    ],
     "Meter": [
       "Default",
       "CustomScale",
@@ -185,6 +195,8 @@
       "Tonal",
       "Filled",
       "Outlined",
+      "Dashed",
+      "WithIcon",
       "Colors"
     ],
     "Tooltip": [
@@ -457,7 +469,7 @@
     ],
     "IconButton": [
       "A button that shows an icon alone, as a button, a link or a toggle.",
-      "Use it for a compact action in a bar, a row or a card. Variants are `standard`, `filled` (the default), `tonal` and `outlined`, in five sizes from `xsmall` to `xlarge`. `isToggle` with `isSelected` makes it a toggle that shows whether it is on; `badge` sets a dot or a count on its icon.",
+      "Use it for a compact action in a bar, a row or a card. Variants are `standard`, `filled` (the default), `tonal` and `outlined`, in five sizes from `xsmall` to `xlarge` and two shapes, `round` (the default) and `square`. `isToggle` with `isSelected` makes it a toggle that shows whether it is on; `badge` sets a dot or a count on its icon.",
       "Supply the `icon` (one of `Nemia.Icons`, or any component that takes a size and a class) and an `aria-label`: the icon is all a person sees, the label is all a screen reader says."
     ],
     "ButtonGroup": [
@@ -525,10 +537,40 @@
       "Use it to confirm what just happened. It leaves by itself, so never put in it what a person must read or answer.",
       "Supply a queue to one `SnackbarRegion` at the root of the app, and add messages to that queue."
     ],
+    "BusyRegion": [
+      "Content that is read again while it stays on the page: marked busy, with a thin progress line over its top edge.",
+      "Use it around a list or a figure that refreshes in place: nothing in it moves, dims or is disabled. For a first read, with nothing yet to keep, use a `Skeleton` or a `LoadingLine`.",
+      "Supply `isBusy`, a `label` that says what is being read, and the content as children. Keep it around the content all along."
+    ],
+    "InlineAlert": [
+      "What went wrong, or what a person must know, said where it happened.",
+      "Use `text` for a line under what failed or in running text, `contained` for a box. `error` is the default colour and `neutral` is for what is no failure. For a passing word on an action that is over, use a `Snackbar`; for one field, its `errorMessage`.",
+      "Supply the words as children and an optional `title`. `role` says how it is heard: `alert` at once, `status` when the person is idle, `note` not at all."
+    ],
+    "LoadingLine": [
+      "A wait that says what loads: the loading indicator with words beside it.",
+      "Use it for a short wait with nothing yet to show. Where the shape of what comes is known, use a `Skeleton`; where the progress is known, a `ProgressIndicator`; for the action of a button, its `isLoading`.",
+      "Supply the words as children, such as \"Loading your orders…\"."
+    ],
+    "MiddleTruncate": [
+      "A text on one line, cut in its middle where it has too little room, its start and its end kept.",
+      "Use it for a file's name, a path or an address, whose end matters as much as its start. What holds it must be able to shrink (`min-w-0` in a flex row).",
+      "Supply the text as children, and where it helps `endLength`, how many characters of the end are kept."
+    ],
+    "RelativeTime": [
+      "An instant said from now, such as \"3 min. ago\", kept up to date, with the full date on hover.",
+      "Use it where how long ago matters more than the exact time. The full date is for a pointer alone: where the exact instant matters, write it too.",
+      "Supply the `value`, an optional `label` for its hover, and `formatOptions` for a longer or a narrower style."
+    ],
+    "RollingNumber": [
+      "A number that rolls once when it changes: up as it rises, down as it falls.",
+      "Use it for a count that changes now and then, not for a clock or a cost that never rests. A change is not announced to a screen reader.",
+      "Supply the `value`, and `formatOptions` for how it is written. It takes the type and the colour of the text around it."
+    ],
     "Tag": [
       "A small label that marks a status or a category.",
-      "Use it for a state that is read, not pressed. Variants are `tonal`, `filled` and `outlined`, in `neutral`, `primary`, `secondary`, `tertiary` or `error`. Say the state in its words: the colour alone does not carry it.",
-      "Supply the label as children."
+      "Use it for a state that is read, or with `href` a link to what it names. Variants are `tonal`, `filled`, `outlined` and `dashed`, in `neutral`, `primary`, `secondary`, `tertiary` or `error`. Say the state in its words: the colour alone does not carry it.",
+      "Supply the label as children, and where it helps an `icon` before it."
     ],
     "Tooltip": [
       "A short hint shown on hover or keyboard focus: plain, or rich with a headline and supporting text.",

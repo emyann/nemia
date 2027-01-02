@@ -58,12 +58,21 @@ import { focusRing, tv } from "../utils";
  */
 export const tableRecipe = tv({
   slots: {
-    base: ["w-full border-collapse overflow-clip text-on-surface", glideRows],
+    // The corner of the table's frame is a measure, `--table-corner`: the
+    // parts that lie in a corner (the table, its box, the last row and its end
+    // cells, the heading's end cells) read it, so that their ground and the
+    // ring they draw inside follow the frame. None unless a project sets it.
+    base: [
+      "w-full border-collapse overflow-clip text-on-surface",
+      "rounded-[var(--table-corner,0px)] [corner-shape:var(--md3-corner-shape)]",
+      glideRows,
+    ],
     header: "",
     column: [
       focusRing(),
       "h-14 px-4 text-start align-middle text-label-large font-label-large text-on-surface-variant",
       "border-b border-outline-variant -outline-offset-2",
+      "[corner-shape:var(--md3-corner-shape)] [:first-child>&]:first:rounded-ss-[var(--table-corner,0px)] [:first-child>&]:last:rounded-se-[var(--table-corner,0px)]",
     ],
     columnContent: "flex items-center gap-1",
     // A resizable column's heading: the label and the handle side by side.
@@ -80,7 +89,7 @@ export const tableRecipe = tv({
       "bg-outline-variant bg-clip-content",
       "data-hovered:w-0.5 data-hovered:bg-primary data-focus-visible:w-0.5 data-focus-visible:bg-primary data-resizing:w-0.5 data-resizing:bg-primary",
     ],
-    container: "relative w-full overflow-auto",
+    container: "relative w-full overflow-auto rounded-[var(--table-corner,0px)] [corner-shape:var(--md3-corner-shape)]",
     sortIcon:
       "inline-flex size-[18px] shrink-0 opacity-0 transition-transform motion-reduce:transition-none duration-short-4 group-data-[sort-direction]/column:opacity-100 group-data-[sort-direction=ascending]/column:rotate-180",
     body: "",
@@ -91,6 +100,8 @@ export const tableRecipe = tv({
       "data-[href]:cursor-pointer data-selected:bg-secondary-container data-selected:text-on-secondary-container",
       "data-[interactive]:hover:bg-on-surface/8 data-[interactive]:data-pressed:bg-on-surface/10 data-[interactive]:data-focus-visible:bg-on-surface/10",
       "data-disabled:text-on-surface/38",
+      // The last row of the table's last section: a footer's, or the body's.
+      "[corner-shape:var(--md3-corner-shape)] [:last-child>&]:last:rounded-b-[var(--table-corner,0px)]",
       // The browser draws a collapsed table's lines on the table, and they
       // stay behind when a row glides. So a row carries the line above it on
       // its way, while Motion's `translate` is on it, as a background: a
@@ -101,7 +112,11 @@ export const tableRecipe = tv({
       // classes win.
       "[:where([data-glides]_&[style*=translate]:not(:is(.border-b-0,.border-0,.border-none)+*))]:bg-[linear-gradient(var(--table-line,var(--md-sys-color-outline-variant))_0_0)] [:where([data-glides]_&[style*=translate]:not(:is(.border-b-0,.border-0,.border-none)+*))]:bg-size-[100%_1px] [:where([data-glides]_&[style*=translate]:not(:is(.border-b-0,.border-0,.border-none)+*))]:bg-no-repeat",
     ],
-    cell: [focusRing(), "px-4 align-middle -outline-offset-2"],
+    cell: [
+      focusRing(),
+      "px-4 align-middle -outline-offset-2",
+      "[corner-shape:var(--md3-corner-shape)] [:last-child>:last-child>&]:first:rounded-es-[var(--table-corner,0px)] [:last-child>:last-child>&]:last:rounded-ee-[var(--table-corner,0px)]",
+    ],
     cellText: "block truncate",
     footer: "text-label-large font-label-large text-on-surface",
   },
@@ -204,6 +219,14 @@ declare module "../recipes-provider" {
  * (`data-[interactive]:hover:`), so a state is left out by the background at
  * rest under the same variant. A row, a heading and a cell draw their ring
  * inside, since the table clips.
+ *
+ * **A table inside a frame of the project's** (a card, a box that clips) takes
+ * the frame's corner as the measure `--table-corner`, none by default, so that
+ * the last row's hover and ring, and those of the cells in a corner, follow
+ * it: `slots: { base: "[--table-corner:12px]" }`. A resizable table's box clips
+ * too: give the measure to the part `container`, and the table inside reads
+ * it. The corners wear the shape the project's DESIGN.md gives
+ * (`--md3-corner-shape`).
  *
  * A rule may name `align` (`start`, `center`, `end`), `truncate` and
  * `showLastRowDivider`. How the rows glide is the kit's.

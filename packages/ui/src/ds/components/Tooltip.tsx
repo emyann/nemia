@@ -1,12 +1,22 @@
 "use client";
 
-import { createContext, type ReactNode, type RefObject } from "react";
+import {
+  createContext,
+  type ReactNode,
+  type RefObject,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   Focusable as AriaFocusable,
   Tooltip as AriaTooltip,
   TooltipTrigger as AriaTooltipTrigger,
   OverlayArrow,
+  TooltipContext,
   TooltipTriggerStateContext,
+  useSlottedContext,
   type TooltipProps as AriaTooltipProps,
   type TooltipTriggerComponentProps as AriaTooltipTriggerProps,
 } from "react-aria-components";
@@ -162,6 +172,101 @@ export type TooltipProps = {
   };
 };
 
+/** A trigger's box in the window; none where it is off the page or drawn nowhere. */
+function boxOf(trigger: Element | null | undefined) {
+  if (!trigger?.isConnected) return null;
+  const box = trigger.getBoundingClientRect();
+  return box.width > 0 && box.height > 0 ? box : null;
+}
+
+/** By half a pixel or more: less is the rounding of a page that is still. */
+const hasMoved = (a: DOMRect, b: DOMRect) =>
+  Math.abs(a.left - b.left) >= 0.5 || Math.abs(a.top - b.top) >= 0.5;
+
+/** The frames a trigger stands still before its tooltip comes, and those after
+    which it comes to one that never does. */
+const STILL = 2;
+const LONGEST = 30;
+
+/**
+ * Whether an open tooltip may be drawn yet, and the `crossOffset` that keeps it
+ * at its trigger.
+ *
+ * React Aria places a tooltip as it is mounted, and again when the window, the
+ * size of either box or a placement prop changes, but not when the trigger
+ * moves. It also closes it on a scroll around the trigger, which the focus that
+ * opens it may itself have started. So the trigger's box is read at each frame:
+ * the tooltip is mounted once it stands still, and `crossOffset` changes by a
+ * hundredth of a pixel each time it has moved since, which has it placed again.
+ */
+function useStandingTrigger({
+  triggerRef: ownRef,
+  isOpen: ownIsOpen,
+  onOpenChange,
+}: Pick<TooltipProps, "triggerRef" | "isOpen" | "onOpenChange">) {
+  const around = useContext(TooltipTriggerStateContext);
+  const given = useSlottedContext(TooltipContext)?.triggerRef;
+  const triggerRef = ownRef ?? given;
+  const isOpen = ownIsOpen ?? around?.isOpen ?? false;
+
+  const [isDrawn, setDrawn] = useState(false);
+  const [isNudged, setNudged] = useState(false);
+  // Each opening waits anew. A closed tooltip stays mounted, to play its exit.
+  const [wasOpen, setWasOpen] = useState(isOpen);
+  if (wasOpen !== isOpen) {
+    setWasOpen(isOpen);
+    if (isOpen) setDrawn(false);
+  }
+
+  const close = useRef<() => void>(undefined);
+  useEffect(() => {
+    close.current =
+      ownIsOpen === undefined ? () => around?.close(true) : () => onOpenChange?.(false);
+  });
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let frame = 0;
+    let last: DOMRect | null = null;
+    let still = 0;
+    let waited = 0;
+    let isShown = false;
+    let isAsked = false;
+    const look = () => {
+      frame = requestAnimationFrame(look);
+      const box = boxOf(triggerRef?.current);
+      if (!box) {
+        // Nowhere to stand. A tooltip its caller holds open comes back with
+        // the trigger.
+        last = null;
+        still = waited = 0;
+        isShown = false;
+        setDrawn(false);
+        if (!isAsked) close.current?.();
+        isAsked = true;
+        return;
+      }
+      isAsked = false;
+      const moved = !last || hasMoved(box, last);
+      if (isShown) {
+        if (!moved) return;
+        setNudged((is) => !is);
+      } else {
+        still = moved ? 0 : still + 1;
+        isShown = still >= STILL || waited >= LONGEST;
+        waited += 1;
+        if (isShown) setDrawn(true);
+      }
+      // Where it stood when the tooltip was last placed, or not yet.
+      last = box;
+    };
+    look();
+    return () => cancelAnimationFrame(frame);
+  }, [isOpen, triggerRef]);
+
+  return { isDrawn, crossOffset: isNudged ? 0.01 : 0 };
+}
+
 /**
  * MD3 tooltip: plain (a short label for its trigger) or rich (a headline,
  * supporting text, and any content that is only read). Wrap it and its trigger
@@ -183,6 +288,11 @@ export type TooltipProps = {
  * Standalone, with no `TooltipTrigger`, it takes `triggerRef`, `isOpen` and
  * `onOpenChange`: the caller says when it shows and against what, and nothing
  * is described to the trigger. `Table`'s cut cell shows its whole text so.
+ *
+ * It is drawn once its trigger has stood still for two frames, so that one the
+ * focus scrolls into view has its tooltip there, and it follows its trigger
+ * when the page moves under it. A scroll by the person closes it. While its
+ * trigger is drawn nowhere (`display: none`, or off the page), neither is it.
  *
  * **A rich tooltip takes any content that is only read**: text, rows of label
  * and value (a `<dl>`), a short list, an icon, a figure. It takes nothing that
@@ -236,14 +346,16 @@ export function Tooltip({
       : (configOf(recipe).defaultVariants.variant as TooltipVariant));
   const isRich = variant === "rich";
   const s = recipe({ variant });
+  const { isDrawn, crossOffset } = useStandingTrigger({ triggerRef, isOpen, onOpenChange });
 
-  const tooltip = (
+  const tooltip = isDrawn && (
     <AriaTooltip
       data-slot="tooltip"
       data-variant={variant}
       className={s.base({ className })}
       placement={placement ?? (isRich ? "bottom start" : "top")}
       offset={offset ?? (isRich ? 8 : 4)}
+      crossOffset={crossOffset}
       triggerRef={triggerRef}
       isOpen={isOpen}
       onOpenChange={onOpenChange}

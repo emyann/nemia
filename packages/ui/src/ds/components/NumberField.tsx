@@ -1,6 +1,13 @@
 "use client";
 
-import { createContext, type ReactNode } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   Button,
   FieldError,
@@ -8,8 +15,10 @@ import {
   Input,
   Label,
   NumberField as AriaNumberField,
+  NumberFieldStateContext,
   type NumberFieldProps as AriaNumberFieldProps,
   Text,
+  useLocale,
   type ValidationResult,
 } from "react-aria-components";
 
@@ -91,6 +100,16 @@ export const NumberFieldRecipeContext = createContext<NumberFieldRecipe | null>(
 export type NumberFieldProps = Omit<AriaNumberFieldProps, "className"> &
   FieldLook & {
     label?: string;
+    /**
+     * Hears the number the text makes at each change the person makes: typed,
+     * pasted, stepped, or corrected as it is committed; `NaN` once the field is
+     * emptied. It is the number as typed, before `minValue`, `maxValue` and
+     * `step`. Text that makes no number yet (`-`) says nothing, nor does a
+     * value you give. It may set `value` at once: the text stays as it is
+     * typed, and is formatted when it is committed. `onChange` says the
+     * committed value alone.
+     */
+    onValueInput?: (value: number) => void;
     /** Helper text under the field; replaced by `errorMessage` when invalid. */
     supportingText?: ReactNode;
     errorMessage?: string | ((validation: ValidationResult) => string);
@@ -112,6 +131,128 @@ export type NumberFieldProps = Omit<AriaNumberFieldProps, "className"> &
     classNames?: FieldClassNames & { steppers?: string; stepper?: string };
   };
 
+type Heard = Pick<AriaNumberFieldProps, "value" | "onChange" | "formatOptions"> & {
+  onValueInput?: (value: number) => void;
+};
+
+/**
+ * Says each number to `onValueInput`, and keeps a `value` that only repeats it
+ * from React Aria, which would format the text under the caret: it is handed
+ * the last committed value meanwhile. Any other value is handed on at once.
+ */
+function useSaidValue({ value, onChange, onValueInput, formatOptions }: Heard) {
+  const [known, setKnown] = useState({ said: value, held: value });
+  /** The number the project last heard, or gave. */
+  const told = useRef(value);
+  /** A commit redraws the text, and the project has heard of it. */
+  const isSettled = useRef(false);
+  /** The text is being put back: nobody is told. */
+  const isRestoring = useRef(false);
+  if (!onValueInput) return { fieldProps: { value, onChange }, reader: null };
+
+  const repeats = value !== undefined && Object.is(value, known.said);
+  // What is handed on is what is held from then on, and the last number heard:
+  // what was said before it may be given again, as a value from elsewhere.
+  if (!repeats && !Object.is(known.held, value)) setKnown({ said: value, held: value });
+  const handed = repeats ? known.held : value;
+
+  const tell = (number: number) => {
+    if (Object.is(told.current, number)) return;
+    told.current = number;
+    onValueInput(number);
+  };
+  return {
+    fieldProps: {
+      value: handed,
+      onChange: (number: number) => {
+        if (isRestoring.current) return;
+        isSettled.current = true;
+        setKnown({ said: number, held: number });
+        tell(number);
+        onChange?.(number);
+      },
+    },
+    reader: (
+      <TextReader
+        given={value}
+        handed={handed}
+        repeats={repeats}
+        format={JSON.stringify(formatOptions)}
+        takeSettled={() => {
+          const was = isSettled.current;
+          isSettled.current = false;
+          return was;
+        }}
+        onRedrawn={(number) => void (told.current = number)}
+        onRead={(number) => {
+          setKnown((now) => ({ ...now, said: number }));
+          tell(number);
+        }}
+        // React Aria already holds the value that is to come back, so it does
+        // not see that what was typed since is to go: an empty commit has it
+        // draw that value again.
+        restore={(drawAgain) => {
+          setKnown({ said: value, held: value });
+          isRestoring.current = true;
+          drawAgain();
+          isRestoring.current = false;
+          isSettled.current = true;
+        }}
+      />
+    ),
+  };
+}
+
+/**
+ * Reads the number the field's text makes, under React Aria's field, and tells
+ * a change the person made from one that was given. In a layout effect, so that
+ * what the project sets as it hears a number is drawn with what is kept here:
+ * a store's update would else come first, and look like a value from elsewhere.
+ */
+function TextReader({
+  given,
+  handed,
+  repeats,
+  format,
+  takeSettled,
+  onRedrawn,
+  onRead,
+  restore,
+}: {
+  given: number | undefined;
+  handed: number | undefined;
+  repeats: boolean;
+  format: string | undefined;
+  /** Whether the field was just committed. Asked once for each. */
+  takeSettled: () => boolean;
+  onRedrawn: (value: number) => void;
+  onRead: (value: number) => void;
+  restore: (drawAgain: () => void) => void;
+}) {
+  const state = useContext(NumberFieldStateContext)!;
+  const { inputValue: text, numberValue: number } = state;
+  const { locale } = useLocale();
+  const now = { text, given, handed, format, locale };
+  const seen = useRef(now);
+  useLayoutEffect(() => {
+    const before = seen.current;
+    seen.current = now;
+    const isRedrawn =
+      takeSettled() ||
+      !Object.is(before.handed, handed) ||
+      before.format !== format ||
+      before.locale !== locale;
+    const isFromElsewhere = !repeats && !Object.is(before.given, given);
+    if (isRedrawn || isFromElsewhere) {
+      onRedrawn(number);
+      if (!isRedrawn) restore(() => state.commit(""));
+    } else if (text !== before.text && (text === "" || !isNaN(number))) {
+      onRead(number);
+    }
+  });
+  return null;
+}
+
 /**
  * MD3 text field for numbers on React Aria `NumberField`. The value is a
  * `number` (`NaN` while empty), typed and shown in the user's locale —
@@ -127,8 +268,14 @@ export type NumberFieldProps = Omit<AriaNumberFieldProps, "className"> &
  *   <NumberField label="Quantity" steppers minValue={1} maxValue={20} defaultValue={1} />
  *   <NumberField label="Latitude" formatOptions={{ maximumFractionDigits: 6 }} />
  *
- * `onChange` fires when the value is committed, not on every keystroke —
- * React Aria's contract, kept on purpose: a half-typed number has no value.
+ * `onChange` fires when the value is committed, not on every keystroke:
+ * React Aria's contract, kept on purpose, and a commit that only corrects the
+ * text back to the value it had says nothing. `onValueInput` hears the number
+ * at each keystroke, and that correction too, for a total that follows the
+ * typing; take the value to save from `onChange`, which is clamped. `value` may
+ * be fed back from it:
+ *
+ *   <NumberField label="Amount" value={amount} onValueInput={setAmount} />
  *
  * Spec: text fields —
  * https://m3.material.io/components/text-fields/{specs,guidelines,accessibility}.
@@ -168,8 +315,15 @@ export function NumberField(props: NumberFieldProps) {
     className,
     inputClassName,
     classNames,
+    onValueInput,
     ...fieldProps
   } = props;
+  const said = useSaidValue({
+    value: props.value,
+    onChange: props.onChange,
+    formatOptions: props.formatOptions,
+    onValueInput,
+  });
 
   // The error icon is MD3's second, colour-independent error signal. A
   // consumer-provided trailing icon takes precedence.
@@ -195,8 +349,10 @@ export function NumberField(props: NumberFieldProps) {
       data-slot="number-field"
       {...s.dataProps}
       {...fieldProps}
+      {...said.fieldProps}
       className={composeTailwindRenderProps(className, s.base())}
     >
+      {said.reader}
       <Group data-slot="number-field-container" className={s.container()}>
         {leadingIcon && (
           <span data-slot="leading-icon" className={s.leadingIcon()}>

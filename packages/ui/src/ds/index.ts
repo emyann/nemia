@@ -10,6 +10,7 @@ export {
   type IconProp,
   renderIcon,
   CheckIcon,
+  CopyIcon,
   XIcon,
   ChevronDownIcon,
   ChevronUpIcon,
@@ -82,7 +83,7 @@ export {
   type CarouselLayout,
 } from "./components/Carousel";
 export { default as ListItem, type ListItemProps } from "./components/ListItem";
-export { Tag, type TagProps } from "./components/Tag";
+export { Tag, type TagLinkProps, type TagProps } from "./components/Tag";
 export { Link, type LinkProps } from "./components/Link";
 export {
   ContextMenu,
@@ -162,6 +163,8 @@ export { default as MenuItem, type MenuItemProps } from "./components/MenuItem";
 export { Dialog, type DialogProps } from "./components/Dialog";
 export {
   default as DialogContent,
+  DialogActions,
+  type DialogActionsProps,
   type DialogContentProps,
 } from "./components/DialogContent";
 export { ModalDialog, type ModalDialogProps } from "./components/ModalDialog";
@@ -261,6 +264,19 @@ export {
   type LoadingIndicatorShape,
 } from "./components/LoadingIndicator";
 export { Meter, type MeterProps } from "./components/Meter";
+export { RelativeTime, type RelativeTimeProps } from "./components/RelativeTime";
+export { MiddleTruncate, type MiddleTruncateProps } from "./components/MiddleTruncate";
+export { RollingNumber, type RollingNumberProps } from "./components/RollingNumber";
+export { CopyText, type CopyTextProps } from "./components/CopyText";
+export {
+  SideScroll,
+  SideArrows,
+  type SideScrollProps,
+  type SideArrowsProps,
+} from "./components/SideScroll";
+export { InlineAlert, type InlineAlertProps } from "./components/InlineAlert";
+export { LoadingLine, type LoadingLineProps } from "./components/LoadingLine";
+export { BusyRegion, type BusyRegionProps } from "./components/BusyRegion";
 
 // Color picker family
 export { default as ColorPicker } from "./components/color/ColorPicker";
@@ -270,6 +286,14 @@ export { ColorSlider } from "./components/color/ColorSlider";
 export { ColorSwatch } from "./components/color/ColorSwatch";
 
 // Form controls
+export {
+  Form,
+  FormFields,
+  FormSection,
+  type FormFieldsProps,
+  type FormProps,
+  type FormSectionProps,
+} from "./components/Form";
 export { TextField, type TextFieldProps } from "./components/TextField";
 export { NumberField, type NumberFieldProps } from "./components/NumberField";
 export { PhoneField, type PhoneFieldProps } from "./components/PhoneField";
@@ -287,6 +311,12 @@ export {
   type RadioProps,
   type RadioGroupProps,
 } from "./components/Radio";
+export {
+  RadioTile,
+  RadioTileGroup,
+  type RadioTileProps,
+  type RadioTileGroupProps,
+} from "./components/RadioTile";
 export {
   Select,
   SelectItem,

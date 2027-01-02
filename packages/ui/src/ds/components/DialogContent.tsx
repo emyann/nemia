@@ -5,6 +5,8 @@ import { DialogContentView } from "./DialogContentView";
 
 // The recipe is the client part's; a project imports it from here.
 export {
+  DialogActions,
+  type DialogActionsProps,
   type DialogContentRecipe,
   DialogContentRecipeContext,
   type DialogContentRecipeExtension,
@@ -73,7 +75,9 @@ type ChildrenDialogContentProps = BaseDialogContentProps & {
 type ContentDialogContentProps = BaseDialogContentProps & {
   icon?: IconProp;
   supportingText?: string | React.ReactNode;
-  actions: JSX.Element | Actions;
+  /** Two buttons, an element, or `"content"`: the children fill the foot
+   *  themselves, with `DialogActions`. */
+  actions: JSX.Element | Actions | "content";
   children: React.ReactNode;
 };
 
@@ -114,6 +118,14 @@ export type DialogContentProps =
  *     confirm: { label: "Delete", color: "error", isLoading: deleting, onPress: remove },
  *   }}
  *
+ * Where the content knows its own actions (a form that is a component, a deck
+ * whose buttons change from card to card), `actions="content"` leaves the foot
+ * to it: it writes its buttons in a `DialogActions`, and they are drawn in the
+ * foot, after the content. A submit button there is outside the form in the
+ * page, and so names it (`type="submit" form="rename"`). The foot is not drawn
+ * while nothing fills it. `ModalDialog` cannot see those buttons: while one
+ * is loading, give it `isPending`.
+ *
  * The dialog is between 280dp and 560dp wide, Material's measures: it takes
  * the width its content asks for up to 560dp, and text wraps there. Another
  * maximum is a `className` (`max-w-sm`, `max-w-none`).
@@ -147,7 +159,8 @@ export function DialogContent({
       title={title}
       icon={renderIcon(icon)}
       supportingText={supportingText}
-      actions={actions && drawnActions(actions)}
+      actions={actions && actions !== "content" && drawnActions(actions)}
+      isFootOpen={actions === "content"}
       className={className}
       classNames={classNames}
     >

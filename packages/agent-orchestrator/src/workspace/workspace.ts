@@ -543,10 +543,10 @@ export function homeOf(run: Pick<Run, 'steps' | 'place'>, steps: readonly StepSp
   return name === null || workspace === undefined ? undefined : { step: name, workspace, ...(branch === undefined ? {} : { branch }) };
 }
 
-/** The line of work a command stands in: the command, then the home of each while that is a command or a wait node, nearest first. */
-const lineOf = (run: Pick<Run, 'steps' | 'place'>, steps: readonly StepSpec[], command: StepSpec) => {
-  const line = [command.name];
-  for (let at: StepSpec | undefined = command; at !== undefined;) {
+/** The line of work a command or a wait node stands in: the node, then the home of each while that is one of the two, nearest first. */
+const lineOf = (run: Pick<Run, 'steps' | 'place'>, steps: readonly StepSpec[], node: StepSpec) => {
+  const line = [node.name];
+  for (let at: StepSpec | undefined = node; at !== undefined;) {
     const home = homeOf(run, steps, at);
     if (home === undefined) break;
     line.push(home.step);
@@ -588,8 +588,9 @@ export function cutName(steps: readonly StepSpec[], step: StepSpec) {
  * one the step was filed without (`StepRecord.without`), whose work it does not take. A
  * follower that can never work beside `step` (`routedApart`: both run on routes of one condition, sharing none, or one of them has no
  * workspace) is left out too: `step` is then its parent's only follower and continues its worktree and branch. A workflow of steps with no
- * condition is the workflow. Where `step` follows a command alone, `shared` says whether another command that may run beside `step` stands
- * in the workspace it would continue in (`lineShared`): one before `step` or after it never does, nor one a condition routes apart. Pure.
+ * condition is the workflow. Where `step` follows a command alone, or a wait node behind one, `shared` says whether a step that may run
+ * beside `step` works in the workspace it would continue in: another command that stands there (`lineShared`), or a session that follows a
+ * step of the line alone and continues there. One before `step` or after it never does, nor one a condition routes apart. Pure.
  * @param run The run's steps, which say which were filed and where each stood, and its place.
  * @param steps The run's workflow.
  * @param step The step whose workspace is cut.
@@ -617,7 +618,9 @@ export function ranShape(run: Pick<Run, 'steps' | 'place'>, steps: readonly Step
   const onIt = { ...step, after: step.after.filter((name) => !without.includes(name)) };
   const ran = { ...onIt, after: parents(onIt).filter(filed) };
   const [only, ...others] = ran.after;
-  const command = only === undefined || others.length ? undefined : byName.get(only);
+  const parent = only === undefined || others.length ? undefined : byName.get(only);
+  const line = isCommand(parent) || parent?.kind === 'wait' ? lineOf(run, steps, parent) : [];
+  const command = line.map((name) => byName.get(name)).find(isCommand);
   const standsAfter = (s: StepSpec) => {
     const names = new Set(s.after);
     for (const name of names) {
@@ -628,11 +631,18 @@ export function ranShape(run: Pick<Run, 'steps' | 'place'>, steps: readonly Step
   };
   const mayRunBeside = (s: StepSpec, of: StepSpec) =>
     !downstreamOf(steps, s.name).has(step.name) && !downstreamOf(steps, step.name).has(s.name) && !routedApart(routedOf(s), routedOf(of));
-  const shared =
-    isCommand(command) &&
-    lineShared(
-      lineOf(run, steps, command),
-      shaped.filter((s) => isCommand(s) && mayRunBeside(s, command)).map((s) => ({ name: s.name, after: standsAfter(s), command: true })),
+  const continuesThere = (s: StepSpec) => {
+    const [before, ...more] = parents(s);
+    const followers = steps.filter(
+      (f) => works(f) && f.routes === undefined && parents(f).some((name) => name === before) && !routedApart(routedOf(f), routedOf(s)),
     );
+    return more.length === 0 && followers.length === 1 && standsAfter(s).some((name) => line.includes(name));
+  };
+  const beside = command === undefined ? [] : shaped.filter((s) => s.name !== step.name && works(s) && mayRunBeside(s, command));
+  const shared =
+    lineShared(
+      line,
+      beside.filter(isCommand).map((s) => ({ name: s.name, after: standsAfter(s), command: true })),
+    ) || beside.some((s) => !isCommand(s) && !line.includes(s.name) && continuesThere(s));
   return { steps: shaped.map((s) => (s.name === step.name ? ran : s)), step: ran, shared };
 }

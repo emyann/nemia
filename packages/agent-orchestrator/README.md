@@ -1672,7 +1672,8 @@ Followers that a condition routes apart are not siblings: when two steps wait on
 
 A step that follows a command alone inherits the workspace the command ran in, which is the one of the step before the command. So where two
 commands follow one step they share its workspace, and the step after each **forks** from its own command (`lineShared`, proved by
-`contracts/line-shared.contract.ts`, applied by `ranShape`). Each of the two is handed off as it ends: the first to end commits what both
+`contracts/line-shared.contract.ts`, applied by `ranShape`), a wait node between the two or not. So does the step after a command where a
+session beside it already continues in that workspace, as one that follows the first step alone does when the command stands behind a card. Each of the two is handed off as it ends: the first to end commits what both
 have written so far, under its own name. Nothing is lost, but the commit's name can be wrong.
 
 **`after: a, b` already meant "wait for both". It now also means "and give me both."** No new key:
@@ -3517,7 +3518,8 @@ merged — so a workflow that wants one makes it a step of its own, in a worktre
   allows: they run again after it, and only a step past the loop that is at work holds it off until it ends.
 - **A run's result is the work its last steps made** (`resultBranchesOf`): the terminal steps' branches, never `main`, which would answer yes
   to everything. A terminal step that runs no session and has no branch (a wait a program lands, a card, a workflow node) gives those of the
-  nearest steps before it. *Has it merged*, *what did it touch* and *what is there to decide* are asked of them.
+  nearest steps before it. A command stands on one parent's branch, so where it waited on several lines of work the result names the
+  branches of the others too, until a later session merges them. *Has it merged*, *what did it touch* and *what is there to decide* are asked of them.
 - **`→ to decide`**, the fifth reason a run waits on a person, beside blocked, unsigned, over budget and at a gate. A run is one to decide
   when a gate on a last step has nobody's approval, or when every step finished and a result branch is ahead of the base branch and not
   gone. Level-triggered: the branches are read off git on the pass that asks and nothing is stored, so a run whose branch a person merged

@@ -793,6 +793,26 @@ describe('a step after a command: where it works once the command ran', () => {
       assert.deepEqual([planned(steps, 'a').kind, planned(steps, 'b').kind], ['fork', 'fork'], kind);
     }
   });
+  test('so it does where a wait node stands between each command and its step', () => {
+    const waits = (name: string, after: string) => ({ ...step(name, [after]), kind: 'wait' as const });
+    const steps = [one, left, right, waits('w1', 'left'), waits('w2', 'right'), step('a', ['w1']), step('b', ['w2'])];
+    assert.deepEqual(planned(steps, 'a'), { kind: 'fork', from: 'w1' });
+    assert.deepEqual(planned(steps, 'b'), { kind: 'fork', from: 'w2' });
+    const alone = [one, left, waits('w1', 'left'), step('a', ['w1'])];
+    assert.deepEqual(planned(alone, 'a'), { kind: 'inherit', from: 'w1' });
+  });
+  test('of a session that continues the first step and one after a command behind a card, the second forks', () => {
+    for (const kind of ['step', 'wait'] as const) {
+      const before: StepSpec[] = kind === 'step' ? [] : [{ ...step('ready', ['one']), kind }];
+      const work = step('work', [kind === 'step' ? 'one' : 'ready']);
+      const card: StepSpec = { ...step('c', ['one']), kind: 'card' };
+      const steps = [one, ...before, work, card, command('cmd', ['c']), step('next', ['cmd'])];
+      assert.deepEqual([planned(steps, 'work').kind, planned(steps, 'next')], ['inherit', { kind: 'fork', from: 'cmd' }], kind);
+    }
+  });
+  test('a session beside the command that is cut a worktree of its own leaves the line to the step after the command', () => {
+    assert.deepEqual(planned([one, left, step('other', ['one']), step('a', ['left'])], 'a'), { kind: 'inherit', from: 'left' });
+  });
   test('a command before the step, after it, or on another route of one condition never runs beside it', () => {
     const chain = [one, left, command('right', ['left']), step('a', ['right']), command('last', ['one', 'a'])];
     assert.deepEqual(planned(chain, 'a'), { kind: 'inherit', from: 'right' });

@@ -40,6 +40,7 @@ A file is kept where a person or a tool opens it by its path, where its bytes ar
 | `cordon` | setting | The pause, read even where the database does not open |
 | `cordon.lifted` | record | Who last lifted the pause, kept beside it |
 | `pause-timeout.json` | setting | How long a pause gives a call before it is cut: no table holds it yet |
+| `storage-scan.json` | record | The last scan of what is beside the store, one document nobody lists or watches, so an older release that does not know it still opens the store |
 | `bare.json` | setting | That a person lets sessions run with no wall: no table holds it yet |
 | `wall-warned.json` | record | That an upgrade already said this machine makes no wall: no table holds it yet |
 | `secrets/` | setting | The values of a factory’s secrets, which are never written in the database, in files only their owner reads |

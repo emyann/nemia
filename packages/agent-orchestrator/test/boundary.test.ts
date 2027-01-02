@@ -880,6 +880,7 @@ const DOORED_ONLY: readonly string[] = [
   'src/view-preview/preview.verb.ts',
   'src/view-preview/sample-check.verb.ts',
   'src/view-preview/sample-worker.verb.ts',
+  'src/scan/scan-worker.verb.ts',
 ];
 
 /**

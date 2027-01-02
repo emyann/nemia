@@ -45,6 +45,7 @@ export { startFix, fixOf, followFix, type FixFollowed } from './needs/fix.verb.t
 export { startTurn, turnOf } from './harness-turn/harness-turn.verb.ts';
 export { milestonesNow } from './milestones/milestones.verb.ts';
 export { storageNow } from './disk/storage.verb.ts';
+export { ScanFiber, scanFiberLayer, scanNow, scanStarted, scanStopped } from './scan/scan.verb.ts';
 export {
   foldersNamed,
   repositoryMade,

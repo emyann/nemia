@@ -94,6 +94,10 @@ export const STORE_FILES: Readonly<Record<string, FileStays>> = {
   cordon: { is: 'setting', why: 'The pause, read even where the database does not open' },
   'cordon.lifted': { is: 'record', why: 'Who last lifted the pause, kept beside it' },
   'pause-timeout.json': { is: 'setting', why: 'How long a pause gives a call before it is cut: no table holds it yet' },
+  'storage-scan.json': {
+    is: 'record',
+    why: 'The last scan of what is beside the store, one document nobody lists or watches, so an older release that does not know it still opens the store',
+  },
   'bare.json': { is: 'setting', why: 'That a person lets sessions run with no wall: no table holds it yet' },
   'wall-warned.json': { is: 'record', why: 'That an upgrade already said this machine makes no wall: no table holds it yet' },
   'secrets/': {

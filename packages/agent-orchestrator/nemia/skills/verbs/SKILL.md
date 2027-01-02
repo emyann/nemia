@@ -327,8 +327,9 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                the release going back goes to and its last upgrade (upgrades), the store's
                                folders of definitions and the lines that file a factory and turn Nemia on
                                (store), how far the store is towards its first run that succeeded
-                               (milestones), and what the store takes on the disk, each part with what
-                               becomes of it (storage). --include <parts>: only those, comma-separated, all five
+                               (milestones), what the store takes on the disk, each part with what
+                               becomes of it (storage), and the last scan of what is beside the store
+                               (scan: nemia server scan). --include <parts>: only those, comma-separated, all six
                                where none; as YAML, --json: as JSON. nemia version is this machine's
                                each tool's words: tools.md#server
                                on the port: server
@@ -734,6 +735,17 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                It is your statement, kept beside your name, and no proof
                                each tool's words: tools.md#proposals_decline
                                on the port: proposals_decline
+  nemia server scan [--stop] [--json]
+                               size, in the background, what Nemia's work fills outside the store: each
+                               factory's volumes there, the runtime's own store where it is apart, and the
+                               command line's cache. It reads names and sizes, and writes nothing there. Your
+                               home folder is never walked whole, and a harness's own folder (~/.claude) only
+                               where a factory mounts it. One runs at a time, and typed again it says where
+                               that one is; nemia server --include scan follows it, and says what the last
+                               whole one found. --stop: stop the one that runs, and keep what the last whole
+                               one found; as YAML, --json: as JSON
+                               each tool's words: tools.md#server_scan, tools.md#server_scan_stop
+                               on the port: server_scan, server_scan_stop
 ```
 
 ## Prompts the person

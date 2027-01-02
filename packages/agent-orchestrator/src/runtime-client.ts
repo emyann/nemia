@@ -192,6 +192,8 @@ export { trustedFolder } from 'agent-runtime';
 export { folderTrust, trustFolder, untrustFolder } from 'agent-runtime';
 /** Where each harness keeps its user's own agent files, listed as the sources' `harness` place. */
 export { userAgentFolders } from 'agent-runtime';
+/** Where each harness keeps its user's own folder, which a scan of the disk leaves out. */
+export { harnessHomes } from 'agent-runtime';
 /**
  * One MCP server a factory records and a harness is handed (`RemoteMcpServer`), and the one producer of its bytes (`mcpServerOf`): the
  * record carries the server's wire facts, and the runtime spells them in the one key order a sign-in is filed under.

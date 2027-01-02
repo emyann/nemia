@@ -55,7 +55,7 @@ import { inputsDir, stepFilesAt } from '../store-files/paths.store.ts';
 import { checksMade, stepFilesMade } from '../store-files/step-files.store.ts';
 import { writeCheckCloseout, writeCheckOutputs } from '../check/check.store.ts';
 import type { Cut } from '../workspace/worktree.store.ts';
-import { cutFor, depsGiven } from '../setup/setup.verb.ts';
+import { commandPlaceFor, cutFor, depsGiven } from '../setup/setup.verb.ts';
 import type { Trees } from '../workspace/install.verb.ts';
 import { besideHeard } from '../workspace/beside.store.ts';
 import type { Beside } from '../../contracts/beside-mounts.contract.ts';
@@ -261,6 +261,23 @@ const fileRecheck = Effect.fnUntraced(function* (f: Filing, r: Retry, out: Tried
 });
 
 /**
+ * File a try of a command node, where the try behind it ran, or, where that one's record names no workspace, where a first try would run
+ * (`commandPlaceFor`): nothing where that is not ready, and the ask stands for the next pass.
+ */
+const fileCommandTry = Effect.fnUntraced(function* (f: Filing, r: Retry, step: StepSpec & { run: string }, out: Tried, said: string) {
+  const { run } = f;
+  const record = recordNamed(run, r.step);
+  const at = yield* commandPlaceFor(f, step, record);
+  if (!at || !(yield* f.mayFile)) return;
+  const taskId = stepTaskId(run, r.step, r.try);
+  yield* fileCommand(f, step, taskId, at);
+  out.tried.push(r.step);
+  f.notes.push(said);
+  const { workspace, branch } = at.place;
+  run.steps[r.step] = tryFiled(f, step, { ...record, workspace, ...(branch === undefined ? {} : { branch }) }, r, taskId);
+});
+
+/**
  * File one try due, or stop its session first, and put it on the record with its note: nothing once the pass may file no more, and
  * nothing but the note where the engine refuses the close or the answer it needs. A person's recheck of one check (`--check`) files that
  * check itself: the others' tasks are kept, a refused one among them, and the pass files no check of a step one of whose checks stands
@@ -274,6 +291,7 @@ const fileTry = Effect.fnUntraced(function* (f: Filing, r: Retry, out: Tried) {
   const record = recordNamed(run, r.step);
   const said = tryWord(r, step);
   if (r.mode === 'recheck') return yield* fileRecheck(f, r, out, said);
+  if (isCommandNode(step)) return yield* fileCommandTry(f, r, step, out, said);
   const landing = placeTold(run, f.reads.steps, step, yield* PlaceService);
   const held = heldAnswered(f, r, step, record);
   const answers = held !== undefined;
@@ -352,7 +370,6 @@ const endedOf =
 const sendTry = Effect.fnUntraced(function* (f: Filing, r: Retry, step: StepSpec, taskId: string, answers: boolean, landing: PlacedStep) {
   const home = yield* StoreRoot;
   const { e, run, reads } = f;
-  if (isCommandNode(step)) return yield* fileCommand(f, step, taskId, landing.beside).pipe(Effect.as(undefined));
   const record = recordNamed(run, r.step);
   const files = stepFilesMade(home, run, r.step);
   const remote = isRemoteHarness(step.harness);
@@ -828,7 +845,7 @@ const fileWaits = Effect.fn('fileWaits')(function* (f: Filing, ready: readonly s
     const step = stepNamed(f, name);
     if (!isWaitNode(step)) continue;
     if (!(yield* f.mayFile)) break;
-    f.run.steps[name] = waitRecord(f.run, step, new Date().toISOString());
+    f.run.steps[name] = waitRecord(f.run, f.reads.steps, step, new Date().toISOString());
     laid.push(name);
   }
   return laid;

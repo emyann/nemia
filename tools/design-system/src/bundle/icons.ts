@@ -1,12 +1,13 @@
 /**
  * The lucide icons the board's own code imports, which the bundle hands a canvas as one namespace, `Nemia.Icons`, each by its lucide
- * name: a name imported under another (`Check as Done`) is exported by its lucide name, and a type (`LucideIcon`) is no icon.
+ * name: a name imported under another (`Check as Done`) is exported by its lucide name, and a type (`LucideIcon`) is no icon,
+ * whether its import is a type's whole or names it beside icons.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { SRC } from '../paths.ts';
 
-const IMPORT = /import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*['"]lucide-react['"]/g;
+const IMPORT = /import\s*\{([^}]*)\}\s*from\s*['"]lucide-react['"]/g;
 
 /**
  * The icon names one file imports from lucide-react; refused when it imports lucide in a form this does not read.

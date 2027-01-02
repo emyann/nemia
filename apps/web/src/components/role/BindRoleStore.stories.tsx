@@ -64,7 +64,7 @@ export const Sent: Story = {
   },
 };
 
-/** The same in a phone's window: the line wraps, and nothing is wider than the window. */
+/** The same in a phone's window: the fields stack, the line is whole, and nothing is wider than the window. */
 export const SentNarrow: Story = {
   ...Sent,
   beforeEach: async () => {

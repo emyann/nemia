@@ -4,6 +4,7 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { AgentForm } from '../components/agent/AgentForm';
 import { AgentRefused } from '../components/agent/AgentParts';
 import { RouteLink } from '@/components/look';
+import { FailureBox } from 'ui/parts';
 import { AgentRefusal, checkAgent, createAgent, type AgentDraft } from '../lib/api/agents.ts';
 import { hireAgent } from '../lib/api/factories.ts';
 import { keyFormQuery } from '../lib/api/builder.ts';
@@ -96,16 +97,13 @@ function HiredInto({ place: { factory, workflow, step } }: { place: HirePlace })
 /** The agent written but not hired: the hire's refusal, in the package's words, and the way to the step and to the agent. */
 function Unhired({ place: { factory, workflow, step }, agent, why }: { place: HirePlace; agent: string; why: string }) {
   return (
-    <div
+    <FailureBox
       ref={intoView}
       role="alert"
       data-hire-unhired
-      className="space-y-1 border border-failure bg-failure-container px-3 py-2 text-body-medium text-on-failure-container"
+      title={`${agent} is created, but not hired into ${workflow}/${step}:`}
+      said={why}
     >
-      <p className="font-medium">
-        {agent} is created, but not hired into {workflow}/{step}:
-      </p>
-      <p className="text-body-small whitespace-pre-wrap">{why}</p>
       <p className="text-body-small">
         <RouteLink {...workflowLink({ factory }, 'user', workflow, step)} className="underline underline-offset-2">
           Back to the step
@@ -116,7 +114,7 @@ function Unhired({ place: { factory, workflow, step }, agent, why }: { place: Hi
         </RouteLink>
         .
       </p>
-    </div>
+    </FailureBox>
   );
 }
 

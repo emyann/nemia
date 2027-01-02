@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { Body, Button } from 'ui/ds';
 import { FileView, PendingSwitch, TrustTag } from '@/components/look';
-import { Glyph } from 'ui/parts';
+import { FailureBox, Glyph } from 'ui/parts';
 import { Instructions } from './AgentFile';
 import { AgentLink, SkillRefused, SkillSourceBadge } from './AgentParts';
 import { LibraryUse } from './LibraryUse';
@@ -209,12 +209,7 @@ function Named({ skill }: { skill: SkillDetail['skill'] }) {
 
 /** Why the skill's file does not read. */
 function Unreadable({ error }: { error: string }) {
-  return (
-    <div data-skill-error className="space-y-1 border border-failure bg-failure-container px-3 py-2">
-      <p className="text-body-medium font-medium text-on-failure-container">Unreadable, so no agent can use it:</p>
-      <p className="font-mono text-body-small whitespace-pre-wrap break-words text-on-failure-container">{error}</p>
-    </div>
-  );
+  return <FailureBox data-skill-error title="Unreadable, so no agent can use it:" said={error} />;
 }
 
 /** The factories that use it and its Remove, outside a factory's page and for a skill of the store's library alone. */
@@ -240,14 +235,16 @@ function StatsUnder({ skill, place, range }: { skill: string; place: PagePlace; 
  */
 function Moved({ file, onReadAgain }: { file: string; onReadAgain: () => void }) {
   return (
-    <div data-skill-moved className="flex flex-wrap items-center gap-3 border border-failure bg-failure-container px-3 py-2">
-      <p className="min-w-0 flex-1 text-body-medium text-on-failure-container">
-        {file} changed on disk. Copy your edits before reading again.
-      </p>
-      <Button variant="outlined" onPress={onReadAgain}>
-        Read again
-      </Button>
-    </div>
+    <FailureBox data-skill-moved>
+      <div className="flex flex-wrap items-center gap-3">
+        <Body size="medium" className="min-w-0 flex-1">
+          {file} changed on disk. Copy your edits before reading again.
+        </Body>
+        <Button variant="outlined" onPress={onReadAgain}>
+          Read again
+        </Button>
+      </div>
+    </FailureBox>
   );
 }
 

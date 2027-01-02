@@ -36,7 +36,7 @@ import { SpecNode, type SpecFlowNode } from '../step/StepNode';
 import { ringed } from 'ui/facts/meaning';
 import { FLOOR_BOX } from '../../lib/classes';
 import { cn } from '../../lib/utils';
-import { Reading } from 'ui/parts';
+import { FailureBox, Reading } from 'ui/parts';
 import { CutPress, Form, FormField, FormFields, PendingButton, ReadTrouble } from '@/components/look';
 import { Button, Skeleton, TextField } from 'ui/ds';
 import { troubleLine } from '@/lib/api/read';
@@ -523,18 +523,20 @@ function KeysReading() {
 export function SaveRefused({ refusal, rereading, onReread }: { refusal: BuildRefusal; rereading: boolean; onReread: () => void }) {
   const nothingWritten = refusal.status !== null && refusal.status < 500;
   return (
-    <div data-refused className="space-y-1 border border-failure bg-failure-container px-3 py-2">
-      <p className="text-body-medium font-medium text-on-failure-container">
-        {nothingWritten ? (
+    <FailureBox
+      data-refused
+      title={
+        nothingWritten ? (
           <>
             Not saved, and nothing written. The api refused it
             {refusal.steps.length > 0 && <>, for {refusal.steps.join(' and ')}</>}:
           </>
         ) : (
           <>Not saved. The folder may have changed: {refusal.status === null ? 'no answer' : `error ${refusal.status}`}.</>
-        )}
-      </p>
-      <p className="font-mono text-body-small whitespace-pre-wrap break-words text-on-failure-container">{refusal.message}</p>
+        )
+      }
+      said={refusal.message}
+    >
       {(!nothingWritten || refusal.status === 409) && (
         <div className="flex flex-wrap items-center gap-2 pt-1">
           <PendingButton pending={rereading} variant="outlined" size="xsmall" onPress={onReread}>
@@ -543,7 +545,7 @@ export function SaveRefused({ refusal, rereading, onReread }: { refusal: BuildRe
           <span className="text-body-small text-yours">Your edits here are lost. Copy them first.</span>
         </div>
       )}
-    </div>
+    </FailureBox>
   );
 }
 

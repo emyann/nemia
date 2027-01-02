@@ -1,6 +1,7 @@
 import { useId, type CSSProperties } from 'react';
 import { Bar, BarChart, Line, LineChart, XAxis, YAxis, type BarShapeProps } from 'recharts';
 import { Body } from 'ui/ds';
+import { percent } from 'ui/facts/percent';
 import { SideScroll } from 'ui/parts';
 import { shareOf, spanOf, sparkPoint } from '@/lib/chart';
 import { cn } from '@/lib/utils';
@@ -16,9 +17,6 @@ const SVG_TEXT = { fontSize: 'var(--md-sys-typescale-body-small-size)' } satisfi
 
 /** How much of the quiet ink a series of the window before keeps. */
 const BEFORE_OPACITY = 0.45;
-
-/** A share in thousandths, as the percentage a width or an offset is written in. */
-const percent = (thousandths: number) => `${thousandths / 10}%`;
 
 /** A day counted, or `null` for one that was not. */
 type Day = number | null;

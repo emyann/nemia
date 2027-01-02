@@ -14,6 +14,7 @@ export { cutEdge, cutFoot, cutHold, cutPoints, cutRing, cutShape, type CutSize }
 export { CutTag } from './CutTag.tsx';
 export { Decision } from './Decision.tsx';
 export { DiffBar, DiffCount, DiffItem, DiffLines } from './Diff.tsx';
+export { FailureBox } from './FailureBox.tsx';
 export { FieldDiff, emptyWords } from './FieldDiff.tsx';
 export { FileLabel, FileName } from './FileName.tsx';
 export { Files, GoneFiles } from './Files.tsx';
@@ -26,6 +27,7 @@ export { HiddenText } from './HiddenText.tsx';
 export { Instant } from './Instant.tsx';
 export { Json } from './Json.tsx';
 export { Level } from './Level.tsx';
+export { LimitMark, LimitMeter } from './LimitMeter.tsx';
 export { Markdown } from './Markdown.tsx';
 export { OpenWide } from './OpenWide.tsx';
 export { Moving, MovingGroup, useEmptied } from './Moving.tsx';

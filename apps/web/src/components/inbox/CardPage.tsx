@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { Body, Button, Tab, TabPanel, Tabs, Title } from 'ui/ds';
-import { CopyId, Glyph, RollingCount, Instant } from 'ui/parts';
+import { CopyId, FailureBox, Glyph, RollingCount, Instant } from 'ui/parts';
 import { StripTabList } from '@/components/look';
 import { Labels, LabelTags } from '../field/Labels';
 import { cardQuery, type InboxCardPage } from '@/lib/api/inbox';
@@ -111,16 +111,7 @@ export function CardPage({ name, tab, file }: { name: string; tab?: 'files' | un
 
       <Refused refusal={refusal && { ...refusal, entry: card }} onDone={() => setRefusal(null)} />
       {triedShown(card) && <TriedHere entry={card} />}
-      {card.error !== null && (
-        <div className="space-y-1 border border-failure bg-failure-container px-3 py-2">
-          <Body size="medium" className="font-medium text-on-failure-container">
-            Not a card, cannot start:
-          </Body>
-          <Body size="small" className="font-mono whitespace-pre-wrap break-words text-on-failure-container">
-            {card.error}
-          </Body>
-        </div>
-      )}
+      {card.error !== null && <FailureBox title="Not a card, cannot start:" said={card.error} />}
 
       <Tabs
         selectedKey={tab === 'files' ? 'files' : 'about'}

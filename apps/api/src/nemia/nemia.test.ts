@@ -34,9 +34,6 @@ const errorOf = (body: unknown) => String((body as { message?: unknown }).messag
 /** What the agent `drafter` proposed, as the store keeps it. */
 const PROPOSED = path.join(root, 'auto', 'drafter.proposed.json');
 
-/** The names once allowed to speak in her chat, as the store kept them. */
-const SPEAKERS = path.join(root, 'nemia', 'chat', 'speakers.json');
-
 /** A proposal of one rule, as an agent writes it. */
 const PROPOSAL = { rules: [{ id: 'tries', answer: 'retry', steps: ['implement'], when: ['checked'] }], guidance: ['be kind'] };
 
@@ -127,7 +124,7 @@ test('REFUSED: a reach of neither a factory nor a run, or of both (422), and of 
   assert.equal(ghost.status, 404, JSON.stringify(ghost.body));
 });
 
-test('REFUSED: the retired speakers of her chat are no route — listed, allowed or taken back, each a 404 that writes nothing', async () => {
+test('REFUSED: the retired speakers of her chat are no route — listed, allowed or taken back, each a 404', async () => {
   for (const [method, url] of [
     ['GET', '/api/nemia/chat/speakers'],
     ['PUT', '/api/nemia/chat/speakers/operator'],
@@ -136,5 +133,4 @@ test('REFUSED: the retired speakers of her chat are no route — listed, allowed
     const res = await app.request(url, { method, headers: BOARD, ...(method === 'PUT' ? { body: '{}' } : {}) });
     assert.equal(res.status, 404, `${method} ${url}`);
   }
-  assert.equal(fs.existsSync(SPEAKERS), false, 'no list is written');
 });

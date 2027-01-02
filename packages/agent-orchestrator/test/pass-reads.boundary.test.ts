@@ -18,6 +18,8 @@ import {
   acceptAsk,
   approvalAsk,
   askNames,
+  chatDropped,
+  chatPlanted,
   plantAsk,
   plantMarker,
   readAsks,
@@ -28,11 +30,12 @@ import {
   standingPlanted,
 } from '../testing.ts';
 import { settingsOf, type Env } from '../src/config/config.store.ts';
+import { keepOnce } from '../src/nemia/keep.verb.ts';
 import { describe, test, type TestContext, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { DatabaseSync, StatementSync } from 'node:sqlite';
 import { execFileSync } from 'node:child_process';
 import { Effect } from 'effect';
 import type { TaskPhase } from '../src/run.ts';
@@ -581,7 +584,7 @@ row(
     await onePass(b);
     const before = Effect.runSync(readStanding(ROOT));
     const db = new DatabaseSync(keyspaceFile(ROOT));
-    const names = ['standing.json', 'tick-recent.json', 'programs.json', 'schedules'].map((name) => path.join(ROOT, name));
+    const names = ['standing.json', 'tick-recent.json', 'programs.json', 'schedules', 'nemia/chat'].map((name) => path.join(ROOT, name));
     const touched: string[] = [];
     const spies = (['readFileSync', 'writeFileSync', 'openSync', 'existsSync', 'statSync', 'lstatSync', 'readdirSync'] as const).map(
       (name) => vi.spyOn(fs, name),
@@ -599,6 +602,36 @@ row(
     const after = Effect.runSync(readStanding(ROOT));
     assert.deepEqual([touched, after?.places], [[], before?.places]);
     assert.ok((after?.at ?? '') > (before?.at ?? ''), 'and when they were read moved on');
+  },
+);
+
+row(
+  STANDING,
+  "a pass reads nothing of Nemia's chat, and a beat of her keeper reads all of it in one query, however long it is",
+  async () => {
+    const { b } = await theStore();
+    const spies = (['all', 'get', 'iterate'] as const).map((name) => vi.spyOn(StatementSync.prototype, name));
+    const asked = async (work: () => Promise<unknown>) => {
+      for (const spy of spies) spy.mockClear();
+      await work();
+      return spies.flatMap((spy) => spy.mock.contexts).filter((of) => /\bchat_(lines|reads)\b/.test((of as StatementSync).sourceSQL))
+        .length;
+    };
+    const words = (from: number, to: number) =>
+      Array.from({ length: to - from }, (_, i) => ({ id: `o${from + i}`, at: '2026-10-15T12:00:00.000Z', text: 'said' }));
+    const marksOf = (outbox: ReturnType<typeof words>) => outbox.map(({ id, at }) => ({ id, said: at, attempt: 1 }));
+    const beat = () => asked(() => runWith(b.e, keepOnce()));
+    const seen: number[] = [];
+    try {
+      chatPlanted(ROOT, { outbox: words(0, 2), delivered: marksOf(words(0, 2)) });
+      seen.push(await asked(() => onePass(b)), await beat());
+      chatPlanted(ROOT, { outbox: words(2, 60), delivered: marksOf(words(2, 60)) });
+      seen.push(await asked(() => onePass(b)), await beat());
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+      chatDropped(ROOT);
+    }
+    assert.deepEqual(seen, [0, 1, 0, 1]);
   },
 );
 

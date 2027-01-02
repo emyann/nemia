@@ -48,7 +48,7 @@ export default {
    * tab the recap, where **Submit is refused until every question is answered** — the rule this page is for, pressed in both states.
    * Every answer is filed as one write, which her chat draws as the choice on the ask.
    *
-   * Her task, her level and her chat's files are taken back after.
+   * Her task, her level and her chat are taken back after.
    */
   name: 'chat-asks-many',
   route: '/',

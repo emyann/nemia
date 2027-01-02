@@ -70,7 +70,7 @@ export const Settled: Story = {
     await expect(chosenIn(canvasElement)).toEqual(['Its closeouts']);
     await expect(optionIn(canvasElement, 'Its closeouts')).toHaveTextContent('Its pick · chosen');
     await expect(canvasElement.querySelector('[data-given]')).toHaveTextContent(
-      /^Answered by operator, .*\d.*, with the note “Keep the pictures too\.”$/,
+      /^Answered by operator, on ann's word, .*\d.*, with the note “Keep the pictures too\.”$/,
     );
   },
 };
@@ -84,6 +84,7 @@ export const SettledSeveral: Story = {
     await expect(optionIn(canvasElement, 'Its closeouts'), 'the pick, not chosen').not.toHaveTextContent('chosen');
     await expect(canvasElement.querySelector('[data-own-said]')).toHaveTextContent('“Until the disk is half full.”');
     await expect(canvasElement.querySelectorAll('[data-given]').length).toBe(1);
+    await expect(canvasElement.querySelector('[data-decided="own"]')).toHaveTextContent('own decision');
   },
 };
 
@@ -103,7 +104,7 @@ export const WordsAlone: Story = {
   play: async ({ canvasElement }) => {
     await readOnly(canvasElement);
     await expect(chosenIn(canvasElement)).toEqual([]);
-    await expect(canvasElement.querySelector('[data-given]')).toHaveTextContent(/^Approved by operator/);
+    await expect(canvasElement.querySelector('[data-given]')).toHaveTextContent(/^Approved by operator, decision not said,/);
     await expect(canvasElement.querySelector('[data-given-words]')).toHaveTextContent(
       'Keep the closeouts, and drop the transcripts after a week.',
     );

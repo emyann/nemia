@@ -309,6 +309,13 @@ test("Continue asks the tick for another try of a session the harness blocked: a
   assert.doesNotMatch(html, /data-copy|ae stop/, 'no commands to copy');
 });
 
+test('a continue with words says whose decision they are and waits for a name; one with none says none', () => {
+  const relayed = { how: 'relayed', of: 'ann' } as const;
+  assert.deepEqual(Answering.continueBody('Try again.', relayed), { mode: 'continue', message: 'Try again.', decided: relayed });
+  assert.equal(Answering.continueBody('Try again.', null), null, 'no name yet: nothing to send');
+  assert.deepEqual(Answering.continueBody('  ', relayed), { mode: 'continue' }, 'the api refuses a decision beside no words');
+});
+
 test('the approval under a step: the try, when, and the words as they were written — or that there were none', () => {
   const words = 'Ship the second reading.\nKeep the flag <b>off</b> by default.';
   const html = renderToStaticMarkup(createElement(Gates.Approved, { run: 'r-1', step: 'plan', approval: { try: 2, at, message: words } }));

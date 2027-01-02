@@ -86,6 +86,7 @@ const FilesAnswerSchema = Schema.Struct({
   ),
   message: Schema.optionalKey(Schema.String),
   actor: Schema.optionalKey(Actor),
+  decided: Schema.optionalKey(Decided),
   refused: Schema.optionalKey(Schema.String),
 });
 

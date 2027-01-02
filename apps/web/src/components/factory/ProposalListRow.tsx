@@ -7,10 +7,10 @@
  * Review is the one judgement the list offers, a link to the proposal's page.
  */
 import { Bot, UserRound } from 'lucide-react';
-import { OWNER_USER } from 'objects';
+import { type Decided, OWNER_USER } from 'objects';
 import { Body, Title } from 'ui/ds';
 import { CutButton, CutFrame, OutcomeTag, TextLink } from '@/components/look';
-import { Glyph, ObjectChip } from 'ui/parts';
+import { Decision, Glyph, ObjectChip } from 'ui/parts';
 import { dateParts } from 'ui/facts/dateParts';
 import { messageToneOf, proposalSaid } from '@/lib/proposalStatus';
 import { timeOfDay } from 'ui/facts/timeOfDay';
@@ -72,9 +72,19 @@ function ProposedBy({ factory, by }: { factory: string; by: ProposalListed['stat
   );
 }
 
+/** Whose decision an answer was, on a line of its own under the name of who gave it. */
+function Whose({ decided }: { decided: Decided | undefined }) {
+  return (
+    <>
+      <span aria-hidden="true" />
+      <Decision decided={decided} />
+    </>
+  );
+}
+
 /**
- * Who judged `status`'s proposal, with the word for it: who approved it, or who declined it, `not recorded` where an old record names
- * nobody; none for a proposal neither approved nor declined.
+ * Who judged `status`'s proposal, with the word for it: who approved it, or who declined it, and whose decision it was, `not recorded`
+ * alone where an old record names nobody; none for a proposal neither approved nor declined.
  * @param props.status The proposal's status.
  */
 function Judged({ status }: { status: ProposalListed['status'] }) {
@@ -87,6 +97,7 @@ function Judged({ status }: { status: ProposalListed['status'] }) {
           approved
         </span>
         <Actor name={approved.agent ?? approved.user ?? OWNER_USER} agent={approved.by === 'rule' && approved.agent !== undefined} />
+        <Whose decided={approved.decided} />
       </span>
     );
   if (declined || DECLINED.includes(status.phase))
@@ -96,7 +107,10 @@ function Judged({ status }: { status: ProposalListed['status'] }) {
           declined
         </span>
         {declined ? (
-          <Actor name={declined.agent ?? declined.user ?? OWNER_USER} agent={declined.agent !== undefined} />
+          <>
+            <Actor name={declined.agent ?? declined.user ?? OWNER_USER} agent={declined.agent !== undefined} />
+            <Whose decided={declined.decided} />
+          </>
         ) : (
           <span>not recorded</span>
         )}
@@ -136,7 +150,7 @@ function Chips({ proposal }: { proposal: ProposalListed }) {
 
 /**
  * A proposal that does not wait on the person, as a row of its day: its outcome, its title and what it changes, the time, and who proposed
- * and approved or declined it.
+ * and approved or declined it. One column where the row has under 560 px of its own, three from there.
  * @param props.factory The factory's name.
  * @param props.proposal The proposal as the list serves it.
  * @param props.timeZone An IANA time zone the time is said in, or undefined for the browser's own.
@@ -149,36 +163,38 @@ export function ProposalListRow({ factory, proposal, timeZone }: { factory: stri
     <li
       data-factory-proposal={name}
       data-proposal-phase={proposal.status.phase}
-      className="grid grid-cols-[222px_minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 border-t border-outline-variant px-4 py-3 first:border-t-0"
+      className="@container/row border-t border-outline-variant px-4 py-3 first:border-t-0"
     >
-      <Body size="small" component="div" className="flex flex-col items-start gap-2 text-on-surface-variant">
-        <OutcomeTag phase={proposal.status.phase} />
-        <div data-proposal-who className="grid w-[222px] grid-cols-[64px_150px] items-center justify-items-start gap-x-2 gap-y-0.5">
-          <ProposedBy factory={factory} by={proposal.status.proposedBy} />
-          <Judged status={proposal.status} />
-        </div>
-      </Body>
-      <div className="flex min-w-0 flex-col gap-2">
-        <Body size="medium" component="p" className="line-clamp-2">
-          <TextLink to="/factories/$factory/proposals/$name" params={{ factory, name }} title={name}>
-            {proposal.spec.title}
-          </TextLink>
+      <div className="grid grid-cols-1 items-start gap-x-4 gap-y-2 @min-[560px]/row:grid-cols-[222px_minmax(0,1fr)_auto]">
+        <Body size="small" component="div" className="flex flex-col items-start gap-2 text-on-surface-variant">
+          <OutcomeTag phase={proposal.status.phase} />
+          <div data-proposal-who className="grid w-[222px] grid-cols-[64px_150px] items-center justify-items-start gap-x-2 gap-y-0.5">
+            <ProposedBy factory={factory} by={proposal.status.proposedBy} />
+            <Judged status={proposal.status} />
+          </div>
         </Body>
-        {said !== undefined && tone !== 'none' && (
-          <Body
-            size="small"
-            component="p"
-            data-proposal-message
-            className={cn('line-clamp-2 wrap-anywhere', tone === 'failure' ? 'text-error' : 'text-on-surface-variant')}
-          >
-            {said}
+        <div className="flex min-w-0 flex-col gap-2">
+          <Body size="medium" component="p" className="line-clamp-2">
+            <TextLink to="/factories/$factory/proposals/$name" params={{ factory, name }} title={name}>
+              {proposal.spec.title}
+            </TextLink>
           </Body>
-        )}
-        <Chips proposal={proposal} />
+          {said !== undefined && tone !== 'none' && (
+            <Body
+              size="small"
+              component="p"
+              data-proposal-message
+              className={cn('line-clamp-2 wrap-anywhere', tone === 'failure' ? 'text-error' : 'text-on-surface-variant')}
+            >
+              {said}
+            </Body>
+          )}
+          <Chips proposal={proposal} />
+        </div>
+        <Body size="small" component="span" className="text-on-surface">
+          <time dateTime={proposal.metadata.creationTimestamp}>{timeOfDay(new Date(proposal.metadata.creationTimestamp), timeZone)}</time>
+        </Body>
       </div>
-      <Body size="small" component="span" className="text-on-surface">
-        <time dateTime={proposal.metadata.creationTimestamp}>{timeOfDay(new Date(proposal.metadata.creationTimestamp), timeZone)}</time>
-      </Body>
     </li>
   );
 }

@@ -210,6 +210,7 @@ export const sentBackWith = Effect.fnUntraced(function* (
     try: tryOf(run, gate),
     at: new Date().toISOString(),
     ...by,
+    ...whose,
     ...(said.message?.trim() ? { message: said.message } : {}),
   };
   const answer = said.declined.length ? filesAnswerOf(filesReadOf(run.steps[gate]), { ...given, declined: said.declined }) : undefined;

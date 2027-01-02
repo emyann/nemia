@@ -352,6 +352,7 @@ export const approveRun = Effect.fn('approve')(function* (
   const caps = set.caps.map((c) => ({ step: c.step, usd: c.usd }));
   const wait = gateWait(run, stepName, tryOf(run, stepName));
   const at = new Date().toISOString();
+  const answer = { try: wait.try, at, message, actor, decided, says: fileSaysOf(steps, stepName, closeoutReader(views, run, steps)) };
   const granted: GateResult = {
     at,
     ...(message !== undefined ? { message } : {}),
@@ -359,13 +360,7 @@ export const approveRun = Effect.fn('approve')(function* (
     ...(yield* budgetsKept(run, caps)),
     ...(declined.length ? { declined: declined.map((d) => ({ node: d.node, name: d.name })) } : {}),
     ...(accepted.length ? { accepted: accepted.map((d) => ({ node: d.node, name: d.name })) } : {}),
-    ...filesGranted(run.steps[stepName], filesSaid?.accepted ?? [], {
-      try: wait.try,
-      at,
-      message,
-      actor,
-      says: fileSaysOf(steps, stepName, closeoutReader(views, run, steps)),
-    }),
+    ...filesGranted(run.steps[stepName], filesSaid?.accepted ?? [], answer),
     ...givenBy({ actor, decided }),
   };
   const approval: Approval = { step: wait.step, try: wait.try, ...granted };

@@ -38,6 +38,7 @@ import {
   type AgentWrite,
   Card,
   CardResent,
+  type Decided,
   CheckOutput,
   ClusterRole,
   ClusterRoleBinding,
@@ -1028,14 +1029,17 @@ export const proposals = {
       write(Proposal, 'Read the proposals again.', undefined, refuse),
       dry?.signal,
     ),
-  /** The proposal `name` approved, the person's: answers it as it then reads, applied where it applies at approval. */
-  approve: (namespace: string, name: string) =>
+  /**
+   * The proposal `name` approved, the person's, `decided` saying whose decision it is: answers it as it then reads, applied where it
+   * applies at approval.
+   */
+  approve: (namespace: string, name: string, decided: Decided) =>
     call(
-      (c) => c.proposals.approve({ params: { namespace, name }, payload: null }).pipe(Effect.flatMap(whole(Proposal))),
+      (c) => c.proposals.approve({ params: { namespace, name }, payload: { decided } }).pipe(Effect.flatMap(whole(Proposal))),
       write(Proposal, PROPOSAL_JUDGED),
     ),
-  /** The proposal `name` declined, the person's, `payload` saying why or nothing: answers it as it then reads. */
-  decline: (namespace: string, name: string, payload: { message?: string }) =>
+  /** The proposal `name` declined, the person's, `payload` saying whose decision it is and why, or no why: answers it as it then reads. */
+  decline: (namespace: string, name: string, payload: { message?: string; decided: Decided }) =>
     call(
       (c) => c.proposals.decline({ params: { namespace, name }, payload }).pipe(Effect.flatMap(whole(Proposal))),
       write(Proposal, PROPOSAL_JUDGED),

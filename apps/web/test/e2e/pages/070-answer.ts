@@ -100,9 +100,9 @@ export default {
       'and they no longer say it asks: nobody waits on you for it',
     );
     const written = JSON.parse(storedAsks(FAKE.id)[file] ?? 'null');
-    if (written?.mode !== 'continue' || written?.message !== ANSWER) {
+    if (written?.mode !== 'continue' || written?.message !== ANSWER || written?.decided?.how !== 'own') {
       throw new Refused(
-        `the ask is written as wf retry writes it, with the answer — the run's ask ${file} holds ${JSON.stringify(written)}`,
+        `the ask is written as wf retry writes it, with the answer, the person's own decision — the run's ask ${file} holds ${JSON.stringify(written)}`,
       );
     }
     await settled(page);

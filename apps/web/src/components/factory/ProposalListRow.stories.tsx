@@ -9,12 +9,12 @@ import { FACTORY, LIST_ZONE, LISTED, listed } from '../../../.storybook/fixtures
 const [WAITING, APPLIED, FROM_A_RUN, , DECLINED] = [LISTED[0], LISTED[1], LISTED[2], LISTED[3], LISTED[4]];
 const FAILED = LISTED[6];
 
-/** What a story draws: a proposal of the list, where it is drawn, and whether its Review is the filled one (a waiting frame's). */
-type Args = ComponentProps<typeof ProposalListRow> & { filled?: boolean };
+/** What a story draws: a proposal of the list, where and how wide it is drawn, and whether its Review is filled (a waiting frame's). */
+type Args = ComponentProps<typeof ProposalListRow> & { filled?: boolean; width?: number };
 
 /** A row of the list inside the frame of its day. */
 const row = (args: Args) => (
-  <div style={{ width: 900 }}>
+  <div data-holder style={{ width: args.width ?? 900, maxWidth: '100%' }}>
     <CutFrame>
       <ul>
         <ProposalListRow factory={args.factory} proposal={args.proposal} timeZone={args.timeZone} />
@@ -63,6 +63,7 @@ export const Applied: Story = {
     await expect(canvasElement.querySelector('[data-proposal-message]')).toBeNull();
     await expect(canvasElement.querySelectorAll('[data-object-chip]')).toHaveLength(3);
     await expect(canvasElement.querySelector('[data-judged="approved"]')?.textContent).toContain('owner');
+    await expect(canvasElement.querySelector('[data-decided="own"]')).toHaveTextContent('own decision');
   },
 };
 
@@ -85,10 +86,11 @@ export const DeclinedNotRecorded: Story = {
   args: { proposal: DECLINED },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-judged="declined"]')?.textContent).toContain('not recorded');
+    await expect(canvasElement.querySelector('[data-decided]')).toBeNull();
   },
 };
 
-/** Declined by a user, named, their words under the title in place of the machinery's sentence. */
+/** Declined by a user, named, on another's word, their words under the title in place of the machinery's sentence. */
 export const DeclinedByAUser: Story = {
   args: {
     proposal: listed(
@@ -98,15 +100,32 @@ export const DeclinedByAUser: Story = {
       'Hire a reviewer into plan.',
       [{ kind: 'Hire', name: 'build.plan', verb: 'create' }],
       {
-        declinedBy: { user: 'sam', at: '2026-12-05T11:00:00.000Z', message: 'The plan step already has a reviewer.' },
+        declinedBy: {
+          user: 'sam',
+          at: '2026-12-05T11:00:00.000Z',
+          message: 'The plan step already has a reviewer.',
+          decided: { how: 'relayed', of: 'ann' },
+        },
         message: 'it was declined.',
       },
     ),
   },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-judged="declined"]')?.textContent).toContain('sam');
+    await expect(canvasElement.querySelector('[data-decided="relayed"]')).toHaveTextContent("on ann's word");
     await expect(canvasElement.querySelector('[data-proposal-message]')).toHaveTextContent('The plan step already has a reviewer.');
     await expectTone(canvasElement, 'text-on-surface-variant');
+  },
+};
+
+/** The same row in a phone's column: one line under another, and nothing runs past it. */
+export const DeclinedByAUserNarrow: Story = {
+  args: { ...DeclinedByAUser.args, width: 328 },
+  play: async ({ canvasElement }) => {
+    const holder = canvasElement.querySelector('[data-holder]')!;
+    await expect(holder.scrollWidth).toBeLessThanOrEqual(holder.clientWidth);
+    const held = canvasElement.querySelector('[data-decided]')!.getBoundingClientRect();
+    await expect(held.right).toBeLessThanOrEqual(holder.getBoundingClientRect().right);
   },
 };
 

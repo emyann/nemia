@@ -2597,8 +2597,10 @@ condition took or, at its gate, proposes, with who answered it (`by`: table, scr
 condition that took another route and which. No reader takes it from the step's sentence.
 
 Any kind may answer `unsure` with its reason instead: the condition reads `blocked`, and a person names the route. A table or a script
-condition names no `agent:`. No condition has a workspace of its own: it cuts no worktree and commits nothing, and a step after it takes
-its workspace as if it followed the condition's first parent; load refuses `workspace:`, `check:`, `retries:` and `resume:` on it.
+condition names no `agent:`. A step after a condition takes its workspace as if it followed the condition's first parent; load refuses `workspace:`, `check:`, `retries:` and `resume:` on it. A script runs where a command node there
+would (`commandHome`, *A command node*, below), its first parent by name asked first, and never in a person's clone. Where no step before
+it stood in a workspace of the run's, it is cut one as a first command is: its record keeps it, what the script leaves there is handed off
+under the condition's name, and the step it starts continues there. `nemia retry` runs the script again, in the same place.
 
 A route names the nodes it starts, so a node needs no key to say which route it runs on: the condition adds itself to the `after:` of
 each node its routes name. `end` is the reserved target: the run ends on that route, which succeeds, and no node is named `end`. Load
@@ -3151,7 +3153,7 @@ reads a step's checks reads these: its row says `checking`, names each undecided
 does), and the same words reach `nemia get runs`, the board and the MCP port.
 
 The node files no task. When its parents have passed, the pass lays its record with its checks and no task (`taskId` is null), in
-the workspace a command there would run in (`commandHome`), or in none where no step before it stood in one, and stands on its checks alone: `pending`, `checking`, `verified`, or `failed (check)` where a condition is
+the workspace a command there would run in (`commandHome`), or in none where no step before it stood in one, and stands on its checks alone, each printed in the node's files folder: `pending`, `checking`, `verified`, or `failed (check)` where a condition is
 written False. A False refuses it as any failed check does and the run waits on a person: `retries:` is refused at load, and
 `nemia retry --recheck` is a new try, whose conditions are written afresh, since a condition belongs to the try it was written for.
 It takes `kind:`, `after:`, `place:` and `waitsFor:`; load refuses any other key, `gate:` and `check:` among them, an instruction, an
@@ -4812,7 +4814,12 @@ workflow the factory offers (`declarationsOf`): a setting nothing declares, a va
 a workflow from loading are refused, but a held setting nothing declares can be taken off. A write of the whole factory (`PUT
 /api/factories/<name>`) judges by the same function each setting it adds, changes or leaves out, and none it leaves as it is. For a
 proposal, the steps, agents, programs and hires are filled with the old settings and the new to say what
-the change lets through or runs anew. Any agent of a factory proposes in its own (`mayPropose`); a user
+the change lets through or runs anew. A Workflow is judged by its steps' fences and secrets, and by the code it runs (`workflowPairs`,
+`src/propose/workflow-access.ts`): each command of a step (`run`, `check`, `checks`, a condition's script), each machine need's check and
+fixes, and each script beside the steps that is added or rewritten widens, and is named; so does a command that reads a setting whose
+declared default changes, whether or not the factory holds a value of it. A script is any text file beside the steps that no
+step names as its `output:`, `view:` or `gateView:` (`scriptsChanged`, `contracts/scripts-changed.contract.ts`), so one a script imports
+counts, and no name or extension is listed; a step's text, a schema, a view and a script taken away do not widen. Any agent of a factory proposes in its own (`mayPropose`); a user
 approves outright, where its roles grant it the approval (`create` on `proposals/approve`) and every change the proposal makes and it
 holds every rule of each Role and RoleBinding the proposal writes (`escalationOf`, refused `escalates`), as Kubernetes holds
 that no one grants what they do not hold, and its own proposal only while it holds `own-proposals`, one that widens access `wider-access`, one

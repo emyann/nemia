@@ -74,8 +74,22 @@ For each object, Nemia works out whether the change widens access: whether the o
 before, stop refusing one it refused, or run in a permission mode that reaches further. Removing an object never widens access: what it
 refused went with what it let through. A setting widens access when a step, an agent, or a program that reads it could then do more, or
 when a command changes that a step, a check, or a workflow's machine need runs, or what a step passes to its harness. A proposal that widens access says so when it is listed, with one line under each change for
-every rule it lets through anew, every refusal it drops and a mode that reaches further, and a rule has to accept that explicitly (see
+every rule it lets through anew, every refusal it drops, a mode that reaches further, and every command or script it changes, and a rule has to accept that explicitly (see
 [Roles](/docs/roles/#let-an-agent-approve)).
+
+A Workflow proposal also widens access when it changes code the workflow runs:
+
+- **A command:** a step's `run`, its `check` or `checks` (turning one off or taking it away counts), a condition's script, or a machine
+  need's check or fix. A new default for a setting that a command reads counts, even where your factory sets its own value. So does the
+  condition a check waits on.
+- **A script next to the steps:** any text file that is added or rewritten there, unless a step names it as its result schema (`output`) or a view
+  (`view`, `gateView`). A file that a script imports or reads counts too.
+
+Each one is named, for example `implement: its check command changes` or `script check.ts changes`. A change to a step's text, a schema, or a view
+doesn't widen access, and neither does removing a script.
+
+The mark tells you that code changed, not that the change is safe: read the diff before you approve. In a diff, a character you couldn't
+see, or one that would change the order the line reads in, is shown as its code, such as `U+202E`.
 
 ## Change a few lines
 

@@ -1229,6 +1229,99 @@ test('widening: an Agent proposal adding an allowedTools rule widens, a rule tha
   assert.equal((await run(approveProgram(agentOf('reviewer', 'widen'), 'widen', q.metadata.name, PLACE))).status.phase, 'applied');
 });
 
+describe('a Workflow proposal that changes a command or a script widens, and a rule that takes no widening leaves it to the person', () => {
+  const NAME = 'commands';
+  const NEED = {
+    name: 'gh',
+    message: 'gh is there.',
+    check: 'gh --version',
+    fixes: [{ command: 'brew install gh', message: 'Install it.' }],
+  };
+  type Spec = {
+    nodes: { name: string; keys: Record<string, unknown>; body: string }[];
+    needs?: (typeof NEED)[];
+    files?: { path: string; text: string }[];
+  };
+  const withPlan = (spec: Spec, keys: Record<string, unknown>, body?: string) => ({
+    ...spec,
+    nodes: spec.nodes.map((s) => (s.name === 'plan' ? { ...s, keys: { ...s.keys, ...keys }, body: body ?? s.body } : s)),
+  });
+  const withFile = (spec: Spec, file: string, text: string) => ({
+    ...spec,
+    files: spec.files?.map((f) => (f.path === file ? { ...f, text } : f)),
+  });
+  const SCHEMA = (title: string) =>
+    `${JSON.stringify({ type: 'object', title, properties: { plan: { type: 'string' } }, required: ['plan'], additionalProperties: false })}\n`;
+  const VIEW = (title: string) =>
+    `${JSON.stringify({
+      root: 'all',
+      elements: {
+        all: { type: 'Stack', props: {}, children: ['said'] },
+        said: { type: 'Group', props: { title }, children: ['field:plan'] },
+      },
+    })}\n`;
+  const proposedOver = async (change: (spec: Spec) => unknown) => {
+    const now = await run(currentOf(PLACE, NAME, 'Workflow', 'dev'));
+    const object: ProposedObject = {
+      kind: 'Workflow',
+      metadata: { name: 'dev', resourceVersion: now.version ?? undefined },
+      spec: change(now.spec as Spec),
+    };
+    return run(proposeProgram(agentOf('shipper', NAME), NAME, { title: 'A change', objects: [object] }, PLACE));
+  };
+  beforeAll(async () => {
+    const dev = path.join(factory(NAME), 'workflows', 'dev');
+    fs.writeFileSync(path.join(dev, 'WORKFLOW.md'), `---\ndescription: Plan.\nneeds: ${JSON.stringify([NEED])}\n---\n# dev\n`);
+    fs.writeFileSync(
+      path.join(dev, 'plan.md'),
+      STEP.replace('budget: 5', 'budget: 5\ncheck: node check.ts\noutput: plan.json\nview: plan.view.json'),
+    );
+    fs.writeFileSync(path.join(dev, 'check.ts'), 'process.exit(1);\n');
+    fs.writeFileSync(path.join(dev, 'plan.json'), SCHEMA('A plan'));
+    fs.writeFileSync(path.join(dev, 'plan.view.json'), VIEW('A plan'));
+    await bound(NAME, 'reviewer', ['workflows'], ['update']);
+    await ruleConfirmed('reviewer', {
+      factory: NAME,
+      resources: ['workflows'],
+      resourceNames: [],
+      verbs: ['update'],
+      widens: false,
+      proposedBy: [],
+    });
+  });
+  for (const [what, change, said] of [
+    ['only a script', (spec: Spec) => withFile(spec, 'check.ts', 'process.exit(0);\n'), 'script check.ts changes'],
+    ["only a check's command", (spec: Spec) => withPlan(spec, { check: 'true' }), 'plan: its check command changes'],
+    [
+      "only a need's fix",
+      (spec: Spec) => ({ ...spec, needs: [{ ...NEED, fixes: [{ command: 'sh x', message: 'Install it.' }] }] }),
+      'need gh: its fix command changes',
+    ],
+  ] as const)
+    test(`${what}: widens, named, and the rule does not take it`, async () => {
+      const p = await proposedOver(change);
+      assert.deepEqual(
+        p.status.changes.map((c) => [c.access, c.widenedBy]),
+        [['widens', [said]]],
+      );
+      assert.equal((await refusalOf(approveProgram(agentOf('reviewer', NAME), NAME, p.metadata.name, PLACE))).reason, 'NoRule');
+    });
+  for (const [what, change] of [
+    ["only a step's text", (spec: Spec) => withPlan(spec, {}, 'Plan it well.\n')],
+    ['only a schema', (spec: Spec) => withFile(spec, 'plan.json', SCHEMA('The plan'))],
+    ['only a view', (spec: Spec) => withFile(spec, 'plan.view.json', VIEW('The plan'))],
+    ["a step's text, its files left out of the spec", ({ files: _files, ...spec }: Spec) => withPlan(spec, {}, 'Plan it twice.\n')],
+  ] as const)
+    test(`${what}: same, and the rule takes it`, async () => {
+      const p = await proposedOver(change);
+      assert.deepEqual(
+        p.status.changes.map((c) => [c.access, c.widenedBy]),
+        [['same', undefined]],
+      );
+      assert.equal((await run(approveProgram(agentOf('reviewer', NAME), NAME, p.metadata.name, PLACE))).status.phase, 'applied');
+    });
+});
+
 test("REFUSED at confirm: a proposal rule past the agent's roles (Invalid), one of an agent with no approval granted (Invalid), and one within them goes on", async () => {
   factory('confirm');
   await bound('confirm', 'shipper', ['workflows'], ['update']);

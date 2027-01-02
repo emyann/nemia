@@ -153,6 +153,25 @@ describe('a workflow node hands the workflow it starts what its page takes', () 
     refused(() => load({ ...made, go: list }, page(''), { next: page('takes:\n  z: {}\n') }), 'steps[go].consumes');
   });
 
+  test('a card node hands nothing to the workflow its cards are for, since it starts no run of it', () => {
+    const list = JSON.stringify({
+      type: 'object',
+      properties: { items: { 'x-shape': 'changes' } },
+      required: ['items'],
+      additionalProperties: false,
+    });
+    const files = '---\nkind: card\nplace: git\nforEach: y.items\nworkflow: next\n---\nFile them.\n';
+    parseFolder(
+      Object.entries({ ...made, go: files }),
+      (file) => (file === 'WORKFLOW.md' ? page('') : file.endsWith('.json') ? list : undefined),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      () => page('takes:\n  z: {}\n'),
+    );
+  });
+
   test('a workflow not found beside this one is judged where it starts', () => {
     load({ ...made, go: starts('elsewhere', ['y']) }, page(''), {});
   });

@@ -99,14 +99,8 @@ holds what every change needs.
   before.json` before it and `after.json` after, then `node tools/coverage/compare.ts before.json after.json`, which exits 1 naming
   each file whose hit lines or branches fell; records on each side of a `--` say apart, as varying, a line they disagree on. A session's measure, never run by the suite or CI: it runs the package's whole suite with Vitest's v8 coverage (`@vitest/coverage-v8`).
 - **A run's checks inherit an allow list of the daemon's environment** (`inheritedEnv`, `packages/agent-runtime/src/harness/inherited-env.ts`),
-  with the names `NEMIA_PASS_ENV` lists: a test that needs another variable sets it itself. A daemon on a release before that hands a run
-  all of its environment but the telemetry, so until the live one runs it the test seats still drop the
-  daemon's per-session variables (`WF_SESSION_TOKEN`, `WF_MEMORY_LIMIT`, `WF_MEMORY_REQUEST`, `WF_CHECK_MEMORY_REQUEST`,
-  `WF_MEMORY_RESERVED`, `WF_CGROUP_PARENT`) and its serving ones (`NEMIA_BIND`, `WF_EXPOSED`, `WF_SERVED_NAMES`, which a server's unit sets): the four test seats
-  (`packages/agent-orchestrator/test/ambient.ts`, `apps/api/test/harness.ts`, `apps/cli/test/ambient.ts`, which each cli spawn's
-  environment is built on, and `packages/templates/test/template.ts`) drop the telemetry and all nine, by the orchestrator's two
-  lists (`SESSION_VARIABLES` and `SERVING_VARIABLES`, held by `tools/guards/test/env-given.test.ts`), so a step's own run reads what CI
-  reads, and a test that means one sets it itself.
+  with the names `NEMIA_PASS_ENV` lists: a test that needs another variable sets it itself. A session is given its own token besides
+  (`WF_SESSION_TOKEN`), which the four test seats drop.
 - **No test refuses a byte order mark.** A file written through a tool can turn an escape into the character it names, so after writing
   an escape of a NUL, DEL or byte order mark, look for the raw bytes (`grep -rl $'\xEF\xBB\xBF'`).
 

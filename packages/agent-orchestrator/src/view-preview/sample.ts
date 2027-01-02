@@ -57,6 +57,7 @@ const SHAPE_SAMPLES: Readonly<Record<FieldShape, (nth: string) => unknown>> = {
       body: 'A card this step would file\n\nWhat its run is asked to do.',
       labels: [],
       files: [],
+      workflow: null,
     },
   ],
   asks: (nth) => [

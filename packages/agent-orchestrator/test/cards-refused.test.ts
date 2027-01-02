@@ -1,6 +1,7 @@
 /**
  * A card a step lists that its factory would not take, told on the stage (`story.ts`): a label value the factory does not take for its
- * key, a file the run's own card does not carry, or an edit of a card written since the step read it, leaves the step unsigned and
+ * key, a workflow it does not attach, a file the run's own card does not carry, or an edit of a card written since the step read it,
+ * leaves the step unsigned and
  * continues it in its own session, before a person sees the gate; a value the factory stops taking after the sign-off is recorded
  * `refused` on that card alone, and a card written after it `written` with the version it stands at, the rest of the list is carried out,
  * and the run goes on to its end.
@@ -155,6 +156,40 @@ describe('a label value its factory does not take is refused as the step that li
     });
     await pass(id);
     assert.deepEqual(askedAgain(id), ['signoff']);
+  });
+});
+
+/** The factory `name`, attaching `workflows`. */
+const attaching = (name: string, workflows: readonly string[]) => {
+  factory(name);
+  plantFactory(ROOT, name, JSON.stringify({ ...(JSON.parse(factoryText(ROOT, name) ?? '{}') as object), workflows }));
+  return name;
+};
+
+describe('a workflow its factory does not attach is refused, and one it attaches is taken', () => {
+  test('as the step signs off: it is asked again, told the card, its workflow and those the factory attaches', async () => {
+    const of = attaching('routed', ['quick', 'triage']);
+    const id = await signed(of, [create('good'), { ...create('bad'), workflow: 'deploy' }]);
+    await pass(id);
+    assert.deepEqual(askedAgain(id), ['signoff']);
+    for (const fact of ['changes', 'bad', 'deploy', 'quick', 'triage']) assert.ok(told(id).includes(fact), fact);
+  });
+  test('detached after the sign-off: its card alone is refused, and the other is filed for its own', async () => {
+    const of = attaching('routed', ['quick', 'triage']);
+    const id = await signed(of, [
+      { ...create('kept'), workflow: 'quick' },
+      { ...create('lost'), workflow: 'triage' },
+    ]);
+    await pass(id);
+    assert.deepEqual(askedAgain(id), []);
+    attaching('routed', ['quick']);
+    await approve(id);
+    await pass(id);
+    assert.deepEqual(
+      sentOf(id).map(({ act }) => act),
+      ['create', 'refused'],
+    );
+    assert.equal(parseInboxCard('kept.md', cardText(ROOT, `${id}-act-kept`) ?? '').workflow, 'quick');
   });
 });
 

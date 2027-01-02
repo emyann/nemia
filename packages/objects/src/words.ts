@@ -563,6 +563,7 @@ export const RUN_CAUSES = [
   'Released',
   'Paused',
   'NotPaused',
+  'NotScanning',
   'BareNotAllowed',
   'NotATry',
   'InFlight',

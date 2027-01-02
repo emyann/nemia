@@ -19,7 +19,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { Effect, Layer, Logger, Metric, Schema } from 'effect';
 import { DaemonLogHost, emitFeed, FEED_FOLLOWERS, feedCursorText, RoleDoor, StoreRoot } from 'agent-orchestrator';
 import { addFactory, feedEnd, freshMemo } from 'agent-orchestrator/testing';
-import { DaemonLog, type FeedWait, type PauseTimeoutAnswer } from 'objects';
+import { type AuditEvent, DaemonLog, type FeedWait, type PauseTimeoutAnswer, type StorageScan } from 'objects';
 import { app, appOf, liveOf, runtime } from '../app.ts';
 import { PERSON_TOKEN, root, userToken } from '../../test/harness.ts';
 
@@ -128,7 +128,7 @@ describe("GET /api/pause?include=timeout and PUT /api/pause/timeout read and set
 
 describe('the fuller reads of the server answer each part asked, and refuse a part they do not have as a 400 naming it', () => {
   for (const [path, parts] of [
-    ['/api/server', ['version', 'upgrades', 'store', 'milestones', 'storage']],
+    ['/api/server', ['version', 'upgrades', 'store', 'milestones', 'storage', 'scan']],
     ['/api/daemon', ['daemon', 'ceilings', 'passes']],
     ['/api/pause', ['paused', 'timeout', 'now']],
   ] as const) {
@@ -224,4 +224,38 @@ describe("the daemon's log, by its route and by the port's daemon_log, under the
       assert.equal((await tool(token)).refused, true);
     }
   });
+});
+
+test('a scan is started and stopped by an edit role, read by a view one, and both writes are recorded', async (t) => {
+  const sent = (method: string, url: string, bearer: string) =>
+    app.request(url, {
+      method,
+      headers: { authorization: `Bearer ${bearer}`, 'x-wf-client': 'board', 'content-type': 'application/json' },
+    });
+  const editor = userToken('token-scan-editor', 'scan-editor', 'edit');
+  const viewer = userToken('token-scan-viewer', 'scan-viewer', 'view');
+  const scanOf = async (bearer: string) => {
+    const res = await sent('GET', '/api/server?include=scan', bearer);
+    assert.equal(res.status, 200);
+    return ((await res.json()) as { scan: StorageScan }).scan;
+  };
+
+  assert.equal((await scanOf(viewer)).phase, 'None');
+  const none = await sent('DELETE', '/api/server/scan', editor);
+  assert.equal(none.status, 404);
+  assert.equal(((await none.json()) as { details: { causes: { reason: string }[] } }).details.causes[0]?.reason, 'NotScanning');
+  for (const method of ['POST', 'DELETE']) assert.equal((await sent(method, '/api/server/scan', viewer)).status, 403);
+  assert.equal((await scanOf(viewer)).phase, 'None');
+
+  const started = await sent('POST', '/api/server/scan', editor);
+  assert.equal(started.status, 200, await started.clone().text());
+  assert.equal(((await started.json()) as StorageScan).phase, 'Running');
+  await until(t, async () => (await scanOf(viewer)).phase === 'Succeeded', 'the scan to end', { everyMs: 20 });
+
+  const kept = await sent('GET', '/api/auditevents?user=scan-editor', PERSON_TOKEN);
+  const writes = ((await kept.json()) as { items: AuditEvent[] }).items.map((entry) => [entry.endpoint, entry.responseStatus.code]);
+  assert.deepEqual(writes, [
+    ['server.startScan', 200],
+    ['server.stopScan', 404],
+  ]);
 });

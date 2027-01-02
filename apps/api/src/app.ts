@@ -15,6 +15,7 @@ import {
   needsMemoryLayer,
   templateReadingsLayer,
   runningRelease,
+  scanFiberLayer,
   stepBringerLayer,
   proposalLinesLayer,
   storeConfigLayer,
@@ -68,7 +69,8 @@ export const answerError: ErrorHandler = (err, c) => {
  * the process's daemon writes them (`feedHubLayer`), the hub the store's writes are published to, which wakes the daemon's loops as the
  * handlers write (`storeWritesLayer`), the git place (`gitPlaceLayer`), and the memory of the store's machine needs
  * (`needsMemoryLayer`): one per app, which the daemon's sweep fills (`up`, given the app's context in main.ts), its passes read to hold
- * a run on a missing need, and the readiness read and its fixes read and refresh; and the memory of template readings
+ * a run on a missing need, and the readiness read and its fixes read and refresh; the one scan of what is beside the store
+ * (`scanFiberLayer`), started by a request and ended with the app; and the memory of template readings
  * (`templateReadingsLayer`), one per app too, so the factory controller's passes and the requests check, assemble and render a template
  * once while its files stand; and the memory of the files a reading request reads (`fileReadsLayer`), one per app, each checked by a
  * `stat` in every request, so an edit by hand shows on the next, and what comes with the running code read once. And what names the
@@ -98,6 +100,7 @@ export const liveOf = (env: NodeJS.ProcessEnv = process.env) =>
     storeWritesLayer(),
     gitPlaceLayer,
     needsMemoryLayer(wfRoot(env)),
+    scanFiberLayer(env),
     stepBringerLayer,
     templateReadingsLayer().pipe(Layer.provide(storeConfigLayer(env))),
     fileReadsLayer().pipe(Layer.provide(storeConfigLayer(env))),

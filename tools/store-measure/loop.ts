@@ -1,6 +1,6 @@
 /**
  * What the daemon's passes cost its event loop, measured on a copy of the store: `node tools/store-measure/loop.ts [--from <wf-root>]
- * [--engine <ae-root>] [--passes N] [--every ms] [--factories N] [--json <file>] [--compare <loop.json>]`.
+ * [--engine <ae-root>] [--passes N] [--every ms] [--factories N] [--scan <folder>] [--json <file>] [--compare <loop.json>]`.
  *
  * It copies both stores as `report.ts` does (`copyStore`, fenced by `installFence`, read through `readOnlyPlace`), builds the api over
  * the copy, and runs `--passes` passes of the tick (`withProposalsPass(tickRun(…))`, over `passEngine`, whose runtime pass sees nothing)
@@ -13,6 +13,11 @@
  * With `--factories N` it first files N factories made from a template with two add-ons in the copy (`factories.ts`), runs the factory
  * controller's pass and asks `GET /api/factories` every 5 s beside the tick, then runs that pass and each read that opens a template or
  * a factory's definitions alone, three times, and says the longest each held the thread at a stretch.
+ *
+ * With `--scan <folder>` it mounts that folder read-only on a factory of the copy and, once the first pass is over, has the api scan it
+ * (`POST /api/server/scan`), so each warm pass counted runs beside a scan at work: it refuses itself, exit 1, where the scan ended
+ * before the last of them did. It then waits for the scan's end, and says its names, its time and bytes, and the most memory the process
+ * held. The scan's thread has an `fs` of its own, which the fence does not see: it reads the folder named, and writes nothing.
  *
  * It prints, and with `--json` writes, the passes' times, the loop's delay (p50, p99, max) and the reads' (p50, p99, max), with the open
  * runs of the copy; with `--compare`, each beside the earlier report's. Run it under `node --cpu-prof` to see what a pass holds the loop
@@ -27,14 +32,18 @@ import { Effect, Layer } from 'effect';
 import { AE_LEFT_OUT, copyStore, destinationRefusal, installFence, readOnlyPlace, type Fence } from './fence.ts';
 import { besideTick, factoriesFiled, heldAlone, type FactoriesMeasure, type Held } from './factories.ts';
 import { passEngine } from './reads.ts';
+import type { StorageScan } from 'objects';
 import { removedStore } from './clean.ts';
-import { appOver, commitHere, copyEnvOf, FINISHED, getJson, machineNow, seatedOn } from './report.ts';
+import { type App, appOver, commitHere, copyEnvOf, FINISHED, getJson, machineNow, seatedOn } from './report.ts';
 
 /** How often the level is asked while the passes run, in ms. */
 export const READ_EVERY_MS = 50;
 
 /** The spread of some times, in ms. */
 export type Spread = { p50: number; p95: number; p99: number; max: number; count: number };
+
+/** What a scan at work beside the passes came to, and the most memory the process held meanwhile, in MB. */
+export type ScanMeasure = { names: number; ms: number; bytes: number; unread: number; peakMb: number };
 
 /** What the loop's measure reports. */
 export type LoopMeasure = {
@@ -46,16 +55,26 @@ export type LoopMeasure = {
   delay: Spread;
   level: Spread;
   factories?: FactoriesMeasure;
+  scan?: ScanMeasure;
   refusals: Fence['refusals'];
 };
 
 /** What the command was asked. */
-export type LoopAsked = { from: string; engine: string; passes: number; every: number; factories: number; json?: string; compare?: string };
+export type LoopAsked = {
+  from: string;
+  engine: string;
+  passes: number;
+  every: number;
+  factories: number;
+  scan?: string;
+  json?: string;
+  compare?: string;
+};
 
 const USAGE =
-  'usage: node tools/store-measure/loop.ts [--from <wf-root>] [--engine <ae-root>] [--passes N] [--every ms] [--factories N] [--json <file>] [--compare <loop.json>]';
+  'usage: node tools/store-measure/loop.ts [--from <wf-root>] [--engine <ae-root>] [--passes N] [--every ms] [--factories N] [--scan <folder>] [--json <file>] [--compare <loop.json>]';
 
-const FLAGS = ['--from', '--engine', '--passes', '--every', '--factories', '--json', '--compare'];
+const FLAGS = ['--from', '--engine', '--passes', '--every', '--factories', '--scan', '--json', '--compare'];
 
 /**
  * The arguments, each store an existing folder, or the words that say how to call it.
@@ -74,12 +93,10 @@ export function loopArgsOf(args: readonly string[], env: NodeJS.ProcessEnv) {
   const home = env.HOME ?? os.homedir();
   const from = path.resolve(given['--from'] ?? env.WF_ROOT ?? path.join(home, '.agent-workflows'));
   const engine = path.resolve(given['--engine'] ?? env.AE_ROOT ?? path.join(home, '.agent-engine'));
-  for (const [flag, dir] of [
-    ['--from', from],
-    ['--engine', engine],
-  ])
+  const scan = given['--scan'] === undefined ? undefined : path.resolve(given['--scan']);
+  for (const [flag, dir] of [['--from', from], ['--engine', engine], ...(scan === undefined ? [] : [['--scan', scan]])])
     if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory())
-      return `${dir} is no folder: name the store with ${flag} <folder>. ${USAGE}`;
+      return `${dir} is no folder: name the folder with ${flag} <folder>. ${USAGE}`;
   const counts: Record<string, number> = {};
   for (const [flag, fallback, least] of [
     ['--passes', '6', 2],
@@ -93,7 +110,7 @@ export function loopArgsOf(args: readonly string[], env: NodeJS.ProcessEnv) {
   }
   const at = (flag: string) => (given[flag] === undefined ? undefined : path.resolve(given[flag]));
   const { '--passes': passes, '--every': every, '--factories': factories } = counts;
-  return { from, engine, passes, every, factories, json: at('--json'), compare: at('--compare') };
+  return { from, engine, passes, every, factories, scan, json: at('--json'), compare: at('--compare') };
 }
 
 /**
@@ -134,6 +151,37 @@ const delaySpread = (delay: ReturnType<typeof monitorEventLoopDelay>) => {
   } satisfies Spread;
 };
 
+/** How often the scan is asked where it stands, once the passes are over, in ms. */
+const FOLLOWED_EVERY = 1000;
+
+/** The scan of `folder`, mounted on a factory of the copy `wf`: started, held to be at work still, and followed to its end. */
+function scanOf(app: App, token: string, wf: string, folder: string) {
+  const stands = async () => ((await getJson(app, '/api/server?include=scan', token)) as { scan: StorageScan }).scan;
+  return {
+    start: async () => {
+      const { createFactoryAt } = await import('./test/store.ts');
+      const tree = path.join(wf, 'factories', 'scanned');
+      createFactoryAt(wf, { name: 'scanned', volumes: [{ path: folder, readOnly: true }], workflows: [], hires: {}, schedules: {}, tree });
+      const headers = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+      const res = await app.request('/api/server/scan', { method: 'POST', headers });
+      if (res.status !== 200) throw new Error(`POST /api/server/scan answered ${res.status} on the copy: ${await res.text()}`);
+    },
+    held: async () => {
+      const { phase } = await stands();
+      if (phase !== 'Running')
+        throw new Error(`the scan of ${folder} was ${phase} before the last pass: name a larger folder, or fewer passes`);
+    },
+    over: async () => {
+      let scan = await stands();
+      for (; scan.phase === 'Running'; scan = await stands()) await sleep(FOLLOWED_EVERY);
+      if (scan.phase !== 'Succeeded' || scan.last === null)
+        throw new Error(`the scan of ${folder} ended ${scan.phase}: ${scan.message ?? ''}`);
+      const { names, elapsedMs, bytes, unread } = scan.last;
+      return { names, ms: elapsedMs, bytes, unread, peakMb: process.resourceUsage().maxRSS / 1024 } satisfies ScanMeasure;
+    },
+  };
+}
+
 /** The passes on the copy at `root`, the loop's delay and the level's reads while they ran. */
 async function measured(asked: LoopAsked, root: string, fence: Fence) {
   const { wf, env } = copyEnvOf(root);
@@ -168,22 +216,27 @@ async function measured(asked: LoopAsked, root: string, fence: Fence) {
   delay.enable();
   if (asked.factories > 0) await reconciled();
   const cold = await pass();
+  const scan = asked.scan === undefined ? undefined : scanOf(built.app, token, wf, asked.scan);
+  await scan?.start();
   delay.reset();
   level.reads.length = 0;
   const beside = asked.factories > 0 ? besideTick(() => getJson(built.app, '/api/factories', token), reconciled, done.signal) : undefined;
   const warm: number[] = [];
   let factories: FactoriesMeasure | undefined;
+  let scanned: ScanMeasure | undefined;
   try {
     try {
       for (let i = 1; i < asked.passes; i++) {
         await sleep(asked.every);
         warm.push(await pass());
       }
+      await scan?.held();
     } finally {
       done.abort();
       delay.disable();
       await level.over;
     }
+    scanned = await scan?.over();
     if (beside !== undefined)
       factories = { count: asked.factories, beside: await beside, ...(await heldAlone(built.app, token, reconciled)) };
   } finally {
@@ -195,6 +248,7 @@ async function measured(asked: LoopAsked, root: string, fence: Fence) {
     delay: delaySpread(delay),
     level: spreadOf(level.reads),
     ...(factories === undefined ? {} : { factories }),
+    ...(scanned === undefined ? {} : { scan: scanned }),
   };
 }
 
@@ -222,6 +276,12 @@ const factoryRows = (report: LoopMeasure) =>
         ...Object.keys(report.factories.reads).map((url) => [url, (m) => heldSaid(m.factories?.reads[url])] satisfies Row),
       ]) satisfies Row[];
 
+/** What a scan came to as a line. */
+const scanSaid = (scan: ScanMeasure | undefined) =>
+  scan === undefined
+    ? 'none'
+    : `${scan.names} names in ${(scan.ms / 1000).toFixed(1)} s, ${(scan.bytes / 1024 ** 3).toFixed(2)} GB, ${scan.unread} unread; at most ${scan.peakMb.toFixed(0)} MB held`;
+
 /**
  * The report as a person reads it, beside `before` where given.
  * @param report The measure now.
@@ -235,6 +295,7 @@ export function loopRendered(report: LoopMeasure, before?: LoopMeasure) {
     ['event loop delay', (m) => said(m.delay)],
     ['GET /api/nemia', (m) => said(m.level)],
     ...factoryRows(report),
+    ...(report.scan === undefined ? [] : [['scan beside them', (m) => scanSaid(m.scan)] satisfies Row]),
   ];
   const head = before ? '| | before | now |\n|---|---|---|' : '| | now |\n|---|---|';
   return [head, ...rows.map(([name, of]) => `| ${name} | ${before ? `${of(before)} | ` : ''}${of(report)} |`)].join('\n');

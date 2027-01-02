@@ -1767,9 +1767,28 @@ nemia server [--include <parts>] [--json]
   the release going back goes to and its last upgrade (upgrades), the store's
   folders of definitions and the lines that file a factory and turn Nemia on
   (store), how far the store is towards its first run that succeeded
-  (milestones), and what the store takes on the disk, each part with what
-  becomes of it (storage). --include <parts>: only those, comma-separated, all five
+  (milestones), what the store takes on the disk, each part with what
+  becomes of it (storage), and the last scan of what is beside the store
+  (scan: nemia server scan). --include <parts>: only those, comma-separated, all six
   where none; as YAML, --json: as JSON. nemia version is this machine's
+```
+
+## nemia server scan
+
+Size, in the background, what Nemia's work fills outside the store.
+
+Flags: `--stop`, `--json`
+
+```text wrap
+nemia server scan [--stop] [--json]
+  size, in the background, what Nemia's work fills outside the store: each
+  factory's volumes there, the runtime's own store where it is apart, and the
+  command line's cache. It reads names and sizes, and writes nothing there. Your
+  home folder is never walked whole, and a harness's own folder (~/.claude) only
+  where a factory mounts it. One runs at a time, and typed again it says where
+  that one is; nemia server --include scan follows it, and says what the last
+  whole one found. --stop: stop the one that runs, and keep what the last whole
+  one found; as YAML, --json: as JSON
 ```
 
 ## nemia server upgrade

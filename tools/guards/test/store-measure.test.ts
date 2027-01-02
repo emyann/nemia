@@ -395,6 +395,7 @@ test("the loop's measure refuses what it cannot be called with, and reads a spre
     ['--every', 'x'],
     ['--factories', 'two'],
     ['--from', path.join(from, 'not-there')],
+    ['--from', from, '--engine', from, '--scan', path.join(from, 'not-there')],
   ])
     assert.equal(typeof loopArgsOf(args, {}), 'string', `refused: ${args.join(' ')}`);
   assert.deepEqual(loopArgsOf(['--from', from, '--engine', from, '--passes', '3', '--every', '0'], {}), {
@@ -403,6 +404,7 @@ test("the loop's measure refuses what it cannot be called with, and reads a spre
     passes: 3,
     every: 0,
     factories: 0,
+    scan: undefined,
     json: undefined,
     compare: undefined,
   });

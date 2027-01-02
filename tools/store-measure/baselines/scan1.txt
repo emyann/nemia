@@ -1,0 +1,29 @@
+What a scan of what Nemia fills outside the store costs what runs beside it, taken on 2027-01-02.
+
+The folder scanned is a copy of a real store: 2,891,183 names, 11.92 GB. It was read whole in 281 s and 286 s (about 10,000 names a
+second), none unread, the process holding 454 MB at most. The machine has 8 cores and was shared with other runs throughout (a load of
+7 to 13), so each figure is given with what it does from one run to the next.
+
+The daemon's event loop, on a seed of 300 finished runs and 10 open, 30 passes:
+
+  node tools/store-measure/loop.ts --from <seed>/wf --engine <seed>/ae --passes 30 [--scan <folder>]
+
+                          without a scan (3 runs)      beside a scan (2 runs)
+  loop's delay, p50       10.1   10.1   10.1 ms        10.1   10.1 ms
+  loop's delay, p99       19.6   31.0   19.8 ms        23.4   19.3 ms
+  loop's delay, max       29.2   66.8   50.4 ms        43.2   30.1 ms
+  a warm pass, p50        61.8   66.5   61.4 ms        67.4   61.2 ms
+  GET /api/nemia, p50      6.7    7.3    6.6 ms         7.0    6.8 ms
+  GET /api/nemia, p99     15.9   37.1   16.1 ms        25.8   15.6 ms
+
+Every figure beside a scan is within what the runs without one differ by. scan1.json is the last of them.
+
+A check of a run, `npm run check` over this repository, in pairs, one with a scan of the same folder at work and one without, the order
+turned each time:
+
+  each pair's difference  -16.1 -15.1 -7.5 -5.9 -5.0 +1.2 +7.4 +11.8 +16.1 +20.3 %
+  the median              with 19.1 s, without 19.5 s
+
+The pairs differ by up to 20 % either way, by the other runs of the machine, and show no cost of the scan: they could not show one of a
+few percent. What bounds it is how the scan reads: 8 ms, then a rest of three times what that took, so its one thread asks for a quarter of a
+core at most, at the lowest priority on Linux. A rest as long as the reading, tried first, showed +6.9 % on the medians of 5 pairs.

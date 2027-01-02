@@ -98,7 +98,7 @@ export class ProposalsGroup extends HttpApiGroup.make('proposals').add(
     error: proposalErrors,
   }).annotate(
     OpenApi.Description,
-    "Approves a factory's proposal, by the person or by an agent at auto whose roles grant the approval and every change, under a confirmed rule, and applies it at once where it is due. The body may be left out, or say in decided whose decision it was, which is the caller's statement and no proof, kept in status.approvedBy.decided and said on the feed. Answers the Proposal as it stands after.",
+    "Approves a factory's proposal, by the person or by an agent at auto whose roles grant the approval and every change, under a confirmed rule, and applies it at once where it is due. A user who does not hold own-proposals, wider-access or factory-instruction is refused its own proposal, one that widens access or one that changes the factory's instruction, a setting it is written from included (Forbidden, reason Ungranted). The body may be left out, or say in decided whose decision it was, which is the caller's statement and no proof, kept in status.approvedBy.decided and said on the feed. Answers the Proposal as it stands after.",
   ),
   HttpApiEndpoint.post('decline', '/api/namespaces/:namespace/proposals/:name/decline', {
     params: cardParams,

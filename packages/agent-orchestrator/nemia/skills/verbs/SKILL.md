@@ -36,7 +36,7 @@ Start with:
 - `nemia repo search <factory> <volume> <pattern>` and `nemia repo lines` for the code of a factory's repository, at its base branch,
   `--ref` or `--run`; `nemia get volumes -n <factory>` names its repositories.
 
-How you are told of the feed without polling: inside, while some factory is above `manual`, your subscription to the feed wakes you
+How you are told of the feed without polling: inside, while a binding names the agent `nemia`, your subscription to the feed wakes you
 with each line that waits on a person, the rest folded into a digest. At a shell, `nemia watch` follows the feed, and
 `nemia wait --from <cursor>` waits for its next line, or the next its `-l` takes: the fallback, which polls.
 

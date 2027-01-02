@@ -13,7 +13,7 @@ export type { GateReach } from '../../contracts/gate-role.contract.ts';
 /**
  * Whether the gate that names `role`, of a run in `factory`, takes the answer of `caller`, from the bindings as they stand now.
  * @param role The role the gate names, or null where it names none: whoever reached it may answer.
- * @param factory The factory the run is in.
+ * @param factory The factory the run is in, or null for an act of the whole store, which a ClusterRoleBinding alone gives.
  * @param caller Who answers, or null where nobody is known.
  * @param bound Every binding that could hold the caller there, each with its role's rules.
  */

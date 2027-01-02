@@ -25,6 +25,9 @@ import {
 } from './auto.ts';
 import { confirmedFile, confirmRule, digestOf, dropRule, proposedFile, readConfirmed, readProposed, writeProposed } from './auto.store.ts';
 import { boundGrantsFor } from '../role/grant.verb.ts';
+import { keptJudged } from '../role/kept.verb.ts';
+import { requestCaller } from '../token/request-caller.verb.ts';
+import { ruleAsks } from './rule-asks.ts';
 import { proposalRuleReach } from '../approval/index.ts';
 
 /** A rule with its words, as the person reads it. */
@@ -232,13 +235,33 @@ const withinRoles = Effect.fnUntraced(function* (home: string, agent: string, id
   );
 });
 
+/**
+ * The proposal rule `agent` proposed under `id` refused (`Forbidden`, `Ungranted`) to who confirms it without a role it hands on
+ * (`ruleAsks`); any other rule goes on.
+ */
+const handedByAHolder = Effect.fnUntraced(function* (home: string, agent: string, id: string) {
+  const rule = (yield* tried(() => readProposed(home, agent)))?.rules.find((r) => r.id === id);
+  if (rule === undefined || !isProposalRule(rule)) return;
+  const object = { kind: 'Agent', name: agent } as const;
+  const notDone = 'The rule was not confirmed.';
+  const caller = yield* requestCaller(object, notDone);
+  for (const role of ruleAsks(rule, caller.kind === 'user' ? caller.name : null))
+    yield* keptJudged(role, rule.factory, {
+      object,
+      field: `policy.rules[${id}]`,
+      does: `confirming a rule that has ${agent} approve what ${role} gives`,
+      notDone,
+    });
+});
+
 /** The refusal of a confirm with no words. */
 const confirmWordless = (agent: string) =>
   `nemia policy confirm takes the rule's words as you read them, so what is confirmed is what you read: --words '<words>', printed by nemia policy ${agent}.`;
 
 /**
  * `nemia policy confirm <agent> <id> --words <words>`: a rule the agent proposed put in force as the person read it, the person's; asked of
- * them every time an agent calls it. Refused: a confirm with no words.
+ * them every time an agent calls it. Refused: a confirm with no words, and a rule that approves proposals by who does not hold a role it
+ * hands on (`ruleAsks`).
  */
 export const POLICY_CONFIRM: Served<PolicyList, ConfirmInput> = {
   ...POLICY_CONFIRM_WORDS,
@@ -256,6 +279,7 @@ export const POLICY_CONFIRM: Served<PolicyList, ConfirmInput> = {
               }),
             );
           yield* withinRoles(home, name, id);
+          yield* handedByAHolder(home, name, id);
           yield* tried(() => confirmRule(home, name, id, words, new Date()));
           return yield* listed(home, name);
         }),

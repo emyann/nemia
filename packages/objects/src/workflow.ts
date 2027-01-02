@@ -260,7 +260,7 @@ export const NODE_KIND_KEYS = {
     'tally',
   ],
   workflow: ['after', 'consumes', 'place', 'workflow', 'brief', 'forEach'],
-  card: ['after', 'place', 'relabel', 'forEach'],
+  card: ['after', 'place', 'workflow', 'relabel', 'forEach'],
   command: [
     'after',
     'consumes',
@@ -504,7 +504,10 @@ const stepKeyFields = {
     }),
   ),
   workflow: Schema.optionalKey(
-    Text.annotate({ description: 'The workflow this node routes to: it starts a run of it, handed this run as context.' }),
+    Text.annotate({
+      description:
+        'The workflow this node routes to: it starts a run of it, handed this run as context. On a card node with a list, the workflow of each card it files that names none.',
+    }),
   ),
   brief: Schema.optionalKey(
     Text.annotate({

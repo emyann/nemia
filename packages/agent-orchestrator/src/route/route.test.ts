@@ -286,7 +286,8 @@ describe('a node file reads routes: and route: in their shapes, and refuses any 
     assert.deepEqual([back.workflow, back.relabel, back.forEach], [undefined, ['team.example/stage=backlog', 'ready-'], undefined]);
     assert.throws(() => bare('card', "relabel: ''"), WorkflowError);
     const listed = bare('card', 'after: plan\nforEach: plan.changes');
-    assert.deepEqual([listed.kind, listed.forEach], ['card', 'plan.changes']);
+    assert.deepEqual([listed.kind, listed.forEach, listed.workflow], ['card', 'plan.changes', undefined]);
+    assert.equal(bare('card', 'forEach: plan.changes\nworkflow: triage').workflow, 'triage');
   });
   const refused: Array<[string, string, string]> = [
     ['a word that is no eval', 'condition', `${SAYS}\nroute: table`],
@@ -307,6 +308,7 @@ describe('a node file reads routes: and route: in their shapes, and refuses any 
     ['the retired card: create over a list of changes', 'card', 'card: create\nforEach: plan.changes'],
     ['the retired card: backlog', 'card', 'card: backlog\nrelabel: [ready-]'],
     ['relabel: beside the forEach: of a card node over a list', 'card', 'forEach: plan.changes\nrelabel: [ready-]'],
+    ['workflow: on a card node that sends its card back', 'card', 'workflow: build\nrelabel: [ready-]'],
     ['relabel: on a step that is no card node', 'step', 'relabel: [ready-]'],
     ['the retired card: given, which brief: card says now', 'workflow', 'workflow: build\ncard: given'],
     ['a brief: that is no word of its list', 'workflow', 'workflow: build\nbrief: copied'],
@@ -364,6 +366,7 @@ describe('a node file with the routing keys renders to a file that reads back as
     ['workflow', 'after: triage\nworkflow: build\nbrief: card'],
     ['card', 'after: triage\nrelabel: [team.example/stage=backlog, ready-]'],
     ['card', 'after: plan\nforEach: plan.changes'],
+    ['card', 'after: plan\nforEach: plan.changes\nworkflow: triage'],
   ] as const) {
     test(`${kind}: ${keys.split('\n').join('; ')}`, () => {
       const read = parseWorkflow('triage', file(keys, kind));

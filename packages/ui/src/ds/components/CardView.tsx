@@ -22,7 +22,7 @@ import type { CardContentProps, CardProps, CardRootProps, CardVariants } from ".
  */
 export const cardRecipe = tv({
   slots: {
-    base: "relative rounded-shape-medium overflow-hidden transition-colors motion-reduce:transition-none duration-short-4",
+    base: "relative rounded-shape-medium [corner-shape:var(--md3-corner-shape)] overflow-hidden transition-colors motion-reduce:transition-none duration-short-4",
     stateLayer: [
       // `corner-shape` is not inherited as a radius is: the layer takes it too.
       "absolute inset-0 rounded-[inherit] [corner-shape:inherit] transition motion-reduce:transition-none pointer-events-none",

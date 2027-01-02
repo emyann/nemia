@@ -783,13 +783,18 @@ export const pressMotion = {
  * where it has one (`pressMotion.dip`), keeps the press's own time. Each
  * property is named, never `all`, or its colours would bounce too.
  *
+ * The shape of the corners (`corner-shape`) changes at once, unless a class
+ * gives it a time, `--corner-shape-time`: a full corner that turns into a
+ * small one of another shape (a cut, say) stays round until it is small, or a
+ * pill is seen cut on the way.
+ *
  * What bounces comes last: a project's class that names another property and
  * no curve (`transition-[scale]`) takes the first of each list.
  */
 export const bounceMotion = classes(
-  "transition-[color,background-color,border-color,box-shadow,scale,border-radius,width,padding-inline] motion-reduce:transition-none",
-  "duration-[var(--md3-duration-short-4),var(--md3-duration-short-4),var(--md3-duration-short-4),var(--md3-duration-short-4),var(--md3-duration-short-2),var(--md3-duration-medium-3),var(--md3-duration-medium-3),var(--md3-duration-medium-3)]",
-  "ease-[var(--md-sys-motion-easing-standard),var(--md-sys-motion-easing-standard),var(--md-sys-motion-easing-standard),var(--md-sys-motion-easing-standard),var(--md-sys-motion-easing-standard),var(--md-sys-motion-easing-expressive-fast-spatial),var(--md-sys-motion-easing-expressive-fast-spatial),var(--md-sys-motion-easing-expressive-fast-spatial)]",
+  "transition-[color,background-color,border-color,box-shadow,scale,corner-shape,border-radius,width,padding-inline] motion-reduce:transition-none",
+  "duration-[var(--md3-duration-short-4),var(--md3-duration-short-4),var(--md3-duration-short-4),var(--md3-duration-short-4),var(--md3-duration-short-2),var(--corner-shape-time,0s),var(--md3-duration-medium-3),var(--md3-duration-medium-3),var(--md3-duration-medium-3)]",
+  "ease-[var(--md-sys-motion-easing-standard),var(--md-sys-motion-easing-standard),var(--md-sys-motion-easing-standard),var(--md-sys-motion-easing-standard),var(--md-sys-motion-easing-standard),var(--md-sys-motion-easing-standard-accelerate),var(--md-sys-motion-easing-expressive-fast-spatial),var(--md-sys-motion-easing-expressive-fast-spatial),var(--md-sys-motion-easing-expressive-fast-spatial)]",
 );
 
 const counter = classes(

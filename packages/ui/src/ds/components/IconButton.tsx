@@ -82,10 +82,14 @@ export const iconButtonRecipe = tv({
     },
     // The corners, by name, whole: at rest, pressed and selected, from the
     // size's corner measures (the rules below). `none` is a
-    // button whose corners are its connected group's.
+    // button whose corners are its connected group's. `square` wears the
+    // corner shape of the project's DESIGN.md, and its full corner does not,
+    // as Button's.
     shape: {
       round:
         "rounded-(--button-corner-full) data-pressed:rounded-(--button-corner-pressed) data-selected:not-data-pressed:rounded-(--button-corner-square)",
+      square:
+        "rounded-(--button-corner-square) [corner-shape:var(--md3-corner-shape)] data-pressed:rounded-(--button-corner-pressed) data-selected:not-data-pressed:rounded-(--button-corner-full) data-selected:not-data-pressed:[corner-shape:round] [--corner-shape-time:var(--md3-duration-short-4)] data-selected:not-data-pressed:[--corner-shape-time:0s]",
       none: {},
     },
     // What a press does to the whole button. `dip` is the kit's 97 %
@@ -244,11 +248,12 @@ export const iconButtonRecipe = tv({
 export type IconButtonRecipe = typeof iconButtonRecipe;
 
 /**
- * The names `shape` takes: `round`, Material's default. A project that adds a
- * shape to its recipe adds its name here (`extendIconButtonRecipe` shows how).
+ * The names `shape` takes: Material's two. A project that adds a shape to its
+ * recipe adds its name here (`extendIconButtonRecipe` shows how).
  */
 export interface IconButtonShapes {
   round: true;
+  square: true;
 }
 
 /** The names `variant` takes: Material's four, open as `IconButtonShapes` is. */
@@ -373,8 +378,8 @@ type BaseIconButtonProps = {
    */
   size?: IconButtonSize;
   /**
-   * `round`, Material's default, or a shape the project named in its recipe
-   * (`extendIconButtonRecipe`). Left out, it is the recipe's default. A button
+   * `round` (default) or `square`, Material's two shapes, or one the project
+   * named in its recipe (`extendIconButtonRecipe`). Left out, it is the recipe's default. A button
    * of a connected group keeps its group's corners.
    */
   shape?: IconButtonShape;
@@ -441,8 +446,8 @@ type IconButtonProps = StandardIconButtonProps | ToggleIconButtonProps;
 /**
  * MD3 icon button: a default button, a link with `href`, or a toggle with
  * `isToggle`, in Material's four colour styles (`variant`: standard, filled,
- * tonal, outlined) and five sizes (`size`). Those names and their defaults are
- * Material's recipe (`iconButtonRecipe`); a project adds its own shapes and
+ * tonal, outlined), five sizes (`size`) and two shapes (`shape`). Those names
+ * and their defaults are Material's recipe (`iconButtonRecipe`); a project adds its own shapes and
  * variants, changes a default, and turns the dip off, with
  * `extendIconButtonRecipe` and `RecipesProvider` (`docs/theming.md`,
  * "A component's recipe").
@@ -472,8 +477,11 @@ type IconButtonProps = StandardIconButtonProps | ToggleIconButtonProps;
  * In a `ButtonGroup` it takes the group's size where it sets none, and the
  * group's corners (connected) or pressed width (standard).
  *
- * Corners, which bounce from one to the next (`DESIGN.md`, "Motion"): full at
- * rest, 8/8/12/16/16dp pressed, and 12/12/16/28/28dp selected. A `className`
+ * Corners, which bounce from one to the next (`DESIGN.md`, "Motion"):
+ * `round` is full at rest and 12/12/16/28/28dp selected, `square` the other
+ * way round, and both are 8/8/12/16/16dp pressed. `square` wears the corner
+ * shape the project's DESIGN.md gives (`--md3-corner-shape`), but never on its
+ * full corner. A `className`
  * that gives other corners gives the `data-pressed:` and `data-selected:`
  * ones too.
  *
@@ -494,8 +502,6 @@ type IconButtonProps = StandardIconButtonProps | ToggleIconButtonProps;
  * and takes `className`.
  *
  * Gaps against Material's pages, by name:
- * - **Square shape**: Material's is not built; every button here is round
- *   at rest, unless the project's recipe names a shape.
  * - **Narrow and wide widths**: every size is square, Material's default
  *   width.
  * - **Tooltip on hover**: Material's web button shows its label in a tooltip.

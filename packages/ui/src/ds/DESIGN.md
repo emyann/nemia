@@ -96,11 +96,14 @@ itself.
   swipe. A look that wants no bounce writes a flat curve for
   `--md-sys-motion-easing-expressive-fast-spatial` in its reference block, and
   edits no component: the Editorial preset does.
+- **One number may roll.** A RollingNumber's figure rolls once, over 250 ms
+  (`medium-1`), when its value changes, whoever changed it: a person or what
+  the page is told. Its first value is drawn at once.
 - **Still when asked.** Under `prefers-reduced-motion: reduce` everything is
   drawn at once, fades included.
 - **Four exceptions, by name.** LoadingIndicator, the indeterminate
-  ProgressIndicator, Skeleton and the spinner of a loading Button or
-  IconButton repeat, because the movement is what says that something is under
+  ProgressIndicator, Skeleton and the spinner of a loading Button, IconButton
+  or Switch repeat, because the movement is what says that something is under
   way. All four are still
   under reduced motion.
 

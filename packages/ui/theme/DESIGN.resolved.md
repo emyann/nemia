@@ -1285,6 +1285,7 @@ measured against its far end, the speck at its strongest 2%.
 ```css
 :root {
   --md3-dark-mode: system;
+  --md3-corner-shape: round;
   --md-sys-elevation-1: 0 0 0 1px --alpha(var(--md-sys-color-outline-variant) / 100%);
   --md-sys-elevation-2: 0 0 0 1px --alpha(var(--md-sys-color-outline) / 70%);
   --md-sys-elevation-3: 0 0 0 1px --alpha(var(--md-sys-color-outline) / 100%);

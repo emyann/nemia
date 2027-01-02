@@ -1,9 +1,9 @@
 /**
  * Each card's `components/<Card>/preview.html`: a page whose script draws the card's stories (`runner.ts`) on the page's bundle, its
  * first line the artifact's marker (`@dsCard`, the card's group and the height it is shown at). A board card is one story file of the
- * look or of the shared parts (`cardsOf`), its stories drawn under `NemiaRoot` where their fate is a card; a kit card draws the stories the kit's map picks, as they are; a text
- * primitive draws its three sizes. A picture a story takes from a photo site is replaced by a drawn one, and the kit's motion library
- * draws its parts still.
+ * look or of the shared parts (`cardsOf`), its stories drawn under `NemiaRoot` where their fate is a card; a kit card draws the
+ * stories the kit's map picks, as they are; a text primitive draws its three sizes. A picture a story takes from a photo
+ * site is replaced by a drawn one, and the kit's motion library draws its parts still.
  */
 import fs from 'node:fs';
 import path from 'node:path';

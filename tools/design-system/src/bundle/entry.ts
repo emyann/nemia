@@ -15,8 +15,8 @@ import { esbuildBase, pageGlobals, SHARED } from './page.ts';
 import { keyOf, kitSources, seams, sharedNamesOf } from './seams.ts';
 
 /**
- * What a story file of the board gives the bundle: the file, whether the bundle exports a component of its name, from which file of the repository, and whether that
- * file is a door of parts (the look's, or the shared parts').
+ * What a story file of the board gives the bundle: the file, whether the bundle exports a component of its name, from which file of the
+ * repository, and whether that file is a door of parts (the look's, or the shared parts').
  */
 export type BoardPart = BoardStory & { readonly component: boolean; readonly from: string | null; readonly door: boolean };
 

@@ -3157,8 +3157,8 @@ check needs (`check:`, `checks:`, `workspace:`, `resume:`, a route, an instructi
 bound to its try, and load refuses one that names none.
 
 It runs in the workspace of the nearest step before it that stood in one of the run's (`commandHome`, proved by
-`contracts/command-home.contract.ts`), the first its `after:` names where several did. Where none did, it is cut one as a first session step
-is (`commandPlaceFor`): a folder with the run's inputs, or a worktree off the run's base with its dependencies. It never runs in a person's
+`contracts/command-home.contract.ts`), the first its `after:` names where several did, and the first by name
+of those a condition waits on. Where none did, it is cut one as a first session step is (`commandPlaceFor`): a folder with the run's inputs, or a worktree off the run's base with its dependencies. It never runs in a person's
 clone. Its record keeps that workspace and its branch, so the step after it continues there, a retry runs there again, and it is handed off
 as a session step is: in a repository run what it leaves uncommitted is committed on the branch under its name, and a command that writes
 nothing moves no branch. So is a file something else left there: a command before a landing commits it, and the landing then waits for `ci` on

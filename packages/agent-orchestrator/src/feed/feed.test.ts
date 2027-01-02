@@ -276,6 +276,18 @@ describe("recordFeed writes a one-shot once per occurrence, counted off the feed
       'the same acts read with no actor are the occurrences already said, and a restarted daemon writes none again',
     );
   });
+  test('an answer on file with no word of whose decision it was is the same answer read with one, and gets no second line', () => {
+    emptyStore();
+    recordFeed(ROOT, new Map([['r-1', withOnce({ acts: [APPROVED] })]]), { at: AT, memo: freshMemo() });
+    const decided = { how: 'own' } as const;
+    recordFeed(ROOT, new Map([['r-1', withOnce({ acts: [{ ...APPROVED, decided }] })]]), { at: AT, memo: freshMemo() });
+    assert.deepEqual(
+      lines()
+        .filter((l) => l.reason === 'Approved')
+        .map((l) => l.decided),
+      [undefined],
+    );
+  });
   test('a second act of the same kind gets its own line: the try an approval opens is part of what counts it', () => {
     emptyStore();
     const memo = freshMemo();

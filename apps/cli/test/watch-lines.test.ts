@@ -36,6 +36,23 @@ const LINES: ReadonlyArray<readonly [FeedStreamLine, string]> = [
     {
       at,
       run: 'r-1',
+      step: 'plan',
+      word: 'answered',
+      note: 'try 1',
+      reason: 'Answered',
+      decided: { how: 'relayed', of: 'ann' },
+    },
+    "10:02:13  r-1  plan  answered  · try 1  · on ann's word",
+  ],
+  [
+    { at, proposal: 'coder-abcde', word: 'declined', reason: 'Declined', decided: { how: 'own' } },
+    '10:02:13  coder-abcde  —  declined  · own decision',
+  ],
+  [{ at, run: 'r-1', step: 'plan', word: 'approved', reason: 'Approved' }, '10:02:13  r-1  plan  approved  · not said'],
+  [
+    {
+      at,
+      run: 'r-1',
       step: 'ship',
       word: 'failed',
       blockers: [{ message: 'No label.\n\nPick one.', remedy: 'Label it' }, { message: 'red' }],

@@ -396,6 +396,7 @@ erDiagram
     number toDo "optional"
     object request "optional"
     TryNumber try FK "optional"
+    Decided decided "optional"
   }
   DaemonLine {
     string at
@@ -478,6 +479,7 @@ erDiagram
     number questions "optional"
     number toDo "optional"
     object request "optional"
+    Decided decided "optional"
   }
   Run ||--o{ RepositoryRun : id
   Workflow ||--o{ RepositoryRun : workflowDir

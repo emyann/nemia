@@ -466,7 +466,7 @@ Its arguments:
 ## retry
 
 ```text
-  nemia retry <runId> [<step>] [--continue | --fresh | --model <m> | --recheck [--check <name>] | --round] [--answer <n>=<letter>]... [--message "<answer>"] [--budget <amount>] | <runId> <step> --off | <runId> [<step>] --round --off
+  nemia retry <runId> [<step>] [--continue | --fresh | --model <m> | --recheck [--check <name>] | --round] [--answer <n>=<letter>]... [--message "<answer>"] [--own | --word-of <user>] [--budget <amount>] | <runId> <step> --off | <runId> [<step>] --round --off
     try a step waiting on you again, once, on the next tick:
     --continue (default) continues its session, told what happened;
     --fresh a new session on its branch; --model <m> the same, on m;
@@ -484,6 +484,9 @@ Its arguments:
     --budget <amount>: for a step with a budget that waits on you, its
     cap raised to that many dollars, above its cap and what it has cost;
     with --round, the cap of a step of the loop over its budget;
+    --own: say that you decided it; --word-of <user>: that you pass on
+    that user's word. One or neither: with neither it reads as not said.
+    It is your statement, kept beside your name, and no proof
     --answer <n>=<letter>: answer question n, numbered as nemia decide
     <runId> prints them, with the option its letter names; once for each
     question: "<n>=a,c" chooses several where it takes several,
@@ -495,7 +498,7 @@ Its arguments:
     deleted, and the step waits on you again
 ```
 
-Asks for another try or round of the step, written as a file the next pass acts on. Of a step waiting at a gate that lists files, past a loop, it declines each with the message and sends the loop's work back. Answers RunAsked with a 202: the ask's file and what it asked for.
+Asks for another try or round of the step, written as a file the next pass acts on. Of a step waiting at a gate that lists files, past a loop, it declines each with the message and sends the loop's work back. An answer may say in decided whose decision it was, the caller's statement and no proof. Answers RunAsked with a 202: the ask's file and what it asked for.
 
 Calls `POST /api/namespaces/:namespace/runs/:name/steps/:step/retry`.
 
@@ -512,11 +515,12 @@ Its arguments:
 - budget (--budget at a shell): A raise of the step's cap in dollars (--budget), above what its tries have cost.
 - answers (--answer at a shell): One answer to each question the step asks now, as the run's decision lists them under questions (GET /api/runs/:runId/decision): question is the question's title, word for word; chose the labels of the options chosen, never their letters, several only where the question takes several (multiple); own your own words, beside a choice or instead of one; none true where none of its options fits, with chose empty and own, if given, saying why.
 - check (--check at a shell): With mode recheck, the one refused check of the step to run again (--check), by its name under checks:, every other check's task kept; left out, every check that did not pass runs again.
+- decided (--own, --word-of at a shell): Whose decision an answer was, as the one who answers says: their own, or the word of a user, passed on. It is their statement, not proof: Nemia checks neither that they decided nor that the user said so. Absent where they did not say, and never guessed.
 
 ## approve
 
 ```text
-  nemia approve <runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amount>]... [--accept <node>/<name>]... [--decline <node>/<name>]... [--accept-file <path>]... [--decline-file <path>=<words>]... [--message "<words>"] | <runId> <step> --off
+  nemia approve <runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amount>]... [--accept <node>/<name>]... [--decline <node>/<name>]... [--accept-file <path>]... [--decline-file <path>=<words>]... [--message "<words>"] [--own | --word-of <user>] | <runId> <step> --off
     let a step waiting at its gate hand on: what waits on it is filed on
     the next tick, and every step after the gate is handed your words
     under ## Approved. A step that asks questions is not approved until each
@@ -531,6 +535,9 @@ Its arguments:
     the loop is handed your words and those findings, under the heading
     of a loop ended as it stands.
     To go round once more instead: nemia retry <runId> [<step>] --round
+    --own: say that you decided it; --word-of <user>: that you pass on
+    that user's word. One or neither: with neither it reads as not said.
+    It is your statement, kept beside your name, and no proof
     --answer <n>=<letter>: answer question n, numbered as nemia decide
     <runId> prints them, with the option its letter names; once for each
     question: "<n>=a,c" chooses several where it takes several,
@@ -570,7 +577,7 @@ Its arguments:
     filed: that acceptance taken back, and the loop waits on you again
 ```
 
-Approves the step at its gate, recording who gave the approval, and refused to a caller who does not hold the role the gate names, where it names one; with off, takes the approval back. At a gate that lists files, files answers each by name: any decline approves nothing and sends the work back. Answers RunApproved with a 202: the approval written, its file and what follows it, or where the work was sent back to.
+Approves the step at its gate, recording who gave the approval, and refused to a caller who does not hold the role the gate names, where it names one; with off, takes the approval back. At a gate that lists files, files answers each by name: any decline approves nothing and sends the work back. It may say in decided whose decision it was, a statement by who calls and no proof. Answers RunApproved with a 202: the approval written, its file and what follows it, or where the work was sent back to.
 
 Calls `POST /api/namespaces/:namespace/runs/:name/steps/:step/approve`.
 
@@ -586,6 +593,7 @@ Its arguments:
 - declined (--decline at a shell): The changes the person declines at the gate; every change not named stands as a yes, but one that widens access.
 - accepted (--accept at a shell): The changes that widen access the person accepts at the gate; one that widens access stands unanswered until accepted or declined.
 - files (--accept-file, --decline-file at a shell): The answers of a gate that lists files, one a file. None is a yes to all it asks about; only declines is a yes to the rest; with one accept, every file asked about is answered. A file it only shows as not accepted (unasked) may be declined and never accepted, until the step after the gate is done. Any decline sends the work back, and nothing is approved.
+- decided (--own, --word-of at a shell): Whose decision an answer was, as the one who answers says: their own, or the word of a user, passed on. It is their statement, not proof: Nemia checks neither that they decided nor that the user said so. Absent where they did not say, and never guessed.
 
 ## route
 
@@ -1973,13 +1981,16 @@ Its arguments:
 ## proposals_approve
 
 ```text
-  nemia proposals approve <name> [-n <factory>]
+  nemia proposals approve <name> [-n <factory>] [--own | --word-of <user>]
     approve a waiting proposal, where your roles grant it: it applies
     once approved, or once its run has succeeded. Prints its name, its phase
-    and whether it widens access; nemia get proposals -n <factory> lists them
+    and whether it widens access; nemia get proposals -n <factory> lists them.
+    --own: say that you decided it; --word-of <user>: that you pass on
+    that user's word. One or neither: with neither it reads as not said.
+    It is your statement, kept beside your name, and no proof
 ```
 
-Approves a factory's proposal, by the person or by an agent at auto whose roles grant the approval and every change, under a confirmed rule, and applies it at once where it is due. A user who does not hold own-proposals, wider-access or factory-instruction is refused its own proposal, one that widens access or one that changes the factory's instruction, a setting it is written from included (Forbidden, reason Ungranted). Answers the Proposal as it stands after.
+Approves a factory's proposal, by the person or by an agent at auto whose roles grant the approval and every change, under a confirmed rule, and applies it at once where it is due. A user who does not hold own-proposals, wider-access or factory-instruction is refused its own proposal, one that widens access or one that changes the factory's instruction, a setting it is written from included (Forbidden, reason Ungranted). The body may be left out, or say in decided whose decision it was, which is the caller's statement and no proof, kept in status.approvedBy.decided and said on the feed. Answers the Proposal as it stands after.
 
 Calls `POST /api/namespaces/:namespace/proposals/:name/approve`.
 
@@ -1987,18 +1998,22 @@ Its arguments:
 
 - namespace (-n, --namespace at a shell): The factory's namespace.
 - name (<name> at a shell): The object's name in the namespace.
+- decided (--own, --word-of at a shell): Whose decision an answer was, as the one who answers says: their own, or the word of a user, passed on. It is their statement, not proof: Nemia checks neither that they decided nor that the user said so. Absent where they did not say, and never guessed.
 
 ## proposals_decline
 
 ```text
-  nemia proposals decline <name> [-n <factory>] [--message <words>]
+  nemia proposals decline <name> [-n <factory>] [--message <words>] [--own | --word-of <user>]
     decline a waiting proposal, where your roles grant it: nothing of it is
     applied, and who declined it is recorded, with why where --message says
     it, which its proposer reads on it and on the feed. Prints its name and
-    its phase
+    its phase.
+    --own: say that you decided it; --word-of <user>: that you pass on
+    that user's word. One or neither: with neither it reads as not said.
+    It is your statement, kept beside your name, and no proof
 ```
 
-Declines a factory's proposal, by the person alone. The body may be left out, or say why in message, which is kept in status.declinedBy.message and said on the feed. Answers the Proposal as it stands after.
+Declines a factory's proposal, by the person alone. The body may be left out, or say why in message and whose decision it was in decided, the caller's statement and no proof, each kept in status.declinedBy and said on the feed. Answers the Proposal as it stands after.
 
 Calls `POST /api/namespaces/:namespace/proposals/:name/decline`.
 
@@ -2007,6 +2022,7 @@ Its arguments:
 - namespace (-n, --namespace at a shell): The factory's namespace.
 - name (<name> at a shell): The object's name in the namespace.
 - message (--message at a shell): Why it is declined, for whoever proposed it: 1000 characters at most, and never blank; absent to say nothing.
+- decided (--own, --word-of at a shell): Whose decision an answer was, as the one who answers says: their own, or the word of a user, passed on. It is their statement, not proof: Nemia checks neither that they decided nor that the user said so. Absent where they did not say, and never guessed.
 
 ## explain
 

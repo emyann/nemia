@@ -149,6 +149,24 @@ test('declined: the second line says so and names who', async () => {
   assert.ok(last?.message.includes('ann'));
 });
 
+test("an answer's line says whose decision it was, where who answered said, and nothing where they did not", async () => {
+  factory('decides');
+  const ann = { kind: 'user', name: 'ann', token: null } as const;
+  const own = { how: 'own' } as const;
+  const relayed = { how: 'relayed', of: 'bo' } as const;
+  await run(approveProgram(OWNER, 'decides', await filed('decides'), PLACE, own));
+  await run(declineProgram(ann, 'decides', await filed('decides'), undefined, relayed));
+  await run(declineProgram(ann, 'decides', await filed('decides')));
+  assert.deepEqual(
+    (await eventsOf('decides')).filter((e) => e.reason === 'Approved' || e.reason === 'Declined').map((e) => [e.reason, e.decided]),
+    [
+      ['Approved', own],
+      ['Declined', relayed],
+      ['Declined', undefined],
+    ],
+  );
+});
+
 test('declined with words on two lines: the line says them on one, after who', async () => {
   factory('says');
   const name = await filed('says');

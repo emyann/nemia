@@ -110,10 +110,10 @@ Where the content is meant to be gone, leave status out of the file.
 
 Let a step waiting at its gate hand on.
 
-Flags: `--answer`, `--budget`, `--accept`, `--decline`, `--accept-file`, `--decline-file`, `--message`, `--off`
+Flags: `--answer`, `--budget`, `--accept`, `--decline`, `--accept-file`, `--decline-file`, `--message`, `--own`, `--word-of`, `--off`
 
 ```text wrap
-nemia approve <runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amount>]... [--accept <node>/<name>]... [--decline <node>/<name>]... [--accept-file <path>]... [--decline-file <path>=<words>]... [--message "<words>"] | <runId> <step> --off
+nemia approve <runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amount>]... [--accept <node>/<name>]... [--decline <node>/<name>]... [--accept-file <path>]... [--decline-file <path>=<words>]... [--message "<words>"] [--own | --word-of <user>] | <runId> <step> --off
   let a step waiting at its gate hand on: what waits on it is filed on
   the next tick, and every step after the gate is handed your words
   under ## Approved. A step that asks questions is not approved until each
@@ -128,6 +128,9 @@ nemia approve <runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amou
   the loop is handed your words and those findings, under the heading
   of a loop ended as it stands.
   To go round once more instead: nemia retry <runId> [<step>] --round
+  --own: say that you decided it; --word-of <user>: that you pass on
+  that user's word. One or neither: with neither it reads as not said.
+  It is your statement, kept beside your name, and no proof
   --answer <n>=<letter>: answer question n, numbered as nemia decide
   <runId> prints them, with the option its letter names; once for each
   question: "<n>=a,c" chooses several where it takes several,
@@ -1422,27 +1425,33 @@ nemia programs restart <factory> <program>
 
 Approve a waiting proposal, where your roles grant it.
 
-Flags: `-n` or `--namespace`
+Flags: `-n` or `--namespace`, `--own`, `--word-of`
 
 ```text wrap
-nemia proposals approve <name> [-n <factory>]
+nemia proposals approve <name> [-n <factory>] [--own | --word-of <user>]
   approve a waiting proposal, where your roles grant it: it applies
   once approved, or once its run has succeeded. Prints its name, its phase
-  and whether it widens access; nemia get proposals -n <factory> lists them
+  and whether it widens access; nemia get proposals -n <factory> lists them.
+  --own: say that you decided it; --word-of <user>: that you pass on
+  that user's word. One or neither: with neither it reads as not said.
+  It is your statement, kept beside your name, and no proof
 ```
 
 ## nemia proposals decline
 
 Decline a waiting proposal, where your roles grant it.
 
-Flags: `-n` or `--namespace`, `--message`
+Flags: `-n` or `--namespace`, `--message`, `--own`, `--word-of`
 
 ```text wrap
-nemia proposals decline <name> [-n <factory>] [--message <words>]
+nemia proposals decline <name> [-n <factory>] [--message <words>] [--own | --word-of <user>]
   decline a waiting proposal, where your roles grant it: nothing of it is
   applied, and who declined it is recorded, with why where --message says
   it, which its proposer reads on it and on the feed. Prints its name and
-  its phase
+  its phase.
+  --own: say that you decided it; --word-of <user>: that you pass on
+  that user's word. One or neither: with neither it reads as not said.
+  It is your statement, kept beside your name, and no proof
 ```
 
 ## nemia propose
@@ -1661,10 +1670,10 @@ nemia retention <factory> [--succeeded-days <n>] [--failed-days <n>] [--transcri
 
 Try a step waiting on you again, once, on the next tick.
 
-Flags: `--continue`, `--fresh`, `--recheck`, `--model`, `--check`, `--round`, `--off`, `--message`, `--answer`, `--budget`
+Flags: `--continue`, `--fresh`, `--recheck`, `--model`, `--check`, `--round`, `--off`, `--message`, `--answer`, `--own`, `--word-of`, `--budget`
 
 ```text wrap
-nemia retry <runId> [<step>] [--continue | --fresh | --model <m> | --recheck [--check <name>] | --round] [--answer <n>=<letter>]... [--message "<answer>"] [--budget <amount>] | <runId> <step> --off | <runId> [<step>] --round --off
+nemia retry <runId> [<step>] [--continue | --fresh | --model <m> | --recheck [--check <name>] | --round] [--answer <n>=<letter>]... [--message "<answer>"] [--own | --word-of <user>] [--budget <amount>] | <runId> <step> --off | <runId> [<step>] --round --off
   try a step waiting on you again, once, on the next tick:
   --continue (default) continues its session, told what happened;
   --fresh a new session on its branch; --model <m> the same, on m;
@@ -1682,6 +1691,9 @@ nemia retry <runId> [<step>] [--continue | --fresh | --model <m> | --recheck [--
   --budget <amount>: for a step with a budget that waits on you, its
   cap raised to that many dollars, above its cap and what it has cost;
   with --round, the cap of a step of the loop over its budget;
+  --own: say that you decided it; --word-of <user>: that you pass on
+  that user's word. One or neither: with neither it reads as not said.
+  It is your statement, kept beside your name, and no proof
   --answer <n>=<letter>: answer question n, numbered as nemia decide
   <runId> prints them, with the option its letter names; once for each
   question: "<n>=a,c" chooses several where it takes several,
@@ -2291,7 +2303,8 @@ nemia watch [cursor] [--once] [-l <key>=<value>]... [--cursor-file <path>] [--js
   print cursor: <cursor> and stop; from the start with no cursor. -l: the
   lines whose keys match, given again for another (key=v, key!=v, "key in
   (a,b)", "key notin (a,b)", key), over run, factory, workflow, step,
-  agent, kind, reason, on, via, type, waits, source and lifecycle.
+  agent, kind, reason, on, via, type, waits, source, lifecycle and
+  decided: own or relayed, whose decision an answer was, as who answered said.
   --cursor-file: keep the cursor read to in a file, and start from it
   where it is there.
   --json: one JSON object a line, a feed line with its cursor, and a

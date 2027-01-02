@@ -367,6 +367,13 @@ test('proposals approve and decline call their endpoints, each printing the phas
   }
 });
 
+test('proposals approve and decline send whose decision it was as the flags say it, and an approval with neither sends nothing of it', async () => {
+  const body = async (...argv: string[]) => (await sent(() => nemia(['proposals', ...argv, '-n', 'f1']))).requests.at(-1)?.body;
+  assert.deepEqual(await body('approve', 'implementer-ab12c', '--own'), { decided: { how: 'own' } });
+  assert.deepEqual(await body('decline', 'implementer-ab12c', '--word-of', 'ann'), { decided: { how: 'relayed', of: 'ann' } });
+  assert.equal(JSON.stringify((await body('approve', 'implementer-ab12c')) ?? null).includes('decided'), false);
+});
+
 test('proposals decline --message sends the words, none sends an empty body, and blank ones exit 2 with no decline sent', async () => {
   const decline = ['proposals', 'decline', 'implementer-ab12c', '-n', 'f1'];
   const worded = await sent(() => nemia([...decline, '--message', 'Twice is enough.']));

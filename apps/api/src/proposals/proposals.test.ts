@@ -10,7 +10,7 @@
  * made from a template, its tree written by hand, and the run its session's token names planted as a record (`pr-run`, its one step
  * `design` running as the engine's task `TASK`).
  */
-import { root, userToken } from '../../test/harness.ts';
+import { causeOf, root, userToken } from '../../test/harness.ts';
 import { beforeAll, describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -652,6 +652,28 @@ test('declined with words, they are kept with who declined; words the api refuse
   const declined = await ask(decline, 'POST', { message: 'Not now.' });
   assert.equal(declined.status, 200);
   assert.equal(((await declined.json()) as Proposal).status.declinedBy?.message, 'Not now.');
+});
+test('whose decision an answer was is kept where who answered said; an approval with no body is taken and says nothing', async () => {
+  const filed = async (body: string) => {
+    const made = await ask(`${ns}/proposals`, 'POST', { title: 'A change', objects: [await devChanged(body)] });
+    return ((await made.json()) as Proposal).metadata.name;
+  };
+  const answer = async (name: string, verb: 'approve' | 'decline', body: string) => {
+    const res = await app().request(`${ns}/proposals/${name}/${verb}`, { method: 'POST', headers: BOARD, body });
+    return { status: res.status, body: (await res.json()) as Proposal };
+  };
+  const unsaid = await answer(await filed('Unsaid.\n'), 'approve', '');
+  assert.equal(unsaid.status, 200, JSON.stringify(unsaid.body));
+  assert.ok(unsaid.body.status.approvedBy && !('decided' in unsaid.body.status.approvedBy));
+  const own = await answer(await filed('Own.\n'), 'approve', JSON.stringify({ decided: { how: 'own' } }));
+  assert.deepEqual(own.body.status.approvedBy?.decided, { how: 'own' });
+  const waiting = await filed('Relayed.\n');
+  const refused = await answer(waiting, 'decline', JSON.stringify({ decided: { how: 'relayed', of: 'owner' } }));
+  assert.equal(refused.status, 422);
+  const cause = causeOf(refused.body);
+  assert.deepEqual([cause?.reason, cause?.field], ['FieldValueInvalid', 'payload.decided']);
+  const relayed = await answer(waiting, 'decline', JSON.stringify({ decided: { how: 'relayed', of: 'ann' } }));
+  assert.deepEqual(relayed.body.status.declinedBy?.decided, { how: 'relayed', of: 'ann' });
 });
 test('a decline whose JSON body is empty is taken, and keeps no words', async () => {
   const made = await ask(`${ns}/proposals`, 'POST', { title: 'A change', objects: [await devChanged('Again.\n')] });

@@ -300,6 +300,11 @@
       "type": "Reason"
     },
     {
+      "term": "Answered",
+      "meaning": "a Normal line of a step, `Answered`: a person, or an agent, sent its work on with words or answers, by a retry, or sent back the files its gate lists. It names who answered and whose decision they say it was (`decided`). It waits on nobody. A person's deed.",
+      "type": "Reason"
+    },
+    {
       "term": "Declined",
       "meaning": "a Normal line about a proposal, `Declined`: a person or an agent said no to it, named in its note, with their words where they gave some. It waits on nobody. A person's deed.",
       "type": "Reason"

@@ -57,10 +57,10 @@ export const proposalsHandlers = readsBounded(Api, 'proposals', (handlers) =>
     .handle('undo', ({ params: { namespace, name }, payload }) =>
       answeredWriteIn(namespace, (s) => s.inRequest(undoProgram(s.caller, namespace, name, placeOf(s), payload))),
     )
-    .handle('approve', ({ params: { namespace, name } }) =>
-      answeredWriteIn(namespace, (s) => s.inRequest(approveProgram(s.caller, namespace, name, placeOf(s)))),
+    .handle('approve', ({ params: { namespace, name }, payload }) =>
+      answeredWriteIn(namespace, (s) => s.inRequest(approveProgram(s.caller, namespace, name, placeOf(s), payload?.decided))),
     )
     .handle('decline', ({ params: { namespace, name }, payload }) =>
-      answeredWriteIn(namespace, (s) => s.inRequest(declineProgram(s.caller, namespace, name, payload?.message))),
+      answeredWriteIn(namespace, (s) => s.inRequest(declineProgram(s.caller, namespace, name, payload?.message, payload?.decided))),
     ),
 );

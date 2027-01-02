@@ -8,7 +8,7 @@
  */
 import fs from 'node:fs';
 import { Option, Result, Schema, type Effect } from 'effect';
-import { Actor, GATE_FILE_ANSWERS, GATE_FILE_CHANGES, refusedIn } from 'objects';
+import { Actor, Decided, GATE_FILE_ANSWERS, GATE_FILE_CHANGES, refusedIn } from 'objects';
 import { fileReads } from '../file-reads/file-reads.store.ts';
 import { StoredActor } from '../caller/stored-actor.model.ts';
 import {
@@ -340,6 +340,16 @@ const jsonOr = (text: string) => Result.getOrUndefined(Schema.decodeUnknownResul
 const actorIn = (value: unknown) => {
   const read = Result.getOrUndefined(Schema.decodeUnknownResult(StoredActor)(value));
   return read === undefined ? {} : { actor: read };
+};
+
+/**
+ * Whose decision an answer was, as a person's file says it (objects' `Decided`), as a key to spread: none where the file does not say, or
+ * says it in no form that reads, which is left out rather than refusing the answer.
+ * @param held What the file holds.
+ */
+export const decidedIn = (held: unknown) => {
+  const read = Result.getOrUndefined(Schema.decodeUnknownResult(Decided)(fieldOf(held, 'decided')));
+  return read === undefined ? {} : { decided: read };
 };
 
 /**
@@ -843,6 +853,7 @@ export function approvalIn(text: string, step: string, n: number) {
     ...(files === undefined ? {} : { files }),
     ...(filesAnswer === undefined ? {} : { filesAnswer }),
     ...actorIn(fieldOf(held.read, 'actor')),
+    ...decidedIn(held.read),
   };
 }
 
@@ -888,7 +899,9 @@ export function acceptanceIn(text: string, step: string, n: number) {
       : 'it says nothing of why the work is good enough with its findings open') satisfies Acceptance | string as Acceptance | string;
   }
   const { at, message } = read.read;
-  return { step, try: n, at, message, ...actorIn(fieldOf(held.read, 'actor')) } satisfies Acceptance | string as Acceptance | string;
+  return { step, try: n, at, message, ...actorIn(fieldOf(held.read, 'actor')), ...decidedIn(held.read) } satisfies Acceptance | string as
+    | Acceptance
+    | string;
 }
 
 /**
@@ -991,6 +1004,7 @@ export function askIn(text: string, step: string, n: number) {
     ...(files === undefined ? {} : { files }),
     at: isText(at) ? at : '',
     ...actorIn(fieldOf(held.read, 'actor')),
+    ...decidedIn(held.read),
   } satisfies RetryAsk | string as RetryAsk | string;
 }
 

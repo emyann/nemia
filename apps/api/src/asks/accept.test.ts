@@ -231,6 +231,7 @@ describe('POST …/approve of a loop: what it refuses — a body, a run or step 
 });
 
 describe('a person accepts a loop out of rounds on the board: the acceptance written as `nemia approve` writes it, read under the loop, which waits on nobody and is offered no more', () => {
+  const OWN = { how: 'own' } as const;
   let took!: (Acceptance & { file: string }) | undefined;
   const s = story(test);
   s.test(
@@ -242,7 +243,11 @@ describe('a person accepts a loop out of rounds on the board: the acceptance wri
       assert.ok(accept, JSON.stringify(stopped));
       const request = actRequest(ACT_WORDS, actWith(ACT_WORDS, accept, { message: WHY }), 'default');
       assert.ok(request, 'the fix, its reason given, is a request of the api');
-      const res = await app().request(request.path, { method: request.method, headers: BOARD, body: JSON.stringify(request.body) });
+      const res = await app().request(request.path, {
+        method: request.method,
+        headers: BOARD,
+        body: JSON.stringify({ ...request.body, decided: OWN }),
+      });
       assert.equal(res.status, 202, await res.clone().text());
       took = (await res.json()) as Acceptance & { file: string };
       assert.deepEqual(
@@ -254,6 +259,7 @@ describe('a person accepts a loop out of rounds on the board: the acceptance wri
           message: WHY,
           file: askWhere(root, R, { of: 'loop', step: 'review', n: 2 }),
           actor: SEATED,
+          decided: OWN,
           loop: true,
           next: 'nothing',
           caps: [],
@@ -266,6 +272,7 @@ describe('a person accepts a loop out of rounds on the board: the acceptance wri
         at: took.at,
         message: WHY,
         actor: SEATED,
+        decided: OWN,
       });
       assert.deepEqual(asked(), ['accept-review-2']);
       assert.equal(runText(root, R) ?? '', record, "the api wrote nothing of the run's record");
@@ -280,7 +287,7 @@ describe('a person accepts a loop out of rounds on the board: the acceptance wri
       const review = stepOf(run, 'review');
       assert.deepEqual(
         review.gate,
-        { awaiting: false, approval: { try: 2, at: took.at, message: WHY, actor: SEATED } },
+        { awaiting: false, approval: { try: 2, at: took.at, message: WHY, actor: SEATED, decided: OWN } },
         'the acceptance on the loop, with who accepted',
       );
       const words = await runWith(engine(), list(engine(), runsNow(root).runs.read(R)));

@@ -6,9 +6,9 @@
 import { RunId } from '../record/record.model.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { Effect, Schema } from 'effect';
-import { type Actor, APPROVE_WORDS, approveRefusal, RunApprove, type CauseCode } from 'objects';
+import { type Actor, APPROVE_WORDS, approveRefusal, type Decided, RunApprove, type CauseCode } from 'objects';
 import { CallerGiven } from '../caller/caller.model.ts';
-import { actorOf } from '../caller/index.ts';
+import { decidedInvalid, actorOf, givenBy } from '../caller/index.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { acceptWordsRefusal } from '../round/round.ts';
 import { acceptRun } from '../round/round.verb.ts';
@@ -176,12 +176,11 @@ const loopAccepted = Effect.fnUntraced(function* (input: ApproveInput) {
   const door = (yield* RunDoor).runs;
   const refused = (yield* door.exists(RunId.read(runId))) ? (budgetsLoopRefusal(input) ?? loopRefusal(input)) : null;
   if (refused) return yield* Effect.fail(commandRefused(runId, refused));
-  const { run: _, acceptance, file, ...left } = yield* acceptRun(runId, step, words, whoActs(caller));
+  const { run: _, acceptance, file, ...left } = yield* acceptRun(runId, step, words, whoActs(caller), input.decided);
   const waited = (yield* stepsOf(yield* door.read(RunId.read(runId)))).some((s) => s.after.includes(acceptance.step));
   const { step: looping, try: tryNo, at, message } = acceptance;
-  const by = acceptance.actor ? { actor: acceptance.actor } : {};
   const next: Next = waited ? 'waiting' : 'nothing';
-  return { step: looping, try: tryNo, at, message, file, ...by, next, loop: true, caps: [], ...left };
+  return { step: looping, try: tryNo, at, message, file, ...givenBy(acceptance), next, loop: true, caps: [], ...left };
 });
 
 /** The field of the first thing a take-back was given that it takes none of, or null: its message, answers, declines or budgets. */
@@ -232,7 +231,7 @@ const takenBack = Effect.fnUntraced(function* (input: ApproveInput) {
       at: approval.at,
       message: approval.message ?? null,
       file,
-      ...(approval.actor ? { actor: approval.actor } : {}),
+      ...givenBy(approval),
       loop: false,
       caps: [],
       takenBack: taken,
@@ -256,7 +255,7 @@ const sendBackTaken = Effect.fnUntraced(function* (
     at: said?.at ?? taken.takenBack.at,
     message: taken.ask?.message ?? taken.round?.merge?.message ?? null,
     file: taken.file,
-    ...(said?.actor ? { actor: said.actor } : {}),
+    ...givenBy(said ?? {}),
     loop: false,
     caps: [],
     takenBack: taken.takenBack,
@@ -274,7 +273,7 @@ const askTakenBack = Effect.fnUntraced(function* (run: Run, of: 'loop' | 'gate',
     at: accepted?.at ?? taken.takenBack.at,
     message: accepted?.message ?? null,
     file: taken.file,
-    ...(accepted?.actor ? { actor: accepted.actor } : {}),
+    ...givenBy(accepted ?? {}),
     loop: of === 'loop',
     caps: [],
     takenBack: taken.takenBack,
@@ -309,8 +308,15 @@ const workSentBack = Effect.fnUntraced(function* (input: ApproveInput, gated: st
   const alone = declineAlone(input);
   if (alone !== null) return yield* Effect.fail(commandRefused(input.runId, alone));
   const left = yield* unansweredBy(input.runId, gated, 'sendBack');
-  const { run, to, at, message, file, actor } = yield* declineAtGate(input.runId, gated, files, input.message, input.caller);
-  const by = actor === undefined ? {} : { actor };
+  const { run, to, at, message, file, actor, decided } = yield* declineAtGate(
+    input.runId,
+    gated,
+    files,
+    input.message,
+    input.caller,
+    input.decided,
+  );
+  const by = givenBy({ actor, decided });
   return { step: gated, try: tryOf(run, gated), at, message, file, ...by, loop: false, caps: [], sentBack: to, ...left };
 });
 
@@ -345,7 +351,7 @@ const stepApproved = Effect.fnUntraced(function* (input: ApproveInput, gated: st
     said === undefined ? words : said.message,
     given,
     caller,
-    { ...changes, ...(said === undefined ? {} : { said }) },
+    { ...changes, ...(said === undefined ? {} : { said }), decided: input.decided },
     yeses,
   );
   const after = yield* (yield* RunDoor).runs.read(RunId.read(runId));
@@ -366,7 +372,7 @@ const stepApproved = Effect.fnUntraced(function* (input: ApproveInput, gated: st
     at: approval.at,
     message: approval.message ?? null,
     file,
-    ...(approval.actor ? { actor: approval.actor } : {}),
+    ...givenBy(approval),
     next,
     loop: false,
     caps: capped,
@@ -379,7 +385,8 @@ const stepApproved = Effect.fnUntraced(function* (input: ApproveInput, gated: st
 
 /**
  * `nemia approve`: a step's try approved at its gate, or a loop out of rounds ended as it stands; what the next tick files because of it,
- * and the file the approval is written to, and who gave it (`actor`) where the caller was handed. `loop` says which. With `off`, the
+ * and the file the approval is written to, who gave it (`actor`) where the caller was handed, and whose decision it was (`decided`) where
+ * they say, which `decidedInvalid` may refuse before anything is written. `loop` says which. With `off`, the
  * approval taken back instead, as it was given, its file where it was set aside, and when and by whom (`takenBack`), and no `next`: the
  * step waits at its gate again.
  */
@@ -391,6 +398,7 @@ export const APPROVE: Served<
     message: string | null;
     file: string;
     actor?: Actor;
+    decided?: Decided;
     next?: Next;
     loop: boolean;
     caps: Array<{ step: string; usd: number; above: boolean; workflow: number | null }>;
@@ -412,11 +420,14 @@ export const APPROVE: Served<
       declined: _declined,
       accepted: _accepted,
       files: _files,
-      caller: _caller,
+      caller,
+      decided,
       ...flags
     } = input;
     yield* checked(approveRefusal(flags));
     const { runId, step } = input;
+    const unfit = decidedInvalid({ kind: 'Run', name: runId }, input.off !== true, caller, decided);
+    if (unfit) return yield* unfit;
     if (input.off === true) return yield* takenBack(input);
     if ((yield* approveForm(runId, step)) === 'loop') return yield* loopAccepted(input);
     const gated = step ?? '';

@@ -18,7 +18,7 @@ import { inputsOf, modelsOf, planCardOf } from '../src/commands/runs/start.ts';
 import { startedLines } from '../src/commands/runs/started.ts';
 import { forgottenLine } from '../src/commands/runs/forgotten.ts';
 import { heldLines } from '../src/objects/deleted-factory.ts';
-import { FILE_LIMIT, type FactoryDeletion, type RunRemoved, type RunStarted } from 'objects';
+import { decidedWords, FILE_LIMIT, type FactoryDeletion, type RunRemoved, type RunStarted } from 'objects';
 
 /** `act` refused, exit 2. */
 const refused = (act: () => unknown) =>
@@ -194,9 +194,21 @@ test('nemia approve prints the try approved and what the next tick files, each c
   assert.deepEqual(approveLines(approved, 'r-1', false), [
     'r-1  approved: try 1 of ship, with your words — the next tick files ship',
     "   cap  implement $60.00 (above the workflow's $40.00)",
+    '   whose decision: not said',
     '   f',
   ]);
   assert.match(approveLines({ ...approved, loop: true, next: 'nothing' }, 'r-1', false)[0] ?? '', /accepted: try 1 of ship as it stands/);
+});
+
+test('nemia approve and a retry with words say whose decision the answer was; a retry with none says nothing of it', () => {
+  const approved = { step: 'plan', try: 1, at: 't', message: null, file: 'f', loop: false, caps: [], next: 'nothing' as const };
+  const typed = { runId: 'r-1', step: 'plan', round: false, mode: 'continue', answered: false };
+  const decided = { how: 'relayed', of: 'ann' } as const;
+  const saying = (lines: readonly string[]) => lines.filter((line) => line.includes(decidedWords(decided))).length;
+  for (const shape of [{}, { loop: true }, { sentBack: { step: 'plan', try: 2 } }])
+    assert.equal(saying(approveLines({ ...approved, ...shape, decided }, 'r-1', false)), 1, JSON.stringify(shape));
+  assert.equal(saying(retryLines({ try: 2, file: 'f', decided }, { ...typed, message: 'Smaller.' })), 1);
+  assert.equal(retryLines({ try: 2, file: 'f' }, typed).length, 2);
 });
 
 test('nemia approve names what the hold it put waits for and the command that lifts it, and none where it put none', () => {

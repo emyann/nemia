@@ -368,6 +368,19 @@ describe('each write keeps who acted, by the token its request presented, and th
     const gate = (await status('ra-by-person')).steps.find((s) => s.name === 'plan')?.gate;
     assert.deepEqual(gate?.approval?.actor, person, "and served on the step's gate");
   });
+  test('a step sent back keeps whose decision it was; a retry with no words that says it is refused, and writes nothing', async () => {
+    task('t-decided', 'succeeded', DONE);
+    record('ra-decided', { plan: 't-decided', implement: null }, { gated: 'plan' });
+    const retry = (body: object) => send('POST', `${run('ra-decided')}/steps/plan/retry`, { mode: 'continue', ...body });
+    const nothing = await answered(await retry({ decided: { how: 'own' } }));
+    assert.equal(nothing.status, 422, JSON.stringify(nothing.body));
+    const cause = causeOf(nothing.body);
+    assert.deepEqual([cause?.reason, cause?.field], ['FieldValueInvalid', 'payload.decided']);
+    assert.equal(askText(root, 'ra-decided', 'retry-plan-2'), undefined);
+    const back = await answered(await retry({ message: 'Smaller.', decided: { how: 'relayed', of: 'ann' } }));
+    assert.equal(back.status, 202, JSON.stringify(back.body));
+    assert.deepEqual(back.body.decided, { how: 'relayed', of: 'ann' });
+  });
   test("an agent's standing token, let through by the person's rule: the approval names the agent and its token", async () => {
     const rules = path.join(root, 'auto', 'operator.json');
     write(

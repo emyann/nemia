@@ -10,6 +10,7 @@
  * since a key a Schema does not declare is not encoded.
  */
 import { Schema } from 'effect';
+import { Decided } from './decided.ts';
 import { Actor } from './token.ts';
 import { describedNumber, describedOne } from './meta.ts';
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from 'effect/http-api';
@@ -449,6 +450,7 @@ export const FeedStreamLine = Schema.StructWithRest(
     blockers: Schema.optionalKey(eventBlockers),
     questions: Schema.optionalKey(eventQuestions),
     toDo: Schema.optionalKey(eventToDo),
+    decided: Schema.optionalKey(Decided),
   }),
   [Schema.Record(Schema.String, describedOne(Schema.Unknown, 'Another key of the line, kept as the feed wrote it.'))],
 ).annotate({ description: 'A line of the feed, every key it carries kept as written.' });

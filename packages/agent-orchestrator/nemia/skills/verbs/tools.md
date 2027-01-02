@@ -2274,12 +2274,13 @@ Its arguments:
     newest it knows of (version),
     the release going back goes to and its last upgrade (upgrades), the store's
     folders of definitions and the lines that file a factory and turn Nemia on
-    (store), and how far the store is towards its first run that succeeded
-    (milestones). --include <parts>: only those, comma-separated, all four
+    (store), how far the store is towards its first run that succeeded
+    (milestones), and what the store takes on the disk, each part with what
+    becomes of it (storage). --include <parts>: only those, comma-separated, all five
     where none; as YAML, --json: as JSON. nemia version is this machine's
 ```
 
-Reads the server: the release the api runs and the newest known, the releases kept and the upgrade under way, your store's folders and the line that turns Nemia on, and where the store stands on the way to its first run that succeeded. `include` names the parts, from version, upgrades, store and milestones; all four where none. Answers ServerRead.
+Reads the server: the release the api runs and the newest known, the releases kept and the upgrade under way, your store's folders and the line that turns Nemia on, where the store stands on the way to its first run that succeeded, and what the store takes on the disk, part by part, with what becomes of each. `include` names the parts, from version, upgrades, store, milestones and storage; all five where none. Answers ServerRead.
 
 Calls `GET /api/server`.
 

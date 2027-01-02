@@ -1931,6 +1931,16 @@
       "meaning": "a link in a skill's folder, or on the way to it, whose target is outside the folder its links may stay inside.",
       "type": "CauseCode",
       "retired": []
+    },
+    {
+      "term": "Storage fate",
+      "meaning": "what becomes of a part of the store on the disk (`STORAGE_FATES`, `packages/objects/src/words-storage.ts`): Nemia uses it and no sweep removes it (`Kept`), Nemia removes it by itself (`Leaves`), or it stays until a person decides (`Yours`).",
+      "type": "StorageFate"
+    },
+    {
+      "term": "Storage until",
+      "meaning": "what a part of the store that leaves waits for (`STORAGE_UNTIL`, `packages/objects/src/words-storage.ts`): its factory's days after its run's last activity (`Days`), its run at rest a while (`Idle`), a newer release (`Newer`), nothing running on it (`Unused`), or the end of the notice the feed gave (`Notice`).",
+      "type": "StorageUntil"
     }
   ]
 }

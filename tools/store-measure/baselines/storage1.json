@@ -1,0 +1,220 @@
+{
+  "machine": {
+    "cpu": "AMD EPYC-Genoa Processor",
+    "cores": 8,
+    "memoryBytes": 16366510080,
+    "node": "v26.15.1",
+    "platform": "linux",
+    "load": 4.23
+  },
+  "commit": "686df13383bc28cb16c4c9d35ad4a0148182ae87",
+  "date": "2027-01-02T06:16:58.505Z",
+  "from": "~/.agent-workflows/runs/run-core-serve-what-the-stor-iog7/artifacts/implement/bench/wf",
+  "runs": 1299,
+  "fill": {
+    "ms": 13589.516264000005,
+    "passes": {
+      "p50": 73.70688700000755,
+      "p95": 124.36011199999484,
+      "p99": 170.962360000005,
+      "max": 307.3135520000069,
+      "count": 163
+    },
+    "held": {
+      "p50": 5.201919,
+      "p95": 13.287423,
+      "p99": 23.248895,
+      "max": 31.358975,
+      "count": 163
+    }
+  },
+  "sweeps": {
+    "first": {
+      "ms": 44079.61898,
+      "names": 1409040,
+      "held": 5431.623679
+    },
+    "second": {
+      "ms": 39805.699258999986,
+      "names": 1316957,
+      "held": 3124.756479
+    },
+    "revisions": 0
+  },
+  "list": {
+    "ms": 2084.30075200001,
+    "underWork": 0
+  },
+  "storage": {
+    "ms": 23.212353000009898,
+    "againMs": 3.4256080000195652,
+    "listings": 0,
+    "listAgainMs": 1673.6239129999885,
+    "bytes": {
+      "runs runs-other": 23408640,
+      "runs pictures": 4813922304,
+      "runs handed": 1721602048,
+      "runs inputs": 64733184,
+      "runs marks": 73728,
+      "frozen frozen": 638459904,
+      "engine session-output": 1791090688,
+      "engine check-output": 320978944,
+      "engine session-files": 1000747008,
+      "engine bodies": 127266816,
+      "engine engine-other": 19349504,
+      "sessions harness": 26316800,
+      "checks checks": 91885568,
+      "series series": 425713664,
+      "other clones": 143179776,
+      "other tools": 12165120,
+      "other release": 38158336,
+      "other old-release": 38129664,
+      "other imported": 452849664,
+      "other uploads": 87752704,
+      "other caches": 147456,
+      "other database": 412471296,
+      "other factories": 10346496,
+      "other unknown": 24576,
+      "other other": 1511424
+    },
+    "storeBytes": 12262285312
+  },
+  "kinds": {
+    "work": {
+      "rows": {
+        "rows": 0,
+        "there": 0,
+        "runs": 0,
+        "files": 0,
+        "bytes": 0,
+        "unmeasured": 0
+      },
+      "walked": {
+        "runs": 0,
+        "files": 0,
+        "bytes": 0
+      }
+    },
+    "worktree": {
+      "rows": {
+        "rows": 0,
+        "there": 0,
+        "runs": 0,
+        "files": 0,
+        "bytes": 0,
+        "unmeasured": 0
+      },
+      "walked": {
+        "runs": 0,
+        "files": 0,
+        "bytes": 0
+      }
+    },
+    "dependencies": {
+      "rows": {
+        "rows": 0,
+        "there": 0,
+        "runs": 0,
+        "files": 0,
+        "bytes": 0,
+        "unmeasured": 0
+      },
+      "walked": {
+        "runs": 0,
+        "files": 0,
+        "bytes": 0
+      }
+    },
+    "cache": {
+      "rows": {
+        "rows": 0,
+        "there": 0,
+        "runs": 0,
+        "files": 0,
+        "bytes": 0,
+        "unmeasured": 0
+      },
+      "walked": {
+        "runs": 0,
+        "files": 0,
+        "bytes": 0
+      }
+    },
+    "home": {
+      "rows": {
+        "rows": 0,
+        "there": 0,
+        "runs": 0,
+        "files": 0,
+        "bytes": 0,
+        "unmeasured": 0
+      },
+      "walked": {
+        "runs": 0,
+        "files": 0,
+        "bytes": 0
+      }
+    },
+    "inputs": {
+      "rows": {
+        "rows": 112,
+        "there": 112,
+        "runs": 112,
+        "files": 586,
+        "bytes": 62890558,
+        "unmeasured": 0
+      },
+      "walked": {
+        "runs": 112,
+        "files": 586,
+        "bytes": 62890558
+      }
+    },
+    "transcript": {
+      "rows": {
+        "rows": 0,
+        "there": 0,
+        "runs": 0,
+        "files": 0,
+        "bytes": 0,
+        "unmeasured": 0
+      },
+      "walked": {
+        "runs": 832,
+        "files": 11114,
+        "bytes": 15839555147
+      }
+    },
+    "check-logs": {
+      "rows": {
+        "rows": 485,
+        "there": 485,
+        "runs": 485,
+        "files": 2170,
+        "bytes": 3312143,
+        "unmeasured": 0
+      },
+      "walked": {
+        "runs": 485,
+        "files": 2170,
+        "bytes": 3312143
+      }
+    },
+    "check-closeouts": {
+      "rows": {
+        "rows": 1080,
+        "there": 1080,
+        "runs": 1080,
+        "files": 13958,
+        "bytes": 61990664,
+        "unmeasured": 2
+      },
+      "walked": {
+        "runs": 1078,
+        "files": 13958,
+        "bytes": 61990664
+      }
+    }
+  },
+  "refusals": []
+}

@@ -53,8 +53,14 @@ export const ALL_KINDS: readonly DiskKind[] = DISK_PARTS.flatMap((part) => DISK_
  */
 export const STORAGE_FATES = ['Kept', 'Leaves', 'Yours'] as const;
 
+/** @public One of `STORAGE_FATES`, which the glossary's row names. */
+export type StorageFate = (typeof STORAGE_FATES)[number];
+
 /**
  * What a part that leaves waits for: the days of its factory after its run's last activity (`Days`), its run at rest a while (`Idle`), a
  * newer release installed (`Newer`), nothing running on it any more (`Unused`), or the end of its notice (`Notice`).
  */
 export const STORAGE_UNTIL = ['Days', 'Idle', 'Newer', 'Unused', 'Notice'] as const;
+
+/** @public One of `STORAGE_UNTIL`, which the glossary's row names. */
+export type StorageUntil = (typeof STORAGE_UNTIL)[number];

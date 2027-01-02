@@ -1,0 +1,51 @@
+# What the store takes, by part and fate: what the sweep costs for it, what the read costs, and what an idle daemon reads
+
+Taken 2027-01-02, the base b099dc5dbb against the change, on AMD EPYC-Genoa Processor, 8 cores, node v26.15.1, ext4, a machine other runs
+were working on. The store is a copy of a large one, 1,299 runs and 1.3 million names, the contents of most files hollow and its worktrees
+left out. Four runs a release before the frozen store wrote, which this release refuses to open, were taken out of the copy, and the
+`release.json` of its two releases, hollow too, were written again. The store copied was not written.
+
+## The sweep, before and after
+
+Both checkouts sweeping the same copy in turn (base, change, base, change), each in a process of its own: a first sweep, then five with what
+the first remembers. The first process, slowed by the work beside it (13.7 to 39.1 s a warm sweep), is left out.
+
+| | base | change |
+|---|---|---|
+| names, first sweep | 1,391,475 | 1,409,040 |
+| names, a warm one | 1,299,392 | 1,316,957 |
+| the first sweep, wall and processor time | 20.6 s, 21.3 s | 21.3 and 19.2 s, 21.8 and 20.7 s |
+| a warm one, middle wall time (least, most) | 13.3 s (13.1, 13.8) | 13.3 s (13.0, 14.3) |
+| a warm one, middle processor time (least, most) | 14.3 s (13.9, 15.0) | 14.5 s (14.1, 14.6) |
+
+The 17,565 more names are the factories' harness folders, which no sweep walked before: 1.3% of a warm sweep's, where the design guessed
+0.6%. The time does not move by more than the sweeps differ among themselves.
+
+## The read
+
+`node tools/store-measure/folders.ts --from <a copy>` (`storage1.json`):
+
+| | |
+|---|---|
+| `GET /api/server?include=storage`, first | 23.2 ms |
+| the same again, the middle of 9 | 3.4 ms |
+| the run list whole, first, and again | 2,084 ms, 1,674 ms |
+| folders the read listed | 0 |
+
+It says 12.3 GB in 25 kinds. The bytes of a run show under `runs-other` and no factory, since the measure sweeps with no run answered. The
+copy's harness folders hold 26 MB and no session's record the runtime names, so how `harness-records` and `harness` part is proved by
+`packages/agent-orchestrator/src/disk/disk.verb.test.ts` and not here.
+
+## The daemon at rest
+
+`seed.ts --finished 300 --open 10`, then `warm.ts --passes 5 --idle 60 --probes 1 --lists 1` in each checkout on that seed:
+
+| | base | change |
+|---|---|---|
+| a pass: folders listed, names asked, database rows | 54, 41, 206 | 54, 41, 206 |
+| a pass: files and folders read | 166 or 167 | 166 or 167 |
+| 60 s at rest, three passes: files and folders read | 9,814 | 9,820 |
+| of them, in the store | 6,383 | 6,383 |
+| of them, database rows | 25,160 | 25,163 |
+
+The one file more of a pass goes with the checkout measured second, whichever it is.

@@ -258,7 +258,8 @@ next pass. Beside its passes it tears ended runs down (`teardown` in `src/teardo
 that are due and no others and asking `nemia prune`'s own judgement of each, a few runs a sweep; and it measures what the store takes on the disk, part by part and by factory
 (`disk` in `src/disk/disk.verb.ts`, forked by `up`: a sweep of its own after the first pass and every ten minutes, whose reading each
 pass keeps in the series and no pass walks; what that walk met makes the files and their rows agree, `straysSettled`; it asks the runtime what it keeps by task, `kept`, and says the engine's folder and the
-sessions' records by the factory of the run that filed each task). A person may run it as a login service (`nemia service install`, `src/service/`), which runs the same daemon and hands the
+sessions' records by the factory of the run that filed each task). `storageNow` (`src/disk/storage.verb.ts`) answers the last reading
+kept, each part with what becomes of it as the code that removes it says, and walks nothing: the api's server read carries it. A person may run it as a login service (`nemia service install`, `src/service/`), which runs the same daemon and hands the
 lease over only when told: from the checkout, or, run from an install, from `releases/current`. `nemia service restart`
 (`src/service/restart.verb.ts`) restarts the service's daemon as a take-over does (`takeOver`, `src/service/takeover.verb.ts`, shared with
 `nemia service install --take-over` and `nemia upgrade`): the store paused unless a person's pause stands — a pause with no timeout,

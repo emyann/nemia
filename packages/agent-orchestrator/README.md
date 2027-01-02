@@ -5486,23 +5486,34 @@ written to `$WF_ROOT/tick-stats.json`, over the last pass's. Nothing decides on 
   default factory's for a run of none, and its part's alone for a folder of no run the last pass answered. The sweep asks the runtime,
   through the client, what it keeps by task (`kept`), and gives each task to the factory of the run that filed it (`runTasks`,
   `withKept` in `src/disk/disk.ts`): `engine` is said by factory, a task's journal, the bodies it is first to name and its harness's
-  files, and `engine` alone is the walked whole less those, so what belongs to no run the last pass answered stays in no factory. A
-  seventh part, `sessions`, is no folder of the store: the records the runtime's sessions left where their harness keeps them, which
-  the runtime alone finds and measures, by factory, and alone for a task of no run answered. It may be on another file system than
-  `disk.free` describes. A runtime that keeps no record of a session answers none, and no `sessions` entry is made, never one at
+  files, and `engine` alone is the walked whole less those, so what belongs to no run the last pass answered stays in no factory. `sessions` is
+  what each factory's harness folder holds, walked with the rest (`harness`), its sessions' records said apart (`harness-records`), which
+  the runtime alone finds and measures. The records in the harness folder of the machine's user (`home-records`) are in no folder of the
+  store, and may be on another file system than `disk.free` describes. A runtime that keeps no record of a session answers none, and no `sessions` entry is made, never one at
   zero; a record whose run was removed is named by no task and leaves the part, though it stays on the disk. An ask that fails leaves
   `engine` whole and `sessions` unread, with no bytes. A file hardlinked from
   outside the store counts nothing, and a worktree's packages, its own, count whole; a name that does not read is counted unread and is in no byte,
   never a zero. Each part is said by kind too (`DISK_KINDS`), its kinds adding up to it, in the walk itself (`kindAt`, `kindIn`): under
-  `runs`, a step's handed `pictures` (by their image type) and other `handed` files, the frozen `agents` and `inputs`, the `records`,
-  a person's `marks` and `runs-other`; under `worktrees`, the `checkout` and its `dependencies` (under a `node_modules`); under
+  `runs`, a step's handed `pictures` (by their image type) and other `handed` files, its `inputs`, the folders it worked in (`work`), the
+  `records`, a person's `marks` and `runs-other`; under `worktrees`, the `checkout` and its `dependencies` (under a `node_modules`); under
   `engine`, as the runtime says it (`kept`'s `output` and `harness`), `session-output`, `check-output` (a task filed on
-  `HARNESSES.check`), `session-files`, `journals`, `bodies`, and `engine-other`, what no task names; `sessions` is `harness-records`.
+  `HARNESSES.check`), `session-files`, `journals`, `bodies`, and `engine-other`, what no task names; under
+  `sessions`, `harness-records`, `harness` and `home-records`; and under `other`, `clones`, `tools`, the `release` in use and each
+  `old-release`, `imported`, `uploads`, `caches`, `database`, `factories`, the `unknown` names and the rest. Releases and unknown names are
+  said one by one (`items`), at most 20 unknown ones named.
   The reading is handed to each pass, which keeps it among the recent and so in the series: `disk.bytes` (by `part`, `kind`, and
   `factory`), `disk.unread` (by `part`), `disk.free` and `disk.size`, the room on the file system that holds the store — under WSL
   the Linux virtual disk, not the Windows drive that is the real limit. The same four are exported as gauges (`DISK_METRICS`), a
   label set that is gone said at zero once, and each of the ten largest runs is a span, `disk.run`, with its `run` and its bytes as
   `value`, since no metric carries a run. A sweep that fails warns once and leaves the passes no reading until one succeeds.
+- **What the store takes is one read of the last reading kept** (`storageNow`, `src/disk/storage.verb.ts`, at `GET
+  /api/server?include=storage` and `nemia server --include storage`): one query for the newest pass that holds a reading, which the
+  trim of the passes spares, so it answers with `--no-tick` and after days with no sweep, and it walks nothing. Each row says what
+  becomes of the part, `Kept`, `Leaves` or `Yours` (`storageFate`, proved by `contracts/storage-fate.contract.ts`), from what the code that
+  removes it answers: the factory's days of `retentionOf`, the release sweep's `releaseStands`, what the feed said of a folder with no run
+  and of the files moved aside. A factory whose runs' two endings keep different days says both on its row. With no reading it says so, never
+  zero. A name at the root Nemia does not know is `Yours`, and so are `revisions/` and `started/`, which earlier releases left. A pass of
+  a newer release whose kinds this one does not know is dropped whole, and refuses nothing.
 - **Minute lines are kept 30 days and hour lines until deleted**: `WF_METRICS_MINUTE_DAYS` (a whole number from 2) and
   `WF_METRICS_HOUR_DAYS` (a whole number from 1; unset, every hour is kept) delete the days past them on each pass, and any other value
   is refused by name (`metricsMinuteDays`, `metricsHourDays` in `src/config/config.store.ts`). `nemia series [--range 24h|7d|30d|all]

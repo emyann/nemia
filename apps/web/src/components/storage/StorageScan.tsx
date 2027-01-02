@@ -7,12 +7,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ScanResult, StorageScan } from 'objects';
 import { type FocusEvent, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
-import { CutPress, PendingButton } from '@/components/look';
+import { CutPress } from '@/components/look';
 import { scanQuery, startScan, stopScan } from '@/lib/api/storage';
 import { WriteRefusal } from '@/lib/api/read';
 import { spelledDuration } from '@/lib/duration';
 import { isScanning, type NotCounted, readWords, scanShown, unreadWords } from '@/lib/storageScan';
-import { Body, Label, Title } from 'ui/ds';
+import { Body, Button, Label, Title } from 'ui/ds';
 import { FileName, Instant, Moving, MovingGroup, Pending, Refusal } from 'ui/parts';
 
 /** How long between two reads of a scan that runs, and of one that does not, since no event says that one was started elsewhere. */
@@ -108,9 +108,9 @@ function ScanPress({ scanner: { press, isAsking, refused }, shown }: { scanner: 
           Scan
         </CutPress>
       ) : (
-        <PendingButton variant="outlined" size="small" data-scan-press={shown.press} pending={isAsking} onPress={() => press(shown.press)}>
+        <Button variant="outlined" size="small" data-scan-press={shown.press} isLoading={isAsking} onPress={() => press(shown.press)}>
           {shown.press === 'Stop' ? 'Stop' : 'Scan again'}
-        </PendingButton>
+        </Button>
       )}
       {refused && (
         <div role="alert" className="min-w-0 basis-full">

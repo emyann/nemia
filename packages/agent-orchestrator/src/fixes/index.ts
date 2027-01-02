@@ -32,6 +32,7 @@ export {
   noProductFixes,
   strayFixes,
   noRunFixes,
+  noScanFixes,
   notThereFixes,
   noWorkflowFixes,
   queueCall,

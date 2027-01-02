@@ -197,6 +197,18 @@ A finished run gives its disk back by itself:
 
 `nemia server --include storage` says what Nemia's whole store takes on the disk, part by part, what becomes of each and when. The board's Storage page draws the same.
 
+To size what is beside the store, start a scan. It sizes the volumes of your factories and the folders Nemia's own tools keep, in the
+background:
+
+```sh
+nemia server scan
+nemia server --include scan
+```
+
+The second command says how far the scan is, then what it found. `nemia server scan --stop` stops it and keeps the last result. A scan only
+reads names and sizes. It never walks your home folder, and it leaves out your harness's own folder (`~/.claude`, `~/.codex`) unless you
+mount it as a volume.
+
 A run that is waiting for you, held, or followed by a run that has not finished keeps everything. Hand over what you want to keep:
 a file left in the work folder goes with it, and the run's page says when. Once the work folder is gone, start a new run rather than a retry.
 

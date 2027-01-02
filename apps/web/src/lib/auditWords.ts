@@ -191,6 +191,8 @@ export const DEEDS: Readonly<Record<string, Deed>> = {
   'proposals.approve': ['approve', 'approve', 'the proposal'],
   'proposals.decline': ['decline', 'decline', 'the proposal'],
   'proposals.undo': ['undo', 'propose', 'to undo the proposal'],
+  'server.startScan': ['play', 'start', 'a scan of the disk'],
+  'server.stopScan': ['pause', 'stop', 'the scan of the disk'],
   'server.setPauseTimeout': ['change', 'change', 'how long a pause waits'],
   'server.pause': ['pause', 'pause', 'all factories'],
   'server.resume': ['play', 'resume', 'all factories'],

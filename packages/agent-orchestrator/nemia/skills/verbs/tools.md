@@ -2275,18 +2275,55 @@ Its arguments:
     the release going back goes to and its last upgrade (upgrades), the store's
     folders of definitions and the lines that file a factory and turn Nemia on
     (store), how far the store is towards its first run that succeeded
-    (milestones), and what the store takes on the disk, each part with what
-    becomes of it (storage). --include <parts>: only those, comma-separated, all five
+    (milestones), what the store takes on the disk, each part with what
+    becomes of it (storage), and the last scan of what is beside the store
+    (scan: nemia server scan). --include <parts>: only those, comma-separated, all six
     where none; as YAML, --json: as JSON. nemia version is this machine's
 ```
 
-Reads the server: the release the api runs and the newest known, the releases kept and the upgrade under way, your store's folders and the line that turns Nemia on, where the store stands on the way to its first run that succeeded, and what the store takes on the disk, part by part, with what becomes of each. `include` names the parts, from version, upgrades, store, milestones and storage; all five where none. Answers ServerRead.
+Reads the server: the release the api runs and the newest known, the releases kept and the upgrade under way, your store's folders and the line that turns Nemia on, where the store stands on the way to its first run that succeeded, what the store takes on the disk, part by part, with what becomes of each, and where the last scan of what is beside the store stands, with what the last whole one found. `include` names the parts, from version, upgrades, store, milestones, storage and scan; all six where none. Answers ServerRead.
 
 Calls `GET /api/server`.
 
 Its arguments:
 
 - include (--include at a shell): The parts the read answers, comma-separated; the read's own where none is named.
+
+## server_scan
+
+```text
+  nemia server scan [--stop] [--json]
+    size, in the background, what Nemia's work fills outside the store: each
+    factory's volumes there, the runtime's own store where it is apart, and the
+    command line's cache. It reads names and sizes, and writes nothing there. Your
+    home folder is never walked whole, and a harness's own folder (~/.claude) only
+    where a factory mounts it. One runs at a time, and typed again it says where
+    that one is; nemia server --include scan follows it, and says what the last
+    whole one found. --stop: stop the one that runs, and keep what the last whole
+    one found; as YAML, --json: as JSON
+```
+
+Starts a scan, in the background, of what Nemia’s work fills outside the store: each factory’s volumes there, the runtime’s own store where it is apart, and the command line’s cache. It reads names and sizes, opens no file and writes nothing there; it never walks your home folder whole, nor a harness’s own folder unless a factory mounts it. One runs at a time: where one does, starts none. Answers StorageScan, the scan as it then stands; GET /api/server?include=scan follows it.
+
+Calls `POST /api/server/scan`.
+
+## server_scan_stop
+
+```text
+  nemia server scan [--stop] [--json]
+    size, in the background, what Nemia's work fills outside the store: each
+    factory's volumes there, the runtime's own store where it is apart, and the
+    command line's cache. It reads names and sizes, and writes nothing there. Your
+    home folder is never walked whole, and a harness's own folder (~/.claude) only
+    where a factory mounts it. One runs at a time, and typed again it says where
+    that one is; nemia server --include scan follows it, and says what the last
+    whole one found. --stop: stop the one that runs, and keep what the last whole
+    one found; as YAML, --json: as JSON
+```
+
+Stops the scan that runs, and leaves what the last whole one found as it is. Answers StorageScan, the scan stopped. NotFound where none runs.
+
+Calls `DELETE /api/server/scan`.
 
 ## factory_commands
 

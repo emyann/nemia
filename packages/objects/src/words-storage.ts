@@ -64,3 +64,30 @@ export const STORAGE_UNTIL = ['Days', 'Idle', 'Newer', 'Unused', 'Notice'] as co
 
 /** @public One of `STORAGE_UNTIL`, which the glossary's row names. */
 export type StorageUntil = (typeof STORAGE_UNTIL)[number];
+
+/**
+ * Where the last scan of what Nemia fills outside the store stands: none was ever started (`None`), it runs (`Running`), it read all it
+ * was asked (`Succeeded`), a person stopped it (`Stopped`), or it could not go on (`Failed`).
+ */
+export const SCAN_PHASES = ['None', 'Running', 'Succeeded', 'Stopped', 'Failed'] as const;
+
+/** One of `SCAN_PHASES`. */
+export type ScanPhaseWord = (typeof SCAN_PHASES)[number];
+
+/**
+ * What a folder a scan is asked is: a factory's `Volume`, the store of the `Runtime` where it is apart from Nemia's, or the cache of the
+ * command line (`Client`).
+ */
+export const SCAN_KINDS = ['Volume', 'Runtime', 'Client'] as const;
+
+/** One of `SCAN_KINDS`. */
+export type ScanKind = (typeof SCAN_KINDS)[number];
+
+/**
+ * Why a folder a scan is asked has no size: it is the person's home or holds it (`Home`), it is in a harness's own folder, which is the
+ * person's (`Harness`), it is not there (`Missing`), or it did not read (`Unread`).
+ */
+export const SCAN_UNSIZED = ['Home', 'Harness', 'Missing', 'Unread'] as const;
+
+/** One of `SCAN_UNSIZED`. */
+export type ScanUnsized = (typeof SCAN_UNSIZED)[number];

@@ -148,6 +148,9 @@ export const factoryGoingFixes = () => served([READ_FACTORIES]);
 export const noDeletionFixes = (factory: string) =>
   served([{ name: 'Delete the factory', acts: [{ command: 'delete', args: { resource: { value: `factories/${factory}` } } }] }]);
 
+/** A stop of a scan of the disk where none runs: a scan started. */
+export const noScanFixes = () => served([{ name: 'Start a scan', acts: [{ command: 'server scan', args: {} }] }]);
+
 /**
  * A run's name that files kept of a deleted run hold: the files listed, to be removed or left.
  * @param run The run's id.

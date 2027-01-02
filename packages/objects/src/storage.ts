@@ -2,11 +2,11 @@
  * What a run and a factory hold on the disk, off the rows the store keeps (`Storage`): the files their steps left, the folders their work
  * left behind, and what a person handed them, each apart. And what a folder step left in its work folder when it signed off (`WorkLeft`),
  * with the one line that warns of it (`workLeftWords`). And what the whole store takes, each part with what becomes of it, off the last
- * sweep of the disk (`StoreStorage`).
+ * sweep of the disk (`StoreStorage`). And what Nemia's work fills outside the store, off the last scan a person started (`StorageScan`).
  */
 import { Schema } from 'effect';
 import { Retention } from './retention.ts';
-import { ALL_KINDS, DISK_PARTS, STORAGE_FATES, STORAGE_UNTIL } from './words-storage.ts';
+import { ALL_KINDS, DISK_PARTS, SCAN_KINDS, SCAN_PHASES, SCAN_UNSIZED, STORAGE_FATES, STORAGE_UNTIL } from './words-storage.ts';
 
 /** Folders and what they hold: how many, their bytes, and how many have no size yet. */
 const FoldersHeld = Schema.Struct({
@@ -161,6 +161,99 @@ export const StoreStorage = Schema.Struct({
 });
 /** See `StoreStorage`. */
 export type StoreStorage = typeof StoreStorage.Type;
+
+/** A folder outside the store, as a scan read it. */
+const ScanFolder = Schema.Struct({
+  kind: Schema.Literals(SCAN_KINDS).annotate({
+    description:
+      'What it is: Volume, a folder a factory mounts; Runtime, the store of the runtime where it is kept apart from Nemia’s; Client, the cache of the command line.',
+  }),
+  path: Schema.String.annotate({ description: 'The folder, its links followed where it is there.' }),
+  mounts: Schema.Array(
+    Schema.Struct({
+      factory: Schema.String.annotate({ description: 'The factory that mounts it, by its name.' }),
+      volume: Schema.String.annotate({ description: 'The volume, by its name in that factory.' }),
+      readOnly: Schema.Boolean.annotate({ description: 'Whether its steps may only read it.' }),
+    }),
+  ).annotate({ description: 'Each volume it is mounted as, as it was when the scan ran. Empty where no factory mounts it.' }),
+  bytes: Schema.NullOr(Schema.Finite).annotate({
+    description:
+      'What it takes on the disk, in bytes, as the blocks the file system gives it. A file with several names counts once in the whole scan, at the first met, and one that also has a name in the store is counted here alone. A folder inside it that was asked too is in its own row, and the store is in none. null where it has no size, as unsized says.',
+  }),
+  unsized: Schema.optionalKey(
+    Schema.Literals(SCAN_UNSIZED).annotate({
+      description:
+        'Why it has no size: Home, it is your home folder or holds it, which is never walked; Harness, it is in a harness’s own folder, which is yours; Missing, it is not there; Unread, it did not read. Absent where it has one.',
+    }),
+  ),
+  names: Schema.Finite.annotate({ description: 'How many files and folders were read in it.' }),
+  unread: Schema.Finite.annotate({ description: 'How many names in it did not read, and are in no byte.' }),
+  elsewhere: Schema.Finite.annotate({
+    description:
+      'How many folders inside it were not entered, and are in no byte: each is on another file system, or is a harness’s own folder nobody mounted.',
+  }),
+  fate: Schema.Literals(STORAGE_FATES).annotate({
+    description:
+      'What becomes of it. Nothing of Nemia removes a folder outside the store, so it is never Leaves: Yours, for you to decide, a volume every factory only reads and that is no git repository; Kept, any other.',
+  }),
+  judgedAt: Schema.optionalKey(
+    Schema.Literal('Root').annotate({
+      description:
+        'Root where its fate is Yours though a git repository is further down in it: the fate was judged by what is directly in the folder. Absent on any other.',
+    }),
+  ),
+});
+
+/** What a scan that read all it was asked found. */
+export const ScanResult = Schema.Struct({
+  startedAt: Schema.String.annotate({ description: 'When the scan started, as an ISO 8601 time.' }),
+  elapsedMs: Schema.Finite.annotate({ description: 'How long it took, in milliseconds.' }),
+  names: Schema.Finite.annotate({ description: 'How many files and folders it read.' }),
+  bytes: Schema.Finite.annotate({ description: 'The bytes of the folders that have a size, summed.' }),
+  unread: Schema.Finite.annotate({ description: 'How many names did not read, and are in no byte.' }),
+  factoriesUnread: Schema.Array(Schema.String).annotate({
+    description: 'The factories whose record did not read, so whose volumes are not among the folders.',
+  }),
+  folders: Schema.Array(ScanFolder).annotate({
+    description:
+      'Each folder asked that is outside the store: the volumes of the factories, and the folders Nemia’s own tools keep that are there.',
+  }),
+}).annotate({ identifier: 'ScanResult', description: 'What the last scan that read all it was asked found.' });
+/** See `ScanResult`. */
+export type ScanResult = typeof ScanResult.Type;
+
+/** Where the last scan of what Nemia fills outside the store stands, and what the last whole one found. */
+export const StorageScan = Schema.Struct({
+  phase: Schema.Literals(SCAN_PHASES).annotate({
+    description:
+      'Where the last scan stands: None, none was ever started; Running; Succeeded, it read all it was asked; Stopped, a person stopped it; Failed, it could not go on, or ended with the daemon.',
+  }),
+  startedAt: Schema.NullOr(Schema.String).annotate({ description: 'When it started, as an ISO 8601 time; null before any.' }),
+  elapsedMs: Schema.NullOr(Schema.Finite).annotate({
+    description: 'How long it has run, or ran, in milliseconds; null before any.',
+  }),
+  names: Schema.NullOr(Schema.Finite).annotate({
+    description:
+      'How many files and folders it has read, within a second or so. How many there are is not known ahead, so no share is said; the last result’s count is what to hold it to. null before any.',
+  }),
+  folders: Schema.NullOr(
+    Schema.Struct({
+      read: Schema.Finite.annotate({ description: 'How many of the folders it is done with.' }),
+      total: Schema.Finite.annotate({ description: 'How many folders it was asked; 0 until it has found them.' }),
+    }),
+  ).annotate({ description: 'The folders it is asked, and how many are done; null before any.' }),
+  message: Schema.optionalKey(Schema.String.annotate({ description: 'Why it failed, as a sentence; absent where it did not.' })),
+  last: Schema.NullOr(ScanResult).annotate({
+    description:
+      'What the last scan that read all it was asked found, which a scan that runs, was stopped or failed leaves as it is; null before any.',
+  }),
+}).annotate({
+  identifier: 'StorageScan',
+  description:
+    'The scan of what Nemia’s work fills outside the store: each factory’s volumes there, the runtime’s own store where it is apart, and the command line’s cache, on the daemon’s machine. A harness’s own folder, such as ~/.claude or ~/.codex, is yours, and is left out unless you mount it as a volume.',
+});
+/** See `StorageScan`. */
+export type StorageScan = typeof StorageScan.Type;
 
 /**
  * Bytes as a person reads them.

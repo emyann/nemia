@@ -59,14 +59,15 @@ export const widenedBy: WidenedByOf = (before, after) => {
  * The lines of `widenedBy` as a person reads them: a lost deny, which `accessOf` wrote as `<step>: deny <rule>` or `deny <rule>`, said as
  * `<step>: no longer denies <rule>`; a command that changed, which `settingsPairs` wrote whole to compare it, by whose it is and which,
  * its text left to the diff; what it passes its harness and a role's file the same; each allow as it was written, a server's line above
- * all, whose arguments and environment are a stranger's text and may hold the words of any other line. Not part of the
+ * all, whose arguments and environment are a stranger's text and may hold the words of any other line, and a script's, whose name is the
+ * proposer's. Not part of the
  * contract, which counts the lines and says nothing of their words.
  * @param before The object's access before the change.
  * @param after The object's access after the change; null where it is no longer there.
  */
 export const widenedLines = (before: Access, after: Access | null) =>
   widenedBy(before, after).map((line) => {
-    if (line.startsWith('server ')) return line;
+    if (line.startsWith('server ') || line.startsWith('script ')) return line;
     return line
       .replace(/^((?:[^:]*: )?)deny /, '$1no longer denies ')
       .replace(/^([^:]*: )command (\S+) [\s\S]*$/, '$1its $2 command changes')
@@ -216,7 +217,8 @@ const homeFileAccess = (file: string, text: unknown) => {
 
 /**
  * The access of an object of `kind` whose spec is `spec`, as `accessChange` compares it: an Agent's keys; a Workflow's nodes' keys, each
- * rule led by its step, and each key of a Secret a step or a check is given; a Hire's agent in its step; an McpServer's address and each
+ * rule led by its step, and each key of a Secret a step or a check is given, its commands and scripts read by `workflowPairs`, which
+ * compares both sides; a Hire's agent in its step; an McpServer's address and each
  * key of a Secret it is given; a Factory's attached workflows, and the rules of its home's settings file nobody
  * owns; a Role's rules, each verb on each resource; a RoleBinding's subjects,
  * each with the end of its hold. A Skill of the home, every step being

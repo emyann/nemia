@@ -75,6 +75,38 @@ export const Wrapped: Story = {
   },
 };
 
+/** A script's line that holds a direction-changing character and a zero-width one: each drawn as its code, neither on the page. */
+export const HiddenCharacters: Story = {
+  args: {
+    rows: rowsOf(
+      '@@ -3,3 +3,3 @@',
+      " const level = process.env['LEVEL'];",
+      "-if (level !== 'user') process.exit(1);",
+      "+if (level !== 'user\u{202E} // only the owner') process\u{200B}.exit(1);",
+      ' run();',
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    const codes = [...canvasElement.querySelectorAll('[data-hidden-character]')].map((mark) => mark.getAttribute('data-hidden-character'));
+    await expect(codes).toEqual(['U+202E', 'U+200B']);
+    await expect(canvasElement.textContent).not.toMatch(/[\u{202E}\u{200B}]/u);
+    await expect(canvasElement.querySelector('[data-line="added"]')?.textContent).toContain('hidden character U+202E');
+    const well = canvasElement.querySelector('[data-diff-lines]');
+    await expect(well?.scrollWidth ?? 0).toBeLessThanOrEqual((well?.clientWidth ?? 0) + 1);
+  },
+};
+
+/** The same lines in a phone's column: a mark wraps with its line and is never cut. */
+export const HiddenCharactersNarrow: Story = {
+  ...HiddenCharacters,
+  args: { ...HiddenCharacters.args },
+  render: (args) => (
+    <Column width={360}>
+      <DiffLines {...args} />
+    </Column>
+  ),
+};
+
 /** A definition made: every line added, the first numbered 1 on the new side alone. */
 export const Made: Story = {
   args: { rows: rowsOf('@@ -0,0 +1,3 @@', '+name: reviewer', '+role: Reads the change and says what is wrong with it.', '+model: opus') },

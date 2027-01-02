@@ -5,7 +5,7 @@
  * a block's words show by its own room. Nothing of it moves but the fold.
  */
 import type { CSSProperties } from 'react';
-import { Body, Focusable, Label, Title, TooltipTrigger } from 'ui/ds';
+import { Body, Focusable, Headline, Label, Title, TooltipTrigger } from 'ui/ds';
 import { cn, focusRing } from 'ui/ds/utils';
 import { dottedExtensionOf, nameCut } from 'ui/facts/fileForms';
 import { FileName, HeldTooltip } from 'ui/parts';
@@ -19,7 +19,7 @@ import { Fold } from './Fold';
 export type SpaceTone = 'kept' | 'leaves' | 'yours';
 
 /** One block: what it is called, a line of what it holds, what else is to say of it, its size in words and what it weighs. */
-export type SpaceBlock = {
+type SpaceBlock = {
   readonly id: string;
   readonly name: string;
   readonly line?: string;
@@ -87,16 +87,22 @@ const BlockWords = ({ name, line, size }: SpaceBlock) => (
         </Body>
       )}
     </span>
-    <Title
+    <span className="block [@container_room_(min-width:200px)_and_(min-height:120px)]:hidden">
+      <Title
+        size="small"
+        component="span"
+        className="hidden whitespace-nowrap [@container_room_(min-width:72px)_and_(min-height:56px)]:block"
+      >
+        {size}
+      </Title>
+    </span>
+    <Headline
       size="small"
       component="span"
-      className={cn(
-        'hidden whitespace-nowrap [@container_room_(min-width:72px)_and_(min-height:56px)]:block',
-        '[@container_room_(min-width:200px)_and_(min-height:120px)]:text-headline-small [@container_room_(min-width:200px)_and_(min-height:120px)]:font-headline-small',
-      )}
+      className="hidden whitespace-nowrap [@container_room_(min-width:200px)_and_(min-height:120px)]:block"
     >
       {size}
-    </Title>
+    </Headline>
   </span>
 );
 

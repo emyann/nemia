@@ -1,10 +1,10 @@
 import { cn } from '../ds/utils.ts';
 
 /**
- * The navigation's glyphs, in the owner's drawing's order with Storage's before Stats, then the three the account menu
- * adds, then the step a proposal names, then the five a file reader's header, tree and links use: a folder, braces for a schema file, and a picture, a document and code for the
- * other files, then the two for what starts a workflow, wherever the board draws one: a bolt for a trigger, a clock for a schedule, then
- * the packet a run's graph carries along a handoff: a page with a folded corner.
+ * The navigation's glyphs, in the owner's drawing's order with Storage's before Stats, then the three the account menu adds, then the
+ * step a proposal names, then the five a file reader's header, tree and links use: a folder, braces for a schema file, and a picture, a
+ * document and code for the other files, then the two for what starts a workflow, wherever the board draws one: a bolt for a trigger, a
+ * clock for a schedule, then the packet a run's graph carries along a handoff: a page with a folded corner.
  */
 export const GLYPH_NAMES = [
   'home',

@@ -52,6 +52,10 @@ export const Tones: Story = {
     await expect(
       within(canvasElement).getByRole('img', { name: 'Crates, 27 GB, Leaving, As they come, 3 days after they empty' }),
     ).toBeVisible();
+    const crates = [...canvasElement.querySelectorAll<HTMLElement>('[data-space-block="leaves"] span')];
+    await expect(
+      crates.filter((text) => text.childElementCount === 0 && text.textContent === '27 GB' && text.checkVisibility()),
+    ).toHaveLength(1);
     await expect(canvasElement.querySelectorAll('[data-space-block]')).toHaveLength(5);
     await uncut(canvasElement);
   },

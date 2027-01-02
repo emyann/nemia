@@ -21,31 +21,29 @@ function Sidebar({ children }: { children: ReactNode }) {
   return children;
 }
 
-/** A page's column `width` pixels wide. */
-const at = (width: number) => [
-  (Story: () => React.JSX.Element) => (
-    <div className="@container/page" style={{ width }}>
-      <Sidebar>
-        <Story />
-      </Sidebar>
-    </div>
-  ),
-];
+/** The page in a column `width` pixels wide. */
+const InColumn = ({ width }: { width: number }) => (
+  <div className="@container/page" style={{ width }}>
+    <Sidebar>
+      <StoragePage />
+    </Sidebar>
+  </div>
+);
 
 /**
  * The Storage page: the figures, the map, what leaves and what is the person's, and the days runs are kept. Each story answers
  * `/api/server?include=storage` alone, so a second read of the page's fails it.
  */
-const meta: Meta<typeof StoragePage> = {
+const meta: Meta<typeof InColumn> = {
   title: 'Pages/StoragePage',
-  component: StoragePage,
+  component: InColumn,
   tags: ['network'],
-  decorators: at(1136),
+  args: { width: 1136 },
   parameters: { msw: { handlers: [storageAnswered(ONE_FACTORY)] } },
 };
 export default meta;
 
-type Story = StoryObj<typeof StoragePage>;
+type Story = StoryObj<typeof InColumn>;
 
 /** The page once its reading is drawn, no part of it wider than its column. */
 const drawn = async (canvasElement: HTMLElement) => {
@@ -70,7 +68,7 @@ export const Wide: Story = {
 
 /** At 360 pixels: the figures two by two, the bars, then the lists. */
 export const Narrow: Story = {
-  decorators: at(360),
+  args: { width: 360 },
   play: async ({ canvasElement }) => {
     await drawn(canvasElement);
     await expect(canvasElement.querySelector('[data-space-block]')).not.toBeVisible();
@@ -96,7 +94,7 @@ export const ManyFactories: Story = {
 /** The same at 360 pixels, every row of Yours to decide opened in place. */
 export const ManyOpened: Story = {
   ...ManyFactories,
-  decorators: at(360),
+  args: { width: 360 },
   play: async ({ canvasElement }) => {
     const page = await drawn(canvasElement);
     const yours = canvasElement.querySelector('[data-storage-list="Yours to decide"]')!;
@@ -122,7 +120,7 @@ export const NoDays: Story = {
 export const NotMeasured: Story = {
   parameters: { msw: { handlers: [storageAnswered(NOT_MEASURED)] } },
   play: async ({ canvasElement }) => {
-    await expect(await within(canvasElement).findByText('Not measured yet.')).toBeVisible();
+    await waitFor(() => expect(within(canvasElement).getByText('Not measured yet.')).toBeVisible());
     await expect(canvasElement.querySelector('[data-storage-figure]')).toBeNull();
   },
 };

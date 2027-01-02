@@ -223,10 +223,7 @@ function Shown({ storage, at }: { storage: StoreStorage; at: string }) {
           <div className="grid min-w-0 gap-3">
             <div className="flex min-w-0 flex-col gap-2">
               <TotalHead name="The store" total={sizeOr(storage.bytes)} />
-              <SpaceMap
-                label="The store by kind"
-                blocks={mapBlocks(blocks).map(({ fate, ...block }) => ({ ...block, tone: TONE[fate] }))}
-              />
+              <SpaceMap label="Store by kind" blocks={mapBlocks(blocks).map(({ fate, ...block }) => ({ ...block, tone: TONE[fate] }))} />
             </div>
           </div>
         </div>

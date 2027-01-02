@@ -82,11 +82,13 @@ export const ManyFactories: Story = {
     const page = await drawn(canvasElement);
     await expect(page.getByText('Days differ by factory')).toBeVisible();
     await expect(page.getByText('old-quay: 3 days, 7 if failed, transcripts 30 · deleted factory')).toBeVisible();
-    await userEvent.click(page.getByRole('button', { name: 'Change' }));
+    const change = page.getByRole('button', { name: 'Change' });
+    await userEvent.click(change);
     const items = await screen.findAllByRole('menuitem');
     await expect(items.map((item) => item.getAttribute('href'))).toEqual(['/factories/harbour/settings', '/factories/mill/settings']);
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    await waitFor(() => expect(change, 'the focus goes back to what opened the menu').toHaveFocus());
     atRest();
   },
 };

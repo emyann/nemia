@@ -10,7 +10,7 @@ import { keptFixes } from '../fixes/index.ts';
 import { Forbidden, NotFound } from '../refusal/refusal.ts';
 import { keptLacking, proposalApproval } from './approval.ts';
 import type { ProposalPlace } from '../propose/current.verb.ts';
-import type { ProposalCaller } from '../caller/index.ts';
+import { givenBy, type ProposalCaller } from '../caller/index.ts';
 import { ProposalDoor, type ProposalMade } from '../proposal/proposal.store.ts';
 import { factsFor, standingOf, writesInstruction, writesSettings } from './standing.verb.ts';
 import type { KeptApproval } from '../../contracts/proposal-approval.contract.ts';
@@ -114,7 +114,7 @@ export const approvalJudged = Effect.fn('approvalJudged')(function* (
       }),
     );
   const at = new Date().toISOString();
-  const whose = decided === undefined ? {} : { decided };
+  const whose = givenBy({ decided });
   return verdict.by === 'person'
     ? { by: 'person' as const, user: caller.kind === 'user' ? caller.name : '', at, ...whose }
     : {
@@ -159,7 +159,7 @@ export const proposalDeclined = Effect.fn('proposalDeclined')(function* (
     ...(caller.kind === 'agent' ? { agent: caller.agent } : { user: caller.name }),
     at: new Date().toISOString(),
     ...(words === '' ? {} : { message: words }),
-    ...(decided === undefined ? {} : { decided }),
+    ...givenBy({ decided }),
   };
   return yield* (yield* ProposalDoor).proposals.move(proposal, 'decline', { ...kept, declinedBy, message: 'it was declined.' });
 });

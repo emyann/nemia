@@ -118,7 +118,7 @@ function Waiting({ shown, out, pasting, onCancel }: Place) {
           </>
         )}
       </Line>
-      <div data-sign-in-paste className="flex flex-wrap items-start gap-3">
+      <div data-sign-in-paste className="flex flex-wrap items-end gap-3">
         <FormField
           label="Code"
           name="code"
@@ -130,7 +130,7 @@ function Waiting({ shown, out, pasting, onCancel }: Place) {
           mono
           className="min-w-48 flex-1"
         />
-        <div className="mt-2 flex flex-wrap gap-3">
+        <div className="flex flex-wrap gap-3">
           <CutPress pending={out === 'send'} isDisabled={out !== null || !pasting.pasted.trim()} onPress={pasting.onSend}>
             Send
           </CutPress>

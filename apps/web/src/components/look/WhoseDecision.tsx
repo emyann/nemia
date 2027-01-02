@@ -94,7 +94,7 @@ export function WhoseDecision({
               aria-label="My own decision"
               isDisabled={isDisabled}
               onPress={close}
-              className="mt-7.25"
+              className="mt-6.25"
             />
           </div>
         </Moving>

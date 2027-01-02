@@ -28,7 +28,7 @@ export const SettingsAsked: Story = {
   ...newer(1000, upgradePlan(), undefined, UNSET),
   play: async ({ canvasElement, userEvent }) => {
     await pressed(canvasElement, userEvent, 'data-upgrade-preview-press', 'data-fix-press');
-    await expect(within(canvasElement).getByRole('textbox', { name: 'region' })).toHaveValue('');
+    await expect(within(canvasElement).getByRole('textbox', { name: /^region/ })).toHaveValue('');
     await expect(within(canvasElement).getByRole('button', { name: 'Set region' })).toBeDisabled();
     await expect(canvasElement.querySelector('[data-fix-of="Set region"] [data-run-id]')).toHaveTextContent(
       / upgrade nemia --to 2\.1\.0 --set 'region=<text>' --dry-run$/,
@@ -47,7 +47,7 @@ export const SettingsGiven: Story = {
   play: async ({ canvasElement, userEvent }) => {
     const view = within(canvasElement);
     await pressed(canvasElement, userEvent, 'data-upgrade-preview-press', 'data-fix-press');
-    await userEvent.type(view.getByRole('textbox', { name: 'region' }), 'eu');
+    await userEvent.type(view.getByRole('textbox', { name: /^region/ }), 'eu');
     await userEvent.click(view.getByRole('button', { name: 'Set region' }));
     await waitFor(() => expect(canvasElement.querySelector('[data-fix-of="Set region"]')).toBeNull());
     await expect(filed.previewed).toEqual({ to: '2.1.0', sets: ['region=eu'] });

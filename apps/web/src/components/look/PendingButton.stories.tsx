@@ -83,7 +83,7 @@ function OneField() {
   return (
     <form
       data-presses={sent}
-      style={{ ...ON_CARD, display: 'flex', gap: 12, alignItems: 'center' }}
+      style={{ ...ON_CARD, display: 'flex', gap: 12, alignItems: 'end' }}
       onSubmit={(event) => {
         event.preventDefault();
         setSent((n) => n + 1);

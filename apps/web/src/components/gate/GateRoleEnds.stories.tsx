@@ -65,7 +65,7 @@ export const At: Story = {
     const send = within(plate).getByRole('button', { name: 'Hand on' });
     await expect(send).toBeDisabled();
     await userEvent.type(time, '2026-01-02T18:00');
-    await expect(within(plate).getByRole('status')).toHaveTextContent('passed');
+    await expect(time).toHaveAccessibleDescription(/passed/);
     await expect(send).toBeDisabled();
     await userEvent.clear(time);
     await userEvent.type(time, '2030-12-31T18:00');

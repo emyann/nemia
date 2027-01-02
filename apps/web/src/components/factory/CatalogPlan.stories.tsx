@@ -120,7 +120,7 @@ export const Refused: Story = {
     await waitFor(() => expect(box.parentElement).toHaveFocus());
     await expect(nameIn(canvasElement)).not.toHaveAttribute('aria-invalid');
     await expect(planIn(canvasElement)).toBeNull();
-    await userEvent.type(within(box).getByRole('textbox', { name: 'region' }), 'eu');
+    await userEvent.type(within(box).getByRole('textbox', { name: /^region/ }), 'eu');
     await expect(box).toHaveTextContent(`--template ${MILL_SOURCE} --set region=eu --dry-run`);
   },
 };

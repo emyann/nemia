@@ -9,7 +9,7 @@
   },
   "commit": "686df13383bc28cb16c4c9d35ad4a0148182ae87",
   "date": "2027-01-02T06:16:58.505Z",
-  "from": "~/.agent-workflows/runs/run-core-serve-what-the-stor-iog7/artifacts/implement/bench/wf",
+  "from": "~/store-copy-measure/store",
   "runs": 1299,
   "fill": {
     "ms": 13589.516264000005,

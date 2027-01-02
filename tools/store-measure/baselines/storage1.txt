@@ -46,6 +46,6 @@ copy's harness folders hold 26 MB and no session's record the runtime names, so 
 | a pass: files and folders read | 166 or 167 | 166 or 167 |
 | 60 s at rest, three passes: files and folders read | 9,814 | 9,820 |
 | of them, in the store | 6,383 | 6,383 |
-| of them, database rows | 25,160 | 25,163 |
+| database rows | 25,160 | 25,163 |
 
 The one file more of a pass goes with the checkout measured second, whichever it is.

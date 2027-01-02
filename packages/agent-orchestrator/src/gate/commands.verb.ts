@@ -8,8 +8,7 @@ import { StoreRoot } from '../config/root.store.ts';
 import { Effect, Schema } from 'effect';
 import { type Actor, APPROVE_WORDS, approveRefusal, type Decided, RunApprove, type CauseCode } from 'objects';
 import { CallerGiven } from '../caller/caller.model.ts';
-import { decidedJudged } from '../caller/decided.verb.ts';
-import { actorOf } from '../caller/index.ts';
+import { decidedInvalid, actorOf } from '../caller/index.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { acceptWordsRefusal } from '../round/round.ts';
 import { acceptRun } from '../round/round.verb.ts';
@@ -393,7 +392,7 @@ const stepApproved = Effect.fnUntraced(function* (input: ApproveInput, gated: st
 /**
  * `nemia approve`: a step's try approved at its gate, or a loop out of rounds ended as it stands; what the next tick files because of it,
  * and the file the approval is written to, who gave it (`actor`) where the caller was handed, and whose decision it was (`decided`) where
- * they say, which `decidedJudged` may refuse before anything is written. `loop` says which. With `off`, the
+ * they say, which `decidedInvalid` may refuse before anything is written. `loop` says which. With `off`, the
  * approval taken back instead, as it was given, its file where it was set aside, and when and by whom (`takenBack`), and no `next`: the
  * step waits at its gate again.
  */
@@ -433,7 +432,8 @@ export const APPROVE: Served<
     } = input;
     yield* checked(approveRefusal(flags));
     const { runId, step } = input;
-    yield* decidedJudged({ kind: 'Run', name: runId }, input.off !== true, caller, decided);
+    const unfit = decidedInvalid({ kind: 'Run', name: runId }, input.off !== true, caller, decided);
+    if (unfit) return yield* unfit;
     if (input.off === true) return yield* takenBack(input);
     if ((yield* approveForm(runId, step)) === 'loop') return yield* loopAccepted(input);
     const gated = step ?? '';

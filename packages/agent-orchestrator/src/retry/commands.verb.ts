@@ -5,8 +5,7 @@
 import { Effect, Schema } from 'effect';
 import { type Actor, type Decided, RunRetry, RETRY_WORDS } from 'objects';
 import { CallerGiven } from '../caller/caller.model.ts';
-import { decidedJudged } from '../caller/decided.verb.ts';
-import { actorOf } from '../caller/index.ts';
+import { decidedInvalid, actorOf } from '../caller/index.ts';
 import { givenAnswers, recheckAnswerRefusal, typedAnswers, typedOf, unansweredBy } from '../question/asked.verb.ts';
 import { messageRefusal, type RetryHow } from './index.ts';
 import { retryRun, takeBackTry } from './retry.verb.ts';
@@ -149,7 +148,7 @@ const takenBackOf = Effect.fnUntraced(function* (input: RetryInput) {
  * checked against the questions the step's current closeout asks and written as the try's message (`givenAnswers`), as `--answer`s are
  * (`typedAnswers`), and where none came the questions left are named (`unanswered`); a former spelling of the
  * way is taken as the one it now is, and `hint` names the one to send. Whose decision an answer was (`decided`), where its caller says, is
- * judged before anything is written (`decidedJudged`) and kept on the ask.
+ * judged before anything is written (`decidedInvalid`) and kept on the ask.
  */
 export const RETRY: Served<
   {
@@ -175,7 +174,8 @@ export const RETRY: Served<
     const actor = caller && actorOf(caller);
     yield* checked(retryRefusal(flags) ?? askRefusal(input));
     const { runId, step } = input;
-    yield* decidedJudged({ kind: 'Run', name: runId }, answersStep(input), caller, decided);
+    const unfit = decidedInvalid({ kind: 'Run', name: runId }, answersStep(input), caller, decided);
+    if (unfit) return yield* unfit;
     if (input.off === true) return yield* takenBackOf(input);
     const { hint } = renamedValues('retry', input);
     const hinted = hint === undefined ? {} : { hint };

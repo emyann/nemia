@@ -4,7 +4,7 @@
  * them, and the feed's own lines say which have been written already (`oncePast`).
  */
 import { tryOf, type Acceptance, type Approval, type Run } from '../record/record.ts';
-import type { RetryAsk } from '../retry/retry-ask.ts';
+import type { RetryAsk } from '../retry/index.ts';
 import type { RoundAsk } from '../status/status.ts';
 import { approvalsOf } from '../wait-point/wait-point.ts';
 import type { Once } from './feed.ts';

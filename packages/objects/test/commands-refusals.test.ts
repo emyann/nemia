@@ -65,15 +65,16 @@ test('approve --decline-file with no words, its own or --message, is refused; an
   names(approve('--off', '--accept-file', 'docs/a.md'), '--off', 'nemia approve r-1 ship --off');
 });
 
+/** Each command that takes the two flags, with a line it takes as it is. */
+const DECIDING = [
+  ['approve', ['r-1', 'ship']],
+  ['retry', ['r-1', 'ship', '--message', 'fix it']],
+  ['proposals approve', ['a-change']],
+  ['proposals decline', ['a-change']],
+] as const;
+
 describe('whose decision an answer was, as its flags say it', () => {
-  /** Each command that takes the two flags, with a line it takes as it is. */
-  const ANSWERS = [
-    ['approve', ['r-1', 'ship']],
-    ['retry', ['r-1', 'ship', '--message', 'fix it']],
-    ['proposals approve', ['a-change']],
-    ['proposals decline', ['a-change']],
-  ] as const;
-  for (const [name, argv] of ANSWERS)
+  for (const [name, argv] of DECIDING)
     test(`${name}: either flag is taken and fills \`decided\`; both at once are refused, naming each`, () => {
       const typed = (...flags: string[]) => decidedTyped(parseArgv(words(name).spec, [...argv, ...flags]) ?? assert.fail('read'));
       assert.deepEqual([typed(), typed('--own'), typed('--word-of', 'ann')], [undefined, { how: 'own' }, { how: 'relayed', of: 'ann' }]);

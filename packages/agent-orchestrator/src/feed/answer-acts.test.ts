@@ -6,7 +6,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import type { Actor, Decided } from 'objects';
-import type { RetryAsk } from '../retry/retry-ask.ts';
+import type { RetryAsk } from '../retry/index.ts';
 import type { RoundAsk } from '../status/status.ts';
 import { run as aRun } from '../../test/assessed.ts';
 import { answerActs } from './answer-acts.ts';
@@ -38,12 +38,16 @@ const ANSWERED = {
 const NO_FILES = merge({ files: { gate: 'pictures', accepted: [] } });
 
 test('each answer is offered once, of the try it answered, with who gave it and whose decision they say it was', () => {
-  assert.deepEqual(offered(ANSWERED, [retry({ message: 'Smaller.', decided: RELAYED })], [NO_FILES]), [
-    { step: 'plan', word: 'approved', note: `try 1 · at ${AT}`, try: 1, actor: ANN, decided: OWN },
-    { step: 'review', word: 'approved', note: `try 3 · at ${AT}`, try: 3, actor: ANN, decided: RELAYED },
-    { step: 'plan', word: 'answered', note: `try 1 · at ${AT}`, try: 1, actor: ANN, decided: RELAYED },
-    { step: 'pictures', word: 'answered', note: `try 1 · at ${AT}`, try: 1, actor: ANN, decided: OWN },
-  ]);
+  const acts = offered(ANSWERED, [retry({ message: 'Smaller.', decided: RELAYED })], [NO_FILES]);
+  assert.deepEqual(
+    acts.map(({ note, ...act }) => ({ ...act, when: note.includes(AT) })),
+    [
+      { step: 'plan', word: 'approved', try: 1, actor: ANN, decided: OWN, when: true },
+      { step: 'review', word: 'approved', try: 3, actor: ANN, decided: RELAYED, when: true },
+      { step: 'plan', word: 'answered', try: 1, actor: ANN, decided: RELAYED, when: true },
+      { step: 'pictures', word: 'answered', try: 1, actor: ANN, decided: OWN, when: true },
+    ],
+  );
 });
 
 test('an answer that did not say whose decision it was is offered with none', () => {

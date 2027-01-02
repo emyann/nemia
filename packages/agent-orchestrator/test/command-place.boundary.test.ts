@@ -293,6 +293,35 @@ describe('a command node in a repository run', () => {
   });
 
   test(
+    'a try filed over a record with no workspace, by a pass that died before writing it, gets its place and is followed there',
+    WAITED,
+    async (t) => {
+      const nodes: Nodes = {
+        prepare: { run: 'echo tried >> tries.txt; test "$(wc -l < tries.txt)" -gt 1' },
+        write: { lines: ['after: prepare'] },
+      };
+      const w = await started(t, 'git', nodes);
+      assert.equal(await w.ran('prepare'), 1);
+      const { workspace, branch, ...bare } = w.record().steps.prepare ?? { taskId: null };
+      const died = { ...w.record(), steps: { ...w.record().steps, prepare: bare } };
+      const again = async () => {
+        rewriteRun(ROOT, died);
+        await runWith(w.e, retryRun(w.id, 'prepare', { mode: 'fresh' }));
+        await w.pass();
+        return w.record().steps.prepare;
+      };
+      const filed = await again();
+      const taken = await again();
+      assert.notEqual(filed?.taskId, bare.taskId);
+      assert.deepEqual([taken?.taskId, taken?.workspace, taken?.branch], [filed?.taskId, workspace, branch]);
+      assert.equal(await w.ran('prepare'), 0);
+      assert.equal(w.at('write'), workspace);
+      assert.equal(w.read('write', 'tries.txt'), 'tried\ntried\n');
+      w.cloneUntouched();
+    },
+  );
+
+  test(
     "a wait node's record that names the clone, as one was written before, gives a command nothing to run in there",
     WAITED,
     async (t) => {

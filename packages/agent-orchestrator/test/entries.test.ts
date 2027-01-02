@@ -1166,6 +1166,7 @@ const PINNED: Record<string, string[]> = {
     'plantRun',
     'runText',
     'dropRun',
+    'dropProducts',
     'runIds',
     'runRows',
     'plantRunStatus',

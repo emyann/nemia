@@ -14,7 +14,14 @@ the agent in words the agent can act on. It files, chains and restarts.
 **Who decides what** is said once, in Nemia's own instruction (`packages/agent-orchestrator/nemia/agents/nemia.md`, *Who decides*; the
 `operate` skill outside): a table by kind of decision under one word, Everything, Direction or Exceptions, and the list that always waits.
 This factory's word, and which step's gate is whose, are in its instruction (`nemia factory words nemia`, *Involvement*). Read both before
-answering anything. An answer says in its message whether the operator decided or carried the person's word.
+answering anything.
+
+**Every answer says whose decision it was**, by a flag and not in its message: `--own` where the operator decided it, a standing consent
+included, and `--word-of owner` where it carries the person's word. A recap lists what the operator decided from that field alone,
+`nemia get events -n nemia -l decided=own`, the lines `By` the operator, and shows apart the answers that did not say,
+`nemia get events -n nemia -l 'reason in (Approved,Answered,Declined),decided notin (own,relayed)'`. The message still says what was chosen,
+over what, why and how to undo it. This asks a user of the operator's own (*Retiring the stopgap operator token*): signed in as the
+owner, `--word-of owner` is refused and the two cannot be told apart.
 
 **Besides, the operator sees to:**
 
@@ -200,11 +207,13 @@ rm "$S"/node_modules; git worktree remove "$S"
 
 ## Carrying an answer back
 
+Each of these answers takes `--own` or `--word-of owner` (*The role*); `nemia say` and `--round` answer nothing and take neither.
+
 - **Approve:** `nemia approve <run> <step> --message "…"`, with `--answer <n>=<letter>` for each question its gate asks, as `nemia
   decide` numbers them: it is refused while one is open. The words reach every later step under *Approved* as data, not
   instructions: never relay procedure there.
-- **Answer a round:** `nemia retry <run> <step> --message "…"`. Say who answered, and mark each answer as the person's words or the
-  operator's reading of them.
+- **Answer a round:** `nemia retry <run> <step> --message "…"`. Where the answer is the person's, mark what is their
+  words and what is the operator's reading of them.
 - **Tell a running session something:** `nemia say <run> <step> "…"`. It is handed over, not guaranteed read: a session about to sign off
   may never see it. If the step signs off without it, send the step back with the same words. Words for a step whose session has
   not begun (waiting on `--after`, a hold, an earlier step or a slot) are kept, and its session reads them once in its brief, under

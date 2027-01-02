@@ -2,7 +2,7 @@
 
 The "Nemia Design System" is a Design System artifact a design canvas mounts the board's real parts from: one classic script that sets
 `window.Nemia` on React 18, its stylesheet, `tokens.json`, the faces' files, a types file, the brand book, the index, and one static
-preview card per story file of the board, per component of the design system kit, and the cover. This workspace builds every one of
+preview card per story file of the look's parts, per component of the design system kit, and the cover. This workspace builds every one of
 those files from the checkout as it stands. It is repository tooling, never shipped: nothing imports it.
 
 ```
@@ -13,15 +13,22 @@ npm run design-system -- --out <dir> --since <last>    # and say what changed ag
 
 It needs nothing but the repository's own dependencies (`npm ci`), Playwright's Chromium (`npx playwright install chromium`), and,
 on the first build of a kit release, the network: the kit's stories are fetched once per release and kept under
-`node_modules/.cache/design-system/`. A build takes about seven minutes, three quarters of it drawing every card in both themes; run it
-alone, beside no other heavy command.
+`node_modules/.cache/design-system/`. A build takes about four and a half minutes, more than half of it drawing every card in both themes; run
+it alone, beside no other heavy command.
+
+## Which story files make a card
+
+A card is a story file of the look, `apps/web/src/components/look/*.stories.tsx`, or of the parts every surface shares,
+`packages/ui/src/parts/*.stories.tsx` (`hasCard`, `src/stories/stories.ts`), beside a component of the kit and the cover. A story file
+anywhere else under `apps/web/src/components`, a feature's component or a page, makes none. The script is built from every story file
+all the same: `window.Nemia` exports the component each is named for, and a canvas mounts it with no card to show it.
 
 ## What it writes
 
 Under `<dir>`:
 
 - `project/` — the artifact's files, what a person publishes:
-  - `components/bundle.js`, the script: the kit's door, the look's door, a component per story file whose folder holds one of the
+  - `components/bundle.js`, the script: the kit's door, the look's door, a component per story file of the board, with a card or none, whose folder holds one of the
     file's name, `NemiaRoot`, the board's icons as `Icons`, the namespaces `Aria`, `Router`, `Query`, `Dates`, `Flow`, `CodeMirror`, `Objects`, each
     holding the names the stories import from its package, and `__m` (every module of the board a story reaches). React Aria's and
     React Stately's own words are in English alone: every locale reads the `en-US` strings. The shapes of `objects` carry no
@@ -49,7 +56,8 @@ or of the folder itself, hashed. Without `--since`, it is the manifest the previ
 
 1. The kit's stories (`src/kit/kit.ts`) at the tag of the release the board holds, `v<version>` of `packages/ui/src/ds/RELEASE.json`,
    from GitHub's tarball of `french-tech-homies/design-system` (with `GITHUB_TOKEN` when set).
-2. The board's story files (`src/stories/stories.ts`), found as `.storybook/main.ts` finds them, each one card.
+2. The board's story files (`src/stories/stories.ts`), found as `.storybook/main.ts` finds them: the script is built from
+   all of them, a card from those of the look and the shared parts.
 3. The entry (`src/bundle/entry.ts`), the script (`bundle.ts`), the stylesheet and faces (`src/stylesheet/`), `tokens.json`
    (`src/tokens/`) and `index.d.ts` (`src/types/`).
 4. Each card's page (`src/cards/previews.ts`), its script drawing its stories by `src/cards/runner.ts`.
@@ -82,8 +90,8 @@ meta's tag back off:
 - `network` — it reads the api, through MSW handlers (`parameters.msw`) or with none, so a card, which answers no read, cannot draw it.
 - `overlay` — it opens a layer over the whole window at rest (a sheet, a dialog), which would cover the card.
 
-The producer reads the tags and `parameters.msw` from the module before it draws anything, and never draws a tagged story. A story
-that names MSW handlers and carries neither tag is refused, so the network is said in one place.
+The producer reads the tags and `parameters.msw` from the module of each card before it draws anything, and never draws a tagged
+story. It draws no story of a feature or a page, and reads no tag of theirs. A story of a card that names MSW handlers and carries neither tag is refused, so the network is said in one place.
 
 ## When it fails
 
@@ -111,7 +119,7 @@ since the build a session could publish:
 
 Publishing is a person's interactive session's act, never this command's, a run's or CI's. After a build that exits 0:
 
-1. Read the cover, one board card and one kit card in `shots/`, in both themes: a script cannot tell a face is the right one.
+1. Read the cover, one card of the look and one kit card in `shots/`, in both themes: a script cannot tell a face is the right one.
 2. Send only the files the last lines name as added or changed, and remove those named removed. `components/index.d.ts` is sent with
    the content type `text/plain`.
 3. Revise the artifact's own index, changing only its `lastChange`: the build's `design-system.json` is `index.seed.json`, which keeps
@@ -132,10 +140,9 @@ phone field a release draws on another country needs its flag in `FLAGS`, or its
 
 ## What it does not show
 
-A story file whose meta names MSW handlers is tagged `network` whole, and has no card: eight cards of the 2026-11-21 build have
-none (AddressPick, ContextPicker, FolderPick, ForgetToken, PairBrowser, Raise, ResendCard, StartRun), nor have Sidebar
-and FactoryForm, added since; most of their stories name the handlers only for what a press asks. Such
-a file gains a card when its handlers move from its meta onto the stories that read the api at rest, the rest left untagged.
+The board's feature components and pages have no card (*Which story files make a card*). Nor has a story file of the look whose every
+story is tagged: CutDialog, CutDialogForm, CutDialogNarrow, FilesFrameWaiting and Picture, in the 2027-01-02 build. Such a file gains
+a card with a story it can draw at rest, left untagged.
 
 A story is drawn at rest: what its play function presses or opens is not shown, and the build checks the first render only, not a
 press, a hover or an overlay opened. The kit's blocks (`stories/blocks/`) have no card. Motion is no token family. On a canvas of your

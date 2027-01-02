@@ -1,7 +1,7 @@
 /**
  * Each card's `components/<Card>/preview.html`: a page whose script draws the card's stories (`runner.ts`) on the page's bundle, its
- * first line the artifact's marker (`@dsCard`, the card's group and the height it is shown at). A board card is one story file, its
- * stories drawn under `NemiaRoot` where their fate is a card; a kit card draws the stories the kit's map picks, as they are; a text
+ * first line the artifact's marker (`@dsCard`, the card's group and the height it is shown at). A board card is one story file of the
+ * look or of the shared parts (`cardsOf`), its stories drawn under `NemiaRoot` where their fate is a card; a kit card draws the stories the kit's map picks, as they are; a text
  * primitive draws its three sizes. A picture a story takes from a photo site is replaced by a drawn one, and the kit's motion library
  * draws its parts still.
  */
@@ -13,7 +13,9 @@ import { SRC } from '../paths.ts';
 import { esbuildBase, pageGlobals } from '../bundle/page.ts';
 import { inlinable } from '../bundle/guards.ts';
 import { seams } from '../bundle/seams.ts';
-import { KIT_MAP, type Drawn } from '../kit/cards.ts';
+import type { BoardPart } from '../bundle/entry.ts';
+import { KIT_MAP, type Drawn, type KitCard } from '../kit/cards.ts';
+import { hasCard } from '../stories/stories.ts';
 
 /** A card of the artifact: its name, its group, whether it is the board's, the story files it draws, and whether it is a page. */
 export type Card = {
@@ -23,6 +25,25 @@ export type Card = {
   readonly page: boolean;
   readonly files: readonly Pick<Drawn, 'file' | 'shown'>[];
 };
+
+/**
+ * The cards of the artifact: one a story file of the look or of the shared parts (`hasCard`), then the kit's.
+ * @param parts every story file of the board, as the bundle takes it.
+ * @param kit the kit's cards.
+ */
+export const cardsOf = (parts: readonly BoardPart[], kit: readonly KitCard[]) => [
+  ...parts.filter(hasCard).map(
+    (part) =>
+      ({
+        name: part.base,
+        group: part.group,
+        rooted: true,
+        page: !part.component,
+        files: [{ file: part.file, shown: part.stories }],
+      }) satisfies Card,
+  ),
+  ...kit.map((card) => ({ name: card.name, group: card.group, rooted: false, page: false, files: card.files }) satisfies Card),
+];
 
 /** The largest page a card may be, in bytes. */
 const PAGE_CAP = 256 * 1024;

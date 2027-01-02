@@ -208,7 +208,7 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
   `docs/architecture.md`, *Folders, in every package*) and `test-kit/debt` (the door-debt counter). It imports only Node's built-ins, tsrs and
   Vitest, only tests import it, and each workspace lists it under `devDependencies` (`tools/guards/test/test-kit.test.ts`).
 - `tools/design-system/` — the board's Design System artifact (`window.Nemia` on React 18, its stylesheet, tokens, faces, types and a
-  preview card per story file and kit component), built whole by `npm run design-system` from the checkout and verified in both themes,
+  preview card per story file of the look and kit component), built whole by `npm run design-system` from the checkout and verified in both themes,
   its last lines naming the files changed against the last build; never shipped, it publishes nothing, a person's session does
   (`tools/design-system/README.md`). A story that reads the api is tagged `network`, one open over the window at rest `overlay`. CI's
   `design-system` job builds it on every push that reaches it or the board.

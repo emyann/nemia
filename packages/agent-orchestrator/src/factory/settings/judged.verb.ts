@@ -1,8 +1,8 @@
 /**
  * A change of a factory's settings judged (`settingsJudged`), whoever asks it: a proposal as it is made and again before it is written,
  * and a write of the whole factory. Each name asked is one its template or a workflow it offers declares, its value of the declared type
- * (`settingChange`), or a held one taken off; the template renders with the settings as they will be; and every workflow the factory
- * offers that loads with the settings it holds loads with them too. Writes nothing.
+ * and listed where the setting lists any (`settingChange`), or a held one taken off; the template renders with the settings as they will
+ * be; and every workflow the factory offers that loads with the settings it holds loads with them too. Writes nothing.
  */
 import { Effect } from 'effect';
 import { settingsMerged, type StatusDetails } from 'objects';
@@ -10,7 +10,7 @@ import type { SettingValue } from '../../../contracts/setting-value.contract.ts'
 import { StoreRoot } from '../../config/root.store.ts';
 import { workflowDirAt } from '../../folder/folder.store.ts';
 import { Invalid } from '../../refusal/refusal.ts';
-import { settingChange, type SettingsDeclared, type SettingsHeld } from '../../setting/setting.ts';
+import { listedWords, settingChange, type SettingsDeclared, type SettingsHeld } from '../../setting/setting.ts';
 import { WorkflowDoor } from '../../workflows/workflows.store.ts';
 import { factoryDraftIn } from '../../workflows/workflows.verb.ts';
 import { renderedAt, renderedOrNot, type RenderedAt } from '../applied/rendered.verb.ts';
@@ -30,7 +30,7 @@ const refused = (
   name: string,
   message: string,
   key?: string,
-  reason: 'FieldValueNotFound' | 'FieldValueInvalid' | 'FieldValueRequired' = 'FieldValueInvalid',
+  reason: 'FieldValueNotFound' | 'FieldValueInvalid' | 'FieldValueNotSupported' | 'FieldValueRequired' = 'FieldValueInvalid',
 ) =>
   new Invalid({
     message: `Factory ${name}: ${message}`,
@@ -53,6 +53,16 @@ const eachJudged = (factory: Factory, { declared, undeclared }: Declarations, as
           name,
           `${key} is declared as a ${own?.type}, and ${JSON.stringify(value)} is a ${typeof value}: give a ${own?.type}.`,
           key,
+        ),
+      );
+    if (change.reason === 'unlisted')
+      return Effect.fail(
+        refused(
+          at,
+          name,
+          `${key} takes ${listedWords(own?.oneOf ?? [])}, and ${JSON.stringify(value)} is none of them: give one of those.`,
+          key,
+          'FieldValueNotSupported',
         ),
       );
     return Effect.fail(
@@ -86,8 +96,8 @@ const declaredBy = (read: RenderedAt | Unrendered, version: string) => {
  * The change `asked` of the settings of `factory`, judged: the settings it holds and those it will, each name asked set or taken off and
  * every other kept; the folder of each workflow it offers; and its template rendered before and after, undefined where it has none or it
  * does not render. Refused `Invalid`, its cause the setting at fault: a name the factory neither holds nor declares, a value of another
- * type, a value taken off a declared setting with no default, settings the template does not render with, and settings a workflow that
- * loads now would not load with.
+ * type, one the setting does not list, a value taken off a declared setting with no default, settings the template does not render with,
+ * and settings a workflow that loads now would not load with.
  * @param home The store's root folder.
  * @param factory The factory with the settings it holds now, wired as it will be once written.
  * @param asked The settings the change names, each with its value or null.

@@ -9,6 +9,7 @@ import { moveFixes, pickedFixes, settingFixes, stuckFixes, type UpgradeAsked } f
 import { Invalid, NotFound } from '../../refusal/refusal.ts';
 import { catalogNamed, sourceGiven } from '../../template/door/templates.ts';
 import { isMoved, movesListed, movesOffered, problemsSaid, type AddOnFault, type AddOnsUnready, type Unrendered } from '../applied/pins.ts';
+import { settingCauses } from '../applied/settings.ts';
 import type { Factory } from '../factory.ts';
 import { attachGiven, setsGiven } from './words-given.ts';
 
@@ -74,7 +75,7 @@ export function unrenderedRefusal(asked: UnrenderedAsked, read: Unrendered) {
       message: `${verb}: ${source} does not render ${factory.name} at ${to}, with ${length} problem${length === 1 ? '' : 's'}:\n${problems.join('\n')}\n${notDone}`,
       details: {
         ...about,
-        ...(settingsRefused === undefined ? {} : { causes: [{ reason: 'FieldValueInvalid', field: 'settings' }] }),
+        ...(settingsRefused === undefined ? {} : { causes: settingCauses(settingsRefused) }),
         remedies: [...settingFixes(upgrade, setsGiven(args), settingsRefused ?? []), ...pickedFixes(upgrade, picks)],
       },
     });

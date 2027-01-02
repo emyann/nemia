@@ -11,18 +11,23 @@
 import type { Expression, ExpressionWritten } from '../../contracts/expression-written.contract.ts';
 import type { SettingChange } from '../../contracts/setting-change.contract.ts';
 import type { SettingAskedOf } from '../../contracts/setting-asked.contract.ts';
-import type { SettingValue, SettingValueOf } from '../../contracts/setting-value.contract.ts';
+import type { SettingRefusal, SettingValue, SettingValueOf } from '../../contracts/setting-value.contract.ts';
 
 export type { Expression };
 
+/** One value a setting takes, as JSON Schema writes an annotated choice: the value itself, and what it means to a person. */
+export type SettingListed = { readonly const: string; readonly description: string };
+
 /**
- * A setting as a page or a manifest declares it: its type, what it is for, the value taken when the factory holds none, and the group
- * (a heading) it is read under, where its template names one.
+ * A setting as a page or a manifest declares it: its type, what it is for, the value taken when the factory holds none, the values it
+ * takes, for a string that takes only some (`oneOf`, absent where it takes any), and the group (a heading) it is read under, where its
+ * template names one.
  */
 export type SettingDeclaration = {
   type: 'string' | 'number' | 'boolean';
   description: string;
   default?: SettingValue;
+  oneOf?: readonly SettingListed[];
   group?: string;
 };
 
@@ -36,7 +41,10 @@ export type SettingsDeclared = Readonly<Record<string, SettingDeclaration>>;
 export type SettingsHeld = Readonly<Record<string, SettingValue>>;
 
 /** The code of a refusal of a setting read, and the key it is about. */
-type SettingCode = { readonly reason: 'FieldValueNotFound' | 'FieldValueInvalid' | 'FieldValueRequired'; readonly field: string };
+type SettingCode = {
+  readonly reason: 'FieldValueNotFound' | 'FieldValueInvalid' | 'FieldValueNotSupported' | 'FieldValueRequired';
+  readonly field: string;
+};
 
 /** A refusal of a text's expression: the words that say what to do next and, where it can, its code and the setting it is about. */
 export class SettingError extends Error {
@@ -51,8 +59,9 @@ export class SettingError extends Error {
 }
 
 /**
- * The value a setting's expression reads (`contracts/setting-value.contract.ts`): the factory's value where it is of the declared type,
- * else the declaration's default; refused where nothing declares it, where the value is of another type, and where there is neither.
+ * The value a setting's expression reads (`contracts/setting-value.contract.ts`): the factory's value where it is of the declared type and
+ * listed where the declaration lists any, else the declaration's default; refused where nothing declares it, where the value is of
+ * another type or none of those listed, and where there is neither.
  * @param declared The setting's declaration, or undefined where nothing declares it.
  * @param held The factory's value, or undefined where it holds none.
  * @public
@@ -60,8 +69,10 @@ export class SettingError extends Error {
 export const settingValue: SettingValueOf = (declared, held) => {
   if (declared === undefined) return { kind: 'refused', reason: 'undeclared' };
   if (held !== undefined) {
-    if (typeof held === declared.type) return { kind: 'value', value: held };
-    return { kind: 'refused', reason: 'mistyped' };
+    if (typeof held !== declared.type) return { kind: 'refused', reason: 'mistyped' };
+    if (declared.oneOf !== undefined && !declared.oneOf.some((choice) => choice.const === held))
+      return { kind: 'refused', reason: 'unlisted' };
+    return { kind: 'value', value: held };
   }
   if (declared.default === undefined) return { kind: 'refused', reason: 'unset' };
   return { kind: 'value', value: declared.default };
@@ -77,7 +88,10 @@ export const settingValue: SettingValueOf = (declared, held) => {
 export const settingChange: SettingChange = (declared, asked, held) => {
   if (declared === undefined) return asked === null && held ? { kind: 'cleared' } : { kind: 'refused', reason: 'undeclared' };
   if (asked === null) return declared.default === undefined ? { kind: 'refused', reason: 'unset' } : { kind: 'cleared' };
-  return typeof asked === declared.type ? { kind: 'set', value: asked } : { kind: 'refused', reason: 'mistyped' };
+  if (typeof asked !== declared.type) return { kind: 'refused', reason: 'mistyped' };
+  if (declared.oneOf !== undefined && !declared.oneOf.some((choice) => choice.const === asked))
+    return { kind: 'refused', reason: 'unlisted' };
+  return { kind: 'set', value: asked };
 };
 
 /**
@@ -232,8 +246,9 @@ function writeExpressions(text: string, write: (expression: Expression) => strin
 /**
  * `text` with each expression in it written with the value `held` gives, or the default `declared` holds (`settingValue`,
  * `expressionWritten`). Refused, each saying what to do: a setting nothing declares (declare it under `where`), a value of another type
- * than its declaration's (`nemia edit factories/<factory>`), a setting with neither a value nor a default, and a `case` or block over a
- * setting that is no boolean. `factory.repository` is written from `facts`, never from a declaration or a held value.
+ * than its declaration's or none of those it lists (`nemia edit factories/<factory>`), a setting with neither a value nor a default, and
+ * a `case` or block over a setting that is no boolean. `factory.repository` is written from `facts`, never from a declaration or a held
+ * value.
  * @param text The text to write.
  * @param declared The settings the text's reader declares, by name.
  * @param held The values the factory holds, by name; none where it holds none.
@@ -260,8 +275,7 @@ export function settingsWritten(
     const read = settingValue(own, given);
     if (read.kind === 'refused')
       throw new SettingError(readRefusal(read.reason, name, where, own, given), {
-        reason:
-          read.reason === 'undeclared' ? 'FieldValueNotFound' : read.reason === 'mistyped' ? 'FieldValueInvalid' : 'FieldValueRequired',
+        reason: READ_REASONS[read.reason],
         field: `settings.${name}`,
       });
     const written = expressionWritten(expression, read.value);
@@ -273,14 +287,59 @@ export function settingsWritten(
   });
 }
 
+/** The code each refusal of a setting read carries. */
+const READ_REASONS = {
+  undeclared: 'FieldValueNotFound',
+  mistyped: 'FieldValueInvalid',
+  unlisted: 'FieldValueNotSupported',
+  unset: 'FieldValueRequired',
+} as const satisfies Record<SettingRefusal, SettingCode['reason']>;
+
+/**
+ * The values a declaration lists, as words a refusal says: `Direction, Everything or Exceptions`.
+ * @param oneOf The values listed.
+ */
+export const listedWords = (oneOf: readonly SettingListed[]) => {
+  const values = oneOf.map((choice) => choice.const);
+  return values.length < 2 ? values.join('') : `${values.slice(0, -1).join(', ')} or ${values.at(-1)}`;
+};
+
 /** What to do about a setting `name` that `reason` says cannot be read, declared `where` as `own`, and held by the factory as `given`. */
-const readRefusal = (reason: string, name: string, where: string, own: SettingDeclaration | undefined, given: unknown) => {
+const readRefusal = (reason: SettingRefusal, name: string, where: string, own: SettingDeclaration | undefined, given: unknown) => {
   if (reason === 'undeclared')
     return `\${{ settings.${name} }} reads a setting that ${where} does not declare: declare ${name} there (its type, its description and a default), or remove the expression.`;
   if (reason === 'mistyped')
     return `the factory holds ${name} as ${JSON.stringify(given)}, and ${where} declares it as a ${own?.type}: set it to a ${own?.type} with \`nemia edit factories/<factory>\` (under spec.settings), or remove it.`;
+  if (reason === 'unlisted')
+    return `the factory holds ${name} as ${JSON.stringify(given)}, and ${where} lists the values it takes: set it to ${listedWords(own?.oneOf ?? [])} with \`nemia edit factories/<factory>\` (under spec.settings), or remove it.`;
   return `${name} has no default in ${where} and the factory holds no value for it: give it a default there, or set it with \`nemia edit factories/<factory>\` (under spec.settings).`;
 };
+
+/** Whether `choice` is a listed value written whole: the value and what it means, both said. */
+const isListed = (choice: unknown): choice is SettingListed => {
+  const one = choice !== null && typeof choice === 'object' ? (choice as Record<string, unknown>) : {};
+  return [one.const, one.description].every((word) => typeof word === 'string' && word.trim() !== '');
+};
+
+/**
+ * What is wrong with the values the setting `name` lists (`oneOf`), or undefined where nothing is: only a string lists values, one at
+ * least, each once and each with what it means, and its default is one of them.
+ * @param name The setting's name.
+ * @param own The declaration as written, its type, its default and its list among its keys.
+ */
+export function listRefusal(name: string, own: Readonly<Record<string, unknown>>) {
+  const { type, oneOf, default: given } = own;
+  if (oneOf === undefined) return undefined;
+  if (type !== 'string') return `${name} lists its values (oneOf) and is a ${String(type)}: make it type: string, or remove oneOf.`;
+  if (!Array.isArray(oneOf) || oneOf.length === 0 || !oneOf.every(isListed))
+    return `the oneOf of ${name} does not read: list each value it takes as { const: <the value>, description: <what it means> }, one at least, or remove it.`;
+  const values = oneOf.map((choice) => choice.const);
+  const twice = values.find((value, i) => values.indexOf(value) !== i);
+  if (twice !== undefined) return `${name} lists ${twice} twice: keep one of them.`;
+  if (given !== undefined && !values.some((value) => value === given))
+    return `the default of ${name} is ${JSON.stringify(given)}, which it does not list: make it ${listedWords(oneOf)}, or list it.`;
+  return undefined;
+}
 
 /** The declaration one `settings:` entry `raw` writes for `name`, or why it does not read, `where` the entries stand. */
 function declarationOf(name: string, raw: unknown, where: string) {
@@ -296,6 +355,9 @@ function declarationOf(name: string, raw: unknown, where: string) {
     return {
       error: `${where}: the default of ${name} is ${JSON.stringify(given)}, which is no ${type}: write a ${type}, or change its type.`,
     };
+  const unlisted = listRefusal(name, own);
+  if (unlisted !== undefined) return { error: `${where}: ${unlisted}` };
+  const oneOf = own.oneOf as readonly SettingListed[] | undefined;
   const group = own.group;
   if (group !== undefined && (typeof group !== 'string' || group.trim() === ''))
     return { error: `${where}: the group of ${name} is ${JSON.stringify(group)}: write group: <a heading>, or remove it.` };
@@ -304,6 +366,7 @@ function declarationOf(name: string, raw: unknown, where: string) {
       type: kind,
       description: own.description,
       ...(given === undefined ? {} : { default: given as SettingValue }),
+      ...(oneOf === undefined ? {} : { oneOf: oneOf.map((choice) => ({ const: choice.const, description: choice.description })) }),
       ...(group === undefined ? {} : { group }),
     },
   };
@@ -311,7 +374,7 @@ function declarationOf(name: string, raw: unknown, where: string) {
 
 /**
  * The settings a page's or a manifest's `settings:` value declares, or why it does not read: a map of name to `{ type, description,
- * default?, group? }`, the type one of `string`, `number` and `boolean`, the default of that type.
+ * default?, oneOf?, group? }`, the type one of `string`, `number` and `boolean`, the default of that type.
  * `setting` names the declaration at fault, undefined where the value as a whole is or none is.
  * @param value The `settings:` value as YAML read it; undefined where there is none.
  * @param where Where the declarations stand, as a refusal names it.

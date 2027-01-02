@@ -6,6 +6,13 @@
 import { Schema } from 'effect';
 import { FIELD_SHAPES, OUTPUT_DECLARERS, SETTING_TYPES } from './words.ts';
 
+/** One value a setting takes, where it lists them: the value, and what it means, as JSON Schema writes an annotated choice. */
+export const SettingChoice = Schema.Struct({
+  const: Schema.String.annotate({ description: 'The value.' }),
+  description: Schema.String.annotate({ description: 'What the value means, in a sentence a person reads.' }),
+});
+export type SettingChoice = typeof SettingChoice.Type;
+
 /** One setting a workflow's page declares: its type, what it is for and the value it takes where none is given. */
 export const WorkflowSetting = Schema.Struct({
   type: Schema.Literals(SETTING_TYPES).annotate({ description: "The setting's type: string, number or boolean." }),
@@ -13,6 +20,11 @@ export const WorkflowSetting = Schema.Struct({
   default: Schema.optionalKey(
     Schema.Union([Schema.String, Schema.Number, Schema.Boolean]).annotate({
       description: 'The value the setting takes where none is given, of its type; absent where the page gives none.',
+    }),
+  ),
+  oneOf: Schema.optionalKey(
+    Schema.Array(SettingChoice).annotate({
+      description: 'The values the setting takes, each with what it means; absent where it takes any of its type.',
     }),
   ),
   group: Schema.optionalKey(

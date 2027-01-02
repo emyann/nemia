@@ -106,12 +106,13 @@ export const factorySettings = Effect.fn('factorySettings')(
       savesApproved: yield* saveApprovedFor(caller, name, 'Factory', name, place),
       settings: Object.entries(declared)
         .sort(([a], [b]) => a.localeCompare(b))
-        .map(([setting, { type, description, group, default: fallback }]) => ({
+        .map(([setting, { type, description, group, oneOf, default: fallback }]) => ({
           name: setting,
           type,
           description,
           group: group ?? null,
           default: fallback ?? null,
+          oneOf: oneOf ?? null,
           value: held[setting] ?? null,
           readers: readers.get(setting) ?? [],
         })),

@@ -111,6 +111,27 @@ describe("under this machine's context a person makes a factory from a template'
   });
 });
 
+test('a setting the template asks that lists its values is shown with each of them, previewed and made', async () => {
+  const at = template(here, 'shifts');
+  fs.appendFileSync(
+    path.join(at, 'nemia.yaml'),
+    '  settings:\n    shift:\n      type: string\n      description: When the floor works.\n      default: Day\n      ask: true\n      oneOf:\n        - { const: Day, description: Lit at six. }\n        - { const: Night, description: Burns until dawn. }\n',
+  );
+  const making = (name: string, ...sets: string[]) => ['factory', 'add', name, '--template', './shifts', '--volume', 'mill:rw', ...sets];
+  const shown = (said: string, value: string) => {
+    assert.match(said, new RegExp(`^shift: ${value}$`, 'm'));
+    assert.match(said, /^ +Day +Lit at six\.$/m);
+    assert.match(said, /^ +Night +Burns until dawn\.$/m);
+    assert.match(said, /--set shift=/);
+  };
+  shown(await out([...making('dawn'), '--dry-run']), 'Day');
+  shown(await out([...making('dusk', '--set', 'shift=Night'), '--no-trust']), 'Night');
+  const refused = await nemia(making('noon', '--set', 'shift=Noon'));
+  assert.equal(refused.code, 2, refused.err);
+  for (const value of ['Day', 'Night']) assert.ok(refused.err.includes(value), refused.err);
+  assert.equal(factoryText(store.root, 'noon'), undefined);
+});
+
 test("what an add-on's workflow suggests is printed with the line that accepts it, and --accept, --rename and --decline are sent with the upgrade", async () => {
   const at = path.join(here, 'weekly');
   write(

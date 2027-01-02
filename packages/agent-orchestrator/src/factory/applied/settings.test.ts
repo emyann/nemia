@@ -34,6 +34,20 @@ describe("a template's settings given values: typed, defaulted, substituted, and
     ]);
     for (const word of ['budget=lots', 'budget=']) assert.deepEqual(refused([word]), [{ key: 'budget', why: 'Mistyped', word }]);
   });
+  test('a value a setting does not list is refused with those it takes, and one it lists is held', () => {
+    const shift = {
+      type: 'string',
+      description: 'when the floor works',
+      default: 'Day',
+      oneOf: ['Day', 'Night'].map((word) => ({ const: word, description: word })),
+    } as const;
+    assert.deepEqual(resolveSettings({ shift }, ['shift=Night'], {}), { settings: { shift: 'Night' }, refusals: [] });
+    const refusals = resolveSettings({ shift }, ['shift=Dusk'], {}).refusals;
+    assert.deepEqual(
+      refusals.map(({ key, why, word, values }) => ({ key, why, word, values })),
+      [{ key: 'shift', why: 'Unlisted', word: 'shift=Dusk', values: ['Day', 'Night'] }],
+    );
+  });
   test('a setting refused carries its type, its description and the names declared, for a way out of it', () => {
     const [gone] = resolveSettings(DECLARED, ['colour=red'], {}, ['colour']).refusals;
     assert.deepEqual([gone?.key, gone?.why, gone?.message.includes('gone')], ['colour', 'Undeclared', true]);

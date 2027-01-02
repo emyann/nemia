@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { FromBadge, Unplaced } from './WorkflowParts';
+import { Unplaced } from './WorkflowParts';
 import {
   CutFrame,
   GraphMark,
@@ -11,6 +11,7 @@ import {
   ListFilter,
   NothingMatches,
   FactoryTags,
+  FromBadge,
   BuiltinTag,
 } from '@/components/look';
 import { Glyph } from 'ui/parts';
@@ -18,7 +19,7 @@ import { factoriesQuery, factoryTriggersQuery } from '@/lib/api/factories';
 import { gatesOf } from '@/lib/stepTags';
 import { startsOf, type Start } from '@/lib/triggers';
 import { workflowsInQuery, workflowsQuery, type PagePlace, type Place, type WorkflowRow } from '@/lib/api/workflows';
-import { listPlace, workflowFactories } from '@/lib/factories';
+import { fromWord, listPlace, workflowFactories } from '@/lib/factories';
 import { workflowLink, workflowsLink } from '@/lib/factoryAddress';
 import { matches, useFilterText } from '@/lib/listFilter';
 import { cn } from '@/lib/utils';
@@ -255,7 +256,7 @@ function WorkflowCard({
                 {name}
               </RouteLink>
             </h2>
-            {(library || from === 'user') && <FromBadge from={from} factory={factory} />}
+            {(library || from === 'user') && <FromBadge word={fromWord(from, factory)} />}
             {!library && from === 'builtin' && <BuiltinTag kind="workflow" name={name} />}
             {library && <FactoryTags names={tags} linked />}
           </header>

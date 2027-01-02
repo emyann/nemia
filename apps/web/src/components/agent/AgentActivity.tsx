@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { Body } from 'ui/ds';
-import { CutFrame, MeaningTag, SectionHead, TextLink } from '@/components/look';
+import { Body, Tag } from 'ui/ds';
+import { CutFrame, SectionHead, TextLink } from '@/components/look';
 import { CutTag } from 'ui/parts';
 import { judged, type RunView } from '@/lib/api/judged';
 import { openRows } from '@/lib/factory';
@@ -37,7 +37,7 @@ function WorkingTag() {
   return (
     <Hovered said={WORKING_SAID}>
       <CutTag>
-        <MeaningTag hue="alive">working</MeaningTag>
+        <Tag color="alive">working</Tag>
       </CutTag>
     </Hovered>
   );

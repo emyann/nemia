@@ -2,9 +2,8 @@ import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { atRest } from 'ui/stories/play';
-import { Body, Button, Label } from 'ui/ds';
+import { Body, Button, Label, Tag } from 'ui/ds';
 import { CutFrame } from './CutFrame';
-import { MeaningTag } from './MeaningTag';
 import { Moving, MovingGroup, useEmptied } from 'ui/parts';
 import { useArrivals } from './arrivals';
 
@@ -37,9 +36,9 @@ function Rows({ count, width }: { count: number; width: number }) {
                   <Body size="large" component="span">
                     {name}
                   </Body>
-                  <MeaningTag hue="yours" data-wait-ring>
+                  <Tag color="yours" data-wait-ring>
                     Approve
-                  </MeaningTag>
+                  </Tag>
                 </Moving>
               ))}
             </MovingGroup>

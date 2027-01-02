@@ -9,9 +9,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Program } from 'objects';
-import { MeaningTag, PendingButton } from '@/components/look';
+import { PendingButton } from '@/components/look';
 import { Moving, MovingGroup, useEmptied } from 'ui/parts';
-import { Body, Button, Label } from 'ui/ds';
+import { Body, Button, Label, Tag } from 'ui/ds';
 import { focusRing } from 'ui/ds/utils';
 import { factoryProgramsQuery } from '@/lib/api/programs';
 import { skipDuty } from '@/lib/api/runs';
@@ -120,9 +120,9 @@ function Holder({ name, programs }: { name: string; programs: readonly Program[]
         {name}
       </Body>
       {phase && (
-        <MeaningTag hue={PROGRAM_HUE[phase]} data-program-phase={phase}>
+        <Tag color={PROGRAM_HUE[phase]} data-program-phase={phase}>
           {phase}
-        </MeaningTag>
+        </Tag>
       )}
     </span>
   );
@@ -136,9 +136,9 @@ function Row({ run, row, programs, ...told }: { run: RunDetail; row: OwesRow; pr
         <Body size="medium" component="span" className="min-w-0 font-mono wrap-anywhere">
           {row.name}
         </Body>
-        <MeaningTag hue={row.hue} title={row.goes === null ? undefined : instantWhole(new Date(row.goes))}>
+        <Tag color={row.hue} title={row.goes === null ? undefined : instantWhole(new Date(row.goes))}>
           {row.word}
-        </MeaningTag>
+        </Tag>
       </span>
       {row.program !== null && <Holder name={row.program} programs={programs} />}
       {row.skip !== null && <Skip run={run} name={row.name} asking={row.skip} {...told} />}

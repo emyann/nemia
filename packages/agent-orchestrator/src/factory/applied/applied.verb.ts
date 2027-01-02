@@ -17,7 +17,7 @@ import { Cause, Clock, Effect } from 'effect';
 import { tried } from '../../runtime-client.ts';
 import { shellArg, type Args } from '../../command/command.ts';
 import { Conflict as Conflicted, Invalid } from '../../refusal/refusal.ts';
-import { DRY_RUN_ALL, type CatalogTrust } from 'objects';
+import { DRY_RUN_ALL, type CatalogTrust, type SettingAsked } from 'objects';
 import { clonesOf, FactoryDoor, factoryOrNone, refuseName, volumesGiven } from '../door/factories.store.ts';
 import { volumesTrusted, writableRooted } from '../volume/volume.verb.ts';
 import { cloned } from '../clones/clones.verb.ts';
@@ -64,6 +64,7 @@ import {
   type Status,
 } from './applied.store.ts';
 import { type Settings } from './index.ts';
+import { settingCauses } from './settings.ts';
 import { renamesSince } from './packages.ts';
 import { programStateFollowing } from '../../program/state.store.ts';
 import { transitionedAt } from './condition-time.ts';
@@ -846,29 +847,50 @@ const refusedMaking = (source: string, name: string, sets: readonly string[], re
   const remedies = settingsRefused === undefined ? otherTemplateFixes(call) : settingFixes({ factory: name, call }, sets, settingsRefused);
   return new Invalid({
     message: `${source} cannot make ${name}, with ${problems.length} problem${problems.length === 1 ? '' : 's'}:\n${problems.join('\n')}\nNothing was filed.`,
-    details: { kind: 'Factory', name, remedies },
+    details: { kind: 'Factory', name, ...(settingsRefused === undefined ? {} : { causes: settingCauses(settingsRefused) }), remedies },
   });
 };
 
 /**
  * What `nemia factory add --template` filed: the factory, its repositories, its file, the template it was made from and the folder or
- * archive it was read at, and the tree it runs from.
+ * archive it was read at, the settings it asks that list their values, where it asks any, and the tree it runs from.
  */
-type Applied = { name: string; volumes: readonly Volume[]; file: string; template: FactoryTemplate; place: string; tree: string };
+type Applied = {
+  name: string;
+  volumes: readonly Volume[];
+  file: string;
+  template: FactoryTemplate;
+  place: string;
+  asked?: readonly SettingAsked[];
+  tree: string;
+};
 
 /**
  * What `nemia factory add --template --dry-run` previews: the factory and the template it would be made from, pinned where a
- * catalog's, what it installs on the machine, the trust label of its catalog, the plan's digest and the line that makes it.
+ * catalog's, what it installs on the machine, the settings it asks that list their values, the trust label of its catalog, the plan's
+ * digest and the line that makes it.
  */
 export type AddPlanned = {
   kind: 'add';
   name: string;
   template: FactoryTemplate;
   installs: Installed;
+  asked?: readonly SettingAsked[];
   trust?: CatalogTrust;
   personOnly?: true;
   digest: string;
   line: string;
+};
+
+/**
+ * The settings the template of `render` asks a person that list their values (`ask`, `oneOf`), each with the value taken, in the order it
+ * declares them; nothing where it asks none.
+ */
+const askedOfAdd = ({ declared, params }: RenderedAt) => {
+  const asked = Object.entries(declared).flatMap(([name, { ask, oneOf }]) =>
+    ask === true && oneOf !== undefined ? [{ name, value: String(params[name]), oneOf } satisfies SettingAsked] : [],
+  );
+  return asked.length ? { asked } : {};
 };
 
 /** What a factory made from `render` installs, all of it new: the preview of an add. */
@@ -950,6 +972,7 @@ const applied = Effect.fn('applied')(function* (args: Args, given: string) {
       name,
       template,
       installs,
+      ...askedOfAdd(read),
       ...(trust === null ? {} : { trust }),
       ...(personOnly ? { personOnly: true as const } : {}),
       digest,
@@ -974,7 +997,7 @@ const applied = Effect.fn('applied')(function* (args: Args, given: string) {
   const file = yield* (yield* FactoryDoor).factories.create(factory);
   yield* skillListsWritten(home, name);
   const place = builtinPlace(source, yield* BuiltinTemplates);
-  return { name, volumes, file, template, place, tree } satisfies Applied;
+  return { name, volumes, file, template, place, ...askedOfAdd(read), tree } satisfies Applied;
 });
 
 /**

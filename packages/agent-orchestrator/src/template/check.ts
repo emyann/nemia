@@ -7,6 +7,7 @@
  * and each harness's block against the words the runtime gives
  * that harness (`HARNESS_KNOBS`). Pure: every problem comes back at once, the texts read through the function the store hands in.
  */
+import { isDeepStrictEqual } from 'node:util';
 import { gateRoleRefusals, handedGateRefusals } from './gate-roles.ts';
 import { besideRefusals } from './beside-step.ts';
 import { HARNESS_KNOBS, passRefusal } from 'agent-runtime/vocabulary';
@@ -18,7 +19,7 @@ import { pageSuggestions, workflowPageParts } from '../folder/folder.ts';
 import { budgetOf, countOf, gateDraftOf, givenSkillOf, PLACES, STORE_READS } from '../keys/index.ts';
 import { routeOf } from '../route/index.ts';
 import { checkFailurePolicyOf, checksOf } from '../check/index.ts';
-import { declarationsOf, expressionsIn, SettingError } from '../setting/setting.ts';
+import { declarationsOf, expressionsIn, listRefusal, SettingError } from '../setting/setting.ts';
 import { harnessModelJudged, HARNESS_PROPERTIES, listedFor, modelWords, OVERRIDABLE, type ModelLists } from '../workflow/index.ts';
 import { envRead, envWritten, variablesBeside } from '../variables/variable.ts';
 import { selectorsRefusal } from '../watch/selector.ts';
@@ -65,7 +66,7 @@ type ReadWorkflow = {
   file: string;
   steps: readonly ReadStep[];
   needs: ReadonlyArray<Record<string, unknown>>;
-  settings: ReadonlyMap<string, { type: unknown; default?: unknown; group?: unknown }>;
+  settings: ReadonlyMap<string, { type: unknown; default?: unknown; oneOf?: unknown; group?: unknown }>;
   settingsError?: string;
 };
 
@@ -222,6 +223,15 @@ function groupRefusals(held: Held) {
         ]
       : [],
   );
+}
+
+/** Each manifest setting whose list of values (`oneOf`) a person could not pick from, or whose default is none of them. */
+function listRefusals(held: Held) {
+  const settings = isMap(held.manifest.settings) ? held.manifest.settings : {};
+  return Object.entries(settings).flatMap(([name, parameter]) => {
+    const message = isMap(parameter) ? listRefusal(name, parameter) : undefined;
+    return message === undefined ? [] : [{ file: 'nemia.yaml', at: ['spec', 'settings', name, 'oneOf'], message }];
+  });
 }
 
 /** What a hire of the manifest names that the folder lacks: a workflow, a step of it, or an agent. */
@@ -867,12 +877,15 @@ function textRefusals(folder: ReadFolder, held: Held, text: (file: string) => st
   });
 }
 
-/** Each page whose `settings:` does not read, and each setting two declarations hold with another type, default or group. */
+/** Each page whose `settings:` does not read, and each setting two declarations hold with another type, default, list or group. */
 function declarationRefusals(held: Held) {
   const manifest = isMap(held.manifest.settings) ? held.manifest.settings : {};
-  const seen = new Map<string, { type: unknown; default?: unknown; group?: unknown; where: string }>();
+  const seen = new Map<string, { type: unknown; default?: unknown; oneOf?: unknown; group?: unknown; where: string }>();
   for (const [name, declared] of Object.entries(manifest))
-    if (isMap(declared)) seen.set(name, { type: declared.type, default: declared.default, group: declared.group, where: 'nemia.yaml' });
+    if (isMap(declared)) {
+      const { type, default: given, oneOf, group } = declared;
+      seen.set(name, { type, default: given, oneOf, group, where: 'nemia.yaml' });
+    }
   const refusals: Refusal[] = [];
   for (const [name, workflow] of held.workflows) {
     if (workflow.settingsError !== undefined) refusals.push({ file: workflow.file, at: ['settings'], message: workflow.settingsError });
@@ -884,6 +897,12 @@ function declarationRefusals(held: Held) {
           file: workflow.file,
           at: ['settings', key],
           message: `${key} is declared here with type ${String(declared.type)} and default ${JSON.stringify(declared.default)}, and in ${before.where} with type ${String(before.type)} and default ${JSON.stringify(before.default)}: a factory holds one value for a name, so declare it alike in every place (workflows/${name}).`,
+        });
+      else if (!isDeepStrictEqual(before.oneOf, declared.oneOf))
+        refusals.push({
+          file: workflow.file,
+          at: ['settings', key],
+          message: `${key} lists other values here than in ${before.where}: a factory holds one value for a name, so give the same oneOf in every place (workflows/${name}).`,
         });
       else if (before.group !== declared.group)
         refusals.push({
@@ -972,6 +991,7 @@ export function checkTemplate(
     ...removedRefusals(held.manifest, Object.keys(declaredSettings(folder, text))),
     ...removedOutputRefusals(held.manifest, (file) => (folder.files.includes(file) ? text(file) : undefined)),
     ...groupRefusals(held),
+    ...listRefusals(held),
     ...agentRefusals(held),
     ...modelRefusals(held, lists),
     ...stepRefusals(folder, held),

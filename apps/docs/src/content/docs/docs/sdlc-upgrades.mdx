@@ -28,6 +28,21 @@ nemia factory resolve myapp 'RULES.md:23-23' --both
 The command prints the text it made. Read it: the two sides can still contradict each other, which is why Nemia never combines them
 without asking.
 
+## Upgrading to 23.3.0
+
+Version 23.3.0 gives new factories an instruction that says [how involved you want to be](/docs/nemia/#how-involved-you-want-to-be). Your
+factory's instruction stays as it is, even if it has none.
+
+```bash
+nemia factory upgrade myapp --to 23.3.0 --dry-run
+```
+
+The setting `involvement` shows Direction, but only the line in your instruction counts. To use a word, write `Involvement: Direction` at
+the top of your instruction.
+
+If you later change that setting, or a later version changes the template's text, Nemia asks you to choose between your instruction and
+the template's. Choose yours with `--ours`. This is also true of a factory you took over with `nemia factory adopt`.
+
 ## Upgrading to 23.1.0
 
 In version 23.1.0, each card a research report files names its workflow: `quick`, `build` or `intake`. A card whose report names none is

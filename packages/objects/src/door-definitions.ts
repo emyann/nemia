@@ -3,7 +3,7 @@ export { Need, NeedAsk, NeedFix } from './need.ts';
 export { LibraryAdd, LibraryAddList, LibraryAddSpec, LibraryAddStatus, LibraryAddWrite } from './library.ts';
 export { SkillUse, SkillUseList, SkillUseNamedBy, SkillUseSpec, SkillUseStatus } from './skill-use.ts';
 export { CardSkill, Origin, SkillCost, WriteMeta } from './definition.ts';
-export { OutputDeclarer, StepOutputServed, WorkflowSetting } from './workflow-output.ts';
+export { OutputDeclarer, SettingChoice, StepOutputServed, WorkflowSetting } from './workflow-output.ts';
 export { outputSchemaMerged } from './output-schema.ts';
 export {
   SchemaFile,

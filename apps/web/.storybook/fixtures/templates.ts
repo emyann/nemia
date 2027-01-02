@@ -60,6 +60,28 @@ export const SDLC: Template = {
   },
 };
 
+/** sdlc with a setting besides that it asks, which lists the values it takes, and is given the first. */
+export const LISTED: Template = {
+  ...SDLC,
+  spec: {
+    ...SDLC.spec,
+    settings: {
+      shift: {
+        type: 'string',
+        description: 'When the floor works.',
+        default: 'Day',
+        oneOf: [
+          { const: 'Day', description: 'The furnace is lit at six and put out at dusk.' },
+          { const: 'Night', description: 'The furnace burns from dusk until the foreman comes back.' },
+          { const: 'Both', description: 'It is never put out.' },
+        ],
+        ask: true,
+      },
+      ...SDLC.spec.settings,
+    },
+  },
+};
+
 /** A template Nemia cannot read: it says why, and cannot be picked. */
 export const BROKEN: Template = {
   ...SDLC,

@@ -23,6 +23,27 @@ function composed(...args: Parameters<typeof compose>) {
 /** A step file: its frontmatter, then its body. */
 const step = (head: string, body: string) => `---\nkind: step\nname: review\n${head}---\n${body}`;
 
+describe("the factory's instruction, the one file a template's arrival leaves alone", () => {
+  const mine = { 'NEMIA.md': 'Mine.\n' };
+  const shipped = tree({ 'NEMIA.md': "The template's.\n", 'RULES.md': 'Rules.\n' });
+  for (const [say, own] of [
+    ['its own words stay', mine],
+    ['none stays none', {}],
+  ] as const) {
+    test(`${say} where the last version shipped none, with no conflict, and the rules arrive`, () => {
+      const merge = mergeTrees(tree({}), tree(own), shipped);
+      assert.deepEqual(merge.conflicts, []);
+      assert.deepEqual(composed(merge, {}), { ...own, 'RULES.md': 'Rules.\n' });
+    });
+  }
+  test('a switch adds none where the tree holds none, and asks where it holds one', () => {
+    const none = switchTrees(tree({}), shipped);
+    assert.deepEqual(none.conflicts, []);
+    assert.deepEqual(composed(none, {}), { 'RULES.md': 'Rules.\n' });
+    assert.deepEqual([...new Set(switchTrees(tree(mine), shipped).conflicts.map((c) => c.at.split('#')[0]?.split(':')[0]))], ['NEMIA.md']);
+  });
+});
+
 describe("a wait node's refused keys, in a workflow's step file: a conflict where only the tree's side holds one", () => {
   const SHIP = 'workflows/dev/ship.md';
   const file = (head: string, kind = 'step') => ({ [SHIP]: `---\nkind: ${kind}\n${head}---\n` });

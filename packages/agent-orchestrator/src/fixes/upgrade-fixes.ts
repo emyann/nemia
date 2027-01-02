@@ -144,14 +144,15 @@ export const pickedFixes = (asked: UpgradeAsked, picks: readonly string[]) =>
 /** A setting refused, as far as its way out goes: its key, why, its type where it is declared, and the word that gave it, where one did. */
 export type SettingToFix = {
   readonly key: string;
-  readonly why: 'Unset' | 'Mistyped' | 'Undeclared' | 'Malformed';
+  readonly why: 'Unset' | 'Mistyped' | 'Unlisted' | 'Undeclared' | 'Malformed';
   readonly type?: 'string' | 'number' | 'boolean';
+  readonly values?: readonly string[];
   readonly word?: string;
   readonly declared?: readonly string[];
 };
 
 /** The way out of one setting refused: its values to choose from, a field for its value, or words where its key is what is wrong. */
-const settingFix = (asked: UpgradeAsked, sets: readonly string[], { key, why, type, word, declared = [] }: SettingToFix) => {
+const settingFix = (asked: UpgradeAsked, sets: readonly string[], { key, why, type, values, word, declared = [] }: SettingToFix) => {
   if (why === 'Malformed') return { name: 'Name the setting', hint: 'Give a setting as its name, =, then its value: region=eu.' };
   if (why === 'Undeclared')
     return {
@@ -161,10 +162,9 @@ const settingFix = (asked: UpgradeAsked, sets: readonly string[], { key, why, ty
           ? `Ask again without ${key}.`
           : `Ask again without ${key}, or name one of ${declared.join(', ')} in its place.`,
     };
+  const choice = values ?? (type === 'boolean' ? ['true', 'false'] : undefined);
   const given =
-    type === 'boolean'
-      ? { choice: ['true', 'false'], before: `${key}=` }
-      : { open: type === 'number' ? 'number' : 'value', before: `${key}=` };
+    choice !== undefined ? { choice: [...choice], before: `${key}=` } : { open: type === 'number' ? 'number' : 'value', before: `${key}=` };
   const was = word !== undefined && sets.includes(word) ? { sets: word } : undefined;
   return { name: named(`Set ${key}`), ...previewWith(asked, { sets: given }, was) };
 };

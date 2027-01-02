@@ -387,7 +387,15 @@ export const TEMPLATE_STEP_KEYS: readonly string[] = [
 const SETTINGS: Shape = {
   fields: {},
   rest: {
-    fields: { type: 'string', description: 'string', default: 'any', whenOrigin: 'string', ask: 'boolean', group: 'string' },
+    fields: {
+      type: 'string',
+      description: 'string',
+      default: 'any',
+      oneOf: { list: { fields: { const: 'string', description: 'string' }, required: ['const', 'description'] } },
+      whenOrigin: 'string',
+      ask: 'boolean',
+      group: 'string',
+    },
     required: ['type', 'description'],
   },
 };

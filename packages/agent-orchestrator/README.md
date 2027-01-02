@@ -4811,12 +4811,21 @@ is kept is a key of the factory's file:
 - **`"instruction": { "store": true }`** — `$WF_ROOT/factories/<name>/NEMIA.md`, beside the factory's file, for a factory whose
   repository a person would rather not write into.
 
+A factory made from a template reads it in its tree, `NEMIA.md` beside its `RULES.md`. Where the template ships one, the factory has it
+from the day it is made, its `${{ settings.<name> }}` written in, and it is the person's from then on. An upgrade merges the template's
+later changes into it only where the version the factory stands on shipped one too: otherwise the tree's own is kept as it is, and a tree
+with none is given none, with no conflict (`instructionMerged`, `src/factory/upgrade/merge.ts`, proved by
+`contracts/instruction-merged.contract.ts`). Once the factory stands on a version that ships one, a later change
+of its text, or of a setting written in it, is asked about where the factory kept its own or none. A switch to another template adds none
+either, and asks about the one the tree holds. A takeover keeps the factory's own in place of the template's, a file of its repository copied into the tree (`ownInstruction`,
+`src/factory/own-instruction.store.ts`).
+
 **`nemia factory words <name>`** says where the instruction is kept and reads it (with the rules); `--path <path>` points it at a file of the folder, `--store`
 keeps it in the store, and `--clear-place` drops the key, back to `NEMIA.md`. Each writes the whole file through a hidden file renamed onto
 it, keeping every other key, and never moves the words: the store's text stays, unread, while a folder's file is read.
 **`nemia factory words <name> --instruction <path>`** (`--instruction -` for stdin) writes the words the store keeps, replacing a link there rather
 than writing through it, and `--clear-instruction` removes them; both are refused while the instruction is read from the factory's folder
-(`Conflict`, naming the file to edit instead), and blank words are refused (`Invalid`). Every one of these writes, and an upgrade or a takeover that
+(`Conflict`, naming the file to edit instead), and blank words are refused (`Invalid`). Every one of these writes, and an upgrade that
 changes the tree's `NEMIA.md`, asks for `factory-instruction` (`Forbidden`, `Ungranted`); the rules ask for no more than they did. **`nemia delete factories/<name>`** removes the store's folder
 for the factory last, its rules with it (*Deleting a factory*). The default factory has no file, so it keeps no instruction and no rules: the
 command refuses it.
@@ -4833,7 +4842,8 @@ approved in `src/approval/` and applied in `src/apply/`, its caller `src/caller/
 `resourceVersion` it was read at, never what is the person's (volumes, harness settings, cost lines, revisions, template). A Factory's
 `settings` are named one by one: each named is set, `null` takes its value off, each left out is kept. They are judged as proposed and
 again as applied (`settingsJudged`, `src/factory/settings/judged.verb.ts`), by the declaration of the template or, for a name it has none of, of a
-workflow the factory offers (`declarationsOf`): a setting nothing declares, a value of another type and one that stops
+workflow the factory offers (`declarationsOf`): a setting nothing declares, a value of another type, one the setting does not list (its `oneOf`: a string's values, each with what it
+means) and one that stops
 a workflow from loading are refused, but a held setting nothing declares can be taken off. A write of the whole factory (`PUT
 /api/factories/<name>`) judges by the same function each setting it adds, changes or leaves out, and none it leaves as it is. For a
 proposal, the steps, agents, programs and hires are filled with the old settings and the new to say what

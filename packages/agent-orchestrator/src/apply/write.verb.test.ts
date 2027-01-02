@@ -203,7 +203,8 @@ test("a Workflow given settings writes them, one left out keeps the page's own, 
   const { settings: _settings, ...without } = spec;
   await ran(objectWritten({ home }, FACTORY, devProposed(version, { ...without, body: '# dev\n\nAgain.\n' })));
   assert.match(fs.readFileSync(page, 'utf8'), /group: Spending/, 'left out, the setting stays with its group');
-  const next = [SETTING, { name: 'limit', type: 'string', description: 'a limit', default: 'high', group: 'Spending' }];
+  const oneOf = ['high', 'low'].map((word) => ({ const: word, description: `a ${word} limit` }));
+  const next = [SETTING, { name: 'limit', type: 'string', description: 'a limit', default: 'high', oneOf, group: 'Spending' }];
   const again = await servedDev(home);
   await ran(objectWritten({ home }, FACTORY, devProposed(again.version, { ...again.spec, settings: next })));
   assert.deepEqual((await servedDev(home)).spec.settings, next, 'given, they are the whole list');

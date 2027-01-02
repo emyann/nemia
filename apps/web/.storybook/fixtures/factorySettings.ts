@@ -17,7 +17,7 @@ import { refusal } from './refusal';
 export const FILED = 'person-m4k2x';
 
 /** A setting nothing reads, with no group, no default and no value, but for what `over` says. */
-const setting = (name: string, over: Partial<FactorySetting> & Pick<FactorySetting, 'type' | 'description'>) => ({ name, group: null, default: null, value: null, readers: [], ...over }) satisfies FactorySetting;
+const setting = (name: string, over: Partial<FactorySetting> & Pick<FactorySetting, 'type' | 'description'>) => ({ name, group: null, default: null, oneOf: null, value: null, readers: [], ...over }) satisfies FactorySetting;
 
 /** A long text of several lines. */
 const NOTES = ['Close the north door before the furnace is lit.', 'Sweep the floor twice on a day of casting.', 'Call the foreman past eight.'].join('\n');
@@ -68,8 +68,8 @@ export const settingsOf = (template: Template, factory: Factory) => ({
   factory: factory.name,
   resourceVersion: 'factory-1',
   savesApproved: true,
-  settings: Object.entries(template.spec.settings).map(([name, { type, description, group, default: fallback }]) =>
-    setting(name, { type, description, group: group ?? null, default: fallback ?? null, value: factory.template?.settings[name] ?? null }),
+  settings: Object.entries(template.spec.settings).map(([name, { type, description, group, default: fallback, oneOf }]) =>
+    setting(name, { type, description, group: group ?? null, default: fallback ?? null, oneOf: oneOf ?? null, value: factory.template?.settings[name] ?? null }),
   ),
   unread: [],
 }) satisfies FactorySettings;

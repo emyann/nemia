@@ -36,7 +36,7 @@ import { catalogNamed, nameOfSource } from '../../template/door/templates.ts';
 import { planAskedOf } from './plan-asked.ts';
 import { movesPersonOnly } from './person-asked.ts';
 import { filedByAPerson } from './filer.verb.ts';
-import { instructionMerged } from './instruction-asked.ts';
+import { instructionChanged } from './instruction-asked.ts';
 import { keptJudged } from '../../role/kept.verb.ts';
 import { Clock, Effect } from 'effect';
 import type { Factory, FactoryAddOn, FactoryTemplate, TemplateAt } from '../factory.ts';
@@ -712,7 +712,7 @@ const upgradeFiled = Effect.fn('upgradeFiled')(function* (args: Args) {
   );
   yield* broughtServersHeld(factory, base, render.entries, verb, notDone);
   const merge = yield* tried(() => mergeOf(home, factory.name, base, render, switched).merge);
-  if (instructionMerged(merge, yield* tried(() => entriesIn(treeDir(home, factory.name)))))
+  if (instructionChanged(merge, yield* tried(() => entriesIn(treeDir(home, factory.name)))))
     yield* keptJudged('factory-instruction', factory.name, {
       object: { kind: 'Factory', name: factory.name },
       field: 'spec.instruction',

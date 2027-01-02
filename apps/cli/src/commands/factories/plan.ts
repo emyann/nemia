@@ -7,7 +7,7 @@
  * (`adopt/adopt.ts`). Pure.
  */
 import { wallFixLines } from '../runs/bare.ts';
-import { startedLines } from './lines.ts';
+import { askedLines, startedLines } from './lines.ts';
 import type { FactoryAddPlan, FactoryAdoptPlan, FactoryResolved, FactoryUpgradePlan } from 'objects';
 
 /** The version a base holds where no status names it, as the plan and the upgrade print it. */
@@ -120,11 +120,11 @@ export const installsLines = (installs: FactoryUpgradePlan['installs'] | Factory
 
 /**
  * What `nemia factory add --template --dry-run` prints of the preview the api answers: the template, where a catalog's the repository at
- * its commit, its trust label, what it installs, the plan's digest and the line that makes the factory.
+ * its commit, its trust label, what it installs, the settings it asks, the plan's digest and the line that makes the factory.
  * @param plan The preview, as the api answers it.
  */
 export function addPlanLines(plan: FactoryAddPlan) {
-  const { name, template, installs, trust, digest, line, personOnly } = plan;
+  const { name, template, installs, asked, trust, digest, line, personOnly } = plan;
   const at = template.from === undefined ? '' : ` from ${template.from.repository}@${template.from.commit.slice(0, 7)}`;
   return [
     `${name}: made from ${template.source} at ${template.version}${at}`,
@@ -132,6 +132,7 @@ export function addPlanLines(plan: FactoryAddPlan) {
     ...(personOnly === undefined ? [] : [`person only: ${PERSON}`]),
     ...startedLines(template.addOns),
     ...installsLines(installs),
+    ...askedLines(asked, 'pick another:'),
     `plan: ${digest}`,
     `${line} makes it; the daemon renders its tree on its next pass.`,
   ];

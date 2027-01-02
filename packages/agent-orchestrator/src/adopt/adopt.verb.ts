@@ -2,9 +2,9 @@
  * A hand-made factory taken over in place by a template, as the command line asks it: `nemia factory adopt <name> --template … --dry-run`
  * previews the takeover and writes nothing (`adoptPreview`), printing the plan's digest; `nemia factory adopt <name> --template … --plan
  * <digest>` writes it (`FACTORY_ADOPT`), refused where the digest is not the plan's now.
- * The takeover stages the render as the factory's base and tree, then gives its file the template: its name, repositories, schedules,
- * instruction, cards, runs and stats stay, and a run in flight keeps the workflow frozen on its record. The daemon writes its status on its
- * next pass. Judged by `adopt.ts`, read and staged by `adopt.store.ts`.
+ * The takeover stages the render as the factory's base, and as its tree with the factory's own instruction in place of the template's, then
+ * gives its file the template: its name, repositories, schedules, instruction, cards, runs and stats stay, and a run in flight keeps the
+ * workflow frozen on its record. The daemon writes its status on its next pass. Judged by `adopt.ts`, read and staged by `adopt.store.ts`.
  */
 import { Effect } from 'effect';
 import { EngineService, tried } from '../runtime-client.ts';
@@ -29,15 +29,12 @@ import { Conflict, Invalid } from '../refusal/refusal.ts';
 import { FactoryDoor, filedFactory, refuseName } from '../factory/door/factories.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { nemiaWrites } from '../audit/ledger.store.ts';
-import { workedOn, type Factory, type FactoryTemplate } from '../factory/factory.ts';
+import type { Factory, FactoryTemplate } from '../factory/factory.ts';
 import { homeJudged, renderedAt } from '../factory/applied/rendered.verb.ts';
-import { problemsSaid, type Unrendered } from '../factory/applied/index.ts';
+import { problemsSaid, settingCauses, type Unrendered } from '../factory/applied/index.ts';
 import { builtinSettings } from '../factory/settings/declared.verb.ts';
-import { treeDir, type Entry } from '../factory/applied/applied.store.ts';
+import { treeDir } from '../factory/applied/applied.store.ts';
 import { filedByAPerson } from '../factory/upgrade/filer.verb.ts';
-import { instructionTaken } from '../factory/upgrade/index.ts';
-import { keptJudged } from '../role/kept.verb.ts';
-import { FactoryName } from '../factory/factory.model.ts';
 import { takeoverSaid } from '../factory/upgrade/plan-said.verb.ts';
 import { sourceGiven } from '../template/door/templates.ts';
 import {
@@ -137,7 +134,10 @@ const takeoverAsked = Effect.fn('takeoverAsked')(function* (args: Args, verb: st
         details: {
           kind: 'Factory',
           name,
-          causes: problems.map((message) => ({ reason: 'FieldValueInvalid', message })),
+          causes:
+            settingsRefused === undefined
+              ? problems.map((message) => ({ reason: 'FieldValueInvalid', message }))
+              : settingCauses(settingsRefused),
           remedies: settingsRefused === undefined ? otherTemplateFixes(call) : settingFixes({ factory: name, call }, sets, settingsRefused),
         },
         message: `${verb}: ${source} cannot take ${name} over, with ${problems.length} problem${problems.length === 1 ? '' : 's'}:\n${problems.join('\n')}\n${notDone}`,
@@ -172,7 +172,7 @@ const adoptPreview = Effect.fn('adoptPreview')(function* (args: Args) {
     verify: false,
   });
   const open = summaries.filter((r) => runInFactory(factory.name)(r) && kindOf(r) !== 'finished').map((r) => r.id);
-  const plan = adoptPlan(factory, read.adoption, open, read.rules, render.dropped);
+  const plan = adoptPlan(factory, read.adoption, open, read, render.dropped);
   const said = yield* tried(() => takeoverSaid(factory, render));
   const line = adoptLine(factory.name, source, sets, digest);
   return { kind: 'adopt', plan, ...said, digest, line } satisfies AdoptPreview;
@@ -182,27 +182,11 @@ const adoptPreview = Effect.fn('adoptPreview')(function* (args: Args) {
 type Adopted = { name: string; file: string; template: FactoryTemplate; tree: string };
 
 /**
- * Refuses the takeover of `factory` by the render `entries` where it leaves it another instruction than it reads now and the caller does
- * not hold `factory-instruction` there.
- */
-const instructionJudged = Effect.fn('instructionJudged')(function* (factory: Factory, entries: readonly Entry[], notDone: string) {
-  const kept = factory.instruction !== undefined || workedOn(factory).length > 0;
-  const now = kept ? yield* (yield* FactoryDoor).instruction.read(FactoryName.read(factory.name)) : { words: null, error: null };
-  if (now.error === null && !instructionTaken(now.words, entries)) return;
-  yield* keptJudged('factory-instruction', factory.name, {
-    object: { kind: 'Factory', name: factory.name },
-    field: 'spec.instruction',
-    does: "a takeover that changes the factory's instruction",
-    notDone,
-  });
-});
-
-/**
  * The takeover `args` ask, written: refused as `takeoverAsked` refuses; then an agent's session where only a person takes it over
  * (`filedByAPerson`); then no `--plan` (`Invalid`) and a `--plan` that is not the
- * digest of the plan now (`Conflict`), the way out of each its preview; then what `adoptRefusal` refuses (`Conflict`), and a change of its
- * instruction by who may not make it (`instructionJudged`). Then the render
- * staged as the base and the tree, and the factory's file given the template (`adopted`), through the Factory door.
+ * digest of the plan now (`Conflict`), the way out of each its preview; then what `adoptRefusal` refuses (`Conflict`). Then the render
+ * staged as the base, the tree beside it (`stageAdoption`), and the factory's file given the template (`adopted`), through the Factory
+ * door.
  */
 const adoptedNow = Effect.fn('adoptedNow')(function* (args: Args) {
   const home = yield* StoreRoot;
@@ -242,11 +226,10 @@ const adoptedNow = Effect.fn('adoptedNow')(function* (args: Args) {
         message: `${verb}: ${refused.message} ${notDone}`,
       }),
     );
-  yield* instructionJudged(factory, render.entries, notDone);
   yield* nemiaWrites(
     home,
     factory.name,
-    tried(() => stageAdoption(home, factory.name, render.entries)),
+    tried(() => stageAdoption(home, factory.name, render.entries, read.tree)),
   );
   const template: FactoryTemplate = { source, version: render.version };
   const tree = treeDir(home, factory.name);

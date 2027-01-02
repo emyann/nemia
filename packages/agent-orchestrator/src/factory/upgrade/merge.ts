@@ -3,10 +3,11 @@
  * now, theirs the template rendered at the new version. Each file is compared whole first — one side's change taken, the same change on
  * both taken once — and a file both sides changed merges by its kind: `factory.json` by key, its `workflows` as a set and its `hires` by
  * step; a markdown file's frontmatter by key, where another spelling of the same value is no change (`sameKey`), and its body by line;
- * any other text by line (`diff3Lines`). A conflict is named by its address, its id on the command line: `<path>` for the
- * whole file, `<path>#<key>` for a frontmatter key, `factory.json#hires.<w>/<s>` for a hire, `<path>:<a>-<b>` for base lines. The person's
- * choices are composed into the tree's files (`compose`), and the merge said as `nemia factory upgrade --dry-run` prints it (`planLines`).
- * Pure.
+ * any other text by line (`diff3Lines`). The factory's instruction (`NEMIA.md`) is left as the tree holds it, or absent, where the
+ * template held none when the factory took it (`instructionMerged`). A conflict is named by its address, its id on the command line:
+ * `<path>` for the whole file, `<path>#<key>` for a frontmatter key, `factory.json#hires.<w>/<s>` for a hire, `<path>:<a>-<b>` for base
+ * lines. The person's choices are composed into the tree's files (`compose`), and the merge said as `nemia factory upgrade --dry-run`
+ * prints it (`planLines`). Pure.
  */
 import { isWorkflowPage } from '../../step/step.ts';
 import { diff2Lines, diff3Lines, linesOf } from '../../line-diff/index.ts';
@@ -14,6 +15,7 @@ import { waitKeyRefusal, waitRefused } from '../../workflow/index.ts';
 import { bothLines } from './both-sides.ts';
 import { keyVersion, sameKey } from './same-key.ts';
 import type { BaseTemplateOf, MergeBaseOf, UnrelatedKey, UnrelatedSet } from '../../../contracts/switch.contract.ts';
+import type { InstructionMergedOf } from '../../../contracts/instruction-merged.contract.ts';
 
 /** One file of a tree: its path in it, its bytes, and its mode where it keeps one. */
 export type TreeFile = { path: string; bytes: Buffer; mode?: number };
@@ -51,6 +53,25 @@ type Merged = { at: string; from: 'template' | 'factory' | 'both' };
  * each conflict, in the order of the paths.
  */
 export type TreeMerge = { base: 'common' | 'none'; files: FileMerge[]; merged: Merged[]; conflicts: Conflict[] };
+
+/**
+ * Whether an upgrade merges a factory's instruction, or leaves the tree's side as it is (`contracts/instruction-merged.contract.ts`).
+ * @param held Whether the merge has a common base, and whether that base and the tree each hold an instruction.
+ */
+export const instructionMerged: InstructionMergedOf = (held) => ((held.common ? held.base : held.ours) ? 'merged' : 'kept');
+
+/** The file of a tree that holds the factory's instruction. */
+const INSTRUCTION = 'NEMIA.md';
+
+/** Whether the file at `path` is an instruction an upgrade leaves as the tree holds it, asked of no other file. */
+const leftAlone = (path: string, held: Parameters<InstructionMergedOf>[0]) => path === INSTRUCTION && instructionMerged(held) === 'kept';
+
+/** The tree's own side of a file, as it is: said as the factory's where there is one, and nothing where there is none. */
+const keptFile = (path: string, ours: TreeFile | undefined) =>
+  ({
+    file: fixed(path, ours?.bytes ?? null, ours?.mode),
+    merged: ours === undefined ? undefined : { at: path, from: 'factory' },
+  }) satisfies { file: FileMerge; merged?: Merged };
 
 /** The file merged as `bytes`, with no conflict. */
 const fixed = (path: string, bytes: Buffer | null, mode?: number) => ({ path, mode, conflicts: [], build: () => bytes });
@@ -359,7 +380,9 @@ export function mergeTrees(base: readonly TreeFile[], ours: readonly TreeFile[],
   const paths = [...new Set([...b.keys(), ...o.keys(), ...t.keys()])].sort();
   const out: TreeMerge = { base: 'common', files: [], merged: [], conflicts: [] };
   for (const path of paths) {
-    const { file, merged } = mergeFile(path, b.get(path), o.get(path), t.get(path));
+    const { file, merged } = leftAlone(path, { common: true, base: b.has(path), ours: o.has(path) })
+      ? keptFile(path, o.get(path))
+      : mergeFile(path, b.get(path), o.get(path), t.get(path));
     out.files.push(file);
     if (merged) out.merged.push(merged);
     out.conflicts.push(...file.conflicts);
@@ -455,7 +478,9 @@ export function switchTrees(ours: readonly TreeFile[], theirs: readonly TreeFile
   const [o, t] = [index(ours), index(theirs)];
   const out: TreeMerge = { base: 'none', files: [], merged: [], conflicts: [] };
   for (const path of [...new Set([...o.keys(), ...t.keys()])].sort()) {
-    const { file, merged } = switchFile(path, o.get(path), t.get(path));
+    const { file, merged } = leftAlone(path, { common: false, base: false, ours: o.has(path) })
+      ? keptFile(path, undefined)
+      : switchFile(path, o.get(path), t.get(path));
     out.files.push(file);
     if (merged) out.merged.push(merged);
     out.conflicts.push(...file.conflicts);

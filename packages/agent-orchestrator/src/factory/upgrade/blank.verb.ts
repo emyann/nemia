@@ -27,10 +27,12 @@ import { acceptedAtOf, startsJudged, startsWanted } from './suggested.ts';
 import type { AcceptAsked } from '../../../contracts/accepted-triggers.contract.ts';
 import { trustedMoves } from '../applied/from-catalog.verb.ts';
 import { renderedAt } from '../applied/rendered.verb.ts';
+import { settingCauses } from '../applied/settings.ts';
 import { offeredSettings } from '../settings/declared.verb.ts';
 import { appliedDir, digestOf, entriesIn, stageFolder, treeDir, treeWiringOf, type Entry } from '../applied/applied.store.ts';
 import { FactoryDoor } from '../door/factories.store.ts';
-import { workedOn, type Factory, type FactoryTemplate } from '../factory.ts';
+import type { Factory, FactoryTemplate } from '../factory.ts';
+import { ownInstruction } from '../own-instruction.store.ts';
 import { FactoryName } from '../factory.model.ts';
 import { BLANK, ownTree, takenWorkflows, wiringWith, wordsOwn, type OwnWords } from './blank.ts';
 import { mergeTrees } from './index.ts';
@@ -77,11 +79,8 @@ export const startsAccepted = Effect.fn('startsAccepted')(function* (
 
 /** The rules and the instruction `factory` keeps; refused where either is there and does not read, since its tree would lose it. */
 const wordsOf = Effect.fn('wordsOf')(function* (factory: Factory, { verb, notDone }: FirstAsked) {
-  const door = yield* FactoryDoor;
-  const name = FactoryName.read(factory.name);
-  const rules = yield* door.rules.read(name);
-  const kept = factory.instruction !== undefined || workedOn(factory).length > 0;
-  const instruction = kept ? yield* door.instruction.read(name) : { words: null, error: null };
+  const rules = yield* (yield* FactoryDoor).rules.read(FactoryName.read(factory.name));
+  const instruction = yield* ownInstruction(factory);
   const why = rules.error ?? instruction.error;
   if (why !== null)
     return yield* Effect.fail(new Conflict({ message: `${verb}: ${why} ${notDone}`, details: { kind: 'Factory', name: factory.name } }));
@@ -127,6 +126,7 @@ export const firstAddOnsAsked = Effect.fn('firstAddOnsAsked')(function* (factory
         message: `${verb}: ${name} cannot take it:\n${problemsSaid(render).join('\n')}\n${notDone}`,
         details: {
           ...about,
+          ...(settingsRefused === undefined ? {} : { causes: settingCauses(settingsRefused) }),
           remedies: settingsRefused === undefined ? leftOutFixes() : settingFixes(refused, sets, settingsRefused),
         },
       }),

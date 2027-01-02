@@ -1,6 +1,6 @@
 # templates — the factory templates Nemia ships
 
-Each folder here but `add-ons/`, `test/` and `contracts/` is a template in the template layout (`nemia.yaml`, `RULES.md`, `agents/<a>/`, `workflows/<w>/`,
+Each folder here but `add-ons/`, `test/` and `contracts/` is a template in the template layout (`nemia.yaml`, `RULES.md`, `NEMIA.md`, `agents/<a>/`, `workflows/<w>/`,
 `skills/<s>/`, `carried/`, and a file a `{ path }` item names), which `nemia template lint <folder>` reads and `nemia factory add <name> --template <folder>` renders. Only what the
 layout gives a place sits inside a template's folder: the workspace's own files (this one, `package.json`, `tsconfig.json`,
 `released.json`, `released.ts`, `contracts/`, `test/`) sit beside it, since a render would carry anything inside.
@@ -11,7 +11,9 @@ A workflow of a template is the folder a factory holds: `WORKFLOW.md` (its descr
   fix, `parts.ts`, `probe.ts` and `review-round.ts`, what build's and quick's review check runs on its own closeout: the round and the follow-up card its findings' severities ask for,
   decided by `reviewRound`, proved by `contracts/review-round.contract.ts`, and nowhere else), read by a check as `$WF_CARRIED_FILES/<script>.ts`;
   `change.ts` in `quick/`, read as `$WF_WORKFLOW_FILES/<script>.ts`. sdlc lands nothing itself: the land steps of build and quick, wait nodes (`waitsFor:` in the step file's frontmatter, with no body: no session, no agent, no workspace), come from the landing add-on a factory has, and so do its programs. What the repository a factory is applied to decides is a setting, declared by the page of the workflow that reads it, or by `nemia.yaml` where a file outside the workflows reads it, and written in text as `${{ settings.<name> }}`; a carried
-  script is never rendered, so a script takes what it needs as a flag (`--check <name>`). Build's and quick's `file-findings` files the
+  script is never rendered, so a script takes what it needs as a flag (`--check <name>`). Its `NEMIA.md` is the instruction a new factory
+  starts with, whose first line is the word picked in the setting `involvement`: an upgrade merges a change of it only into a factory whose
+  last version shipped one, and adds it to no other, so nothing may rest on a factory having it, or on that setting, which no code reads. Build's and quick's `file-findings` files the
   review's follow-up card once the change has landed; `after-land`, a command that runs nothing, holds it there, since an add-on's insert after
   review moves a node by its `consumes:` and `after:`, and not by a card node's `forEach:`.
 - `blank/` — the empty template: what a factory made from none is put on when it takes its first add-on (the orchestrator names it, `BLANK`),

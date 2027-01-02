@@ -484,8 +484,9 @@ approves a proposal it filed. `wider-access`: a user approves one that widens ac
 factory where only a person files it (`personOnly`), or labels a catalog `official` or `trusted`, which is asked store-wide since the label
 speaks to every factory, as is making a factory, which no RoleBinding can name yet. `factory-instruction`: any caller changes a factory's
 instruction itself, by a write of its words or its place, of a setting the template writes it from, of the volume it is read in, of a first
-writable volume that changes such a setting, or by an upgrade or a takeover that changes its file; and a user approves a proposal of the
-Factory that changes it. An agent's approval asks none of the four: its confirmed rule judges it, so who confirms such a rule is asked for the roles it hands on, in the rule's factory
+writable volume that changes such a setting, or by an upgrade that changes its file (a takeover keeps the factory's own); and a user
+approves a proposal of the Factory that changes it. An agent's approval asks none of the four: its confirmed rule judges it, so who
+confirms such a rule is asked for the roles it hands on, in the rule's factory
 (`ruleAsks`, `contracts/rule-asks.contract.ts`). The owner holds all four by
 `system:gates`; anyone else by a binding in the factory, or store-wide, with an end or without one, and no factory's tree hands one. The
 approvals are laws of `contracts/proposal-approval.contract.ts`, judged again as an approved proposal is written, so a role taken back before

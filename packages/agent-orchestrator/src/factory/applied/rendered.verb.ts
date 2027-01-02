@@ -14,7 +14,14 @@ import { loadRefusals } from './loads.ts';
 import type { Unrendered } from './pins.ts';
 import { LOCK_FILE, lockedDigestIn, lockText, settingsFollowed, type SettingsGaveWay } from './packages.ts';
 import { acceptedInto } from './accepted-wiring.store.ts';
-import { addOnRenamesIn, declaredSettings, listensUnheld, upgradeDeclaredIn, type FactorySpec } from '../../template/index.ts';
+import {
+  addOnRenamesIn,
+  declaredSettings,
+  listensUnheld,
+  upgradeDeclaredIn,
+  type FactorySpec,
+  type TemplateSetting,
+} from '../../template/index.ts';
 import { templateDigestOf, treeWiringOf, type Entry, type Status } from './applied.store.ts';
 import { stepFiles } from '../../folder/folder.ts';
 import { homeFilesRefused } from '../home/home.ts';
@@ -40,7 +47,7 @@ export type RenderedAt = {
   entries: readonly Entry[];
   source: readonly Entry[];
   dropped: readonly string[];
-  declared: Readonly<SettingsDeclared>;
+  declared: Readonly<Record<string, TemplateSetting>>;
   offered: Readonly<SettingsDeclared>;
   hires: Readonly<Record<string, string>>;
   removedOutputs: readonly string[];

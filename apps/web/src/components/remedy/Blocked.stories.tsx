@@ -256,7 +256,7 @@ export const Confirmed: Story = {
   play: async ({ canvasElement }) => {
     const part = at(canvasElement, 'wide');
     const name = FOR_GOOD.remedies[0].name;
-    const asked = () => within(document.body).findByRole('alertdialog', { name });
+    const asked = () => within(document.body).findByRole('alertdialog', { name: `${name}? This cannot be undone.` });
     await pressed(part, name);
     await userEvent.click(within(await asked()).getByRole('button', { name: FIXES.cancel }));
     await waitFor(() => expect(within(document.body).queryByRole('alertdialog')).toBeNull());

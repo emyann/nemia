@@ -49,7 +49,7 @@ export const cutGrowRecipe = extendGrowSurfaceRecipe({
   slots: {
     base: 'p-2 [--frame-edge:0px] [--md3-field-notch:var(--md-sys-color-background)] [&>[role=dialog]]:overflow-visible',
     surface:
-      'rounded-none border border-outline bg-surface-container-low shadow-none [corner-shape:bevel] supports-[corner-shape:bevel]:rounded-tr-[18px]',
+      'border border-outline bg-surface-container-low shadow-none [corner-shape:bevel] supports-[corner-shape:bevel]:rounded-tr-[18px]',
     body: 'flex min-h-0 flex-col overflow-visible p-0',
   },
   compoundVariants: [

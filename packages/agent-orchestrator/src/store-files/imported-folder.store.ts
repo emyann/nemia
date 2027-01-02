@@ -27,6 +27,7 @@ import {
   stateLeftNote,
   type ImportedSeen,
 } from './imported.ts';
+import { StateFilesLeft } from './imported.model.ts';
 import { importedRoot } from './paths.store.ts';
 import { STRAY_KEPT } from './strays.ts';
 
@@ -115,13 +116,11 @@ export const importedJudged = Effect.fn('importedJudged')(function* (home: strin
     .pipe(Effect.catchTag('KeyRefused', (err) => Effect.die(err)));
 });
 
-/** The key of the mark that names the old files the upgrade left where they are (`daemon-state.store.ts`). */
+/** The key of the mark that names the old files the upgrade left where they are (`state-files.store.ts`). */
 const STATE_LEFT_KEY = `/registry/conversions/${STATE_LEFT}`;
 
-const StateFilesLeft = Schema.fromJsonString(Schema.Array(Schema.Struct({ at: Schema.String, why: Schema.String })));
-
 /**
- * The feed's line of the old files of the daemon's state the upgrade left where they are, written once: in the transaction that drops the
+ * The feed's line of the old files the upgrade left where they are, written once: in the transaction that drops the
  * mark naming them. Undefined where there is no mark, or no database yet, which a read alone says.
  * @param home The store's root folder.
  */

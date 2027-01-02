@@ -9,12 +9,12 @@
  * **The keys are the line's own vocabulary and a person's labels, never its message**: the five labels a filing carries (`FeedLabels`),
  * every label a person put on the line's run (any key spelled as Kubernetes spells one, an optional prefix and a name, as in
  * `team.example/stage`), and the reserved keys a signed line names — `kind`, `reason`, `on` (what a `Waiting` line waits on), `via`
- * (where an `AwaitingAnswer` line's answer is asked), `type`, `waits`, `source` and `lifecycle`. The message a person reads is prose,
- * worded anew whenever a status is reworded, so nothing selects on it: `-l message=…` is refused. A key no line carries is no refusal, as
- * in Kubernetes: it selects nothing.
+ * (where an `AwaitingAnswer` line's answer is asked), `type`, `waits`, `source`, `lifecycle` and `decided` (whose decision an answer was,
+ * `own` or `relayed`, where who answered said). The message a person reads is prose, worded anew whenever a status is reworded, so
+ * nothing selects on it: `-l message=…` is refused. A key no line carries is no refusal, as in Kubernetes: it selects nothing.
  *
  * A label may not take a reserved name (`labelKeysRefusal`), or a line's label would decide what `reason` means to a selector.
- * One a run was given as `lifecycle` before that key was reserved stays on the run, and no line offers it to a selector.
+ * One a run was given as `lifecycle` or `decided` before that key was reserved stays on the run, and no line offers it to a selector.
  *
  * **A lifecycle event is heard only by who names it** (`lifecycleHeard`): by `lifecycle`, or by its own reason. No selector at all, and one
  * that names neither, take the lines written for a person alone.
@@ -26,7 +26,7 @@
 import type { LifecycleHeard } from '../../contracts/lifecycle-heard.contract.ts';
 import { formerOf, isFormerReason } from '../former-reason/former-reason.ts';
 import { involvedOf, upgraded, type Codes, type FeedLine } from '../feed/index.ts';
-import { RESERVED_KEYS } from '../label-spelling/label-spelling.ts';
+import { RESERVED_KEYS, RESERVED_LATE } from '../label-spelling/label-spelling.ts';
 import type { Clause, Selectors } from '../selector-grammar/selector-grammar.ts';
 
 export { LABEL_KEYS, RESERVED_KEYS } from '../label-spelling/label-spelling.ts';
@@ -61,7 +61,7 @@ export function selectableOf(line: FeedLine) {
   const signed = upgraded(line);
   const labels: Readonly<Record<string, string | undefined>> = signed.labels ?? {};
   const on: Record<string, string> = {};
-  for (const [key, value] of Object.entries(labels)) if (value !== undefined && key !== 'lifecycle') on[key] = value;
+  for (const [key, value] of Object.entries(labels)) if (value !== undefined && !RESERVED_LATE.includes(key)) on[key] = value;
   on.kind = involvedOf(signed).kind;
   for (const [key, value] of [
     ['reason', signed.reason],
@@ -71,6 +71,7 @@ export function selectableOf(line: FeedLine) {
     ['waits', signed.waits],
     ['source', signed.source],
     ['lifecycle', signed.lifecycle],
+    ['decided', 'decided' in signed ? signed.decided?.how : undefined],
   ] as const)
     if (value !== undefined) on[key] = value;
   return on;

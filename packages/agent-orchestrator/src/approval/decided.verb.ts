@@ -5,12 +5,12 @@
  * the tick: a pass of the tick that must approve, as a gate's yes does, takes these alone.
  */
 import { Effect } from 'effect';
-import type { Proposal, ProposalStatus } from 'objects';
+import type { Decided, Proposal, ProposalStatus } from 'objects';
 import { keptFixes } from '../fixes/index.ts';
 import { Forbidden, NotFound } from '../refusal/refusal.ts';
 import { keptLacking, proposalApproval } from './approval.ts';
 import type { ProposalPlace } from '../propose/current.verb.ts';
-import type { ProposalCaller } from '../caller/index.ts';
+import { givenBy, type ProposalCaller } from '../caller/index.ts';
 import { ProposalDoor, type ProposalMade } from '../proposal/proposal.store.ts';
 import { factsFor, standingOf, writesInstruction, writesSettings } from './standing.verb.ts';
 import type { KeptApproval } from '../../contracts/proposal-approval.contract.ts';
@@ -84,12 +84,14 @@ const keptApprovalRefused = (caller: ProposalCaller, proposal: ProposalMade, fir
  * @param proposal The proposal as the store holds it, or as it is made before it is written.
  * @param waiting Whether the proposal waits on an approval.
  * @param place Where the caller's standing is read.
+ * @param decided Whose decision it was, as the caller says; undefined where they do not.
  */
 export const approvalJudged = Effect.fn('approvalJudged')(function* (
   caller: ProposalCaller,
   proposal: ProposalMade,
   waiting: boolean,
   place: ProposalPlace,
+  decided?: Decided,
 ) {
   const factory = proposal.metadata.namespace ?? '';
   const name = proposal.metadata.name;
@@ -112,13 +114,15 @@ export const approvalJudged = Effect.fn('approvalJudged')(function* (
       }),
     );
   const at = new Date().toISOString();
+  const whose = givenBy({ decided });
   return verdict.by === 'person'
-    ? { by: 'person' as const, user: caller.kind === 'user' ? caller.name : '', at }
+    ? { by: 'person' as const, user: caller.kind === 'user' ? caller.name : '', at, ...whose }
     : {
         by: 'rule' as const,
         ...(caller.kind === 'agent' ? { agent: caller.agent } : { user: caller.name }),
         rule: verdict.rule,
         at,
+        ...whose,
       };
 });
 
@@ -141,14 +145,21 @@ export const proposalApproved = Effect.fn('proposalApproved')(function* (
  * @param caller Who declines: the user's name, or the agent's, is recorded.
  * @param proposal The proposal in the store, waiting or approved.
  * @param message Why, in their words, kept trimmed; none where they gave none.
+ * @param decided Whose decision it was, as the caller says; undefined where they do not.
  */
-export const proposalDeclined = Effect.fn('proposalDeclined')(function* (caller: ProposalCaller, proposal: Proposal, message?: string) {
+export const proposalDeclined = Effect.fn('proposalDeclined')(function* (
+  caller: ProposalCaller,
+  proposal: Proposal,
+  message?: string,
+  decided?: Decided,
+) {
   const { phase: _phase, applyingBy: _claim, ...kept } = proposal.status;
   const words = message?.trim() ?? '';
   const declinedBy = {
     ...(caller.kind === 'agent' ? { agent: caller.agent } : { user: caller.name }),
     at: new Date().toISOString(),
     ...(words === '' ? {} : { message: words }),
+    ...givenBy({ decided }),
   };
   return yield* (yield* ProposalDoor).proposals.move(proposal, 'decline', { ...kept, declinedBy, message: 'it was declined.' });
 });

@@ -23,6 +23,7 @@ import type {
   CardAct,
   CheckUnblock,
   ConditionReason,
+  Decided,
   DutyPhase,
   PartOn,
   PlaceKind,
@@ -230,7 +231,8 @@ export type MeasuredCosts = Readonly<Record<string, { readonly runs: number; rea
  * declines none. `accepted`: the changes that widen access it says yes to by name, which a bare approve leaves unanswered; absent where
  * none. `files`: at a gate that lists files, each it accepts at its content; absent at any other. `filesAnswer`: beside them, the answer
  * whole, which its step keeps once the approval is spent; absent on a file older code wrote. `actor`: who
- * approved (objects' `Actor`), absent on an approval given in-process and on a file older code wrote.
+ * approved (objects' `Actor`), absent on an approval given in-process and on a file older code wrote. `decided`: whose decision it was, as
+ * who approved says (objects' `Decided`): their statement, not proof; absent, they did not say.
  *  */
 export type Approval = {
   step: string;
@@ -246,6 +248,7 @@ export type Approval = {
   files?: readonly FileAt[];
   filesAnswer?: FilesAnswer;
   actor?: Actor;
+  decided?: Decided;
 };
 
 /**
@@ -262,9 +265,9 @@ export type TakenBack = { at: string; actor?: Actor };
  *
  * `message` is required, where an approval's is not: an approval says yes to work a step handed on, and an acceptance says yes to work a
  * reviewer has just said is not done. What makes that a decision rather than a shrug is the reason, and it is the one thing the shipper and
- * whoever reads the merge have. `actor`: who accepted, as an approval's.
+ * whoever reads the merge have. `actor`: who accepted, and `decided`, whose decision it was as they say, both as an approval's.
  */
-export type Acceptance = { step: string; try: number; at: string; message: string; actor?: Actor };
+export type Acceptance = { step: string; try: number; at: string; message: string; actor?: Actor; decided?: Decided };
 
 /**
  * Where one step stands. ONE vocabulary, shared by `assess`, `listing` and `decision`, so the DAG,

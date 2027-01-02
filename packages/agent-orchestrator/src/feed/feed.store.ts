@@ -36,6 +36,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Context, Effect, Layer, Option, Schema } from 'effect';
+import { Decided } from 'objects';
 import { StoredActor } from '../caller/stored-actor.model.ts';
 import { brokenBy, doorOf, rootedDoor, type DoorOf } from '../door/door.store.ts';
 import {
@@ -254,15 +255,22 @@ const isFeedLine = Schema.is(FeedLineSchema);
 /** The actor a line names, read as `StoredActor` reads it; none for a value that is no actor. */
 const actorRead = Schema.decodeUnknownOption(StoredActor);
 
+/** Whose decision a line says an answer was; none for a value that says neither. */
+const decidedRead = Schema.decodeUnknownOption(Decided);
+
 /**
- * A line with who acted read as every record's actor is (`StoredActor`: the person of before users is the user `owner`), and left out
- * where it is no actor; a line that names none is answered as it is.
+ * A line with who acted read as every record's actor is (`StoredActor`: the person of before users is the user `owner`), and whose
+ * decision it was as objects' `Decided`, each left out where its value does not read; a line that names neither is answered as it is.
  * @param line The line, as the JSON of its row held it.
  */
-const actorAsRead = (line: Readonly<Record<string, unknown>>) => {
-  if (line.actor === undefined) return line;
-  const { actor, ...said } = line;
-  return { ...said, ...Option.match(actorRead(actor), { onNone: () => ({}), onSome: (read) => ({ actor: read }) }) };
+const answererAsRead = (line: Readonly<Record<string, unknown>>) => {
+  if (line.actor === undefined && line.decided === undefined) return line;
+  const { actor, decided, ...said } = line;
+  return {
+    ...said,
+    ...Option.match(actorRead(actor), { onNone: () => ({}), onSome: (read) => ({ actor: read }) }),
+    ...Option.match(decidedRead(decided), { onNone: () => ({}), onSome: (read) => ({ decided: read }) }),
+  };
 };
 
 /**
@@ -278,7 +286,7 @@ const actorAsRead = (line: Readonly<Record<string, unknown>>) => {
 export function parseLine(text: string) {
   if (!text) return [];
   const line = Option.getOrUndefined(Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(text));
-  return isFeedLine(line) ? [lineAsRead(actorAsRead(line))] : [];
+  return isFeedLine(line) ? [lineAsRead(answererAsRead(line))] : [];
 }
 
 /** A row of `feed` as a read selects it. */

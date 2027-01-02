@@ -5,7 +5,7 @@
  * run by a caller with `runWith`.
  */
 import { Effect } from 'effect';
-import type { Actor, CauseCode } from 'objects';
+import type { Actor, CauseCode, Decided } from 'objects';
 import { tried } from '../runtime-client.ts';
 import { type Acceptance, type Run } from '../record/record.ts';
 import { type RoundAsk } from '../status/status.ts';
@@ -120,12 +120,13 @@ export type Accepted = { run: Run; acceptance: Acceptance; file: string; unanswe
  * `stepName` may be left out when the run has one loop. An acceptance written by someone else between the look and the write is refused as
  * the look would have refused it, and a file at the acceptance's name that ends no loop is named, with how to clear it.
  *
- * Who accepts (`actor`, the caller where it is known) is kept on the acceptance; one given in-process keeps none.
+ * Who accepts (`actor`, the caller where it is known) is kept on the acceptance, one given in-process keeping none, and whose decision it
+ * was (`decided`) where they say.
  *
  * Going round once more is not this verb's: `nemia retry <run> [<step>] --round` — and the two are offered side by side.
  * Fails with a refusal, the verb's or one a read threw; dies of anything else (`tried`).
  */
-export const acceptRun = Effect.fn('accept')(function* (id: string, stepName?: string, message?: string, actor?: Actor) {
+export const acceptRun = Effect.fn('accept')(function* (id: string, stepName?: string, message?: string, actor?: Actor, decided?: Decided) {
   if (!(yield* (yield* RunDoor).runs.exists(RunId.read(id))))
     return yield* Effect.fail(
       new NotFound({
@@ -166,6 +167,7 @@ export const acceptRun = Effect.fn('accept')(function* (id: string, stepName?: s
     at: new Date().toISOString(),
     message,
     ...(actor ? { actor } : {}),
+    ...(decided === undefined ? {} : { decided }),
   };
   const left = unansweredAtEnd(run, first.step, steps, views);
   const mark = yield* broughtBack(run);

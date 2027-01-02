@@ -12,8 +12,8 @@ import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { act, done, doorFrom, walksOn } from '../../test/door-walks.ts';
 import { FEED_WALKS } from '../../test/feed-walks.ts';
-import { FeedDoor, feedDoorAt, feedDoorOver, feedPass, feedRows } from './feed.store.ts';
-import { foldFeed, freshFold, freshMemo, upgraded, type FeedLine } from './feed.ts';
+import { FeedDoor, feedDoorAt, feedDoorOver, feedPass, feedRows, parseLine } from './feed.store.ts';
+import { foldFeed, freshFold, freshMemo, isRunLine, upgraded, type FeedLine } from './feed.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 
@@ -219,6 +219,13 @@ test('a carried fold that does not read refuses the pass, which writes nothing, 
   const now = new Map([['r-1', { run: { word: 'running' }, steps: [] }]]);
   assert.deepEqual(act(feedPass(door, freshMemo(), now, { at: AT })), { refused: 'Invalid' });
   assert.equal(done(door.lines.end()), EVERY_KIND.length);
+});
+
+test('a line whose word of whose decision it was does not read keeps the rest of itself', () => {
+  const line = { at: AT, run: 'r-1', step: 'plan', word: 'approved', actor: { kind: 'user', user: 'ann' } };
+  const read = (decided: unknown) => parseLine(JSON.stringify({ ...line, decided })).flatMap((l) => (isRunLine(l) ? [l] : []))[0];
+  assert.deepEqual([read({ how: 'guessed' })?.decided, read({ how: 'guessed' })?.actor], [undefined, line.actor]);
+  assert.deepEqual(read({ how: 'relayed', of: 'bo' })?.decided, { how: 'relayed', of: 'bo' });
 });
 
 test('the default door reads the feed at the store root the program is given, and refuses Invalid where it was given none', () => {

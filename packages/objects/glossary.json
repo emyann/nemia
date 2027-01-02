@@ -840,6 +840,11 @@
       "type": "TaskSource"
     },
     {
+      "term": "Decided",
+      "meaning": "whose decision an answer was, as the one who answers says: their own (`own`), or a user's word they pass on (`relayed`, and `of` whom). It is a statement beside the `actor`, which the token proves, and is no proof itself; absent, it reads `not said` and nothing fills it in (`Decided`, `packages/objects/src/decided.ts`). An approval, a retry with words and a proposal's approval or decline each take it, and the feed's line of the answer carries it.",
+      "type": "Decided"
+    },
+    {
       "term": "Actor",
       "meaning": "who made a write, as the record keeps it and the api serves it beside the write: a user, under the name of the token they presented, or an agent, by its session's run and step; or a factory, by its name, for the words that tell its sessions at work its new rules (`Actor`, `packages/objects/src/token.ts`). An approval, an answer, a retry, a hold, a pause and a cancel each record theirs, and the board says it in one wording (`actorWords`). Every key but `kind` optional, so a record written before actors were said reads with none; one written before users, `person`, reads as the user `owner` (`StoredActor`).",
       "type": "Actor",

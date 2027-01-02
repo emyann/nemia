@@ -157,6 +157,20 @@ describe('a yes at a gate applies a definition change through the proposal machi
     );
     assert.deepEqual(await saidOf(proposal), ['Approved', 'Applied'], 'the yes at the gate is the one answer asked of a person');
   });
+  for (const decided of [{ how: 'relayed', of: 'ann' } as const, undefined])
+    s.test(
+      `the proposal a yes approves keeps whose decision the yes was: ${decided === undefined ? 'not said' : decided.how}`,
+      async () => {
+        const name = decided === undefined ? 'unsaid' : 'passed-on';
+        factory(name);
+        const id = await planned(name, [await agentItem(name, 'wording', (spec) => ({ ...spec, instructions: 'Design it well.\n' }))]);
+        await stage.runWith(stage.board().e, approveRun(id, 'plan', undefined, [], undefined, { accepted: [], declined: [], decided }));
+        await pass(id);
+        const proposal = await proposalOf(name, `${id}-act-wording`);
+        assert.equal(proposal?.status.approvedBy?.by, 'person');
+        assert.deepEqual(proposal.status.approvedBy.decided, decided);
+      },
+    );
   s.test('a yes from one whose roles do not grant the change files it waiting, and the feed says it waits for approval', async () => {
     const file = factory('ungranted');
     const id = await planned('ungranted', [

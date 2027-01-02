@@ -11,6 +11,7 @@ import {
   COMMAND_WORDS,
   CommandRefused,
   commandLine,
+  decidedTyped,
   declineTyped,
   parseArgv,
   RETIRED_COMMANDS,
@@ -62,6 +63,37 @@ test('approve --decline-file with no words, its own or --message, is refused; an
   assert.equal(approve('--decline-file', 'docs/a.md', '--message', 'no'), null);
   assert.equal(approve('--accept-file', 'docs/a.md', '--accept-file', 'docs/b.md'), null);
   names(approve('--off', '--accept-file', 'docs/a.md'), '--off', 'nemia approve r-1 ship --off');
+});
+
+/** Each command that takes the two flags, with a line it takes as it is. */
+const DECIDING = [
+  ['approve', ['r-1', 'ship']],
+  ['retry', ['r-1', 'ship', '--message', 'fix it']],
+  ['proposals approve', ['a-change']],
+  ['proposals decline', ['a-change']],
+] as const;
+
+describe('whose decision an answer was, as its flags say it', () => {
+  for (const [name, argv] of DECIDING)
+    test(`${name}: either flag is taken and fills \`decided\`; both at once are refused, naming each`, () => {
+      const typed = (...flags: string[]) => decidedTyped(parseArgv(words(name).spec, [...argv, ...flags]) ?? assert.fail('read'));
+      assert.deepEqual([typed(), typed('--own'), typed('--word-of', 'ann')], [undefined, { how: 'own' }, { how: 'relayed', of: 'ann' }]);
+      for (const flags of [[], ['--own'], ['--word-of', 'ann']]) assert.equal(refusedBy(name, [...argv, ...flags]), null, flags.join(' '));
+      names(refusedBy(name, [...argv, '--own', '--word-of', 'ann']), '--own', '--word-of');
+      const flags = (words(name).spec.flags ?? []).filter(({ flag }) => flag === '--own' || flag === '--word-of');
+      assert.deepEqual(
+        flags.map(({ port }) => port),
+        [{ keys: ['decided'] }, { keys: ['decided'] }],
+        "the port's tool takes the key both fill",
+      );
+    });
+  for (const flag of [['--own'], ['--word-of', 'ann']]) {
+    test(`${flag[0]} on a call that answers nothing is refused, naming it`, () => {
+      names(refusedBy('approve', ['r-1', 'ship', '--off', ...flag]), '--off');
+      for (const nothing of [[], ['--recheck'], ['--round'], ['--off']])
+        names(refusedBy('retry', ['r-1', 'ship', ...nothing, ...flag]), '--own', '--word-of');
+    });
+  }
 });
 
 test('a declined file is cut at the longest path the gate lists, since a path may hold =, and at the first = where it lists none', () => {

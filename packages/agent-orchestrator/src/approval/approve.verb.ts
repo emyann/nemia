@@ -7,8 +7,9 @@
  * Each takes its caller explicitly and the store's
  * place; a refusal by who calls is `Forbidden`.
  */
+import { decidedInvalid } from '../caller/index.ts';
 import { Effect } from 'effect';
-import { PROPOSAL_OFFERS, PROPOSAL_PHASES, type Proposal, type ProposedObject } from 'objects';
+import { type Decided, PROPOSAL_OFFERS, PROPOSAL_PHASES, type Proposal, type ProposedObject } from 'objects';
 import { Invalid } from '../refusal/refusal.ts';
 import { phaseTakes, proposalPhaseSelector } from '../proposal/index.ts';
 import { RunDoor } from '../runs/runs.store.ts';
@@ -115,16 +116,25 @@ const recordedRunState: RunStateOf = (run) =>
 
 /**
  * The proposal `name` of `factory` approved by `caller`, written `approved` with who approved it, then applied where it is due: what it
- * is after. Refused (`Forbidden`, with `proposalApproval`'s reason) where the caller's approval does not go on (`approvalJudged`).
+ * is after. Refused (`Forbidden`, with `proposalApproval`'s reason) where the caller's approval does not go on (`approvalJudged`), and
+ * `Invalid` for a `decided` it cannot carry (`decidedInvalid`).
+ * @param caller Who approves.
+ * @param factory The proposal's factory.
+ * @param name The proposal's name.
+ * @param place Where the caller's standing is read and the definitions are written.
+ * @param decided Whose decision it was, as the caller says; undefined where they do not.
  */
 export const approveProgram = Effect.fn('approveProgram')(function* (
   caller: ProposalCaller,
   factory: string,
   name: string,
   place: ProposalPlace,
+  decided?: Decided,
 ) {
+  const unfit = decidedInvalid({ kind: 'Proposal', name }, true, caller, decided);
+  if (unfit) return yield* unfit;
   const proposal = yield* proposalAt(factory, name);
-  const approvedBy = yield* approvalJudged(caller, proposal, PROPOSAL_OFFERS[proposal.status.phase].approve, place);
+  const approvedBy = yield* approvalJudged(caller, proposal, PROPOSAL_OFFERS[proposal.status.phase].approve, place, decided);
   return yield* appliedWhereDue(yield* proposalApproved(proposal, approvedBy), place);
 });
 
@@ -147,12 +157,16 @@ export const appliedWhereDue = Effect.fn('appliedWhereDue')(function* (proposal:
  * @param factory The proposal's factory.
  * @param name The proposal's name.
  * @param message Why, in their words; none where they gave none.
+ * @param decided Whose decision it was, as the caller says; undefined where they do not.
  */
 export const declineProgram = Effect.fn('declineProgram')(function* (
   caller: ProposalCaller,
   factory: string,
   name: string,
   message?: string,
+  decided?: Decided,
 ) {
-  return yield* proposalDeclined(caller, yield* proposalAt(factory, name), message);
+  const unfit = decidedInvalid({ kind: 'Proposal', name }, true, caller, decided);
+  if (unfit) return yield* unfit;
+  return yield* proposalDeclined(caller, yield* proposalAt(factory, name), message, decided);
 });

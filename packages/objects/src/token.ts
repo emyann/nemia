@@ -9,6 +9,12 @@ import { BadRequest, Conflict, InternalError, Forbidden, Invalid, NotFound } fro
 import { CALLER_KINDS } from './words.ts';
 
 /**
+ * A name a standing token or a user takes: a letter or a digit, then letters, digits, `.`, `_` or `-`, 63 at most; no `:`, so no user
+ * is read as a system's.
+ */
+export const USER_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/;
+
+/**
  * Who a record says acted: a caller of the api, or a factory, which calls nothing and tells its own sessions that its rules changed.
  */
 export const ACTOR_KINDS = [...CALLER_KINDS, 'factory'] as const;

@@ -35,6 +35,7 @@ const LINE_KEYS: readonly string[] = [
   'waits',
   'source',
   'lifecycle',
+  'decided',
 ];
 
 /** The refusal of a `-l` given nothing to match, or one of the command's own flags for it: the forms, then the keys a line carries. */
@@ -89,7 +90,8 @@ export const WATCH_WORDS = {
     'print cursor: <cursor> and stop; from the start with no cursor. -l: the',
     'lines whose keys match, given again for another (key=v, key!=v, "key in',
     '(a,b)", "key notin (a,b)", key), over run, factory, workflow, step,',
-    'agent, kind, reason, on, via, type, waits, source and lifecycle.',
+    'agent, kind, reason, on, via, type, waits, source, lifecycle and',
+    'decided: own or relayed, whose decision an answer was, as who answered said.',
     '--cursor-file: keep the cursor read to in a file, and start from it',
     'where it is there.',
     '--json: one JSON object a line, a feed line with its cursor, and a',

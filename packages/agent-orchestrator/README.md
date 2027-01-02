@@ -218,13 +218,30 @@ nemia watch --cursor-file ~/.cache/nemia.cursor   # resume where the last watch 
 `key=value`, `key!=value`, `key in (a,b)`, `key notin (a,b)`, and a bare `key` for a line that carries it at
 all. Clauses of one `-l` are separated by commas and all must hold; `-l` given again is another selector, and
 a line one of them takes is printed. The keys are the line's own: its labels — `run`, `factory`, `workflow`,
-`step`, `agent` — and those a signed line names of itself: `kind`, `reason`, `on`, `via`, `type`, `waits`, `source`
-and `lifecycle`.
+`step`, `agent` — and those a signed line names of itself: `kind`, `reason`, `on`, `via`, `type`, `waits`, `source`,
+`lifecycle` and `decided`.
 The message a person reads is no key of it: it is prose, reworded whenever a status is, so nothing selects on
 it, and `-l message=…` is refused with the keys there are. `=` and `in` never match a key the line does not
 carry, so `-l factory=nemia` passes over a daemon's line and `-l factory!=nemia` takes it. A step with no
 agent carries `agent: none`, the word the one writer of a step's labels gives it (`stepKeys`, `src/meter/step.ts`),
 so the bare `-l agent` takes its line and `-l agent!=none` is how a person leaves agentless steps out.
+
+**An answer says whose decision it was, where who gave it says.** `--own` and `--word-of <user>` on `nemia approve`,
+`nemia retry` with words, and `nemia proposals approve` and `decline` write `decided` beside the answer's `actor`
+(objects' `Decided`): `{ how: 'own' }`, or `{ how: 'relayed', of: <user> }`. The actor is who the token proves; `decided`
+is that caller's own statement, and no proof. Nothing fills it in: an answer with neither flag has no `decided` and reads
+`not said`. A statement on a call that answers nothing, and a user relaying their own word, are refused
+(`decidedRefusal`, proved by `contracts/decided.contract.ts` of objects). The line an answer writes, `Approved`,
+`Answered` or `Declined`, carries it, so the decisions are listed without reading a message:
+
+```bash
+nemia get events -n nemia -l decided=own                                                        # taken by who answered
+nemia get events -n nemia -l decided=relayed                                                    # a user's word, passed on
+nemia get events -n nemia -l 'reason in (Approved,Answered,Declined),decided notin (own,relayed)' # not said
+```
+
+A yes from before the flags gets its line, where it had none, from the first pass that reads its run: it says `not said`, and its
+note has the time the person answered.
 
 **A run's lifecycle events are a program's to follow**, apart from the lines written for a person: ten reasons (`LIFECYCLE_EVENTS`,
 `packages/objects/src/words-lifecycle.ts`), each written once for each time it happens, under the version of a promise the line names
@@ -4028,7 +4045,7 @@ as `POST /api/namespaces/<factory>/runs/<id>/hold`, `{ "until": ["<run>", …], 
 A person puts free `key=value` labels on inbox cards and runs, in Kubernetes' spelling: a key an optional prefix, a DNS subdomain of 253 at most, then `/` and a name segment of 63 at most (`team.example/stage`, `labelKeyShape`),
 and changes them at any time, in flight or finished. They sit in one map beside `factory` and `workflow`, which Nemia sets itself; those
 two and the keys a feed line or a selector reads itself (`run`, `step`, `agent`, `kind`, `reason`, `on`, `via`, `type`, `waits`,
-`source`, `lifecycle`, `message`) are refused, naming both lists (`src/labels/labels.ts`). A label named `lifecycle` from before that key
+`source`, `lifecycle`, `decided`, `message`) are refused, naming both lists (`src/labels/labels.ts`). A label named `lifecycle` or `decided` from before that key
 was reserved stays where it is written, on a card, a run, a factory's `labelValues` or a workflow's `relabel:`, and is read there as it
 stands (`standingLabelRefusal`); no line offers it to a selector, and `nemia label <resource>/<name> lifecycle-` takes it off.
 
@@ -6104,6 +6121,7 @@ holding a concurrency slot forever.
 | `src/agents/read.store.ts` | the agents read: every agent a workflow's steps may name, in its own folder and its places (`agentsFor`), the agents of one folder (`loadAgents`) and an agent's version (`agentVersion`), with a person's custom instructions for each (`customInstructionsFile`, `readCustomInstructions`); one level above the bottom of the store's tree, on the skills read alone |
 | `src/daemon/daemon.store.ts` | `tick.json` (the two ceilings, `ceilings` and `lastCeilings`), `tick-stats.json` (what the last pass cost, `recordPassCost` and `lastPassCost`) and `daemon.json` read, judged by `src/daemon/daemon.ts`, and written: the store taken, held, beaten and let go (`takeStore`, `beat`, `releaseStore`), each stamp with its monotonic reading (`instantNow`) |
 | `src/feed/feed.store.ts` | the feed's table: its rows read and appended to through the Feed door (`FeedDoor`, `feedDoorAt`), a cursor refused where it is no row id, a feed file of before the table imported once (`feedImported`), and this process's one fold of it (`feedPass`) |
+| `src/feed/answer-acts.ts` | the answers people gave on a run as the feed's one-shots — pure: each approval and each loop accepted said `Approved`, each retry with words and each no at a gate of files said `Answered`, with who gave it and whose decision they say it was (`answerActs`) |
 | `src/feed/asked.ts` | what a step's line that waits on a person says of the wait — pure: what blocks it and its two counts (`askedOf`, `askedIn`), and the end of the line as it is printed (`blockersLine`) |
 | `src/feed/line-owed.ts` | whether the feed owes a line, by the word and its codes, the note and what blocks (`lineOwed`, proved by `contracts/line-owed.contract.ts`; `owed`) |
 | `src/feed/cursor.ts` | the feed's cursor as a reader holds it — pure, proved by `contracts/feed-cursor.contract.ts`: the text of a row id (`feedCursorText`), and a cursor read against the feed's end as a row, `expired` or `refused` (`feedCursorRead`) |

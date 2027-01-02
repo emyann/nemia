@@ -11,11 +11,11 @@ import { proposalsJudged } from '../gate-changes/judged.verb.ts';
 import { gatesFilesServed } from '../gate-files/gate-files.ts';
 import type { GateFiles } from 'objects';
 import { Effect } from 'effect';
-import { actorWords, type Actor } from 'objects';
+import { actorWords, decidedWords, type Actor } from 'objects';
 import { asked as engineAsked, nameFor, over, type Engine, type TaskView, type Usage } from '../runtime-client.ts';
 import type { RunSlot } from '../cap/cap.ts';
 import type { ToDecide } from '../ending/ending.ts';
-import { type Run } from '../record/record.ts';
+import type { Approval, Run } from '../record/record.ts';
 import type { SaidTo } from '../say/say.ts';
 import { acceptanceOf, type BranchStanding, type Round, type SpendOf } from '../status/status.ts';
 import { approvalOf } from '../wait-point/wait-point.ts';
@@ -183,15 +183,16 @@ export type Decided = {
 /**
  * `lines`, a line by step, each of a person's word — an approval at a gate, a loop accepted as it stands — followed by who gave it
  * (`by`, the word's actor, in `actorWords`) where its file names one: `approved 10:04Z — "go" · by the person, on laptop`. A step with
- * no such word — a gate still awaiting its approval — has no actor, and its line is kept as it is.
+ * no such word — a gate still awaiting its approval — has no actor, and its line is kept as it is. Whose decision it was follows
+ * (`decidedWords`), or that nobody said.
  * @param lines Each step's line, by step name.
- * @param by Who gave the step's word, or undefined where its file names nobody or it has no word.
+ * @param by Who gave the step's word and whose decision they say it was, or undefined where it has no word.
  */
-export const saidBy = (lines: Record<string, string>, by: (step: string) => Actor | undefined) =>
+export const saidBy = (lines: Record<string, string>, by: (step: string) => Partial<Pick<Approval, 'actor' | 'decided'>> | undefined) =>
   Object.fromEntries(
     Object.entries(lines).map(([step, line]) => {
-      const actor = by(step);
-      return [step, actor ? `${line} · by ${actorWords(actor)}` : line];
+      const word = by(step);
+      return [step, word?.actor ? `${line} · by ${actorWords(word.actor)} · ${decidedWords(word.decided)}` : line];
     }),
   );
 
@@ -353,13 +354,13 @@ export const decidedOf = Effect.fn('decidedOf')(function* (at: StepsReading) {
     runCostSaid: runCostWords(run, spendOf),
     answers,
     gates: withAsks(
-      saidBy(gateLines(steps, run, phaseOf, reader, asked, verdictOf, spendOf, judgedItems), (name) => approvalOf(run, name)?.actor),
+      saidBy(gateLines(steps, run, phaseOf, reader, asked, verdictOf, spendOf, judgedItems), (name) => approvalOf(run, name)),
       judged.asking,
     ),
     budgets: gatesBudgets(run, steps, reader, spendOf),
     changes: gatesChanges(run, steps, reader, judgedItems),
     gateFiles: gatesFilesServed(run, steps, (name) => approvalOf(run, name), reader),
-    accepted: saidBy(acceptedLines(steps, run), (name) => acceptanceOf(run, name)?.actor),
+    accepted: saidBy(acceptedLines(steps, run), (name) => acceptanceOf(run, name)),
     waitingOn: waitingOnOf(run.id, run, views),
     denied: deniedLinesOf(run, views),
     waiting: [...judged.waits],

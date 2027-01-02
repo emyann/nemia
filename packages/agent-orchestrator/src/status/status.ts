@@ -17,7 +17,7 @@ import { filedOwed } from '../pinned/pinned.ts';
 import { closeoutRefusals } from '../question/index.ts';
 import { budgetOf } from '../budget/budget.ts';
 import { declarationOf, runsSession } from '../harness/harness.ts';
-import type { Actor } from 'objects';
+import type { Actor, Decided } from 'objects';
 export { budgetOf } from '../budget/budget.ts';
 import type { RetryHow } from '../retry/index.ts';
 import {
@@ -826,9 +826,9 @@ export type FilesSentBack = { readonly gate: string; readonly accepted: readonly
 /**
  * A person's `nemia retry --round`, as its ask file says it: the looping step, the round it asks for, the cap `--budget` raises, and when.
  * A person's `nemia refresh --base` is one too, with `merge`: the looping step, the round it is on, which the merge leaves as it is
- * (`mergeAskIn`). `actor`: who asked, as a retry ask's.
+ * (`mergeAskIn`). `actor`: who asked, and `decided`, on work sent back from a gate, whose decision it was, both as a retry ask's.
  */
-export type RoundAsk = { step: string; round: number; budget?: number; at: string; merge?: MergeOf; actor?: Actor };
+export type RoundAsk = { step: string; round: number; budget?: number; at: string; merge?: MergeOf; actor?: Actor; decided?: Decided };
 
 /**
  * The rounds a looping step's loop runs on its own word: its `rounds:`, which the parser always sets.

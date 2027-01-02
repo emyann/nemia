@@ -11,6 +11,7 @@
  * words.
  */
 import { Schema } from 'effect';
+import { Decided } from './decided.ts';
 import { Actor } from './token.ts';
 import { describedNumber } from './meta.ts';
 import { ChatSpeaker } from './nemia.ts';
@@ -321,6 +322,7 @@ export const RunRetry = Schema.Struct({
         "With mode recheck, the one refused check of the step to run again (--check), by its name under checks:, every other check's task kept; left out, every check that did not pass runs again.",
     }),
   ),
+  decided: Schema.optionalKey(Decided),
 }).annotate({ identifier: 'RunRetry' });
 export type RunRetry = typeof RunRetry.Type;
 
@@ -346,6 +348,7 @@ export const RunAsked = Schema.Struct({
     }),
   ),
   hint: Schema.optionalKey(Schema.String.annotate({ description: 'The spelling to send, where the body said a former one (nudge).' })),
+  decided: Schema.optionalKey(Decided),
   takenBack: Schema.optionalKey(
     TakenBack.annotate({
       description: "Of an ask taken back (--off), when and by whom; its file is then where it was set aside in the run's done/.",

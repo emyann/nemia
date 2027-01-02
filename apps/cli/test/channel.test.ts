@@ -208,7 +208,7 @@ test('the channel declares claude/channel and no tools, and its instructions nam
   assert.deepEqual(capabilities?.experimental?.['claude/channel'], {}, 'the channel capability');
   assert.equal(capabilities?.tools, undefined, 'no tools: a one-way channel');
   const instructions = c.client.getInstructions() ?? '';
-  for (const name of ['reason', 'involved_name', 'involved_kind', 'resource_version', 'waits', 'questions', 'to_do', 'notice'])
+  for (const name of ['reason', 'involved_name', 'involved_kind', 'resource_version', 'waits', 'questions', 'to_do', 'decided', 'notice'])
     assert.match(instructions, new RegExp(`\\b${name}\\b`), name);
   assert.match(instructions, /waits=person/, 'the selectors it follows');
 });

@@ -6,7 +6,7 @@
  */
 import { Effect } from 'effect';
 import type { FileAt, GateNo } from '../../contracts/gate-files.contract.ts';
-import { type Actor, declineTyped, type RunApprove } from 'objects';
+import { type Actor, type Decided, declineTyped, type RunApprove } from 'objects';
 import { actorOf, type ProposalCaller } from '../caller/index.ts';
 import { answerJudged } from '../gate/answer.verb.ts';
 import { approvedFixes, lateNoFixes, notWaitingFixes } from '../fixes/index.ts';
@@ -41,13 +41,17 @@ import { gateStands, lateWords } from './gate-files.verb.ts';
 /** One file's answer as a caller gives it: accepted or declined, at the content it saw where it says it, with words where it has them. */
 export type FileSaid = NonNullable<(typeof RunApprove.Type)['files']>[number];
 
-/** A gate's work sent back: the run, the ask written — the step it goes to, its next try, when, the words and by whom — and its file. */
+/**
+ * A gate's work sent back: the run, the ask written — the step it goes to, its next try, when, the words, by whom and whose decision —
+ * and its file.
+ */
 export type SentBack = {
   readonly run: Run;
   readonly to: { readonly step: string; readonly try: number };
   readonly at: string;
   readonly message: string;
   readonly actor?: Actor;
+  readonly decided?: Decided;
   readonly file: string;
 };
 
@@ -185,6 +189,7 @@ export const filesAnsweredAt = Effect.fnUntraced(function* (
  * @param said The words for the whole, the files declined and those accepted.
  * @param caller Who answers, absent where the call came by no door that knows.
  * @param stamp The run's stamp, read before `run` was.
+ * @param decided Whose decision it was, as who answers says; undefined where they do not.
  */
 export const sentBackWith = Effect.fnUntraced(function* (
   run: Run,
@@ -193,9 +198,11 @@ export const sentBackWith = Effect.fnUntraced(function* (
   said: { readonly message: string | undefined; readonly declined: readonly FileDeclined[]; readonly accepted: readonly FileAt[] },
   caller: ProposalCaller | undefined,
   stamp: string | undefined,
+  decided: Decided | undefined,
 ) {
   const message = declinedWords(gate, said.message, said.declined);
   const by = caller === undefined ? {} : { actor: actorOf(caller) };
+  const whose = decided === undefined ? {} : { decided };
   const { views } = yield* taskPhasesRead(run);
   const says = fileSaysOf(steps, gate, closeoutReader(views, run, steps));
   const given = {
@@ -209,11 +216,11 @@ export const sentBackWith = Effect.fnUntraced(function* (
   const files = { gate, accepted: said.accepted, ...(answer === undefined ? {} : { answer }) };
   const looping = loopBefore(steps, gate);
   if (looping !== undefined) {
-    const { ask, file } = yield* mergeRun(run.id, looping.name, { message, files, ...by }, stamp);
-    return { run, to: { step: ask.merge.target, try: ask.merge.try }, at: ask.at, message, ...by, file } satisfies SentBack;
+    const { ask, file } = yield* mergeRun(run.id, looping.name, { message, files, ...by, ...whose }, stamp);
+    return { run, to: { step: ask.merge.target, try: ask.merge.try }, at: ask.at, message, ...by, ...whose, file } satisfies SentBack;
   }
-  const { ask, file } = yield* retryRun(run.id, gate, { mode: 'continue', message, files }, { caller, stamp });
-  return { run, to: { step: ask.step, try: ask.try }, at: ask.at, message, ...by, file } satisfies SentBack;
+  const { ask, file } = yield* retryRun(run.id, gate, { mode: 'continue', message, files, ...whose }, { caller, stamp });
+  return { run, to: { step: ask.step, try: ask.try }, at: ask.at, message, ...by, ...whose, file } satisfies SentBack;
 });
 
 /**
@@ -275,6 +282,7 @@ const noRefused = (run: Run, step: StepSpec, why: Exclude<GateNo, 'takes'>, merg
  * @param said The answers, one a no at least.
  * @param message The words given for the whole, undefined where none were.
  * @param caller Who answers, absent where the call came by no door that knows.
+ * @param decided Whose decision it was, as who answers says; undefined where they do not.
  */
 export const declineAtGate = Effect.fn('decline-files')(function* (
   id: string,
@@ -282,6 +290,7 @@ export const declineAtGate = Effect.fn('decline-files')(function* (
   said: readonly FileSaid[],
   message: string | undefined,
   caller: ProposalCaller | undefined,
+  decided?: Decided,
 ) {
   const { runs } = yield* RunDoor;
   const stamp = yield* runs.stamp(RunId.read(id));
@@ -297,7 +306,7 @@ export const declineAtGate = Effect.fn('decline-files')(function* (
   if (now.no !== 'takes') return yield* Effect.fail(noRefused(run, step, now.no, now.merged));
   const answered = yield* filesAnsweredAt(run, steps, step, said, message);
   const answers = { message, declined: answered?.declined ?? [], accepted: answered?.accepted ?? [] };
-  return yield* sentBackWith(run, steps, name, answers, caller, stamp);
+  return yield* sentBackWith(run, steps, name, answers, caller, stamp, decided);
 });
 
 /**
@@ -340,7 +349,7 @@ export const retryAtGate = Effect.fnUntraced(function* (id: string, name: string
   const declined = (yield* listedNow(run, steps, step)).owed.filter(
     (f) => !accepted.some((a) => a.path === f.path && a.content === f.content),
   );
-  return yield* sentBackWith(run, steps, name, { message: how.message, declined, accepted }, caller, stamp);
+  return yield* sentBackWith(run, steps, name, { message: how.message, declined, accepted }, caller, stamp, how.decided);
 });
 
 /**

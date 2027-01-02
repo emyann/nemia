@@ -5,6 +5,7 @@
  */
 import { Schema } from 'effect';
 import { ConditionReason } from './condition-form.ts';
+import { Decided } from './decided.ts';
 import { Actor } from './token.ts';
 import { Blocker, remediesSaid } from './remedy.ts';
 import { RoleSubject } from './role.ts';
@@ -850,6 +851,7 @@ export const StepGate = Schema.Struct({
         }),
       ),
       actor: Schema.optionalKey(Actor),
+      decided: Schema.optionalKey(Decided),
     }),
   ).annotate({ description: 'The approval a person gave; null while the gate waits.' }),
   budgets: Schema.optionalKey(

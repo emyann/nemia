@@ -92,6 +92,7 @@ export const NOT_CHECKED = 'not checked: ';
 export const LINE_WORDS = {
   AwaitingApproval: 'awaiting approval',
   Approved: 'approved',
+  Answered: 'answered',
   CancelAsked: 'cancel asked',
   HoldPut: 'hold put',
   HoldLifted: 'hold lifted',
@@ -175,6 +176,7 @@ export const REASONS = {
   ToolDenied: { kinds: ['Step'], type: 'Warning', source: 'runtime', once: true },
   ToolUnchecked: { kinds: ['Step'], type: 'Warning', source: 'runtime', once: true },
   Approved: { kinds: ['Step', 'Proposal'], type: 'Normal', source: 'person', once: true },
+  Answered: { kinds: ['Step'], type: 'Normal', source: 'person', once: true },
   CancelAsked: { kinds: ['Run'], type: 'Normal', source: 'person', once: true },
   HoldPut: { kinds: ['Run'], type: 'Normal', source: 'person', once: true },
   HoldLifted: { kinds: ['Run'], type: 'Normal', source: 'person', once: true },
@@ -356,6 +358,7 @@ const STEP_WORDS: readonly Rule[] = [
   { is: SENT_NONE.runs, reason: 'Sent' },
   { is: 'unsigned', reason: 'Unsigned' },
   { is: LINE_WORDS.Approved, reason: 'Approved' },
+  { is: LINE_WORDS.Answered, reason: 'Answered' },
   { is: LINE_WORDS.SpawnFailed, reason: 'SpawnFailed' },
   { is: LINE_WORDS.SessionLost, reason: 'SessionLost' },
   { is: LINE_WORDS.ClosedOut, reason: 'ClosedOut' },

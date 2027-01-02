@@ -5,6 +5,7 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
+import { decidedWords } from 'objects';
 import { choicesOf, type DecideCommand } from './decide-commands.ts';
 import type { Decision } from '../decide/decide.ts';
 import { saidBy } from '../decide/decide.verb.ts';
@@ -115,7 +116,7 @@ describe('choicesOf', () => {
   }
 });
 
-test("a person's word at a gate or a loop is followed by who gave it, in the actor's words; a step whose word names no one is kept as it is", () => {
+test("a person's word at a gate or a loop is followed by who gave it, in the actor's words, and whose decision they say it was; a step whose word names no one is kept as it is", () => {
   const lines = {
     plan: 'approved 10:04Z — "go"',
     review: 'accepted as it stands 10:05Z, its findings open — "fine"',
@@ -125,8 +126,9 @@ test("a person's word at a gate or a loop is followed by who gave it, in the act
     plan: { kind: 'user', user: 'owner', token: 'laptop' },
     review: { kind: 'user', user: 'operator', token: 'ops' },
   } as const;
-  const said = saidBy(lines, (step) => (step === 'plan' || step === 'review' ? actors[step] : undefined));
-  assert.equal(said.plan, 'approved 10:04Z — "go" · by owner, on laptop');
+  const decided = { how: 'relayed', of: 'ann' } as const;
+  const said = saidBy(lines, (step) => (step === 'plan' || step === 'review' ? { actor: actors[step], decided } : undefined));
+  assert.equal(said.plan, `approved 10:04Z — "go" · by owner, on laptop · ${decidedWords(decided)}`);
   assert.ok(
     said.review?.startsWith(`${lines.review} · by `) && said.review.includes('operator') && said.review.includes('ops'),
     said.review,

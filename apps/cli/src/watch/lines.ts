@@ -3,7 +3,7 @@
  * the bookmark of where it has read to (`bookmarkLine`), the pause standing (`pausedWords`), and the liveness of the api it follows
  * (`livenessWords`), said when its stream drops or cannot connect and when it opens again. Pure.
  */
-import type { EventBlocker, FeedStreamLine, Paused } from 'objects';
+import { type EventBlocker, type FeedStreamLine, lineDecidedWords, type Paused } from 'objects';
 
 /** How the watch prints: as JSON (`--json`), else in words. */
 export type Watched = { json?: boolean };
@@ -22,13 +22,14 @@ const blockersLine = (blockers: readonly Pick<EventBlocker, 'remedy'>[] | undefi
 
 /**
  * What one line of the feed says, without its time: a run's, the store's, a factory's, a proposal's, or a daemon's. A step's that says what
- * blocks it ends with the fix's name and the command that says the reason whole (`blockersLine`).
+ * blocks it ends with the fix's name and the command that says the reason whole (`blockersLine`); an answer's says whose
+ * decision it was, or that nobody said (`lineDecidedWords`).
  * @param l The feed's line, decoded by `FeedStreamLine`.
  */
 const feedSaidWords = (l: FeedStreamLine) => {
   const store = l.store !== undefined ? l : undefined;
   const who = store?.by ? ` by ${store.by}` : '';
-  const notes = [store?.why, l.note].filter((n) => n);
+  const notes = [store?.why, l.note, lineDecidedWords(l)].filter((n) => n);
   const head =
     l.run !== undefined
       ? `${l.run}  ${l.step ?? '—'}`

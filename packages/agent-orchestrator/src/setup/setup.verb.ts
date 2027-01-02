@@ -13,7 +13,7 @@ import { withinEffect } from '../meter/tally.store.ts';
 import { PlaceService } from '../place/place.store.ts';
 import { dutyHoldersAt } from '../program/program.verb.ts';
 import { RunId } from '../record/record.model.ts';
-import { isRepositoryRun, type RepositoryRun, type Run } from '../record/record.ts';
+import { isRepositoryRun, type RepositoryRun, type Run, type StepRecord } from '../record/record.ts';
 import type { Retry } from '../retry/index.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { isRemoteHarness } from '../harness/harness.ts';
@@ -23,14 +23,14 @@ import type { Round } from '../status/status.ts';
 import { stepNamed, type RunRead } from '../tick/told.verb.ts';
 import { isWaitNode } from '../wait-node/index.ts';
 import { besideHeard } from '../workspace/beside.store.ts';
-import { ranShape, workspacePlan, type Provisioned } from '../workspace/index.ts';
+import { homeOf, ranShape, workspacePlan, type Provisioned } from '../workspace/index.ts';
 import { heldByInstall, installAtWork, treeFor, type Installing, type TreeAsk } from '../workspace/install.verb.ts';
 import { cutNotes, workspaceAgain, workspaceAt, workspaceFor, type Uncut } from '../workspace/worktree.store.ts';
 import { heldBySetup, nextAttempt, setupDone, setupFailed, workspaceMove } from './setup.ts';
 import { worktreesThere } from '../store-files/run-files.store.ts';
 
 /** What of the pass's filing the setup reads and writes. */
-type Setting = Installing & {
+export type Setting = Installing & {
   readonly reads: RunRead;
   /** Whether a task held open waits for a word, so a try may answer it in the session that signed. */
   readonly closer: { readonly awaitsWord: (taskId: string) => boolean };
@@ -99,17 +99,21 @@ export const depsGiven = (f: Pick<Setting, 'trees'>, workspace: string) => {
  */
 export const installsAwaited = (f: Pick<Setting, 'trees'>) => [...f.trees.values()].some(({ tree }) => tree.state === 'waiting');
 
-/** Whether a ready step runs in its first parent's workspace, with no session of its own: a script or a command. */
+/** Whether a ready step runs with no session of its own, in the workspace of a step before it where there is one: a script or a command. */
 const inParents = (step: StepSpec) => isScript(step) || isCommandNode(step);
 
-/** The workspace a ready step starts in where the record names one: its first parent's, or its own from before a round; else undefined. */
+/**
+ * The workspace a ready step starts in where the record names one: the one it continues, a command's being its home's (`homeOf`) and a
+ * script's its first parent's, or its own from before a round; else undefined.
+ */
 const readyIn = (f: Setting, step: StepSpec) => {
   const { run, reads } = f;
   if (isWaitNode(step)) return undefined;
-  const { steps, step: ran } = ranShape(run, reads.steps, step);
-  const plan = workspacePlan(steps, ran);
+  if (isCommandNode(step)) return (homeOf(run, reads.steps, step) ?? run.steps[step.name])?.workspace;
+  const { steps, step: ran, shared } = ranShape(run, reads.steps, step);
+  const plan = workspacePlan(steps, ran, shared);
   const [first] = [...step.after].sort();
-  const from = inParents(step) ? first : plan.kind === 'inherit' ? plan.from : step.name;
+  const from = isScript(step) ? first : plan.kind === 'inherit' ? plan.from : step.name;
   return from === undefined ? undefined : run.steps[from]?.workspace;
 };
 
@@ -276,4 +280,21 @@ export const cutFor = Effect.fnUntraced(function* (home: string, f: Setting, ste
   if (heldBySetup(f.run, step.name) !== undefined) return undefined;
   const beside = yield* besideHeard(f, step, made.cut.workspace);
   return beside && { place: { ...made.cut, ...(deps ? { deps } : {}) }, beside };
+});
+
+/**
+ * Where a command node runs, and what that workspace needs besides itself (`besideHeard`): where it ran before, for a try of one whose
+ * record says it; else the workspace of the nearest step before it that stood in one of the run's (`homeOf`); else one cut for it as a
+ * first session step's is (`cutFor`), off the run's base and never off the steps it waits on, none of which stood in any. Undefined,
+ * and noted, where the place did not answer or what it is cut from is not ready. Never the repository's own checkout.
+ * @param f The pass's filing, whose run is written where one is cut.
+ * @param step The command node.
+ * @param tried The record of the try behind it, for a try; absent for a node filed for the first time.
+ */
+export const commandPlaceFor = Effect.fnUntraced(function* (f: Setting, step: StepSpec, tried?: StepRecord) {
+  const ran = tried?.workspace === undefined ? undefined : { workspace: tried.workspace, branch: tried.branch };
+  const { workspace, branch } = ran ?? homeOf(f.run, f.reads.steps, step) ?? {};
+  if (workspace === undefined) return yield* cutFor(f.home, f, { ...step, after: [] });
+  const beside = yield* besideHeard(f, { name: step.name }, workspace);
+  return beside && { place: { workspace, branch }, beside };
 });

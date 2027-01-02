@@ -70,8 +70,12 @@ beforeAll(() => {
   }
 });
 
-/** The person's token, bound to admin store-wide: its roles grant the approval and the decline. */
+/**
+ * The person's token, bound to admin store-wide, whose rules grant the approval and the decline, and to own-proposals, since it approves
+ * what it filed.
+ */
 const personToken = userToken('pport-person', 'pport-person', 'admin');
+userToken('pport-person-own', 'pport-person', 'own-proposals');
 
 /** A token bound to edit store-wide: its roles grant a proposal, not its approval nor its decline. */
 const editToken = userToken('pport-editor', 'pport-editor', 'edit');

@@ -72,6 +72,7 @@ export {
   fetchFixes,
   fileFixes,
   heldTwiceFixes,
+  keptFixes,
   leftOutFixes,
   moveFixes,
   newNameFixes,

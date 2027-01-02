@@ -508,9 +508,13 @@ test("roles and their bindings are the person's: written, read, listed and remov
     [
       ['admin', 'builtin'],
       ['edit', 'builtin'],
+      ['factory-instruction', 'builtin'],
+      ['own-proposals', 'builtin'],
       ['system:discovery', 'builtin'],
       ['system:gates', 'builtin'],
+      ['unvouched-code', 'builtin'],
       ['view', 'builtin'],
+      ['wider-access', 'builtin'],
     ],
   );
   assert.equal((await ask('/api/clusterroles/view', 'PUT', role)).status, 422, 'a built-in role is read-only');

@@ -36,6 +36,8 @@ import { catalogNamed, nameOfSource } from '../../template/door/templates.ts';
 import { planAskedOf } from './plan-asked.ts';
 import { movesPersonOnly } from './person-asked.ts';
 import { filedByAPerson } from './filer.verb.ts';
+import { instructionMerged } from './instruction-asked.ts';
+import { keptJudged } from '../../role/kept.verb.ts';
 import { Clock, Effect } from 'effect';
 import type { Factory, FactoryAddOn, FactoryTemplate, TemplateAt } from '../factory.ts';
 import { addOnsWanted } from '../applied/add-ons.verb.ts';
@@ -654,7 +656,7 @@ const firstTaken = Effect.fn('firstTaken')(function* (args: Args, factory: Facto
       ...personSaid(personOnly),
     } satisfies Planned;
   }
-  yield* filedByAPerson(personOnly, name, notDone);
+  yield* filedByAPerson(personOnly, name, name, notDone);
   const plan = textOf(args, 'plan');
   if (plan !== digest)
     return yield* Effect.fail(
@@ -693,19 +695,30 @@ type Upgraded = {
   unwalled?: Unwalled;
 };
 
-/** A templated factory's upgrade written into its file (`FACTORY_UPGRADE`). */
+/**
+ * A templated factory's upgrade written into its file (`FACTORY_UPGRADE`). Refused, nothing written, besides what `planHeld` and
+ * `filedByAPerson` refuse, where it changes the factory's instruction with no conflict and the caller does not hold
+ * `factory-instruction` (`Forbidden`).
+ */
 const upgradeFiled = Effect.fn('upgradeFiled')(function* (args: Args) {
   const verb = 'nemia factory upgrade';
   const notDone = 'Nothing was upgraded.';
   const home = yield* StoreRoot;
   const asked = yield* upgradeAsked(args, verb, notDone);
   const personOnly = yield* tried(() => personOnlyOf(asked));
-  yield* filedByAPerson(personOnly, asked.factory.name, notDone);
+  yield* filedByAPerson(personOnly, asked.factory.name, asked.factory.name, notDone);
   const { factory, from, to, source, render, base, switched, addOns, moves, accepts } = yield* tried(() =>
     planHeld(home, asked, args, verb, notDone),
   );
   yield* broughtServersHeld(factory, base, render.entries, verb, notDone);
-  const conflicts = yield* tried(() => mergeOf(home, factory.name, base, render, switched).merge.conflicts.length);
+  const merge = yield* tried(() => mergeOf(home, factory.name, base, render, switched).merge);
+  if (instructionMerged(merge, yield* tried(() => entriesIn(treeDir(home, factory.name)))))
+    yield* keptJudged('factory-instruction', factory.name, {
+      object: { kind: 'Factory', name: factory.name },
+      field: 'spec.instruction',
+      does: "an upgrade that changes the factory's instruction",
+      notDone,
+    });
   const door = yield* FactoryDoor;
   const now = yield* filedFactory(factory.name, 'upgrade');
   const template = {
@@ -728,7 +741,7 @@ const upgradeFiled = Effect.fn('upgradeFiled')(function* (args: Args) {
     file,
     dropped,
     ...(removed.length ? { removed } : {}),
-    conflicts,
+    conflicts: merge.conflicts.length,
     ...movesSaid(moves),
     ...suggests,
     ...unwalledSaid(asked.unwalled),

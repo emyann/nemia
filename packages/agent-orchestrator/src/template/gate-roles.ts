@@ -4,7 +4,7 @@
  */
 import type { RoleRule } from 'objects';
 import { gateDraftOf } from '../keys/index.ts';
-import { GATES_NAME, gateReachOf } from '../role/index.ts';
+import { builtinClusterRoles, gateReachOf } from '../role/index.ts';
 import { documentFile, isMap, type ReadFolder, type Refusal } from './layout.ts';
 
 /** Whether a rule of a role document is written as one; what is wrong with one that is not, the folder's check says. */
@@ -54,15 +54,22 @@ export function gateRoleRefusals(
   }
 }
 
+/** Which gates each built-in ClusterRole answers, by its name. */
+const BUILTIN_ANSWERS = new Map(
+  builtinClusterRoles(new Date(0).toISOString()).map(({ metadata, spec }) => [metadata.name, gateReachOf(spec.rules)] as const),
+);
+
 /**
- * What a binding of the folder breaks by naming a role that answers a gate: nobody's hold stands behind a template, so it hands none.
+ * What a binding of the folder breaks by naming a role that answers a gate, one it carries or a built-in one: nobody's hold stands behind a
+ * template, so it hands none.
  * @param file The binding's file.
  * @param ref The role it names, as written.
  * @param folder The template folder as read.
  */
 export function handedGateRefusals(file: string, ref: { readonly kind?: unknown; readonly name?: unknown }, folder: ReadFolder) {
-  const reach = typeof ref.name === 'string' && ref.kind === 'Role' ? gatesAnswered(folder).get(ref.name) : undefined;
-  if (ref.name !== GATES_NAME && (reach === undefined || (!reach.every && reach.roles.length === 0))) return [];
+  const answers = ref.kind === 'Role' ? gatesAnswered(folder) : BUILTIN_ANSWERS;
+  const reach = typeof ref.name === 'string' ? answers.get(ref.name) : undefined;
+  if (reach === undefined || (!reach.every && reach.roles.length === 0)) return [];
   return [
     {
       file,

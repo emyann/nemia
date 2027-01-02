@@ -139,10 +139,10 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
     query: { dryRun: dryRunQuery },
     payload: FactoryWrite,
     success: FactoryObject,
-    error: objectErrors,
+    error: [...objectErrors, Forbidden],
   }).annotate(
     OpenApi.Description,
-    "Writes a factory's spec whole, at the resourceVersion it was read at: the workflows it offers and the repository each works on, its harness settings, revisions policy, cost lines, label values, first workflow and settings. A setting it adds, changes or leaves out is checked as a proposal's is (Invalid, naming the setting, where nothing declares it or its value is of another type); one left as it is never is, and one left out is taken off. It makes no factory (NotFound, naming nemia factory add) and changes none of its hires, volumes, template (Invalid, naming each: a Hire or a Volume is written by its own PUT, the template by nemia factory upgrade). Answers the Factory as it reads after, with the file written. With ?dryRun=All nothing is written: it runs every check the write runs and answers the Factory as the write would leave it, with the file it would write.",
+    "Writes a factory's spec whole, at the resourceVersion it was read at: the workflows it offers and the repository each works on, its harness settings, revisions policy, cost lines, label values, first workflow and settings. A setting it adds, changes or leaves out is checked as a proposal's is (Invalid, naming the setting, where nothing declares it or its value is of another type); one left as it is never is, and one left out is taken off. A change of a setting the factory's instruction is written from is refused to a caller who does not hold factory-instruction (Forbidden, reason Ungranted). It makes no factory (NotFound, naming nemia factory add) and changes none of its hires, volumes, template (Invalid, naming each: a Hire or a Volume is written by its own PUT, the template by nemia factory upgrade). Answers the Factory as it reads after, with the file written. With ?dryRun=All nothing is written: it runs every check the write runs and answers the Factory as the write would leave it, with the file it would write.",
   ),
   HttpApiEndpoint.put('setAccess', '/api/factories/:name/access', {
     params: factoryParams,
@@ -176,10 +176,10 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
     params: factoryParams,
     payload: FactoryWordsWrite,
     success: FactoryWords,
-    error: objectErrors,
+    error: [...objectErrors, Forbidden],
   }).annotate(
     OpenApi.Description,
-    "Writes one part of a factory's words, the one the body names: its rules, the text the store keeps for its instruction, or where its instruction is kept (place); null clears it. A body naming none or more than one part is refused (Invalid), and writes nothing. Answers FactoryWords as they read now, with removed on the part a clear took off.",
+    "Writes one part of a factory's words, the one the body names: its rules, the text the store keeps for its instruction, or where its instruction is kept (place); null clears it. A body naming none or more than one part is refused (Invalid), and writes nothing; a write of the instruction or its place, to a caller who does not hold factory-instruction (Forbidden, reason Ungranted). Answers FactoryWords as they read now, with removed on the part a clear took off.",
   ),
   HttpApiEndpoint.get('commands', '/api/factories/:name/commands', {
     params: factoryParams,
@@ -225,7 +225,7 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
     error: [...objectErrors, Forbidden],
   }).annotate(
     OpenApi.Description,
-    "Files a new factory with the volumes the body names, none at all included, each a folder of this machine by its whole path or a git URL it clones, its writable ones trusted unless the body says not to. With a template in the body, makes the factory from it, its settings from the body's sets, the template kept under the store once the factory is filed. Answers FactoryCreated, with the template, where it is read and the tree the factory runs from where it was made from one. A template a catalog lists, <name>@<catalog>, is pinned to the commit the catalog read. It, and any template that brings a role that sets the factory's Secrets, is made only by the plan its preview printed: with ?dryRun=All nothing is filed and nothing sent is kept, and it answers FactoryAddPlan, the template, what it installs, its digest and the line that makes the factory, a read. A plan that says personOnly is refused to an agent's session (Forbidden, reason PersonOnly).",
+    "Files a new factory with the volumes the body names, none at all included, each a folder of this machine by its whole path or a git URL it clones, its writable ones trusted unless the body says not to. With a template in the body, makes the factory from it, its settings from the body's sets, the template kept under the store once the factory is filed. Answers FactoryCreated, with the template, where it is read and the tree the factory runs from where it was made from one. A template a catalog lists, <name>@<catalog>, is pinned to the commit the catalog read. It, and any template that brings a role that sets the factory's Secrets, is made only by the plan its preview printed: with ?dryRun=All nothing is filed and nothing sent is kept, and it answers FactoryAddPlan, the template, what it installs, its digest and the line that makes the factory, a read. A plan that says personOnly is refused to an agent's session (Forbidden, reason PersonOnly), and to a user who does not hold unvouched-code store-wide, by a ClusterRoleBinding, since the factory is not made yet (reason Ungranted).",
   ),
   HttpApiEndpoint.get('export', '/api/factories/:name/export', {
     params: factoryParams,
@@ -310,7 +310,7 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
     error: [...objectErrors, Forbidden],
   }).annotate(
     OpenApi.Description,
-    "Takes over a hand-made factory by the template the body sends, following the plan its preview printed. Answers FactoryAdopted: its file, the template it is now made from and the tree it runs from. With ?dryRun=All it takes nothing over and keeps nothing sent: it previews the takeover and answers FactoryAdoptPlan, the plan, what the template installs and its digest, a read. A takeover whose plan says personOnly is refused to an agent's session (Forbidden, reason PersonOnly).",
+    "Takes over a hand-made factory by the template the body sends, following the plan its preview printed. Answers FactoryAdopted: its file, the template it is now made from and the tree it runs from. With ?dryRun=All it takes nothing over and keeps nothing sent: it previews the takeover and answers FactoryAdoptPlan, the plan, what the template installs and its digest, a read. A takeover whose plan says personOnly is refused to an agent's session (Forbidden, reason PersonOnly), and to a user who does not hold unvouched-code there (reason Ungranted); one that changes the factory's instruction, to a caller who does not hold factory-instruction.",
   ),
   HttpApiEndpoint.post('upgrade', '/api/factories/:factory/upgrade', {
     params: factoryOwnParams,
@@ -320,7 +320,7 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
     error: [...objectErrors, Forbidden],
   }).annotate(
     OpenApi.Description,
-    "Files a factory's upgrade onto a newer version of its template, from the template the body sends where it sends one, and attaches, moves or detaches its add-ons. Answers FactoryUpgraded: the versions, its file, the settings it drops and how many conflicts wait for a choice. With ?dryRun=All it files nothing and keeps nothing sent: it previews the merge and answers FactoryUpgradePlan, each conflict with its sides and the plan's digest, a read. An upgrade whose plan says personOnly is refused to an agent's session (Forbidden, reason PersonOnly).",
+    "Files a factory's upgrade onto a newer version of its template, from the template the body sends where it sends one, and attaches, moves or detaches its add-ons. Answers FactoryUpgraded: the versions, its file, the settings it drops and how many conflicts wait for a choice. With ?dryRun=All it files nothing and keeps nothing sent: it previews the merge and answers FactoryUpgradePlan, each conflict with its sides and the plan's digest, a read. An upgrade whose plan says personOnly is refused to an agent's session (Forbidden, reason PersonOnly), and to a user who does not hold unvouched-code there (reason Ungranted); one that changes the factory's instruction, to a caller who does not hold factory-instruction.",
   ),
   HttpApiEndpoint.post('resolve', '/api/factories/:factory/resolve', {
     params: factoryOwnParams,

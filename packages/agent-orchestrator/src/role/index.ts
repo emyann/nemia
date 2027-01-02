@@ -3,7 +3,8 @@ export { gateAnswerOf, gateHoldersOf, gateReachOf, subjectSaid } from './gate-ro
 export { grantOf, grantedSomewhere } from './grant.ts';
 export type { GrantAnswer, GrantCaller, GrantReach, GrantRequest } from './grant.ts';
 export type { AccessDocument } from './applied.ts';
-export { GATES_NAME, adminAlone, builtinClusterRoleBindings, builtinClusterRoles } from './builtin.ts';
+export { adminAlone, builtinClusterRoleBindings, builtinClusterRoles } from './builtin.ts';
+export type { KeptRole } from './builtin.ts';
 export { endsWritten } from './ends-given.ts';
 export { escalationOf } from './escalation.ts';
 export type { GrantedRules } from './escalation.ts';

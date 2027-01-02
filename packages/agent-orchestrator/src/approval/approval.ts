@@ -1,8 +1,9 @@
 /**
  * Whether a caller may propose in a factory, and whether its approval of a proposal goes on (`contracts/proposal-approval.contract.ts`):
  * every caller is judged by its roles, the user `owner` as any other: a caller approves only where its roles grant the approval and every
- * change and it holds every rule of each Role and binding the proposal writes. A user then approves outright, its own proposals among them;
- * an agent only in its own factory, under a confirmed rule that takes the proposal, never its own agent's. Pure.
+ * change and it holds every rule of each Role and binding the proposal writes. A user then approves outright, but its own proposal, one
+ * that widens access and one that writes the factory's instruction only where it holds the role that gives each (`keptLacking`); an agent
+ * only in its own factory, under a confirmed rule that takes the proposal, never its own agent's. Pure.
  */
 import { grantOf } from '../role/index.ts';
 import type { BoundGrant, GrantCaller, GrantRequest } from '../../contracts/role-grant.contract.ts';
@@ -11,6 +12,7 @@ import type {
   Caller,
   Change,
   ChangesGranted,
+  KeptLacking,
   MayPropose,
   ProposalApproval,
   ProposalFacts,
@@ -100,13 +102,31 @@ const ruleTakes = (rule: ProposalRule, p: ProposalFacts) =>
   (!p.widens || rule.widens);
 
 /**
+ * The roles `caller` must be handed before its approval of `p` is taken, none for an agent, whose rules judge it: `admin` gives none of
+ * them.
+ * @param caller Who approves: a user, or an agent.
+ * @param p The proposal as approval reads it: who proposed it, whether it widens and whether it writes the instruction.
+ * @param kept Which of the kept approvals the caller holds in the proposal's factory.
+ */
+export const keptLacking: KeptLacking = (caller, p, kept) => {
+  if (caller.kind === 'agent') return [];
+  const own = p.proposer === 'user' && p.proposedBy !== null && p.proposedBy === caller.name;
+  return [
+    ...(own && !kept.own ? (['own-proposals'] as const) : []),
+    ...(p.widens && !kept.wider ? (['wider-access'] as const) : []),
+    ...(p.instructs && !kept.instruction ? (['factory-instruction'] as const) : []),
+  ];
+};
+
+/**
  * Whether `caller`'s approval of the proposal `p` goes on, and by whom, or why it is refused: only where it acts in the proposal's
  * factory, its roles grant the approval and every change (`Ungranted`), it holds every rule of each Role and binding the proposal writes
- * (`Escalates`); a user then approves outright, an agent never its own agent's proposal (`OwnAgent`) and only under a confirmed rule
- * that takes it (`NoRule`).
+ * (`Escalates`); a user then approves outright where it lacks no role the proposal asks (`keptLacking`, `Ungranted`), an agent never its
+ * own agent's proposal (`OwnAgent`) and only under a confirmed rule that takes it (`NoRule`).
  * @param caller Who approves: a user, or an agent with the factory it works in.
  * @param p The proposal as approval reads it: whether it waits, its factory, its proposer, its changes and whether it widens.
- * @param standing What the caller stands on in the proposal's factory: its confirmed rules and what its roles grant of the proposal.
+ * @param standing What the caller stands on in the proposal's factory: its confirmed rules, the kept approvals it holds and what its roles
+ * grant of the proposal.
  */
 export const proposalApproval: ProposalApproval = (caller, p, standing) => {
   if (!p.waiting) return { kind: 'refused', reason: 'NotWaiting' };
@@ -114,6 +134,7 @@ export const proposalApproval: ProposalApproval = (caller, p, standing) => {
   if (isAgentNamed(caller, p.proposedBy)) return { kind: 'refused', reason: 'OwnAgent' };
   if (!standing.roles.approval || !standing.roles.changes) return { kind: 'refused', reason: 'Ungranted' };
   if (!standing.roles.access) return { kind: 'refused', reason: 'Escalates' };
+  if (keptLacking(caller, p, standing.kept).length > 0) return { kind: 'refused', reason: 'Ungranted' };
   if (caller.kind === 'user') return { kind: 'approved', by: 'person' };
   const rule = standing.rules.find((r) => ruleTakes(r, p));
   return rule === undefined ? { kind: 'refused', reason: 'NoRule' } : { kind: 'approved', by: 'rule', rule: rule.id };

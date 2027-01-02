@@ -1670,6 +1670,12 @@ The rule is git's, and `assess` decides it as a pure function:
 
 Followers that a condition routes apart are not siblings: when two steps wait on one condition and are started by routes of it with none in common, a run takes one of them, so the one it takes is its parent's only follower and **inherits** (`routedApart`, applied by `ranShape`). A card, workflow or wait node has no workspace, so it is no sibling either: a step beside one inherits as if it were alone, whether the node is on a route or on none. A command node has one, and a step beside it forks.
 
+A step that follows a command alone inherits the workspace the command ran in, which is the one of the step before the command. So where two
+commands follow one step they share its workspace, and the step after each **forks** from its own command (`lineShared`, proved by
+`contracts/line-shared.contract.ts`, applied by `ranShape`), a wait node between the two or not. So does the step after a command where a
+session beside it already continues in that workspace, as one that follows the first step alone does when the command stands behind a card. Each of the two is handed off as it ends: the first to end commits what both
+have written so far, under its own name. Nothing is lost, but the commit's name can be wrong.
+
 **`after: a, b` already meant "wait for both". It now also means "and give me both."** No new key:
 the thing the author asked for is the thing they get.
 
@@ -2964,7 +2970,7 @@ nemia factory upgrade <factory> --detach <name> --dry-run
   template, a builtin or a folder's too, that brings a role that sets the factory's Secrets, or a binding of one. A takeover (`nemia factory adopt`), always by its plan, lists
   what its template installs too, and with such a role is refused an agent's session the same way. Where it also runs something new from a
   catalog nobody vouched for, or the upgrade or first add-ons do, or where any of them brings a role that sets the factory's Secrets, only a person files it: `personAskedOf` puts `personOnly` on the plan and
-  `upgradeFiler` refuses an agent's session `PersonOnly` at the write (`contracts/person-files.contract.ts`). A factory reads the pinned commit again with
+  `upgradeFiler` refuses an agent's session `PersonOnly` at the write, and a user who does not hold `unvouched-code` `Ungranted` (`contracts/person-files.contract.ts`). A factory reads the pinned commit again with
   no network, and fetches it again by its name where the store's copy is gone. `nemia factory upgrade --to <v>`, with no `--template`,
   follows the repository: the held catalog of that repository that lists the template, whatever it is called now, gives the commit it last
   read (`catalogFollowing`; `nemia catalogs update` reads it again); `--template <name>@<catalog>` names the catalog instead. A template at the
@@ -3115,8 +3121,7 @@ wrote on the next pass. A person's write or approved proposal over a template's 
 
 ## A command node: `run:`
 
-A node with `run:` and no session runs its shell line as a workload of its own on the `command` harness, in its first parent's
-workspace, told its parent's closeout (`WF_CLOSEOUT`), its parent's files folder (`WF_PARENT_ARTIFACTS`) and the file it may answer in (`WF_ANSWER`). Every node that runs signs off with a
+A node with `run:` and no session runs its shell line as a workload of its own on the `command` harness, told its parent's closeout (`WF_CLOSEOUT`), its parent's files folder (`WF_PARENT_ARTIFACTS`) and the file it may answer in (`WF_ANSWER`). Every node that runs signs off with a
 closeout: a session's own, a condition's answer, a command's exit. Exit 0 signs it off `done`, its output the JSON object it left in `WF_ANSWER`
 (decoded by `output:`); any other exit fails it, and an answer that is not one JSON object leaves it unsigned. The runtime keeps the
 first 4096 bytes of an answer (`TERMINATION_MESSAGE_BYTES`) and says nothing of a cut, so an answer stays well under them, never a
@@ -3125,6 +3130,14 @@ kept (`answerCut`). Its closeout's summary, the one line its step's row shows, i
 (each try runs the line afresh), a failure policy by exit code, `nemia retry` and `gate:` as a step does, and nothing a session or a
 check needs (`check:`, `checks:`, `workspace:`, `resume:`, a route, an instruction). It acts as the agent it names, under a token
 bound to its try, and load refuses one that names none.
+
+It runs in the workspace of the nearest step before it that stood in one of the run's (`commandHome`, proved by
+`contracts/command-home.contract.ts`), the first its `after:` names where several did. Where none did, it is cut one as a first session step
+is (`commandPlaceFor`): a folder with the run's inputs, or a worktree off the run's base with its dependencies. It never runs in a person's
+clone. Its record keeps that workspace and its branch, so the step after it continues there, a retry runs there again, and it is handed off
+as a session step is: in a repository run what it leaves uncommitted is committed on the branch under its name, and a command that writes
+nothing moves no branch. So is a file something else left there: a command before a landing commits it, and the landing then waits for `ci` on
+the new head.
 
 ## A wait node: `waitsFor:`
 
@@ -3136,8 +3149,8 @@ protection rules gate a job in the same way. The loader lays each name as a cond
 reads a step's checks reads these: its row says `checking`, names each undecided condition and the program that writes it (or that none
 does), and the same words reach `nemia get runs`, the board and the MCP port.
 
-The node files no task. When its parents have passed, the pass lays its record with its checks and no task (`taskId` is null), in its
-first parent's workspace, and stands on its checks alone: `pending`, `checking`, `verified`, or `failed (check)` where a condition is
+The node files no task. When its parents have passed, the pass lays its record with its checks and no task (`taskId` is null), in
+the workspace a command there would run in (`commandHome`), or in none where no step before it stood in one, and stands on its checks alone: `pending`, `checking`, `verified`, or `failed (check)` where a condition is
 written False. A False refuses it as any failed check does and the run waits on a person: `retries:` is refused at load, and
 `nemia retry --recheck` is a new try, whose conditions are written afresh, since a condition belongs to the try it was written for.
 It takes `kind:`, `after:`, `place:` and `waitsFor:`; load refuses any other key, `gate:` and `check:` among them, an instruction, an
@@ -3505,7 +3518,8 @@ merged — so a workflow that wants one makes it a step of its own, in a worktre
   allows: they run again after it, and only a step past the loop that is at work holds it off until it ends.
 - **A run's result is the work its last steps made** (`resultBranchesOf`): the terminal steps' branches, never `main`, which would answer yes
   to everything. A terminal step that runs no session and has no branch (a wait a program lands, a card, a workflow node) gives those of the
-  nearest steps before it. *Has it merged*, *what did it touch* and *what is there to decide* are asked of them.
+  nearest steps before it. A command stands on one parent's branch, so where it waited on several lines of work the result names the
+  branches of the others too, until a later session merges them. *Has it merged*, *what did it touch* and *what is there to decide* are asked of them.
 - **`→ to decide`**, the fifth reason a run waits on a person, beside blocked, unsigned, over budget and at a gate. A run is one to decide
   when a gate on a last step has nobody's approval, or when every step finished and a result branch is ahead of the base branch and not
   gone. Level-triggered: the branches are read off git on the pass that asks and nothing is stored, so a run whose branch a person merged
@@ -3665,6 +3679,13 @@ what a gate needs — a closeout to read, and a run that files nothing until it 
   `nemia route` starts and skips nothing past such a gate, and a run that has started keeps its role through `nemia refresh`. A workflow written into a factory
   is refused where its gate names a role no role answers for; one that resolves an upgrade's conflicts is judged by the roles of the tree
   the upgrade composes, so an add-on's node and its role come together. A gate added by `--gate` or by a card names none.
+- **Four acts `admin` does not give.** The same permission, by the name of a built-in ClusterRole, keeps four acts with the owner until it hands
+  them on (`src/role/kept.verb.ts`): `own-proposals`, a user approving a proposal it filed; `wider-access`, a user approving one that widens
+  access; `unvouched-code`, a user filing what only a person files, or labelling a catalog `official` or `trusted`; `factory-instruction`, any caller
+  changing a factory's instruction. `nemia bind own-proposals <user> --factory <factory>` hands one on in a factory, with `--expires` and
+  `--off` as above; a catalog's label, which every factory reads, asks a ClusterRoleBinding. Each refusal is `Forbidden`, a cause `Ungranted` naming
+  the role, and the line that hands it on. Confirming a rule for auto that approves proposals asks for the roles it hands on (`ruleAsks`),
+  since an agent's approval asks none. An approval is judged again as the proposal is written. `docs/architecture.md` says what they do not hold.
 - **Where a gate is set.** On a step, `gate: true`, for every run of its workflow, or `gate: { role: <name> }`, which only a holder of
   that role answers (below); `gate: false` and any other word are refused, with the fix. At start, `wf start --gate <step>`, once per step, for this run. On an inbox card, `gate: <step>`, one step, for
   the run the card starts, beside any `--gate` its start gives. The last two freeze into `gates` on the run's record, as the
@@ -4769,7 +4790,8 @@ keeps it in the store, and `--clear-place` drops the key, back to `NEMIA.md`. Ea
 it, keeping every other key, and never moves the words: the store's text stays, unread, while a folder's file is read.
 **`nemia factory words <name> --instruction <path>`** (`--instruction -` for stdin) writes the words the store keeps, replacing a link there rather
 than writing through it, and `--clear-instruction` removes them; both are refused while the instruction is read from the factory's folder
-(`Conflict`, naming the file to edit instead), and blank words are refused (`Invalid`). **`nemia delete factories/<name>`** removes the store's folder
+(`Conflict`, naming the file to edit instead), and blank words are refused (`Invalid`). Every one of these writes, and an upgrade or a takeover that
+changes the tree's `NEMIA.md`, asks for `factory-instruction` (`Forbidden`, `Ungranted`); the rules ask for no more than they did. **`nemia delete factories/<name>`** removes the store's folder
 for the factory last, its rules with it (*Deleting a factory*). The default factory has no file, so it keeps no instruction and no rules: the
 command refuses it.
 
@@ -4791,12 +4813,14 @@ a workflow from loading are refused, but a held setting nothing declares can be 
 proposal, the steps, agents, programs and hires are filled with the old settings and the new to say what
 the change lets through or runs anew. A Workflow is judged by its steps' fences and secrets, and by the code it runs (`workflowPairs`,
 `src/propose/workflow-access.ts`): each command of a step (`run`, `check`, `checks`, a condition's script), each machine need's check and
-fixes, and each script beside the steps that is added or rewritten widens, and is named. A script is any text file beside the steps that no
+fixes, and each script beside the steps that is added or rewritten widens, and is named; so does a command that reads a setting whose
+declared default changes, whether or not the factory holds a value of it. A script is any text file beside the steps that no
 step names as its `output:`, `view:` or `gateView:` (`scriptsChanged`, `contracts/scripts-changed.contract.ts`), so one a script imports
 counts, and no name or extension is listed; a step's text, a schema, a view and a script taken away do not widen. Any agent of a factory proposes in its own (`mayPropose`); a user
-approves outright, its own proposals among them, where its roles grant it the approval (`create` on `proposals/approve`) and every change the proposal makes and it
+approves outright, where its roles grant it the approval (`create` on `proposals/approve`) and every change the proposal makes and it
 holds every rule of each Role and RoleBinding the proposal writes (`escalationOf`, refused `escalates`), as Kubernetes holds
-that no one grants what they do not hold; or, at `auto` alone, an agent on the same terms, and under a rule for auto the person confirmed (`approve-proposal`, `nemia policy confirm`, refused where it reaches past the agent's roles:
+that no one grants what they do not hold, and its own proposal only while it holds `own-proposals`, one that widens access `wider-access`, one
+that carries the factory's instruction, or a setting its template writes it from, `factory-instruction` (refused `Ungranted`; *A gate that names a role*); or, at `auto` alone, an agent on the same terms, and under a rule for auto the person confirmed (`approve-proposal`, `nemia policy confirm`, refused where it reaches past the agent's roles:
 `proposalRuleReach`), never its own agent's proposal (`proposalApproval`). An approved proposal applies at approval, or at its run's
 successful end (`applyAt: run-end`), checked again as it applies (`proposalApply`): an object moved makes it stale, a lapsed approval sends
 it back to the person, a run called off drops it, and a failed run, which can be retried, leaves it approved. An apply claims the proposal (`applying`, naming its process as `applyingBy`)

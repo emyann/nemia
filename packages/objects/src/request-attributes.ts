@@ -374,7 +374,8 @@ export const ruleVocabularyOf = (table: Readonly<Record<string, RequestAttribute
 /**
  * What answers a gate that names a role, by that role's name in a rule's `resourceNames`: a permission of the vocabulary no endpoint
  * serves, as Kubernetes' `approve` on `signers`, judged where a run's step is approved or sent back. No built-in role for people grants
- * it, `admin` included; the built-in `system:gates` grants it, on every gate, to the user `owner` alone.
+ * it, `admin` included; the built-in `system:gates` grants it, on every gate, to the user `owner` alone, and `own-proposals`,
+ * `wider-access`, `unvouched-code` and `factory-instruction` each grant their own name, which the act `admin` leaves out asks for.
  */
 export const GATE_RESOURCES: readonly string[] = ['gates/answer'];
 

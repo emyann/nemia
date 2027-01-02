@@ -128,12 +128,13 @@ Any agent working in a factory can propose a change to that factory, and so can 
 which agent, run, and step is asking from the session's own token (see below), never from what the proposal claims.
 
 You approve or decline. Nothing an agent proposes is applied until someone approves it, and only you can decline. An agent can
-approve only where its roles grant it the approval and every change, and never its own proposal.
+approve only where its roles grant it the approval and every change, and never its own proposal. Someone you gave the `admin` role also
+needs [a role of its own](/docs/roles/#let-someone-operate-for-you) to approve what they proposed, or what widens access.
 
 `nemia propose` takes the objects from a file (`-f -` for standard input), or inline with `--objects`, as JSON or YAML, for a session
 that doesn't write files. `--title` gives the proposal a one-line title of 120 characters at most, and it is required. `--body` adds a longer description in Markdown, and it is optional. If a file gives no `resourceVersion`, the client reads the object's current
 version and proposes against it. Each command prints the proposal's name and its phase. An agent that approves needs
-[a role and a rule you confirmed](/docs/roles/#let-an-agent-approve), and a change to a role is [yours alone to approve](/docs/roles/#roles-are-approved-by-you-alone).
+[a role and a rule you confirmed](/docs/roles/#let-an-agent-approve), and a change to a role is [never an agent's to approve](/docs/roles/#who-approves-a-change-to-roles).
 
 ## What becomes of a proposal
 
@@ -148,7 +149,7 @@ When it applies, it is checked again:
 - A Factory's version covers its rules and its instruction file as well as its spec, so a Factory proposal becomes stale if either
   is edited after it was read. It doesn't cover the Factory's status, just as Kubernetes' `metadata.generation` counts changes to what
   an object should be and never a status write. So a controller's pass leaves a Factory proposal fresh.
-- If an agent approved it and that approval no longer holds (its roles taken back, or its rule dropped), it goes back to `waiting`, for you.
+- If that approval no longer holds (the approver's roles taken back, or an agent's rule dropped), it goes back to `waiting`, for you.
 - Otherwise, every object is written, and the proposal is `applied`. If a write is refused midway, it is `failed`, with a list of
   what was written.
 

@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { KeyRound, SquareTerminal } from 'lucide-react';
 import { commandLine, OPEN_WORDS } from 'objects';
-import { CutFrame, Form, type FormAction, ScanLines, CopyButton } from '@/components/look';
+import { CutFrame, Form, type FormAction, ScanLines } from '@/components/look';
 import { Button, Disclosure, DisclosurePanel, DisclosureTrigger, TextField } from 'ui/ds';
+import { CopyPress } from 'ui/parts';
 import type { TokenAsk, TokenAsked } from '@/lib/api/read';
 import { signIn } from '@/lib/api/session';
 import { LinkRefusal } from './LinkRefusal';
@@ -119,7 +120,7 @@ function OpenHerePage({ asked }: { asked: TokenAsked }) {
               <p className="text-body-medium text-on-surface-variant">On this machine, run:</p>
               <p className="flex items-center gap-2 bg-surface-container px-3 py-2">
                 <code className="min-w-0 flex-1 font-mono text-body-medium break-all text-on-surface">{OPEN}</code>
-                <CopyButton text={OPEN} />
+                <CopyPress text={OPEN} of="command" />
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-end gap-3">

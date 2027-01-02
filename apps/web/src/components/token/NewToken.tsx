@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getLocalTimeZone, today, type CalendarDate } from '@internationalized/date';
 import { expiresAtOf, OWNER_USER, type TokenMinted } from 'objects';
 import { Body, Button, DatePicker } from 'ui/ds';
-import { CopyId, RadioTile, RadioTileGroup, Refusal } from 'ui/parts';
+import { CopyText, RadioTile, RadioTileGroup, Refusal } from 'ui/parts';
 import { CutTextField, Form, FormFields, FormSection } from '@/components/look';
 import { BarPanel } from '../frame/BarPanel';
 import { mintToken, tokensQuery, whoamiQuery } from '@/lib/api/tokens';
@@ -26,7 +26,7 @@ function Made({ made, onDone }: { made: TokenMinted; onDone: () => void }) {
       <Body size="medium" component="p" className="text-on-surface">
         Shown once. Copy it now.
       </Body>
-      <CopyId id={made.token} of="token" wrap />
+      <CopyText text={made.token} of="token" wrap />
       <div>
         <Button variant="outlined" size="xsmall" onPress={onDone}>
           Done

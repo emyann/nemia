@@ -6,7 +6,7 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import type { CatalogTrust, SkillInstallPlan } from 'objects';
 import type { CatalogChoice } from '../../../contracts/library-skill.contract';
-import { CopyId, RadioTile, RadioTileGroup, Refusal } from 'ui/parts';
+import { CopyText, RadioTile, RadioTileGroup, Refusal } from 'ui/parts';
 import { CutSelect, CutTextField, FormFields, PendingButton, PendingLine, TextLink, TrustTag } from '@/components/look';
 import { Body, Label } from 'ui/ds';
 import type { InstallSource } from '@/lib/api/skills';
@@ -217,7 +217,7 @@ export function PlanFacts({ state, severalHint = false }: { state: PlanState; se
         </Fact>
         <Fact name="Commit">
           <span data-skill-source-commit>
-            <CopyId id={found.commit} of="commit" wrap />
+            <CopyText text={found.commit} of="commit" wrap />
           </span>
         </Fact>
         <Fact name="License">{license ?? 'No license found: check you may use it'}</Fact>

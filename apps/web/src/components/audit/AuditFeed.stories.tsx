@@ -176,7 +176,7 @@ export const Wide: Story = {
     const row = (id: string) => canvasElement.querySelector(`[data-audit="${id}"]`);
     await expect(canvasElement.querySelectorAll('[data-audit-day]')).toHaveLength(2);
     await expect(row('approve')?.querySelector('[data-audit-said] a')).toHaveAttribute('href', `/runs/${RUN.name}/steps/draft`);
-    await expect(row('approve')?.querySelector('[data-audit-take-back] [data-copy-id]')).not.toBeNull();
+    await expect(row('approve')?.querySelector('[data-audit-take-back] [data-copy-text]')).not.toBeNull();
     await expect(row('pause')?.querySelector('[data-audit-words]')).toHaveTextContent('Moving the server');
     await expect(row('pause')?.querySelector('[data-audit-take-back]')).toBeNull();
     await expect(row('refused')?.querySelector('[data-audit-failure]')).toHaveTextContent('refused');

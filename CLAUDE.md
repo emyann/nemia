@@ -176,6 +176,7 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
   is `packages/ui/DESIGN.md`, its generated theme `packages/ui/theme/`.
 - `packages/sdk/` — `@nemia/sdk` (`packages/sdk/CLAUDE.md`): the hooks a program is written of, the build that writes its `program.yaml`, and `pack.ts`, which makes the tarball a release publishes.
 - `apps/web/src/components/look` — the look's own parts (the cut frame, tag and button, the plate, the sticker and stat tile, the
+  breakdown and its preview, the rail, the scan lines, the pager, the text link, the choice group and the tiles of a choice, the meaning tag (an at-work word in its own violet, at the kit Tag's metrics), the run at its five sizes, a conversation's trace and its marker) behind one door, each with its stories beside it; Nemia's Storybook
   breakdown and its preview, the rail, the scan lines, the pager, the text link, the copy id, the choice group and the tiles of a choice, the meanings as colours of the kit's tag, the run at its five sizes, a conversation's trace and its marker) behind one door, each with its stories beside it; Nemia's Storybook
   (`npm run storybook`, from `apps/web`) shows them to a person, and `apps/web/CLAUDE.md`, *The look's parts*, says which to take.
 - What Nemia has built in: the git place `place/git` (`packages/agent-orchestrator/place/git`: its code, given as

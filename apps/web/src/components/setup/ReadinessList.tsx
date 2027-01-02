@@ -2,12 +2,11 @@ import { Fragment, useState, type ReactNode } from 'react';
 import { CircleAlert, CircleCheck, CircleDashed, CircleHelp, Play, Power, type LucideIcon } from 'lucide-react';
 import { type FixStart, type Readiness, type ReadinessFix, type ReadinessPiece, type ReadinessState, WALL_NEED } from 'objects';
 import { CutFrame, CutTextField, Form, FormFields, PendingButton } from '@/components/look';
-import { Reading, ReadingLines } from 'ui/parts';
+import { CopyText, Reading, ReadingLines } from 'ui/parts';
 import { Skeleton } from 'ui/ds';
 import { cn } from 'ui/ds/utils';
 import { container, dotted, ringed } from 'ui/facts/meaning';
 import { answered, AREA_WORDS, fixKeyOf, piecesByArea, shownFixes, startOf } from '@/lib/setup';
-import { CopyText } from './CopyText';
 import { HarnessSignIn } from './HarnessSignIn';
 
 /**
@@ -131,7 +130,7 @@ export function PieceFixes({ piece, starts }: { piece: ReadinessPiece; starts: S
           ) : fix.startable && fix.kind !== 'typed' ? (
             <StartableFix piece={piece} fix={fix} i={i} starts={starts} />
           ) : (
-            <CopyText text={fix.command} label={`the command: ${fix.command}`} />
+            <CopyText text={fix.command} of="command" boxed="box" />
           )}
         </li>
       ))}

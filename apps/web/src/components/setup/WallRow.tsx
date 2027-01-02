@@ -3,13 +3,12 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CircleAlert, type LucideIcon, ShieldCheck, ShieldOff } from 'lucide-react';
 import { type BareAllowed, type Wall, WALL_NEED } from 'objects';
 import { PendingButton, PendingSwitch } from '@/components/look';
-import { Moving, MovingGroup, Instant } from 'ui/parts';
+import { CopyText, Moving, MovingGroup, Instant } from 'ui/parts';
 import { Body, Button, Tag, TextField } from 'ui/ds';
 import { allowBare, disallowBare, wallQuery } from '@/lib/api/wall';
 import { WriteRefusal } from '@/lib/api/read';
 import { WALL_WORDS, wallShown } from '@/lib/wall';
 import type { WallPress } from '../../../contracts/wall-shown.contract';
-import { CopyText } from './CopyText';
 
 /** The glyph of each word, by the name `WALL_WORDS` gives it. */
 const GLYPHS: Record<(typeof WALL_WORDS)[keyof typeof WALL_WORDS]['glyph'], LucideIcon> = {
@@ -85,7 +84,7 @@ export function WallFixes({ fixes }: { fixes: Wall['fixes'] }) {
           <Body size="small" component="p" className="text-on-surface">
             {fix.message}
           </Body>
-          <CopyText text={fix.command} label={`the command: ${fix.command}`} />
+          <CopyText text={fix.command} of="command" boxed="box" />
         </li>
       ))}
     </ul>

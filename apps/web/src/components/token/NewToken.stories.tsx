@@ -86,7 +86,7 @@ export const Created: Story = {
     await userEvent.type(form.getByRole('textbox', { name: 'User' }), 'operator');
     await userEvent.click(form.getByRole('button', { name: 'Create token' }));
     await form.findByText('Shown once. Copy it now.');
-    await expect(canvasElement.querySelector('[data-copy-id]')?.getAttribute('data-copy-id')).toBe(MADE.token);
+    await expect(canvasElement.querySelector('[data-copy-text]')?.getAttribute('data-copy-text')).toBe(MADE.token);
     await expect(form.getByRole('button', { name: /Copy the token/ })).toBeVisible();
   },
 };

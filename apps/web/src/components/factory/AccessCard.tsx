@@ -6,13 +6,11 @@
  */
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { XIcon } from 'lucide-react';
-import { CutFrame, CutPress, PendingLine, RankTag, TextLink, ReadTrouble } from '@/components/look';
+import { CutDialog, PendingLine, RankTag, TextLink, ReadTrouble } from '@/components/look';
 import { RadioTile, RadioTileGroup, Reading, ReadingLines, Refusal } from 'ui/parts';
-import { Body, Button, Card, CardContent, IconButton, ModalDialog, Title } from 'ui/ds';
+import { Body, Card, CardContent, Title } from 'ui/ds';
 import { setAccess, type Factory } from '@/lib/api/factories';
 import { clusterRoleBindingsQuery, clusterRolesQuery, roleBindingsQuery, rolesQuery } from '@/lib/api/roles';
-import { CUT_MODAL } from '@/lib/classes';
 import { rankOn } from 'ui/facts/rank';
 import { heldBindingOf, heldRoleOf } from '@/lib/roles';
 import { ACCESS_WORDS } from '@/lib/words';
@@ -76,36 +74,24 @@ function EnforceDialog({
   switched: Switch;
 }) {
   return (
-    <ModalDialog isOpen={asking} onClose={close} title={`Enforce access in ${factory}`} className={CUT_MODAL}>
-      {asking && (
-        <CutFrame size={24} className="w-[920px] max-w-full">
-          <div data-access-dialog className="flex max-h-[calc(100dvh-2rem-2px)] flex-col gap-4 overflow-y-auto p-4">
-            <div className="flex items-center justify-between gap-4">
-              <Title size="medium" component="h2" className="m-0">
-                Enforce access?
-              </Title>
-              <IconButton variant="standard" size="xsmall" icon={XIcon} aria-label="Close" onPress={close} className="shrink-0" />
-            </div>
-            {preview.isError ? (
-              <Refusal error={preview.error} not="Not read" />
-            ) : preview.data === undefined ? (
-              <PendingLine at="now">Reading calls…</PendingLine>
-            ) : (
-              <Calls factory={factory} rows={preview.data.refused} />
-            )}
-            {switched.isError && <Refusal error={switched.error} not="Not switched" />}
-            <div className="flex flex-wrap items-center justify-end gap-3">
-              <Button variant="outlined" data-access-cancel onPress={close}>
-                Not now
-              </Button>
-              <CutPress data-access-confirm pending={switched.isPending} onPress={() => switched.mutate('refuse')}>
-                Enforce
-              </CutPress>
-            </div>
-          </div>
-        </CutFrame>
-      )}
-    </ModalDialog>
+    <CutDialog
+      width={920}
+      title="Enforce access?"
+      isOpen={asking}
+      onClose={close}
+      action={{ label: 'Enforce', cancel: 'Not now', leaves: true, pending: switched.isPending, onPress: () => switched.mutate('refuse') }}
+    >
+      <div className="flex min-w-0 flex-col gap-4">
+        {preview.isError ? (
+          <Refusal error={preview.error} not="Not read" />
+        ) : preview.data === undefined ? (
+          <PendingLine at="now">Reading calls…</PendingLine>
+        ) : (
+          <Calls factory={factory} rows={preview.data.refused} />
+        )}
+        {switched.isError && <Refusal error={switched.error} not="Not switched" />}
+      </div>
+    </CutDialog>
   );
 }
 

@@ -8,10 +8,9 @@ import { useQuery } from '@tanstack/react-query';
 import { Check, X } from 'lucide-react';
 import { ACT_WORDS, actAsked, type Blocker, type RefusalRemedy } from 'objects';
 import { CopyId, Moving, MovingGroup } from 'ui/parts';
-import { CutFrame, CutPress, CutSelect, CutTextField } from '@/components/look';
-import { Body, Button, ModalDialog, Tag, Title } from 'ui/ds';
+import { CutDialog, CutPress, CutSelect, CutTextField } from '@/components/look';
+import { Body, Tag, Title } from 'ui/ds';
 import { mayKey, mayQuery, type CallMay } from '@/lib/api/roles';
-import { CUT_MODAL } from '@/lib/classes';
 import { fixStandOf } from '@/lib/fixStand';
 import { remakes } from '@/lib/refusal';
 import { FIXES } from '@/lib/words';
@@ -164,26 +163,15 @@ function Confirm({
   onYes: () => void;
 }) {
   return (
-    <ModalDialog role="alertdialog" isOpen={isOpen} onClose={onNo} title={name} className={CUT_MODAL}>
-      {isOpen && (
-        <CutFrame size={24} className="w-[480px] max-w-full">
-          <div className="flex max-h-[calc(100dvh-2rem-2px)] flex-col gap-4 overflow-y-auto p-4">
-            <Title size="medium" component="h2" className="m-0 break-words">
-              {name}
-            </Title>
-            <Lines lines={lines} />
-            <div className="flex flex-wrap items-center justify-end gap-3">
-              <Button variant="text" onPress={onNo}>
-                {FIXES.cancel}
-              </Button>
-              <CutPress wraps onPress={onYes}>
-                {name}
-              </CutPress>
-            </div>
-          </div>
-        </CutFrame>
-      )}
-    </ModalDialog>
+    <CutDialog
+      kind="final"
+      title={`${name}? This cannot be undone.`}
+      isOpen={isOpen}
+      onClose={onNo}
+      action={{ label: name, cancel: FIXES.cancel, onPress: onYes }}
+    >
+      <Lines lines={lines} />
+    </CutDialog>
   );
 }
 

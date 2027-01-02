@@ -8,9 +8,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { SECRET_NAME } from 'objects';
 import { Refusal } from 'ui/parts';
-import { Form, FormField, FormFields } from '@/components/look';
+import { CutDialog, Form, FormField, FormFields } from '@/components/look';
 import { changeSecret, secretsQuery, type SecretChange } from '@/lib/api/secrets';
-import { FormBox } from './FormBox';
 
 /** The key a person sets: which, both blank for one they name themselves, and whether it has a value now. */
 export type SecretKeyAsked = { readonly name: string; readonly key: string; readonly replaces: boolean };
@@ -135,16 +134,14 @@ export function SetSecret({
   const { change, close } = useSecretChange(factory, onClose);
   const title = asked.name === '' ? 'Set a secret' : `${asked.replaces ? 'Replace' : 'Set'} ${asked.name}/${asked.key}`;
   return (
-    <FormBox title={title} isOpen={isOpen} onClose={close}>
-      {isOpen && (
-        <SetSecretForm
-          asked={asked}
-          pending={change.isPending}
-          error={change.error}
-          onSet={(name, key, value) => change.mutate({ kind: 'set', name, key, value })}
-          onCancel={close}
-        />
-      )}
-    </FormBox>
+    <CutDialog kind="yours" mark="tokens" title={title} isOpen={isOpen} onClose={close}>
+      <SetSecretForm
+        asked={asked}
+        pending={change.isPending}
+        error={change.error}
+        onSet={(name, key, value) => change.mutate({ kind: 'set', name, key, value })}
+        onCancel={close}
+      />
+    </CutDialog>
   );
 }

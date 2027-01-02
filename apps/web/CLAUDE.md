@@ -233,11 +233,16 @@ for a way to one view of a step, a link or a press by the `ChipWay` it is handed
 `FactoryTags` for the factories a row names, `FactoryTag` for one;
 `FrameGrid` for the one grid every page's column lays out on, `Pane` for a part of a tab under a small heading, with `Note` for its quiet
 line, `Facts` for labels and their values, a row each, and `Fold` for a line that opens to what it holds, drawn only while open;
+`CutDialog` for every dialog of the board (`packages/ui/DESIGN.md`, *The dialog*; no other file imports the kit's `Dialog`, `Modal` or
+`ModalDialog`, `test/look.test.ts`): its `kind` is `final`, `yours` or `plain`, a form's always `yours`; a question gives its
+`action`, and what sends itself from inside, an answer or a gate, draws its presses with `InDeck`, which puts them in the deck by a
+portal, and in place anywhere else; each names its form by `form`, since it stands outside it,
+and an answer no field shows for good is told to the dialog by `useGiven`, so that a press outside does not lose it;
 `Form` for a form of labelled fields, on React Aria's: its fields, what the last send was refused for, then its one action, in that order
 (`packages/ui/DESIGN.md`, *How a form is laid out*); with no `action` it draws no press and sends nothing, for fields that write as they are typed. Its action's `onCancel` draws Cancel, for a
-form in what closes. Where the buttons stand is the surface's: at the left in a page, the press first; at the right in a React Aria dialog (the
-kit's dialog, popover, modal side sheet and grown surface) and in `FormsFloat`, which `BarPanel` draws around a bar's body, Cancel first and the
-press last. A story that draws such a form alone takes the decorator `floating` (`.storybook/floating.tsx`). A sheet that
+form in what closes. Where the buttons stand is the surface's: at the left in a page, the press first; in a `CutDialog`, its deck; at the right in any
+other React Aria dialog (the kit's popover, modal side sheet and grown surface) and in `FormsFloat`, which `BarPanel` draws around a
+bar's body, Cancel first and the press last. A story that draws such a form alone takes the decorator `floating` (`.storybook/floating.tsx`). A sheet that
 files an upgrade's plan is no `Form`, since its refusal is a `RefusalBox`: its foot is `SheetOffer` (`factory/template/UpgradePreview.tsx`), in the same order. Its action's
 `quiet` outlines the press, for a page whose filled press is another's. A form drawn by hand is refused unless
 `OWN_FORMS` (`apps/web/test/destinations.ts`) lists its file with why: a composer, one line, a gate's answer. In it
@@ -543,8 +548,7 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   `waiting-on-condition`; never read it from a check's name. `working` (`lib/atWork.ts`) says whether a step is at work.
 - The steps at work by an agent in the runs not finished have one writer, `stepsAtWorkOf` (`lib/atWork.ts`), which a
   factory agent's page reads; what that page says an agent is doing is `activityOf`, proved by `contracts/agent-activity.contract.ts`, which
-  assumes the sort (`lib/longestFirst.ts`) that tsverify does not read, held on real rows by `test/agent-page.test.ts`. The kit dialog's cut-frame
-  shell is `CUT_MODAL` (`lib/classes.ts`).
+  assumes the sort (`lib/longestFirst.ts`) that tsverify does not read, held on real rows by `test/agent-page.test.ts`.
 - A class string two features share is `lib/classes.ts`'s, never a feature component's export. Its control strings (the buttons,
   `TEXTAREA`, `POPOVER`) are retiring for the kit's parts and no file gains an import of one; a canvas's frame (`FLOOR_BOX`) stays.
 - A followed stream's event is decoded by `streamDataOf` (`lib/api/stream.ts`); one that does not decode is an `UnreadAnswer`, which
@@ -813,8 +817,8 @@ e2e page*.
 - A kit pop-up stays for the moment it takes to roll up: what it holds is kept until it has gone, never emptied as it closes
   (`QuestionPopover`), and it hands the focus back a frame after, so an e2e waits for the focus on its button before it presses that again.
 - The kit's morph takes the press's own ground and the panel's first painted element, and a cut has neither (a `CutPress` is transparent, a
-  `CutFrame`'s first paint is its edge): a cut dialog wears `CUT_PANEL` (`lib/classes.ts`), a sheet whose press is the yellow one
-  `from-yours`, which set the colours by the kit's own names (`packages/ui/styles/moving.css`). A kit update that renames one is caught by
+  `CutFrame`'s first paint is its edge): `CutDialog` bevels the panel itself by a recipe, and what grows from the yellow press, a sheet or a
+  dialog (`fromYours`), wears `from-yours`, which sets the colour by the kit's own name (`packages/ui/styles/moving.css`). A kit update that renames one is caught by
   `test/e2e/motion.test.ts`.
 - The kit has no adapter for TanStack Router: an `href` on one of its buttons, chips or menu items loads the page whole.
 - `npx shadcn@latest add <component>` installs no `react-aria-components`: the board already depends on it, and a registry whose

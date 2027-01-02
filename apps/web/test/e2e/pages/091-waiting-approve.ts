@@ -63,7 +63,7 @@ export default {
       .fill(GATED.words);
     const [response] = await Promise.all([
       page.waitForResponse(approved, { timeout: WAIT_MS }),
-      gateOf().getByRole('button', { name: 'Approve', exact: true }).click(),
+      modal.getByRole('button', { name: 'Approve', exact: true }).click(),
     ]);
     if (response.status() !== 202)
       throw new Refused(`the api takes the approval — it answered ${response.status()}: ${await response.text()}`);
@@ -76,11 +76,11 @@ export default {
       fed(id, gated, 'awaiting approval');
       await expectVisible(button, `with the approval taken back, ${gated} waits at its gate again`);
       await open('opened again');
-      await openSendBack(gateOf());
+      await openSendBack(modal);
       await gateOf().getByRole('textbox', { name: 'What to change' }).fill(GATED.objection);
       const [sent] = await Promise.all([
         page.waitForResponse(retried, { timeout: WAIT_MS }),
-        gateOf().getByRole('button', { name: 'Send it back', exact: true }).click(),
+        modal.getByRole('button', { name: 'Send it back', exact: true }).click(),
       ]);
       if (sent.status() !== 202) throw new Refused(`the api takes the send-back — it answered ${sent.status()}: ${await sent.text()}`);
       const asked = Object.values(storedAsks(id)).map((text) => JSON.parse(text) as { message?: string });

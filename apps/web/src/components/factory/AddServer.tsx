@@ -7,16 +7,13 @@
  * instead, read before anything is written.
  *
  * `AddServerForm` and `UpdateServerForm` are the forms alone, drawn from their props, for their stories; `AddServer` and `UpdateServer`
- * read the page's servers and the factory's adds, write the add, and put the form in a dialog that scrolls inside itself when the window
- * is short or narrow.
+ * read the page's servers and the factory's adds, write the add, and put the form in a dialog.
  */
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { XIcon } from 'lucide-react';
-import { CutFrame, Form, ReadTrouble } from '@/components/look';
+import { CutDialog, Form, ReadTrouble } from '@/components/look';
 import { RadioTile, RadioTileGroup, Reading, ReadingLines, Refusal } from 'ui/parts';
-import { Body, IconButton, Label, ModalDialog, Title } from 'ui/ds';
-import { CUT_MODAL } from '@/lib/classes';
+import { Body, Label } from 'ui/ds';
 import { ServerInTile } from './ServerRuns';
 import { serverAddOfferOf } from '@/lib/serverAdd';
 import { factoryServersQuery, type BuiltinServer } from '@/lib/api/factories';
@@ -173,7 +170,7 @@ function useServerAdd(factory: string, isOpen: boolean, onClose: () => void) {
   return { servers, adds, add, close, trouble: servers.error ?? adds.error };
 }
 
-/** The dialog both boxes are drawn in: its title and Close, then the form, or what the read of the library came to. */
+/** The dialog both boxes are drawn in: its title, then the form, or what the read of the library came to. */
 function ServerBox({
   title,
   isOpen,
@@ -188,27 +185,17 @@ function ServerBox({
   children: ReactNode;
 }) {
   return (
-    <ModalDialog isOpen={isOpen} onClose={onClose} title={title} className={CUT_MODAL}>
-      <CutFrame size={24} className="w-[640px] max-w-full">
-        <div className="flex max-h-[calc(100dvh-2rem-2px)] flex-col gap-4 overflow-y-auto p-4">
-          <div className="flex items-center justify-between gap-4">
-            <Title size="medium" component="h2" className="m-0 min-w-0 break-words">
-              {title}
-            </Title>
-            <IconButton variant="standard" size="xsmall" icon={XIcon} aria-label="Close" onPress={onClose} className="shrink-0" />
-          </div>
-          {trouble instanceof Error ? (
-            <ReadTrouble what="your library" error={trouble} className="text-on-surface-variant" />
-          ) : (
-            children || (
-              <Reading label="Reading library…">
-                <ReadingLines widths={['w-40', 'w-2/3', 'w-48']} className="gap-2" />
-              </Reading>
-            )
-          )}
-        </div>
-      </CutFrame>
-    </ModalDialog>
+    <CutDialog kind="yours" mark="mcp" width={640} isOpen={isOpen} onClose={onClose} title={title}>
+      {trouble instanceof Error ? (
+        <ReadTrouble what="your library" error={trouble} className="text-on-surface-variant" />
+      ) : (
+        children || (
+          <Reading label="Reading library…">
+            <ReadingLines widths={['w-40', 'w-2/3', 'w-48']} className="gap-2" />
+          </Reading>
+        )
+      )}
+    </CutDialog>
   );
 }
 

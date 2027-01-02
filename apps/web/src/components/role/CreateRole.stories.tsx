@@ -13,7 +13,7 @@ const meta: Meta<typeof CreateRole> = {
   parameters: { msw: acts() },
   beforeEach: accessStands,
   render: (args) => (
-    <div style={{ minHeight: 852 }}>
+    <div style={{ minHeight: 'calc(100dvh - 3rem)' }}>
       <CreateRole {...args} />
     </div>
   ),

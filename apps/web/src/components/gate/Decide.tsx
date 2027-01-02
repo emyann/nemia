@@ -9,6 +9,7 @@ import { readShown } from '../../lib/readShown';
 import { type AnswerMode, useAsk } from './Ask';
 import { CommandLine } from '../command/CommandLine';
 import { HEADING, pathRow, readRows, TrialMerges } from '../step/StepFacts';
+import { AskPress } from './AskPress';
 import { AskedRow, Asks, ModeChoice, QuestionsForm } from './QuestionsForm';
 import { RaiseRow } from './Raise';
 import { StepFixes } from './StepFixes';
@@ -16,7 +17,7 @@ import { container } from 'ui/facts/meaning';
 import { OFFERS } from '../../lib/words';
 import { Body, TextField } from 'ui/ds';
 import { DiffBar, DiffCount, FileName, Reading, ReadingLines, Refusal } from 'ui/parts';
-import { Rereading, PendingButton, Facts, ReadTrouble } from '@/components/look';
+import { Rereading, Facts, ReadTrouble } from '@/components/look';
 
 /**
  * What the command line's decide shows a person of the run `run`, under the run's asks (`AsksOfYou`): read once for the run's state
@@ -221,6 +222,7 @@ function OfferRow({ runId, offer }: { runId: string; offer: Extract<Answer, { ca
         </p>
       )}
       <form
+        id={`${field}-form`}
         aria-label={words.form(offer.step)}
         className="space-y-2"
         onSubmit={(event) => {
@@ -237,7 +239,7 @@ function OfferRow({ runId, offer }: { runId: string; offer: Extract<Answer, { ca
         />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <ModeChoice step={offer.step} name={`${field}-mode`} mode={mode} onMode={setMode} />
-          <AskPress pending={ask.isPending} held={!message.trim()}>
+          <AskPress form={`${field}-form`} pending={ask.isPending} held={!message.trim()} quiet={Boolean(offer.blocking)}>
             {words.button}
           </AskPress>
         </div>
@@ -256,6 +258,7 @@ function OfferRow({ runId, offer }: { runId: string; offer: Extract<Answer, { ca
  */
 export function Continue({ runId, step, line }: { runId: string; step: string; line: string }) {
   const [message, setMessage] = useState('');
+  const form = useId();
   const ask = useAsk(runId, step, () => setMessage(''));
   if (ask.isSuccess) {
     return (
@@ -267,6 +270,7 @@ export function Continue({ runId, step, line }: { runId: string; step: string; l
   return (
     <div data-continue className="space-y-2">
       <form
+        id={form}
         aria-label={OFFERS.continue.form(step)}
         className="space-y-2"
         onSubmit={(event) => {
@@ -282,7 +286,7 @@ export function Continue({ runId, step, line }: { runId: string; step: string; l
           supportingText={OFFERS.continue.placeholder}
         />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <AskPress pending={ask.isPending} held={false}>
+          <AskPress form={form} pending={ask.isPending} held={false}>
             {OFFERS.continue.button}
           </AskPress>
           <Body size="small">
@@ -388,14 +392,5 @@ export function Commands({ commands, moving }: { commands: readonly DecideComman
         </Body>
       )}
     </section>
-  );
-}
-
-/** An ask's submit: `Asking…` while its press is out, which takes no second one, else its words; disabled while `held`. */
-function AskPress({ pending, held, children }: { pending: boolean; held: boolean; children: string }) {
-  return (
-    <PendingButton pending={pending} variant="outlined" type="submit" isDisabled={held}>
-      {pending ? 'Asking…' : children}
-    </PendingButton>
   );
 }

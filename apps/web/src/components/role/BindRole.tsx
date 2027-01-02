@@ -4,14 +4,14 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { CutComboBox, CutSelect, FormFields } from '@/components/look';
+import { CutComboBox, CutDialog, CutSelect, FormFields } from '@/components/look';
 import { Body } from 'ui/ds';
 import { useNow } from 'ui/parts';
 import { bindRole, usersQuery } from '@/lib/api/roles';
 import { endsAt, NO_END } from '@/lib/ends';
 import type { HeldBinding, HeldRole } from '@/lib/roles';
 import { EndsField } from './EndsField';
-import { RoleDialog, RoleForm, useRoleWrite, type RoleWrite } from './RoleDialog';
+import { RoleForm, useRoleWrite, type RoleWrite } from './RoleForm';
 
 /** What Bind asks: the role handed to the user, until `expiresAt`, null for no end. */
 type Asked = { role: HeldRole; user: string; expiresAt: string | null };
@@ -95,8 +95,8 @@ export function BindRole({
 }) {
   const write = useRoleWrite(({ role, user, expiresAt }: Asked) => bindRole(factory, role.name, user, 'on', expiresAt, role.kind), onClose);
   return (
-    <RoleDialog title="Bind a role" isOpen={isOpen} pending={write.pending} onClose={write.close}>
+    <CutDialog kind="yours" title="Bind a role" fromYours isOpen={isOpen} pending={write.pending} onClose={write.close}>
       <BindForm roles={roles} bindings={bindings} write={write} />
-    </RoleDialog>
+    </CutDialog>
   );
 }

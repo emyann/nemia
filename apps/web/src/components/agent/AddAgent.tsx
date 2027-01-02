@@ -4,15 +4,13 @@
  * reaches only the steps that name it, so the box asks nothing but which agent.
  *
  * `AddAgentForm` is the form alone, drawn from its props, for its stories; `AddAgent` reads the library, writes the add, and puts the
- * form in a dialog that scrolls inside itself when the window is short or narrow.
+ * form in a dialog.
  */
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { XIcon } from 'lucide-react';
-import { CutFrame, Form, ReadTrouble } from '@/components/look';
+import { CutDialog, Form, ReadTrouble } from '@/components/look';
 import { RadioTile, RadioTileGroup, Reading, ReadingLines, Refusal } from 'ui/parts';
-import { Body, IconButton, Label, ModalDialog, Title } from 'ui/ds';
-import { CUT_MODAL } from '@/lib/classes';
+import { Body, Label } from 'ui/ds';
 import { agentAddOfferOf } from '@/lib/agents';
 import { agentsQuery, factoryAgentsQuery, type LibraryAgent } from '@/lib/api/agents';
 import { addToFactory, libraryAddsQuery } from '@/lib/api/storeLibrary';
@@ -109,34 +107,16 @@ export function AddAgent({ factory, isOpen, onClose }: { factory: string; isOpen
   };
   const read = library.error ?? adds.error ?? own.error;
   return (
-    <ModalDialog isOpen={isOpen} onClose={close} title={`Add an agent to ${factory}`} className={CUT_MODAL}>
-      {isOpen && (
-        <CutFrame size={24} className="w-[640px] max-w-full">
-          <div className="flex max-h-[calc(100dvh-2rem-2px)] flex-col gap-4 overflow-y-auto p-4">
-            <div className="flex items-center justify-between gap-4">
-              <Title size="medium" component="h2" className="m-0">
-                Add an agent
-              </Title>
-              <IconButton variant="standard" size="xsmall" icon={XIcon} aria-label="Close" onPress={close} className="shrink-0" />
-            </div>
-            {read instanceof Error ? (
-              <ReadTrouble what="your library" error={read} className="text-on-surface-variant" />
-            ) : library.data === undefined || adds.data === undefined || own.data === undefined ? (
-              <Reading label="Reading your library…">
-                <ReadingLines widths={['w-40', 'w-2/3', 'w-48']} className="gap-2" />
-              </Reading>
-            ) : (
-              <AddAgentForm
-                agents={offered}
-                pending={add.isPending}
-                error={add.error}
-                onAdd={(name) => add.mutate(name)}
-                onCancel={close}
-              />
-            )}
-          </div>
-        </CutFrame>
+    <CutDialog kind="yours" mark="agents" width={640} isOpen={isOpen} onClose={close} title="Add an agent">
+      {read instanceof Error ? (
+        <ReadTrouble what="your library" error={read} className="text-on-surface-variant" />
+      ) : library.data === undefined || adds.data === undefined || own.data === undefined ? (
+        <Reading label="Reading your library…">
+          <ReadingLines widths={['w-40', 'w-2/3', 'w-48']} className="gap-2" />
+        </Reading>
+      ) : (
+        <AddAgentForm agents={offered} pending={add.isPending} error={add.error} onAdd={(name) => add.mutate(name)} onCancel={close} />
       )}
-    </ModalDialog>
+    </CutDialog>
   );
 }

@@ -3,19 +3,16 @@
  * the trigger (`triggerNameFor`), so the form asks no name; it refuses, before it sends, labels left blank, no workflow, and a trigger the
  * factory has already (`triggerAddRefusal`). The api still judges the selector, and its refusal is shown in its words.
  *
- * `AddTriggerForm` is the form alone, drawn from its props, for its stories; `AddTrigger` writes the trigger and puts the form in a dialog
- * that scrolls inside itself when the window is short or narrow.
+ * `AddTriggerForm` is the form alone, drawn from its props, for its stories; `AddTrigger` writes the trigger and puts the form in a dialog.
  */
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { XIcon } from 'lucide-react';
 import type { Trigger } from 'objects';
-import { CutFrame, CutSelect, CutTextField, Form, FormFields } from '@/components/look';
+import { CutDialog, CutSelect, CutTextField, Form, FormFields } from '@/components/look';
 import { Refusal } from 'ui/parts';
-import { Body, Button, IconButton, ModalDialog, Title } from 'ui/ds';
+import { Body } from 'ui/ds';
 import { factoryTriggersQuery } from '@/lib/api/factories';
 import { triggers } from '@/lib/api/objects';
-import { CUT_MODAL } from '@/lib/classes';
 import { REFUSAL_WORDS, triggerAddRefusal, triggerNameFor, type CardTriggerHeld } from '@/lib/automation';
 
 /**
@@ -49,16 +46,9 @@ export function AddTriggerForm({
   const refusal = triggerAddRefusal({ labels, workflow: workflow === '' ? null : workflow }, held);
   if (workflows.length === 0)
     return (
-      <div data-add-trigger className="flex min-w-0 flex-col gap-4">
-        <Body size="medium" colorRole="on-surface-variant" data-add-trigger-none>
-          No workflows
-        </Body>
-        <div className="flex justify-end">
-          <Button variant="outlined" onPress={onCancel}>
-            Cancel
-          </Button>
-        </div>
-      </div>
+      <Body size="medium" colorRole="on-surface-variant" data-add-trigger-none>
+        No workflows
+      </Body>
     );
   return (
     <Form
@@ -151,27 +141,15 @@ export function AddTrigger({
     one.spec.when.kind === 'cards' ? [{ labels: one.spec.when.labelSelector, workflow: one.spec.target.name }] : [],
   );
   return (
-    <ModalDialog isOpen={isOpen} onClose={close} title="Add a trigger" className={CUT_MODAL}>
-      {isOpen && (
-        <CutFrame size={24} className="w-[560px] max-w-full">
-          <div className="flex max-h-[calc(100dvh-2rem-2px)] flex-col gap-4 overflow-y-auto p-4">
-            <div className="flex items-center justify-between gap-4">
-              <Title size="medium" component="h2" className="m-0">
-                Add a trigger
-              </Title>
-              <IconButton variant="standard" size="xsmall" icon={XIcon} aria-label="Close" onPress={close} className="shrink-0" />
-            </div>
-            <AddTriggerForm
-              workflows={workflows}
-              held={cards}
-              pending={add.isPending}
-              error={add.error}
-              onAdd={(ask) => add.mutate(ask)}
-              onCancel={close}
-            />
-          </div>
-        </CutFrame>
-      )}
-    </ModalDialog>
+    <CutDialog kind="yours" mark="trigger" isOpen={isOpen} onClose={close} title="Add a trigger">
+      <AddTriggerForm
+        workflows={workflows}
+        held={cards}
+        pending={add.isPending}
+        error={add.error}
+        onAdd={(ask) => add.mutate(ask)}
+        onCancel={close}
+      />
+    </CutDialog>
   );
 }

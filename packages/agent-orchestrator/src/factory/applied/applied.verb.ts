@@ -978,7 +978,7 @@ const applied = Effect.fn('applied')(function* (args: Args, given: string) {
       digest,
       line: addLine(name, given, args, asked ? ['--plan', digest] : []),
     } satisfies AddPlanned;
-  yield* filedByAPerson(personOnly, name, 'Nothing was filed.');
+  yield* filedByAPerson(personOnly, name, null, 'Nothing was filed.');
   if (asked && textOf(args, 'plan') !== digest) return yield* Effect.fail(addRefused(name, given, textOf(args, 'plan'), setsSecrets));
   const tree = treeDir(home, name);
   yield* cloned(clonesOf(volumes), name);

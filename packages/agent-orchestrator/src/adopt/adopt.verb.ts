@@ -191,7 +191,7 @@ const adoptedNow = Effect.fn('adoptedNow')(function* (args: Args) {
   const notDone = 'Nothing was taken over.';
   const { factory, source, render, call } = yield* takeoverAsked(args, verb, notDone);
   const said = yield* tried(() => takeoverSaid(factory, render));
-  yield* filedByAPerson(said.personOnly === true, factory.name, notDone);
+  yield* filedByAPerson(said.personOnly === true, factory.name, factory.name, notDone);
   const remedies = previewFixes({ factory: factory.name, call });
   const plan = textOf(args, 'plan');
   if (plan === undefined)

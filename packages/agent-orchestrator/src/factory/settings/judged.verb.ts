@@ -16,6 +16,7 @@ import { factoryDraftIn } from '../../workflows/workflows.verb.ts';
 import { renderedAt, renderedOrNot, type RenderedAt } from '../applied/rendered.verb.ts';
 import type { Unrendered } from '../applied/pins.ts';
 import { workedOn, type Factory } from '../factory.ts';
+import { instructionResettled } from '../upgrade/index.ts';
 import { declarationsOf, offeredDirs, offeredSettings, type Declarations } from './declared.verb.ts';
 
 /** The settings a change names: each its value, or null to take the held one off. */
@@ -91,6 +92,25 @@ const declaredBy = (read: RenderedAt | Unrendered, version: string) => {
   const settings = 'problems' in read ? read.settings : read;
   return settings && { name: read.name, declared: settings.declared, offered: settings.offered };
 };
+
+/**
+ * Whether the change `asked` of the settings of `factory` changes its instruction, which its template may write from a setting
+ * (`instructionResettled`); false where it has no template or would not render, a change its write refuses.
+ * @param home The store's root folder.
+ * @param factory The factory with the settings it holds now.
+ * @param asked The settings the change names, each with its value or null.
+ */
+export const settingsInstruct = Effect.fn('settingsInstruct')(
+  function* (home: string, factory: Factory, asked: SettingsSent) {
+    const { template, settings: held = {} } = factory;
+    if (template === undefined) return false;
+    const offered = yield* offeredSettings(factory, home);
+    const now = yield* renderWith(template, held, offered);
+    const after = yield* renderWith(template, settingsMerged(held, asked), offered);
+    return !('problems' in after) && instructionResettled('problems' in now ? undefined : now.entries, after.entries);
+  },
+  (judged, home) => Effect.provideService(judged, StoreRoot, home),
+);
 
 /**
  * The change `asked` of the settings of `factory`, judged: the settings it holds and those it will, each name asked set or taken off and

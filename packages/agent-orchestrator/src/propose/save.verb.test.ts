@@ -26,6 +26,7 @@ import { approveProgram } from '../approval/approve.verb.ts';
 import { eventList } from '../event-object/event.verb.ts';
 import { saveApprovedFor, saveProgram } from './save.verb.ts';
 import { OWNER, type ProposalCaller } from '../caller/index.ts';
+import { RoleDoor } from '../role/role.store.ts';
 
 const ROOT = scratch('wf-save-');
 const ENV: Env = { ...process.env, WF_ROOT: ROOT };
@@ -210,6 +211,33 @@ describe('a save files a proposal and approves it in one call', () => {
     );
     assert.equal(fs.readFileSync(file, 'utf8'), STEP);
     assert.deepEqual(await proposalsOf('dry'), []);
+  });
+
+  test('a user bound to admin saves only while it holds own-proposals, since a save is a proposal it files and approves', async () => {
+    const file = factory('kept');
+    const kim: ProposalCaller = { kind: 'user', name: 'kim', token: null };
+    const handed = (role: string) =>
+      run(
+        Effect.flatMap(RoleDoor, (door) =>
+          door.bindings.write({
+            namespace: 'kept',
+            name: role,
+            since: new Date().toISOString(),
+            spec: { roleRef: { kind: 'ClusterRole', name: role }, subjects: [{ kind: 'User', name: 'kim' }] },
+          }),
+        ),
+      );
+    const savedByKim = async () => saveProgram(kim, 'kept', saved(await versionOf('kept'), `${STEP}More.\n`), PLACE, false);
+    await handed('admin');
+    const refused = await refusalOf(await savedByKim());
+    assert.deepEqual([refused._tag, refused.reason], ['Forbidden', 'Ungranted']);
+    assert.equal(await run(saveApprovedFor(kim, 'kept', 'Workflow', 'dev', PLACE)), false);
+    assert.equal(fs.readFileSync(file, 'utf8'), STEP);
+    assert.deepEqual(await proposalsOf('kept'), []);
+    await handed('own-proposals');
+    assert.equal(await run(saveApprovedFor(kim, 'kept', 'Workflow', 'dev', PLACE)), true);
+    await run(await savedByKim());
+    assert.equal(fs.readFileSync(file, 'utf8'), `${STEP}More.\n`);
   });
 
   test('saveApprovedFor is true for the person and false for a caller with no approval and for an agent', async () => {

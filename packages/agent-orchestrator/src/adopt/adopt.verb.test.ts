@@ -28,6 +28,7 @@ import { engineOf, runWith } from '../runtime-client.ts';
 import { FACTORY_ADOPT } from './adopt.verb.ts';
 import { FACTORY_WORDS, factoryInstruction } from '../factory/words.verb.ts';
 import { withBuiltins } from '../../test/templated.ts';
+import { withRequestCaller } from '../token/request-caller.verb.ts';
 import type { Env } from '../config/config.store.ts';
 
 const ROOT = scratch('wf-adopt-');
@@ -371,6 +372,20 @@ describe('what nemia factory adopt refuses, each with nothing written', () => {
       refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Factory', name: 'unset', fixes: ['Leave nothing out'] }),
     );
   });
+});
+
+test("a takeover by a user who does not hold factory-instruction goes through, the factory's instruction left as it was", async () => {
+  const { repo, dir } = repoAndTemplate();
+  await madeByHand('told', repo);
+  fs.writeFileSync(path.join(dir, 'NEMIA.md'), 'Ask nobody.\n');
+  const { digest } = await previewed('told', dir);
+  const kim = { kind: 'user', name: 'kim', token: null } as const;
+  await stage.runWith(
+    stage.board().e,
+    withRequestCaller(kim)(FACTORY_ADOPT.handler({ factory: 'told', template: dir, plan: digest }, undefined)),
+  );
+  assert.notEqual(fileOf('told').template, undefined);
+  assert.equal(factoriesNow(ROOT, factoryInstruction(ROOT, 'told')).words, null);
 });
 
 describe('--template names a builtin template by its name: the takeover records the name, and a name no builtin has is refused', () => {

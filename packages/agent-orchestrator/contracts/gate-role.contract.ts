@@ -15,15 +15,18 @@ import type { RoleRule } from 'objects';
 import { grantOf } from '../src/role/grant.ts';
 import type { BoundGrant, GrantCaller, GrantRequest } from './role-grant.contract.ts';
 
-/** The permission to answer the gates that name `role`, in the factory `factory`, as the roles judge a request. */
-const answering = (role: string, factory: string) =>
+/**
+ * The permission to answer the gates that name `role`, in the factory `factory` (null: store-wide, which only a ClusterRoleBinding
+ * gives), as the roles judge a request.
+ */
+const answering = (role: string, factory: string | null) =>
   ({ verb: 'create', resource: 'gates', subresource: 'answer', name: role, factory, run: null }) satisfies GrantRequest;
 
 /** Whether an answer at a gate is taken, or refused since its caller does not hold the role the gate names. */
 export type GateAnswer = 'taken' | 'refused';
 
 const gateAnswerOfSpec = spec<
-  (role: string | null, factory: string, caller: GrantCaller | null, bound: readonly BoundGrant[]) => GateAnswer
+  (role: string | null, factory: string | null, caller: GrantCaller | null, bound: readonly BoundGrant[]) => GateAnswer
 >({
   ensures: {
     aGateWithNoRoleTakesAnyAnswer: {
@@ -47,7 +50,9 @@ const gateAnswerOfSpec = spec<
 
 /**
  * `gateAnswerOf`'s type: whether the gate that names `role` (null: none) of a run in `factory` takes the answer of `caller` (null: not
- * known), from the bindings as they stand at the answer.
+ * known), from the bindings as they stand at the answer. An act `admin` does not give (a kept approval, an upgrade of unvouched code, a
+ * write of a factory's instruction, a catalog vouched for) is asked the same way, by the name of the built-in role that gives it, with no
+ * factory where the act is the store's.
  */
 export type GateAnswerOf = Implementation<typeof gateAnswerOfSpec>;
 

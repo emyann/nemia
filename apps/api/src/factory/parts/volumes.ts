@@ -11,6 +11,7 @@ import {
   Invalid,
   FACTORY_VOLUME_ADD,
   FACTORY_VOLUME_RM,
+  withRequestCaller,
   FACTORY_VOLUME_SET,
   informerMemo,
   verifiesRest,
@@ -57,16 +58,18 @@ function mounted(s: Served, { route, namespace, name, spec, noTrust, dryRun }: M
     previewedIf(
       dryRun,
       Effect.gen(function* () {
-        const added = yield* FACTORY_VOLUME_ADD.handler({
-          factory: namespace,
-          volume: `${spec.path}:${spec.readOnly ? 'ro' : 'rw'}`,
-          name,
-          noTrust,
-          dryRun,
-          claudeMd: spec.claudeMd,
-          skills: spec.skills,
-          dependencySkills: spec.dependencySkills,
-        });
+        const added = yield* withRequestCaller(s.caller)(
+          FACTORY_VOLUME_ADD.handler({
+            factory: namespace,
+            volume: `${spec.path}:${spec.readOnly ? 'ro' : 'rw'}`,
+            name,
+            noTrust,
+            dryRun,
+            claudeMd: spec.claudeMd,
+            skills: spec.skills,
+            dependencySkills: spec.dependencySkills,
+          }),
+        );
         const stored = added.volume.name ?? name;
         return { ...(yield* volumeObject(s.e, howOf(s), namespace, stored)), written: { file: added.file } };
       }),
@@ -126,14 +129,16 @@ export const volumesHandlers = readsBounded(Api, 'volumes', (handlers) =>
             Effect.gen(function* () {
               let file = '';
               if (spec.readOnly !== held.spec.readOnly)
-                file = (yield* FACTORY_VOLUME_ADD.handler({
-                  factory: namespace,
-                  volume: `${held.spec.path}:${spec.readOnly ? 'ro' : 'rw'}`,
-                  name,
-                  noTrust: query.noTrust === 'true',
-                  dryRun: query.dryRun,
-                  ...switches,
-                })).file;
+                file = (yield* withRequestCaller(s.caller)(
+                  FACTORY_VOLUME_ADD.handler({
+                    factory: namespace,
+                    volume: `${held.spec.path}:${spec.readOnly ? 'ro' : 'rw'}`,
+                    name,
+                    noTrust: query.noTrust === 'true',
+                    dryRun: query.dryRun,
+                    ...switches,
+                  }),
+                )).file;
               else if (switched) file = (yield* FACTORY_VOLUME_SET.handler({ factory: namespace, volume: name, ...switches })).file;
               return { ...(yield* volumeObject(s.e, howOf(s), namespace, name)), written: { file } };
             }),
@@ -145,7 +150,9 @@ export const volumesHandlers = readsBounded(Api, 'volumes', (handlers) =>
       answered(async (s) => {
         factoryNamed(`DELETE /api/namespaces/${namespace}/volumes/${name}`, namespace, 'params.namespace');
         const before = await s.inRequest(volumeObject(s.e, howOf(s), namespace, name));
-        const { file } = await s.inRequest(FACTORY_VOLUME_RM.handler({ factory: namespace, path: before.spec.path }));
+        const { file } = await s.inRequest(
+          withRequestCaller(s.caller)(FACTORY_VOLUME_RM.handler({ factory: namespace, path: before.spec.path })),
+        );
         return { ...before, written: { file } };
       }),
     ),

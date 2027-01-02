@@ -140,7 +140,7 @@ export function addPlanLines(plan: FactoryAddPlan) {
 
 /** What a plan says where an agent's session cannot file it. */
 const PERSON =
-  "only a person files it: it runs code from a catalog nobody vouched for, or brings a role that sets the factory's Secrets, so type the line below yourself";
+  "only a person who holds unvouched-code files it: it runs code from a catalog nobody vouched for, or brings a role that sets the factory's Secrets, so type the line below yourself";
 
 /** Where a person gives the factory what it lacks, by its kind. */
 const GIVE = { repository: 'a Volume whose spec.readOnly is false', server: 'an McpServer' } as const;

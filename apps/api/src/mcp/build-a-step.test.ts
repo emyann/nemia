@@ -41,6 +41,8 @@ const FACTORY = 'barns';
 addFactory({ name: FACTORY, volumes: [`${scratch('nemia-api-build-a-step-')}:rw`] });
 
 const operator = userToken('build-operator', 'build-operator', 'admin');
+userToken('build-operator-own', 'build-operator', 'own-proposals');
+userToken('build-operator-wider', 'build-operator', 'wider-access');
 
 /** The tool `name` called with `args` by the SDK's client, connected to `/mcp` as the operator. */
 async function called(name: string, args: Record<string, unknown>) {

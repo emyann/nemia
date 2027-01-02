@@ -36,7 +36,8 @@ import { withBuiltins } from '../../../test/templated.ts';
 import type { Env } from '../../config/config.store.ts';
 import { approveProgram, declineProgram } from '../../approval/approve.verb.ts';
 import { OWNER } from '../../caller/caller.ts';
-import { refusedAbout } from '../../../test/assessed.ts';
+import { refusedAbout, refusedFor } from '../../../test/assessed.ts';
+import { withRequestCaller } from '../../token/request-caller.verb.ts';
 
 const ROOT = scratch('wf-upgrade-');
 const ENV: Env = { ...process.env, WF_ROOT: ROOT };
@@ -77,13 +78,14 @@ function edit(dir: string, file: string, change: (spec: Record<string, any>) => 
 
 /**
  * The tests' team exported as a template at 0.1.0, `budget` a setting of the review step, applied as `name` and rendered once; with
- * `rules`, the template holds them as its `RULES.md`.
+ * `rules`, the template holds them as its `RULES.md`, and with `instruction`, that as its `NEMIA.md`.
  */
-async function applied(name: string, rules?: string) {
+async function applied(name: string, rules?: string, instruction?: string) {
   const repo = repoWithTeam();
   const dir = path.join(scratch('wf-upgrade-template-'), 'team');
   exportTemplate({ dir, from: repo });
   if (rules !== undefined) fs.writeFileSync(path.join(dir, RULES), rules);
+  if (instruction !== undefined) fs.writeFileSync(path.join(dir, 'NEMIA.md'), instruction);
   edit(dir, 'nemia.yaml', (spec) => {
     spec.settings = { budget: { type: 'number', description: 'dollars for a review' } };
   });
@@ -295,6 +297,28 @@ test('--set at the version applied changes a setting only a step reads as it loa
   await reconciled(templated('stepped'));
   assert.deepEqual(bytesUnder(appliedDir(ROOT, 'stepped')), base);
   await assert.rejects(main(['factory', 'resolve', 'stepped', REVIEW, '--ours'], noEngine()), refusedWith('Conflict', 'stepped'));
+});
+
+test("an upgrade that changes the factory's instruction is filed by who holds factory-instruction; one that leaves it alone, by any", async () => {
+  vi.spyOn(console, 'log');
+  const { dir } = await applied('instructed', undefined, 'Ask me first.\n');
+  const kim = { kind: 'user', name: 'kim', token: null } as const;
+  const byKim = (to: string) =>
+    runWith(noEngine(), withRequestCaller(kim)(FACTORY_UPGRADE.handler({ factory: 'instructed', to, template: dir }, undefined)));
+  released(dir, '0.2.0', 5);
+  await byKim('0.2.0');
+  assert.equal((await reconciled(templated('instructed'))).version, '0.2.0');
+  released(dir, '0.3.0', 5);
+  fs.writeFileSync(path.join(dir, 'NEMIA.md'), 'Ask nobody.\n');
+  const before = factoryText(ROOT, 'instructed');
+  await assert.rejects(
+    byKim('0.3.0'),
+    refusedFor('Forbidden', 'Ungranted', { kind: 'Factory', name: 'instructed', field: 'spec.instruction' }),
+  );
+  assert.equal(factoryText(ROOT, 'instructed'), before);
+  await main(['factory', 'upgrade', 'instructed', '--to', '0.3.0'], noEngine());
+  assert.equal((await reconciled(templated('instructed'))).version, '0.3.0');
+  assert.equal(textIn(treeDir(ROOT, 'instructed'), 'NEMIA.md'), 'Ask nobody.\n');
 });
 
 describe('an upgrade with no conflict, up or down: filed alone, then merged by the controller', () => {

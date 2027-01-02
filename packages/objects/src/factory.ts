@@ -704,7 +704,7 @@ export const FactoryAddPlan = Schema.Struct({
   personOnly: Schema.optionalKey(
     Schema.Literal(true).annotate({
       description:
-        "True where only a person makes the factory, since the template runs code from a catalog nobody vouched for, or brings a role that sets the factory's Secrets; absent otherwise.",
+        "True where only a person makes the factory, since the template runs code from a catalog nobody vouched for, or brings a role that sets the factory's Secrets: the owner, or a user who holds unvouched-code; absent otherwise.",
     }),
   ),
   digest: Schema.String.annotate({ description: "The plan's digest." }),
@@ -836,7 +836,7 @@ export const FactoryUpgradePlan = Schema.Struct({
   personOnly: Schema.optionalKey(
     Schema.Literal(true).annotate({
       description:
-        "True where only a person files the upgrade, since it takes code to run from a catalog nobody vouched for, or brings a role that sets the factory's Secrets; absent otherwise.",
+        "True where only a person files the upgrade, since it takes code to run from a catalog nobody vouched for, or brings a role that sets the factory's Secrets: the owner, or a user who holds unvouched-code; absent otherwise.",
     }),
   ),
   unwalled: Unwalled,
@@ -920,7 +920,7 @@ export const FactoryAdoptPlan = Schema.Struct({
   personOnly: Schema.optionalKey(
     Schema.Literal(true).annotate({
       description:
-        "True where only a person takes the factory over, since the template brings a role that sets the factory's Secrets; absent otherwise.",
+        "True where only a person takes the factory over, since the template brings a role that sets the factory's Secrets: the owner, or a user who holds unvouched-code; absent otherwise.",
     }),
   ),
   digest: Schema.String.annotate({ description: "The plan's digest." }),

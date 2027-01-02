@@ -474,9 +474,28 @@ it would grant, at its scope, until each end the write gives (`endsGivenOf`, `co
 nobody hands on what they hold past their own end; a token is minted for a user only by a caller that holds every permission that user holds; a proposal is
 approved only by a caller whose roles grant the approval and every change and who holds every rule of each Role and RoleBinding it
 writes (`Escalates`, 403). No caller but `owner` mints or retires a credential that signs in `owner` (`OwnerCredential`). Nemia has no
-`bind` or `escalate` verb. A user approves outright, its own proposals among them; an agent only under a rule a user confirmed, in its
-own factory, and never its own agent's proposal. The MCP port lists to each caller only the tools its roles grant somewhere
+`bind` or `escalate` verb. A user approves outright what its roles grant, but for the approvals kept below; an agent only under a rule a user
+confirmed, in its own factory, and never its own agent's proposal. The MCP port lists to each caller only the tools its roles grant somewhere
 (`grantedSomewhere`), since the MCP specification has no field to mark a tool unavailable; a call is still judged by the roles.
+
+**Four acts are the owner's until it hands them on, and `admin` gives none of them.** Each asks one more permission, the one a gate that names a
+role asks: `create` on `gates/answer` by the name of a built-in ClusterRole (`KEPT_ROLE_NAMES`, `role/builtin.ts`). `own-proposals`: a user
+approves a proposal it filed. `wider-access`: a user approves one that widens access. `unvouched-code`: a user makes, upgrades or takes over a
+factory where only a person files it (`personOnly`), or labels a catalog `official` or `trusted`, which is asked store-wide since the label
+speaks to every factory, as is making a factory, which no RoleBinding can name yet. `factory-instruction`: any caller changes a factory's
+instruction itself, by a write of its words or its place, of a setting the template writes it from, of the volume it is read in, or by an
+upgrade that changes its file (a takeover keeps the factory's own); and a user approves a proposal of the Factory that changes it. An agent's approval asks none
+of the four: its confirmed rule judges it, so who confirms such a rule is asked for the roles it hands on, in the rule's factory
+(`ruleAsks`, `contracts/rule-asks.contract.ts`). The owner holds all four by
+`system:gates`; anyone else by a binding in the factory, or store-wide, with an end or without one, and no factory's tree hands one. The
+approvals are laws of `contracts/proposal-approval.contract.ts`, judged again as an approved proposal is written, so a role taken back before
+then sends it back to waiting; the filings are laws of `contracts/person-files.contract.ts`; the rest is judged by `keptJudged`
+(`role/kept.verb.ts`) at the write. A refusal is `Forbidden`, with a cause `Ungranted` for each role that lacks, and its remedies carry the
+`nemia bind` line that hands it on. What the four do not hold: a direct write that widens access (`nemia apply` of an agent or a workflow by
+a holder of `admin`); a second user who approves what the first proposed, where one person signs in both; a shell as the system user the
+daemon runs as, which reads the owner's credential; the rules file, which `admin` writes; the words of an instruction a factory reads in
+its repository, changed there by a commit; a factory deleted and made or imported again under its name, with another instruction or
+other code, an import asking none of the four; and a rule for auto confirmed before, which stays in force until it is dropped.
 
 **The person's folder listing names folders, under the store's roots alone** (a security change, reviewed as one, 2026-11-19). The
 board's "Where is the work?" helps a path field by `GET /api/folders?path=<typed>` (`foldersNamed`,

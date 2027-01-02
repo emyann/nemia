@@ -14,6 +14,7 @@ import type { ViewChanges } from '../facts/viewParts.ts';
 import { Body, Checkbox, Disclosure, DisclosurePanel, DisclosureTrigger, Label, Title } from '../ds/index.ts';
 import { ToDoRow } from './Asks.tsx';
 import { emptyWords, FieldDiff } from './FieldDiff.tsx';
+import { HiddenText } from './HiddenText.tsx';
 import { Json } from './Json.tsx';
 import { ObjectChip } from './ObjectChip.tsx';
 import { ChangeList } from './Values.tsx';
@@ -99,7 +100,7 @@ function ChangeDetail({ c }: { c: ViewChanges[number] }) {
       ))}
       {(c.widenedBy ?? []).map((line) => (
         <span key={line} className="block max-w-full break-words">
-          widens: {line}
+          widens: <HiddenText text={line} />
         </span>
       ))}
       {(c.warnings ?? []).map((line) => (

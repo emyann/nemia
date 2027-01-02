@@ -344,9 +344,10 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   address that carries the time, so a clock left stopped leaves every file from a page's third on uncompared, and passing. A run in which
   a story passed uncompared fails, naming its file, and each run ends on how many story files were compared (`.storybook/everyCompared.ts`);
   `test/e2e/redraw.test.ts` holds both. A story whose dialog is open puts the focus down by `atRest` or `settled`
-  (`packages/ui/stories/play.ts`), not by a blur, which races what the dialog does with the focus; one that closes a dialog waits first
-  for the button that opened it to have the focus again, and one that presses in a dialog what then goes away (an option, a button
-  its answer removes) waits first for the dialog to have taken the focus for good (`takenForGood`, there too). A story axe fails today says `a11y: { test: 'todo' }` itself, and the
+  (`packages/ui/stories/play.ts`), not by a blur, which races what the dialog does with the focus. What a closing menu, list
+  or dialog gives back a frame later the preview puts down after every play that ended at rest (`keptAtRest`, there too); a play waits
+  itself for a focus that comes only with the api's answer. One that presses in a dialog what then goes away (an option, a button its
+  answer removes) waits first for the dialog to have taken the focus for good (`takenForGood`, there too). A story axe fails today says `a11y: { test: 'todo' }` itself, and the
   count only shrinks.
 - A page body's stories (`Pages/`, the runs page's `components/run/RunsPage.stories.tsx` the pattern) answer its reads through MSW
   (`parameters.msw`), with handlers over fixtures typed by `objects`' own types (`.storybook/fixtures/`), so a key the api renames
@@ -400,7 +401,7 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   wrote there are removed; a target of the light theme, `-light`, is refused.
 - What a person does to a part — a press, the keyboard, the focus, where a link leads, what a press opens — is its story's play
   function (`play`, its helpers `packages/ui/stories/play.ts`), run by `npm run stories`. What needs the browser's own input or reads pixels
-  stays a browser test under `test/e2e/` (`cuts.test.ts`, `bars.test.ts`, `motion.test.ts`, `secondary.test.ts`, `menu-key.test.ts`, `no-script.test.ts`, `plain-view.test.ts`; `shelf.test.ts` reads the build's index alone), each story opened
+  stays a browser test under `test/e2e/` (`at-rest.test.ts`, `cuts.test.ts`, `bars.test.ts`, `motion.test.ts`, `secondary.test.ts`, `menu-key.test.ts`, `no-script.test.ts`, `plain-view.test.ts`; `shelf.test.ts` reads the build's index alone), each story opened
   alone in Storybook's static build at `iframe.html?id=<id>` (`openStory`, `e2e/stories/built.ts`), which `--look` builds once and names
   in `LOOK_STORYBOOK`, and a test run alone builds itself: the pixels (`e2e/pixels.ts`), Enter on a link, which the browser turns into a
   click and a play function's keys never do (`e2e/keys.ts`), CSS's `:hover`, reduced motion and the dark theme. `node

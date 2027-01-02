@@ -361,8 +361,8 @@ Each of these answers takes `--own` or `--word-of owner` (*The role*); `nemia sa
      - **A file that does not read stays where it is**, and the feed names it once, with why. Nothing reads it again: remove it once you
        have looked at it.
      - **Where a file of the chat's marks did not read whole** (`delivered.jsonl`, `answers-done.jsonl`, `asks-closed.jsonl`), each message
-       or answer no mark names is taken as carried, and the feed says how many. One that was still waiting for Nemia is not said to her:
-       send it again.
+       or answer no mark names is taken as carried, and the feed says how many. So is each answer whose ask is
+       missing, where `asks.jsonl` did not read whole. One that was still waiting for Nemia is not said to her: send it again.
      - **To roll back,** put back a copy of `db/state.db` taken before and the files of `imported/state/` at the store's root, then
        `nemia upgrade <an older tag>`. What was written in the chat since the upgrade is lost, by you and to you: copy what you want
        to keep from the board first. After the seven days the files are gone, and an older release starts with an empty chat.

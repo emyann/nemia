@@ -157,7 +157,12 @@ function DeleteCard({ name, deleting }: { name: string; deleting: boolean }) {
         <Button variant="outlined" color="error" onPress={() => setOpen(true)}>
           {deleting ? 'Deleting…' : 'Delete…'}
         </Button>
-        <CutDialog kind="final" title={`Delete ${name} for good?`} isOpen={isOpen} onClose={() => setOpen(false)}>
+        <CutDialog
+          kind="final"
+          title={underway ? `Deleting ${name}` : `Delete ${name} for good?`}
+          isOpen={isOpen}
+          onClose={() => setOpen(false)}
+        >
           {underway ? <Progress deletion={underway} /> : <Question name={name} />}
         </CutDialog>
       </div>

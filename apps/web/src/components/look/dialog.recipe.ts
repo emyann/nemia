@@ -1,6 +1,29 @@
 import { extendDialogContentRecipe } from 'ui/ds/components/DialogContent';
 import { extendGrowSurfaceRecipe } from 'ui/ds/components/GrowSurface';
 
+/** The frame's edge, ground and cut corner, on what the kit grows: the dialog's panel, and the grown surface. */
+const FRAME =
+  'border border-outline bg-surface-container-low shadow-none [corner-shape:bevel] supports-[corner-shape:bevel]:rounded-tr-[18px]';
+
+/**
+ * The black screen in the frame. The dialog paints it once behind its rows, as its panel's `before`; the grown surface paints it on what it
+ * holds, its head, with the cut corner, and the box under it. Tailwind reads each class whole, so the two are written out, side by side.
+ */
+const SCREEN = {
+  before: [
+    'before:border before:border-outline-variant before:bg-background',
+    'before:[corner-shape:bevel] supports-[corner-shape:bevel]:before:rounded-tr-[11px]',
+  ].join(' '),
+  head: 'border border-b-0 border-outline-variant bg-background [corner-shape:bevel] supports-[corner-shape:bevel]:rounded-tr-[11px]',
+  box: 'border border-t-0 border-outline-variant bg-background',
+};
+
+/** The title's type, and where it stands until the second beat moves it. */
+const TITLE = [
+  'm-0 font-plain text-[20px] leading-[26px] font-semibold tracking-normal break-words',
+  'motion-safe:group-not-data-settled/dialog:group-data-[mark-way=title]/dialog:translate-x-[30px]',
+].join(' ');
+
 /**
  * The frame of the board's one dialog (`DESIGN.md`, *The dialog*), as the kit's dialog content is restyled by it: a grid whose first three
  * rows, the title, the question and what the dialog holds, stand on a black screen (`before`), and whose last is the deck. Its corner is a
@@ -11,15 +34,14 @@ export const cutDialogRecipe = extendDialogContentRecipe({
   slots: {
     base: [
       'grid max-h-[calc(100dvh-2rem)] max-w-none min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)_auto] overflow-visible',
-      'border border-outline bg-surface-container-low p-[7px] shadow-none [--frame-edge:1px] [--md3-field-notch:var(--md-sys-color-background)]',
-      '[corner-shape:bevel] supports-[corner-shape:bevel]:rounded-tr-[18px]',
-      'before:col-start-1 before:row-start-1 before:row-end-4 before:min-h-28 before:border before:border-outline-variant before:bg-background',
-      'before:[corner-shape:bevel] supports-[corner-shape:bevel]:before:rounded-tr-[11px]',
+      FRAME,
+      'p-[7px] [--frame-edge:1px] [--md3-field-notch:var(--md-sys-color-background)]',
+      'before:col-start-1 before:row-start-1 before:row-end-4 before:min-h-28',
+      SCREEN.before,
     ].join(' '),
     header: 'col-start-1 row-start-1 mb-0 min-w-0 px-[22px] pt-5',
     title: [
-      'm-0 font-plain text-[20px] leading-[26px] font-semibold tracking-normal break-words',
-      'motion-safe:group-not-data-settled/dialog:group-data-[mark-way=title]/dialog:translate-x-[30px]',
+      TITLE,
       'motion-safe:group-data-settled/dialog:transition-[translate] motion-safe:group-data-settled/dialog:duration-[320ms]',
       'motion-safe:group-data-settled/dialog:ease-emphasized-decelerate',
     ].join(' '),
@@ -48,22 +70,16 @@ const FADES = [
 export const cutGrowRecipe = extendGrowSurfaceRecipe({
   slots: {
     base: 'p-2 [--frame-edge:0px] [--md3-field-notch:var(--md-sys-color-background)] [&>[role=dialog]]:overflow-visible',
-    surface:
-      'border border-outline bg-surface-container-low shadow-none [corner-shape:bevel] supports-[corner-shape:bevel]:rounded-tr-[18px]',
+    surface: FRAME,
     body: 'flex min-h-0 flex-col overflow-visible p-0',
   },
   compoundVariants: [
     {
       head: 'title',
       class: {
-        head: [
-          'block min-h-0 border border-b-0 border-outline-variant bg-background px-[21px] pt-[19px]',
-          '[corner-shape:bevel] supports-[corner-shape:bevel]:rounded-tr-[11px]',
-          FADES,
-        ].join(' '),
+        head: ['block min-h-0 px-[21px] pt-[19px]', SCREEN.head, FADES].join(' '),
         title: [
-          'm-0 font-plain text-[20px] leading-[26px] font-semibold tracking-normal break-words',
-          'motion-safe:group-not-data-settled/dialog:group-data-[mark-way=title]/dialog:translate-x-[30px]',
+          TITLE,
           'motion-safe:group-data-morph/grow:group-data-settled/dialog:[transition:translate_320ms_var(--md-sys-motion-easing-emphasized-decelerate)]',
           'motion-safe:group-data-morph/grow:group-data-entering/grow:opacity-100',
           'motion-safe:group-data-morph/grow:group-data-exiting/grow:opacity-100',
@@ -74,5 +90,4 @@ export const cutGrowRecipe = extendGrowSurfaceRecipe({
 });
 
 /** The box of a grown surface's screen that scrolls, under its title. */
-export const GROWN_SCREEN =
-  '-mt-px min-h-0 min-w-0 overflow-y-auto border border-t-0 border-outline-variant bg-background px-[21px] pt-[15px] pb-5';
+export const GROWN_SCREEN = `-mt-px min-h-0 min-w-0 overflow-y-auto px-[21px] pt-[15px] pb-5 ${SCREEN.box}`;

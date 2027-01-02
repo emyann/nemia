@@ -67,10 +67,11 @@ export default meta;
 
 type Story = StoryObj<typeof OnSettings>;
 
-/** Presses `press` and answers the dialog it grew into, which is an alert named by what it deletes. */
+/** Presses `press` and answers the dialog it grew into, an alert named by what it asks, or by what is under way. */
 const open = async (root: HTMLElement, press: string) => {
   await userEvent.click(await within(root).findByRole('button', { name: press }));
-  await within(document.body).findByRole('alertdialog', { name: `Delete ${FACTORY} for good?` });
+  const name = press === 'Deleting…' ? `Deleting ${FACTORY}` : `Delete ${FACTORY} for good?`;
+  await within(document.body).findByRole('alertdialog', { name });
   return (await dialog.settled()).dialog;
 };
 
@@ -166,6 +167,7 @@ export const Unfinished: Story = {
     await userEvent.click(within(surface).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(sent).toEqual(['products=delete&cancelRuns=true']));
     await waitFor(() => expect(surface.querySelector('[data-delete-progress="2"]')).not.toBeNull());
+    await expect(surface).toHaveAccessibleName(`Deleting ${FACTORY}`);
   },
 };
 

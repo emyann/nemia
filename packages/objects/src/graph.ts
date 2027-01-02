@@ -73,7 +73,11 @@ export const GraphNode = Schema.Struct({
       'What the node is: a step, a condition that routes, a workflow node that starts a run of another workflow, a card node that adds, edits or removes cards, a command run with no session, a wait node, or a join that waits for the runs a workflow node with forEach started.',
   }),
   ends: Schema.optionalKey(Strings.annotate({ description: 'The routes of a condition that start no node, so the run ends there.' })),
-  workflow: Schema.optionalKey(Schema.String.annotate({ description: 'The workflow a workflow node starts a run of.' })),
+  workflow: Schema.optionalKey(
+    Schema.String.annotate({
+      description: 'The workflow a workflow node starts a run of, or a card node files the cards for that name none.',
+    }),
+  ),
   forEach: Schema.optionalKey(
     Schema.String.annotate({
       description: 'The list a node acts on one item at a time, as <step>.<field>; absent on a node that acts once.',

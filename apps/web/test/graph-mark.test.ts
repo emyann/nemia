@@ -8,9 +8,20 @@ import assert from 'node:assert/strict';
 import { brokenOn, holds } from '@emyann/tsverify';
 import { graphColumnTestedSpec } from '../contracts/graph-column.contract.ts';
 import { columnsAssumed, markLayoutTestedSpec, type MarkEdge, type MarkNode, type MarkSize } from '../contracts/graph-mark.contract.ts';
-import { GEOMETRY, graphColumn, markLayout } from '../src/lib/graphMark.ts';
+import { GEOMETRY, graphColumn, markLayout, markNodesOf } from '../src/lib/graphMark.ts';
 
 const nodes = (...names: Array<[string, MarkNode['kind']]>) => names.map(([name, kind]) => ({ name, kind, word: name }));
+
+test('a workflow node is drawn by the workflow it starts, and a card node by its own name, whatever workflow its cards are for', () => {
+  const served = [
+    { name: 'to-build', kind: 'workflow' as const, workflow: 'build' },
+    { name: 'file-cards', kind: 'card' as const, workflow: 'triage' },
+  ];
+  assert.deepEqual(
+    markNodesOf({ roots: [], edges: [], nodes: served }, []).map((node) => node.word),
+    ['build', 'file-cards'],
+  );
+});
 
 const BUILD = {
   nodes: nodes(

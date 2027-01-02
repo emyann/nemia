@@ -3,7 +3,8 @@
  * changes a step signed off with (`actOnList`), each by its own `action` as `cardActOf` decides: `create` files a card, `patch` writes
  * one, `delete` removes one, and a card it must leave is skipped with a line, never failed. An item the person declined at the gate
  * before the node (`answersFor`, `changesChosen`) is acted on not at all and recorded `declined`; one refused for what it says (a label
- * value the factory stopped taking since the sign-off) is recorded `refused` with why, and the rest is carried out; a definition item
+ * value the factory stopped taking since the sign-off, a workflow it detached) is recorded `refused` with why, and the rest is carried
+ * out; a definition item
  * (`Proposal`) is carried out by `proposalAct`, its yes the proposal's approval, and recorded in `sent.proposals`. Its record keeps
  * `sent` once, naming what was done to each card, and the pass says one line for each.
  */
@@ -35,6 +36,7 @@ import {
   ownCardOf,
   relabelled,
   standing,
+  workflowTaken,
   writtenSince,
   type CardFiles,
   type OwnCard,
@@ -138,17 +140,19 @@ const lineOf = (node: StepSpec, { card, act, message = '' }: CardDone) => {
 };
 
 /**
- * The card as a `patch` writes it: its spec as it stands, its body the item's where it says one, its labels after the item's edits.
+ * The card as a `patch` writes it: its spec as it stands, its body and its workflow the item's where it says one, its labels after the
+ * item's edits.
  * @param card The card as it stands.
  * @param item The item of the list.
  * @param version The `resourceVersion` the step read.
  * @param files The files the item names, read on the run's own card: none keeps the card's own.
  */
-const writeOf = (card: InboxCard, item: ChangeItem, version: string, files: CardFiles) =>
-  ({
+const writeOf = (card: InboxCard, item: ChangeItem, version: string, files: CardFiles) => {
+  const workflow = item.workflow ?? card.workflow;
+  return {
     metadata: { resourceVersion: version, labels: { ...relabelled(card.labels ?? {}, item.labels) } },
     spec: {
-      ...(card.workflow !== undefined ? { workflow: card.workflow } : {}),
+      ...(workflow !== undefined ? { workflow } : {}),
       ...(card.queued !== undefined ? { queued: card.queued } : {}),
       ...(card.repo !== undefined ? { repo: card.repo } : {}),
       ...(card.gate !== undefined ? { gate: card.gate } : {}),
@@ -158,7 +162,8 @@ const writeOf = (card: InboxCard, item: ChangeItem, version: string, files: Card
       ...(files.length ? { files: [...files] } : card.files !== undefined ? { files: card.files } : {}),
       body: item.body ?? card.body,
     },
-  }) satisfies CardWrite;
+  } satisfies CardWrite;
+};
 
 /** The pass carried out `act` on a card, or left it for it: the card's act. */
 const said = (act: CardAct) => ({ act });
@@ -172,7 +177,10 @@ const notTaken = (node: StepSpec, name: string, what: string, failure: Refusal) 
     ? { act: 'refused' as const, message: failure.message }
     : { refused: `${node.name}: the card ${name} could not be ${what} — ${failure.message}` };
 
-/** File the card `name` of an item of a `create` node: a name taken by a pass that died, or a race, reads as filed. */
+/**
+ * File the card `name` of an item of a `create` node, for the workflow the item names, else the node's: a name taken by a pass that died,
+ * or a race, reads as filed.
+ */
 const fileOne = Effect.fnUntraced(function* (
   door: CardDoorShape,
   run: Run,
@@ -183,9 +191,11 @@ const fileOne = Effect.fnUntraced(function* (
   named: CardFiles,
 ) {
   const namespace = run.factory ?? DEFAULT_NAMESPACE;
+  const workflow = item.workflow ?? node.workflow;
   const judged = yield* Effect.result(
     Effect.gen(function* () {
       yield* labelsTaken(run, item, {}, 'Nothing was filed.');
+      yield* workflowTaken(run, workflow, undefined, 'Nothing was filed.');
       return named.length ? yield* cardFilesJudged(name, yield* filesKept(namespace, named), [], false) : [];
     }),
   );
@@ -198,7 +208,12 @@ const fileOne = Effect.fnUntraced(function* (
       body: item.body ?? '',
       ...(run.factory !== undefined && run.factory !== DEFAULT_NAMESPACE ? { factory: run.factory } : {}),
     },
-    { from: fromLine([run.id]), labels: relabelled({}, item.labels), ...(files.length ? { files } : {}) },
+    {
+      from: fromLine([run.id]),
+      labels: relabelled({}, item.labels),
+      ...(workflow === undefined ? {} : { workflow }),
+      ...(files.length ? { files } : {}),
+    },
   );
   const filed = yield* Effect.result(door.cards.add(card$, text));
   if (filed._tag === 'Success') return said('create');
@@ -223,7 +238,10 @@ const writeOne = Effect.fnUntraced(function* (
   named: CardFiles,
 ) {
   const written = yield* Effect.result(
-    replaceCard(card.name, run.factory ?? DEFAULT_NAMESPACE, writeOf(card, item, item.resourceVersion ?? '', named)),
+    Effect.gen(function* () {
+      yield* workflowTaken(run, item.workflow ?? undefined, card.workflow, 'Nothing was written.');
+      return yield* replaceCard(card.name, run.factory ?? DEFAULT_NAMESPACE, writeOf(card, item, item.resourceVersion ?? '', named));
+    }),
   );
   if (written._tag === 'Success') return said('patch');
   if (written.failure instanceof Conflict) return leftWritten(item, (yield* standing(door, run, card.name))?.versionNow ?? '');

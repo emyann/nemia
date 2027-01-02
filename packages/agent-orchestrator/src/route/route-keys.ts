@@ -1,6 +1,7 @@
 /**
  * The routing keys of a step file, read and written: `routes:` as the map of each route to the nodes it starts (`routesOf`),
- * `workflow:` as a workflow's name, `relabel:` as the label edits a card node sends its card back with, and `route:` as a condition's eval
+ * `workflow:` as a workflow's name (of a card node with a list alone among card nodes), `relabel:` as the label edits a card node sends
+ * its card back with, and `route:` as a condition's eval
  * (`RouteEval`) from its map — `{ from, table }`, `{ script }` — or `judge`, each refused in the file's words where it cannot be
  * read (`routingOf`), and written back as the parser reads it (`routeWritten`).
  */
@@ -18,7 +19,7 @@ const ROUTE_WORD = /^[a-z][a-z0-9-]*$/;
  */
 export function routingOf(step: string, meta: Partial<Record<NodeKey, string>>) {
   const { routes, route } = conditionKeysOf(step, meta);
-  const workflow = workflowOf(step, meta.workflow);
+  const workflow = workflowOf(step, meta.workflow, meta.kind === 'card' && meta.forEach === undefined);
   const brief = briefOf(step, meta.brief);
   const forEach = forEachOf(step, meta.forEach, brief);
   const relabel = relabelOf(step, meta.relabel, meta.kind === 'card', forEach);
@@ -121,10 +122,16 @@ function forEachOf(step: string, written: string | undefined, brief: string | un
   return list;
 }
 
-/** `workflow:`, a workflow's name. */
-function workflowOf(step: string, written: string | undefined) {
+/** `workflow:`, a workflow's name, refused on a card node that files no card (`sendsBack`). */
+function workflowOf(step: string, written: string | undefined, sendsBack: boolean) {
   const workflow = written?.trim();
   if (workflow === undefined) return undefined;
+  if (sendsBack)
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'workflow',
+      message: `${step}: \`workflow:\` on a card node is the workflow of the cards it files that name none, and this node has no list: it sends the run's own card back. Delete the line, or name the list, \`forEach: <step>.<field>\`.`,
+    });
   if (!/^[a-z0-9][a-z0-9-]*$/.test(workflow)) {
     refuse({
       reason: 'FieldValueInvalid',

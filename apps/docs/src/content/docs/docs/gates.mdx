@@ -32,6 +32,26 @@ A gate that asks questions is approved only once each has its `--answer <n>=<let
 
 The message of an approval reaches the next step as data. A step you send back works on your objection, and waits at its gate again.
 
+## Say whose decision it was
+
+Nemia records who gave each answer. When you answer for someone else, or an agent answers for you, the answer can also say who decided:
+
+```sh
+nemia approve <run> <step> --own                 # I decided it
+nemia approve <run> <step> --word-of ann         # ann decided it, and I pass it on
+```
+
+`nemia retry` with a message takes the same two flags, and so do `nemia proposals approve` and `nemia proposals decline`. Give one or
+neither: with neither, the answer reads `not said`. It is a statement by whoever answers, not proof.
+
+To list the decisions, without opening a run:
+
+```sh
+nemia get events -n <factory> -l decided=own -o wide       # decided by whoever answered
+nemia get events -n <factory> -l decided=relayed -o wide   # passed on for someone else
+nemia get events -n <factory> -l 'reason in (Approved,Answered,Declined),decided notin (own,relayed)' -o wide   # not said
+```
+
 ## Add one to a run
 
 You can also add a gate when you start a run (`--gate <step>`), or on a card.

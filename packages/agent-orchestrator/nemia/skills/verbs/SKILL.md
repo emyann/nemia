@@ -307,7 +307,8 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                print cursor: <cursor> and stop; from the start with no cursor. -l: the
                                lines whose keys match, given again for another (key=v, key!=v, "key in
                                (a,b)", "key notin (a,b)", key), over run, factory, workflow, step,
-                               agent, kind, reason, on, via, type, waits, source and lifecycle.
+                               agent, kind, reason, on, via, type, waits, source, lifecycle and
+                               decided: own or relayed, whose decision an answer was, as who answered said.
                                --cursor-file: keep the cursor read to in a file, and start from it
                                where it is there.
                                --json: one JSON object a line, a feed line with its cursor, and a
@@ -713,17 +714,23 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                propose the objects a file holds to a factory, for a person to approve (nemia propose --help)
                                each tool's words: tools.md#propose, tools.md#propose_undo
                                on the port: propose, propose_undo
-  nemia proposals approve <name> [-n <factory>]
+  nemia proposals approve <name> [-n <factory>] [--own | --word-of <user>]
                                approve a waiting proposal, where your roles grant it: it applies
                                once approved, or once its run has succeeded. Prints its name, its phase
-                               and whether it widens access; nemia get proposals -n <factory> lists them
+                               and whether it widens access; nemia get proposals -n <factory> lists them.
+                               --own: say that you decided it; --word-of <user>: that you pass on
+                               that user's word. One or neither: with neither it reads as not said.
+                               It is your statement, kept beside your name, and no proof
                                each tool's words: tools.md#proposals_approve
                                on the port: proposals_approve
-  nemia proposals decline <name> [-n <factory>] [--message <words>]
+  nemia proposals decline <name> [-n <factory>] [--message <words>] [--own | --word-of <user>]
                                decline a waiting proposal, where your roles grant it: nothing of it is
                                applied, and who declined it is recorded, with why where --message says
                                it, which its proposer reads on it and on the feed. Prints its name and
-                               its phase
+                               its phase.
+                               --own: say that you decided it; --word-of <user>: that you pass on
+                               that user's word. One or neither: with neither it reads as not said.
+                               It is your statement, kept beside your name, and no proof
                                each tool's words: tools.md#proposals_decline
                                on the port: proposals_decline
 ```
@@ -991,7 +998,7 @@ Each asks the person at a prompt every time it runs: say what it does before you
 Each answers what waits on the person. Bring the matter first, with the `bring-what-waits` skill, then run the verb they choose, at a shell with their words as `--message`, or its tool on the port with them as its message: its prompt is their decision, asked once. `retry` asks only of a step that waits on the person, or with `--budget`.
 
 ```text
-  nemia retry <runId> [<step>] [--continue | --fresh | --model <m> | --recheck [--check <name>] | --round] [--answer <n>=<letter>]... [--message "<answer>"] [--budget <amount>] | <runId> <step> --off | <runId> [<step>] --round --off
+  nemia retry <runId> [<step>] [--continue | --fresh | --model <m> | --recheck [--check <name>] | --round] [--answer <n>=<letter>]... [--message "<answer>"] [--own | --word-of <user>] [--budget <amount>] | <runId> <step> --off | <runId> [<step>] --round --off
                                try a step waiting on you again, once, on the next tick:
                                --continue (default) continues its session, told what happened;
                                --fresh a new session on its branch; --model <m> the same, on m;
@@ -1009,6 +1016,9 @@ Each answers what waits on the person. Bring the matter first, with the `bring-w
                                --budget <amount>: for a step with a budget that waits on you, its
                                cap raised to that many dollars, above its cap and what it has cost;
                                with --round, the cap of a step of the loop over its budget;
+                               --own: say that you decided it; --word-of <user>: that you pass on
+                               that user's word. One or neither: with neither it reads as not said.
+                               It is your statement, kept beside your name, and no proof
                                --answer <n>=<letter>: answer question n, numbered as nemia decide
                                <runId> prints them, with the option its letter names; once for each
                                question: "<n>=a,c" chooses several where it takes several,
@@ -1020,7 +1030,7 @@ Each answers what waits on the person. Bring the matter first, with the `bring-w
                                deleted, and the step waits on you again
                                each tool's words: tools.md#retry
                                on the port: retry
-  nemia approve <runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amount>]... [--accept <node>/<name>]... [--decline <node>/<name>]... [--accept-file <path>]... [--decline-file <path>=<words>]... [--message "<words>"] | <runId> <step> --off
+  nemia approve <runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amount>]... [--accept <node>/<name>]... [--decline <node>/<name>]... [--accept-file <path>]... [--decline-file <path>=<words>]... [--message "<words>"] [--own | --word-of <user>] | <runId> <step> --off
                                let a step waiting at its gate hand on: what waits on it is filed on
                                the next tick, and every step after the gate is handed your words
                                under ## Approved. A step that asks questions is not approved until each
@@ -1035,6 +1045,9 @@ Each answers what waits on the person. Bring the matter first, with the `bring-w
                                the loop is handed your words and those findings, under the heading
                                of a loop ended as it stands.
                                To go round once more instead: nemia retry <runId> [<step>] --round
+                               --own: say that you decided it; --word-of <user>: that you pass on
+                               that user's word. One or neither: with neither it reads as not said.
+                               It is your statement, kept beside your name, and no proof
                                --answer <n>=<letter>: answer question n, numbered as nemia decide
                                <runId> prints them, with the option its letter names; once for each
                                question: "<n>=a,c" chooses several where it takes several,

@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
+import { Body } from '../ds/index.ts';
 import { atRest, settled } from '../../stories/play.ts';
 import { CopyPress } from './CopyPress.tsx';
 import { FileName } from './FileName.tsx';
@@ -70,10 +71,10 @@ export const BesideCut: Story = {
   args: { text: 'the-board-s-frame-on-the-kit-and-everything-under-it.stories.tsx', of: 'path' },
   beforeEach: heldCopy(true),
   render: (args) => (
-    <div style={{ width: 328 }} className="flex items-center gap-1 font-mono text-body-small">
+    <Body size="small" component="div" style={{ width: 328 }} className="flex items-center gap-1 font-mono">
       <FileName name={args.text} />
       <CopyPress {...args} />
-    </div>
+    </Body>
   ),
   play: async ({ args, canvas, canvasElement, userEvent }) => {
     const head = canvasElement.querySelector('[data-file-name] .truncate')!;

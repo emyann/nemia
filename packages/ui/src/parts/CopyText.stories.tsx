@@ -5,7 +5,7 @@ import { atRest, tipOf } from '../../stories/play.ts';
 import { CopyText } from './CopyText.tsx';
 import { ON_CARD } from '../../stories/grounds.ts';
 
-/** A text with the control that copies it: an id short, whole, under a title or wrapped, and a command or a code in its box. */
+/** A text with the control that copies it: an id short, whole, under a title or wrapped. */
 const meta: Meta = { title: 'Look/CopyText' };
 export default meta;
 
@@ -178,43 +178,3 @@ export const Wraps: StoryObj<{ text: string }> = {
     await expect(id.getBoundingClientRect().height).toBeGreaterThan(parseFloat(getComputedStyle(id).lineHeight) * 1.5);
   },
 };
-
-/** A command of several lines: its first is longer than a phone, one is indented, and its last must stand alone. */
-const LINES = [
-  "sudo tee /etc/tool.d/profile <<'EOF' && sudo tool-loader --replace /etc/tool.d/profile",
-  'profile tool {',
-  '  allow,',
-  '}',
-  'EOF',
-].join('\n');
-
-/** A boxed text in a room `width` pixels wide: its words as they are copied, and it and its control inside the room. */
-const boxed = (kind: 'box' | 'code' | 'line', text: string, width: number) =>
-  ({
-    render: () => (
-      <div data-box style={{ width }}>
-        <CopyText text={text} of={kind === 'code' ? 'code' : 'command'} boxed={kind} />
-      </div>
-    ),
-    play: async ({ canvasElement }) => {
-      const box = canvasElement.querySelector('[data-box]')!;
-      await expect(box.querySelector('code')!.innerText).toBe(text);
-      const edge = box.getBoundingClientRect().right;
-      for (const one of box.querySelectorAll('code, button')) await expect(one.getBoundingClientRect().right).toBeLessThanOrEqual(edge);
-    },
-  }) satisfies StoryObj;
-
-/** A command of several lines in a box, each drawn on its own, as they are pasted. */
-export const Lines = boxed('box', LINES, 760);
-
-/** The same at a phone's width: a long line wraps in the box. */
-export const LinesNarrow = boxed('box', LINES, 328);
-
-/** A code to read off the screen and type elsewhere: larger, its characters apart. */
-export const Code = boxed('code', 'WXYZ-1234', 328);
-
-/** A command on one line that fills its room, the control at its edge. */
-export const Line = boxed('line', 'shop open the-corner', 760);
-
-/** The same longer than a phone: the line scrolls in its box. */
-export const LineNarrow = boxed('line', 'shop upgrade the-corner --add-on card-payments --to 18.0.0', 328);

@@ -79,6 +79,6 @@ export function CopyHeld({ held: { said, copy }, text, of, beside = 'line' }: Pr
  * @param props.of What the text is, for the control's label.
  * @param props.beside What the control stands beside: an `id` in small type, a `box` of text, or a `line`, which it is where left out.
  */
-export function CopyPress(props: Pressed) {
-  return <CopyHeld {...props} held={useCopy(props.text)} />;
+export function CopyPress({ text, of, beside }: Pressed) {
+  return <CopyHeld held={useCopy(text)} text={text} of={of} beside={beside} />;
 }

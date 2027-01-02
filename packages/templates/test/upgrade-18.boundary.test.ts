@@ -87,7 +87,7 @@ test('REFUSED: a --set of a setting this sdlc took away, its way out the same up
   await assert.rejects(
     handled(storeEnv(path.dirname(at.store)), FACTORY_UPGRADE, ['dry', ...TO_NOW, '--set', 'radiusLessons=docs/', '--dry-run']),
     (refused: { _tag?: string; details?: { causes?: { field: string }[]; remedies?: { command?: string }[] } }) => {
-      assert.deepEqual([refused._tag, refused.details?.causes?.map(({ field }) => field)], ['Invalid', ['settings']]);
+      assert.deepEqual([refused._tag, refused.details?.causes?.map(({ field }) => field)], ['Invalid', ['settings.radiusLessons']]);
       const ways = refused.details?.remedies?.map(({ command }) => command ?? '') ?? [];
       assert.ok(ways.length > 0 && ways.every((line) => !line.includes('radiusLessons')), ways.join('\n'));
       return true;

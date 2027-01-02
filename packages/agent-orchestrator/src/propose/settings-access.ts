@@ -50,18 +50,20 @@ const ROLE = /^(?:roles|rolebindings|clusterrolebindings)\//;
 const leftOn = (enabled: unknown) => enabled === undefined || enabled === null || enabled === true || enabled === 'true';
 
 /**
- * The command text of a step's `key`: of a list of checks, each one's name, command and variables, and what turns it off, never its memory
- * or its waits; of a condition's `route:`, its script. `null` where the key holds no command. A spec keeps both as text, read here.
+ * The command text of a step's `key`: of a list of checks, each one's name, command and variables, the condition it waits on in a
+ * command's place, and what turns it off, never its memory or its waits on other checks; of a condition's `route:`, its script. `null`
+ * where the key holds no command. A spec keeps both as text, read here.
  */
 const commandText = (key: (typeof COMMANDS)[number], value: unknown) => {
   const read = key === 'checks' || key === 'route' ? (keyValueRead(key, value) ?? value) : value;
   if (key === 'route') return JSON.stringify(isMap(read) ? (read.script ?? null) : null);
   const parts = Array.isArray(read)
     ? read.map((check: unknown) => {
-        const { name, run, env, enabled } = isMap(check) ? check : {};
+        const { name, run, condition, env, enabled } = isMap(check) ? check : {};
         return [
           name ?? null,
           run ?? null,
+          ...(condition === undefined ? [] : [{ condition }]),
           ...(leftOn(enabled) ? [] : [`enabled ${JSON.stringify(enabled)}`]),
           ...(env === undefined ? [] : [env]),
         ];

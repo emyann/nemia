@@ -80,7 +80,8 @@ every rule it lets through anew, every refusal it drops, a mode that reaches fur
 A Workflow proposal also widens access when it changes code the workflow runs:
 
 - **A command:** a step's `run`, its `check` or `checks` (turning one off or taking it away counts), a condition's script, or a machine
-  need's check or fix.
+  need's check or fix. A new default for a setting that a command reads counts, even where your factory sets its own value. So does the
+  condition a check waits on.
 - **A script next to the steps:** any text file that is added or rewritten there, unless a step names it as its result schema (`output`) or a view
   (`view`, `gateView`). A file that a script imports or reads counts too.
 

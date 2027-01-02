@@ -15,6 +15,10 @@ const step = (keys: string, body = 'Do it.') => `---\nkind: step\n${keys}\n---\n
 /** A page whose frontmatter declares `needs`. */
 const page = (needs: string, body = 'Plan.') => `---\ndescription: Plan.\nneeds: ${needs}\n---\n${body}\n`;
 
+/** A page whose setting `cmd` has the default `given`, and the machine needs `needs`. */
+const defaulted = (given: string, needs = '[]') =>
+  page(needs).replace('needs:', `settings: { cmd: { type: string, description: The command., default: ${given} } }\nneeds:`);
+
 /** The spec of the folder whose files are `files`, by name. */
 const folder = (files: Record<string, string>) => workflowSpecOf(Object.entries(files).map(([name, text]) => ({ name, text })));
 
@@ -50,6 +54,32 @@ describe('a command or a script changed widens, and is named', () => {
       { 'a.md': step('checks: [{ name: x, run: a }]') },
       { 'a.md': step("checks: [{ name: x, run: a, enabled: '${{ settings.on }}' }]") },
       ['a: its checks command changes'],
+    ],
+    [
+      'the condition a check waits on',
+      { 'a.md': step('checks: [{ name: ci, condition: ci }]') },
+      { 'a.md': step('checks: [{ name: ci, condition: pushed }]') },
+      ['a: its checks command changes'],
+    ],
+    ...[
+      ['run', "run: '${{ settings.cmd }}'"],
+      ['check', "check: '${{ settings.cmd }}'"],
+      ['check', "check: \"npm test ${{ case(settings.cmd, 'a', 'b') }}\""],
+      ['checks', "checks: [{ name: x, run: '${{ settings.cmd }}' }]"],
+    ].map(
+      ([key = '', keys = '']) =>
+        [
+          `the default of a setting read by ${keys}`,
+          { 'WORKFLOW.md': defaulted('npm test'), 'a.md': step(keys) },
+          { 'WORKFLOW.md': defaulted('"true"'), 'a.md': step(keys) },
+          [`a: its ${key} command changes`],
+        ] as const,
+    ),
+    [
+      "the default of a setting a need's check reads",
+      { 'WORKFLOW.md': defaulted('npm test', GH.replace('gh --version', "'${{ settings.cmd }}'")) },
+      { 'WORKFLOW.md': defaulted('"true"', GH.replace('gh --version', "'${{ settings.cmd }}'")) },
+      ['need gh: its check command changes'],
     ],
     ['a check taken away', { 'a.md': step('check: npm test') }, { 'a.md': step('') }, ['a: its check command changes']],
     [
@@ -118,6 +148,11 @@ describe('what runs no other command stays the same, and says nothing', () => {
       { 'a.md': step('checks: [{ name: x, run: a, memoryRequest: 1Gi }, { name: y, run: b, after: [] }]') },
     ],
     ["a need's words", { 'WORKFLOW.md': page(GH) }, { 'WORKFLOW.md': page(GH.replace('Install it.', 'Put it there.')) }],
+    [
+      'the default of a setting no command reads',
+      { 'WORKFLOW.md': defaulted('one'), 'a.md': step('check: npm test', 'Say ${{ settings.cmd }}.') },
+      { 'WORKFLOW.md': defaulted('two'), 'a.md': step('check: npm test', 'Say ${{ settings.cmd }}.') },
+    ],
     [
       'a route table',
       { 'a.md': step('route: { from: b.kind, table: { x: one } }') },

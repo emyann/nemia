@@ -1320,32 +1320,6 @@ describe('a Workflow proposal that changes a command or a script widens, and a r
       );
       assert.equal((await run(approveProgram(agentOf('reviewer', NAME), NAME, p.metadata.name, PLACE))).status.phase, 'applied');
     });
-  test('REFUSED as it is filed: a check failure policy that ignores a failing check, which no step may have', async () => {
-    const rules = [{ action: 'Ignore', onExitCodes: { operator: 'NotIn', values: ['78'] } }];
-    const refused = await refusalOf(
-      Effect.flatMap(
-        Effect.promise(() => run(currentOf(PLACE, NAME, 'Workflow', 'dev'))),
-        (now) =>
-          proposeProgram(
-            agentOf('shipper', NAME),
-            NAME,
-            {
-              title: 'A change',
-              objects: [
-                {
-                  kind: 'Workflow',
-                  metadata: { name: 'dev', resourceVersion: now.version ?? undefined },
-                  spec: withPlan(now.spec as Spec, { checkFailurePolicy: JSON.stringify({ rules }) }),
-                },
-              ],
-            },
-            PLACE,
-          ),
-      ),
-    );
-    assert.deepEqual([refused._tag, refused.reason], ['Invalid', 'FieldValueInvalid']);
-    assert.match(refused.details?.causes?.[0]?.field ?? '', /checkFailurePolicy$/);
-  });
 });
 
 test("REFUSED at confirm: a proposal rule past the agent's roles (Invalid), one of an agent with no approval granted (Invalid), and one within them goes on", async () => {

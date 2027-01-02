@@ -130,7 +130,13 @@ const devProposed = (version: string, spec: ProposedObject['spec']) =>
 
 /** The spec `object` will hold once written over `now` (`mergedSpec`), its page's parts read. */
 const previewOf = (object: ProposedObject, now: unknown) =>
-  mergedSpec(object, now) as { description?: string; needs?: unknown[]; body?: string; files?: { path: string; text: string }[] };
+  mergedSpec(object, now) as {
+    description?: string;
+    needs?: unknown[];
+    settings?: unknown[];
+    body?: string;
+    files?: { path: string; text: string }[];
+  };
 
 describe('a Workflow read as the api serves it and proposed back leaves its page byte for byte, the preview showing it unchanged', () => {
   for (const [label, line] of [
@@ -163,11 +169,12 @@ test("a Workflow given its body alone writes it under the page's own frontmatter
   const script = path.join(path.dirname(page), 'check.ts');
   fs.writeFileSync(script, 'export {};\n');
   const { version, spec } = await servedDev(home);
-  const { description: _description, needs: _needs, body: _body, files: _files, ...steps } = spec as typeof spec & { files?: unknown };
-  const object = devProposed(version, { ...steps, body: '# dev\n\nBuild it again.\n' });
+  const { nodes } = spec;
+  const object = devProposed(version, { nodes, body: '# dev\n\nBuild it again.\n' });
   assert.deepEqual(previewOf(object, spec).files, [{ path: 'check.ts', text: 'export {};\n' }], 'the preview keeps the script');
-  assert.equal(previewOf(devProposed(version, { ...steps, files: [] }), spec).files, undefined, 'and an empty list takes it away');
+  assert.equal(previewOf(devProposed(version, { nodes, files: [] }), spec).files, undefined, 'and an empty list takes it away');
   assert.deepEqual(previewOf(object, spec).needs, NEEDS, 'and the needs');
+  assert.deepEqual(previewOf(object, spec).settings, [SETTING], 'and the settings');
   assert.equal(previewOf(object, spec).description, 'Plan and ship.', 'and the description');
   await ran(objectWritten({ home }, FACTORY, object));
   assert.equal(fs.readFileSync(script, 'utf8'), 'export {};\n');

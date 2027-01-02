@@ -386,16 +386,17 @@ const recordOf = (value: unknown) =>
   typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
 
 /**
- * A Workflow's `spec` as its apply writes it over `now`, the spec its folder holds (`currentOf`): each of its `description`, `needs` and
- * `body`, and its other `files`, as given, null or an empty list taking the part away, and each left out `now`'s own
+ * A Workflow's `spec` as its apply writes it over `now`, the spec its folder holds (`currentOf`): each of its `description`, `needs`,
+ * `settings` and `body`, and its other `files`, as given, null or an empty list taking the part away, and each left out `now`'s own
  * (`workflow-page-written`).
  */
 const workflowAsWritten = (spec: Readonly<Record<string, unknown>>, now: Readonly<Record<string, unknown>> | undefined) => {
-  const { description, needs, body, files, ...rest } = spec;
+  const { description, needs, settings, body, files, ...rest } = spec;
   const kept = (given: unknown, was: unknown) => (given === undefined ? was : given);
   const parts = {
     description: kept(description, now?.description),
     needs: kept(needs, now?.needs),
+    settings: kept(settings, now?.settings),
     body: kept(body, now?.body),
     files: kept(files, now?.files),
   };

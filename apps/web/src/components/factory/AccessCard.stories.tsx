@@ -1,7 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { http, HttpResponse } from 'msw';
-import { expect, waitFor, within } from 'storybook/test';
+import { expect, within } from 'storybook/test';
 import { AccessCard } from './AccessCard';
 import { holding } from 'ui/stories/held';
 import { buttonsRight } from '../../../.storybook/buttonsRight';
@@ -56,9 +56,9 @@ export const ChoosingEnforce: Story = {
   },
   play: async ({ canvasElement, userEvent }) => {
     await userEvent.click(within(canvasElement).getByRole('radio', { name: /Enforce/ }));
-    await waitFor(() => expect(document.body.querySelector('[data-access-dialog]')).not.toBeNull());
+    const dialog = await within(document.body).findByRole('dialog', { name: 'Enforce access?' });
     await expect(within(canvasElement).getByRole('radio', { name: /Watch/ })).toBeChecked();
-    await buttonsRight(document.body.querySelector<HTMLElement>('[data-access-dialog]')!, ['Not now', 'Enforce']);
+    await buttonsRight(dialog, ['Not now', 'Enforce']);
   },
 };
 

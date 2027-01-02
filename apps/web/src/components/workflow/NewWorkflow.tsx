@@ -2,16 +2,14 @@ import { Suspense, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { storeQuery } from '../../lib/api/store.ts';
-import { CUT_MODAL } from '../../lib/classes';
-import { ModalDialog } from 'ui/ds';
-import { CutFrame, CutPress } from '@/components/look';
+import { Reading, ReadingLines } from 'ui/parts';
+import { CutDialog, CutPress } from '@/components/look';
 import { loadedLater } from '../frame/loadedLater';
-import { SheetReading } from '../frame/SheetReading';
 
 const NewWorkflowForm = loadedLater(() => import('./NewWorkflowForm').then((m) => m.NewWorkflowForm));
 
 /**
- * The New workflow press, the list's one filled action, and its form in the kit's dialog: a new workflow of yours in `folder`, whose page
+ * The New workflow press, the list's one filled action, and its form in a dialog: a new workflow of yours in `folder`, whose page
  * opens in its builder once it is made (`onCreated` is told its name). The form's code is loaded the first time the dialog opens, since the
  * press stands in the frame of every page.
  */
@@ -23,15 +21,17 @@ export function NewWorkflow({ folder, onCreated }: { folder: string; onCreated: 
       <CutPress aria-expanded={open} onPress={() => setOpen(true)}>
         New workflow
       </CutPress>
-      <ModalDialog isOpen={open} onClose={close} title="New workflow" className={CUT_MODAL}>
-        {open && (
-          <CutFrame size={24} className="w-[640px] max-w-full">
-            <Suspense fallback={<SheetReading label="Reading form…" />}>
-              <NewWorkflowForm folder={folder} onCreated={onCreated} onClose={close} />
-            </Suspense>
-          </CutFrame>
-        )}
-      </ModalDialog>
+      <CutDialog kind="yours" mark="workflows" width={640} fromYours isOpen={open} onClose={close} title="New workflow">
+        <Suspense
+          fallback={
+            <Reading label="Reading form…">
+              <ReadingLines widths={['w-full', 'w-5/6', 'w-2/3', 'w-full', 'w-3/4']} className="gap-3" />
+            </Reading>
+          }
+        >
+          <NewWorkflowForm folder={folder} onCreated={onCreated} onClose={close} />
+        </Suspense>
+      </CutDialog>
     </>
   );
 }

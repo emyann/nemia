@@ -98,7 +98,7 @@ export default {
       await expectVisible(section, "From your library, on the factory's MCP page");
       await expectVisible(section.locator('[data-server-add-none]'), 'nothing is added from the library yet');
       await page.locator('[data-add-server-open]').click();
-      const box = page.locator('[data-add-server]');
+      const box = page.getByRole('dialog', { name: 'Add a server' });
       await expectVisible(box, 'Add a server opens the Add box');
       await expectCount(box.locator('input[type="radio"]:checked'), 0, 'no server is chosen at first');
       await expectCount(box.getByRole('button', { name: 'Add', exact: true, disabled: true }), 1, 'and Add waits');

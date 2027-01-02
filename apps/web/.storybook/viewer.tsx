@@ -224,9 +224,21 @@ export function WorkingPage() {
   );
 }
 
-/** A waiting card's Approve, whose window holds that gate, on a page whose side sheet has the same run open. */
-export function GateWindow() {
-  const [client] = useState(() => gatedClient());
+/** That run, its gate asking a yes for `files`. */
+const asking = (files: typeof GATE_FILES) => ({
+  ...GATED_RUN,
+  status: {
+    ...GATED_RUN.status,
+    steps: GATED_RUN.status.steps.map((step) => ({ ...step, gate: { awaiting: true, approval: null, changes: [], files } })),
+  },
+});
+
+/**
+ * A waiting card's Approve, whose window holds that gate, on a page whose side sheet has the same run open.
+ * @param props.files The files the gate asks a yes for.
+ */
+export function GateWindow({ files = GATE_FILES }: { files?: typeof GATE_FILES }) {
+  const [client] = useState(() => gatedClient(asking(files)));
   return (
     <QueryClientProvider client={client}>
       <div style={{ minHeight: 'calc(100dvh - 3rem)' }}>

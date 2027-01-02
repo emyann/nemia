@@ -10,7 +10,7 @@ import { useUnchecked } from '@/lib/useUnchecked';
 import { slotsOf, stepPartOf, type PartSize, type StepPartModel } from '@/lib/stepPart';
 import { useNow } from 'ui/parts';
 import { cn } from '@/lib/utils';
-import { CutFrame, type FrameHue, SentAsk } from '../../look';
+import { CutFrame, SentAsk } from '../../look';
 import { sentAt } from '@/lib/sent';
 import { PartAsks } from './PartAsks';
 import { PartGave } from './PartGave';
@@ -23,8 +23,9 @@ type Agents = ReadonlyArray<Pick<AgentListing, 'name' | 'role'>>;
 /** How wide each size is drawn: the node's width, and the card's. */
 const WIDTH: Record<PartSize, string> = { S: 'w-56', M: 'w-[416px] max-w-full' };
 
-/** The space inside each size's frame. */
-const INSIDE: Record<PartSize, string> = { S: 'gap-1.5 p-2.5', M: 'gap-3.5 p-4' };
+/** The space between each size's slots, and the space inside its own frame. */
+const GAP: Record<PartSize, string> = { S: 'gap-1.5', M: 'gap-3.5' };
+const INSIDE: Record<PartSize, string> = { S: 'p-2.5', M: 'p-4' };
 
 /** What the step asks of a person, or their answer where it is sent and not picked up, which the graph's node says by its word. */
 function AsksSlot({ run, step, asks, size }: { run: RunDetail; step: StepView; asks: StepPartModel['asks']; size: PartSize }) {
@@ -54,15 +55,15 @@ function Slot({
 
 /**
  * The part of the step `step` of the run's view `view`, at `size`. `agents` gives its agent a role where they are read; `now` the
- * instant its times are said at, else the clock, read again every 30 seconds. `frame`, for a caller that gives the frame (the approve
- * modal, whose one frame holds its title too), draws the part's body in place of its own cut frame, told the hue the frame would wear.
+ * instant its times are said at, else the clock, read again every 30 seconds. `frame`, for a caller that gives the frame (the
+ * waiting card's dialog, the run's ask), draws the part's body in place of its own cut frame, with no space around it.
  * @param props.view The run's view the step is read from.
  * @param props.step The step's name.
  * @param props.size The size it is drawn at.
  * @param props.agents The agents its head names a role from.
  * @param props.now The instant its times are said at.
  * @param props.id The part's anchor.
- * @param props.frame The caller's frame around the body, given the body and its hue; the part's own cut frame by default.
+ * @param props.frame The caller's frame around the body, given the body; the part's own cut frame by default.
  */
 export function StepPart({
   view,
@@ -79,7 +80,7 @@ export function StepPart({
   agents?: Agents | undefined;
   now?: Date;
   id?: string;
-  frame?: (body: ReactNode, hue: FrameHue) => ReactNode;
+  frame?: (body: ReactNode) => ReactNode;
 }) {
   const ticking = useNow(30_000);
   const unchecked = useUnchecked();
@@ -91,7 +92,7 @@ export function StepPart({
       data-step-part={size}
       data-step-name={step}
       aria-label={step}
-      className={cn('flex min-w-0 flex-col text-on-surface', INSIDE[size])}
+      className={cn('flex min-w-0 flex-col text-on-surface', GAP[size], !frame && INSIDE[size])}
     >
       {slotsOf(part, size).map(({ slot }) =>
         slot === 'head' ? (
@@ -102,7 +103,7 @@ export function StepPart({
       )}
     </article>
   );
-  if (frame) return frame(body, part.head.hue);
+  if (frame) return frame(body);
   return (
     <CutFrame hue={part.head.hue} size={size === 'S' ? 12 : 24} className={WIDTH[size]}>
       {body}

@@ -4,38 +4,20 @@
  * here edits one in place (`scheduleAddRefusal`). The api still judges the cron and the zone, and its refusal is shown in its words.
  *
  * `AddScheduleForm` is the form alone, drawn from its props, for its stories; `AddSchedule` writes the schedule and puts the form in a
- * dialog that scrolls inside itself when the window is short or narrow.
+ * dialog. Where no workflow is left to schedule it says so, and has nothing to send.
  */
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { XIcon } from 'lucide-react';
-import { CutFrame, CutSelect, CutTextArea, CutTextField, Form, FormFields } from '@/components/look';
+import { CutDialog, CutSelect, CutTextArea, CutTextField, Form, FormFields } from '@/components/look';
 import { Refusal } from 'ui/parts';
-import { Body, Button, IconButton, ModalDialog, Title } from 'ui/ds';
+import { Body } from 'ui/ds';
 import { factoryTriggersQuery } from '@/lib/api/factories';
 import { schedules } from '@/lib/api/objects';
 import { REFUSAL_WORDS, scheduleAddRefusal } from '@/lib/automation';
-import { CUT_MODAL } from '@/lib/classes';
 import { cronWords } from '@/lib/triggers';
 
 /** What the form sends: the workflow, its cron and brief, and the time zone where one is typed. */
 type ScheduleSent = { workflow: string; cron: string; brief: string; tz?: string };
-
-/** What the form says where no workflow is left to schedule: the factory offers none, or each has a schedule; and Cancel. */
-function NothingToSchedule({ none, onCancel }: { none: boolean; onCancel: () => void }) {
-  return (
-    <div data-add-schedule className="flex min-w-0 flex-col gap-4">
-      <Body size="medium" colorRole="on-surface-variant" data-add-schedule-none>
-        {none ? 'No workflows' : 'Every workflow has a schedule. Remove one first.'}
-      </Body>
-      <div className="flex justify-end">
-        <Button variant="outlined" onPress={onCancel}>
-          Cancel
-        </Button>
-      </div>
-    </div>
-  );
-}
 
 /**
  * The form, and Add, pending while the write is out. A press of Add that the form refuses says why under the fields; a refusal of the
@@ -70,7 +52,12 @@ export function AddScheduleForm({
   const free = workflows.filter((one) => !scheduled.includes(one));
   const refusal = scheduleAddRefusal({ workflow: workflow === '' ? null : workflow, cron, brief }, scheduled);
   const read = cron.trim() === '' ? undefined : cronWords(cron.trim(), tz.trim() === '' ? null : tz.trim());
-  if (free.length === 0) return <NothingToSchedule none={workflows.length === 0} onCancel={onCancel} />;
+  if (free.length === 0)
+    return (
+      <Body size="medium" colorRole="on-surface-variant" data-add-schedule-none>
+        {workflows.length === 0 ? 'No workflows' : 'Every workflow has a schedule. Remove one first.'}
+      </Body>
+    );
   return (
     <Form
       data-add-schedule
@@ -153,27 +140,15 @@ export function AddSchedule({
     onClose();
   };
   return (
-    <ModalDialog isOpen={isOpen} onClose={close} title="Add a schedule" className={CUT_MODAL}>
-      {isOpen && (
-        <CutFrame size={24} className="w-[560px] max-w-full">
-          <div className="flex max-h-[calc(100dvh-2rem-2px)] flex-col gap-4 overflow-y-auto p-4">
-            <div className="flex items-center justify-between gap-4">
-              <Title size="medium" component="h2" className="m-0">
-                Add a schedule
-              </Title>
-              <IconButton variant="standard" size="xsmall" icon={XIcon} aria-label="Close" onPress={close} className="shrink-0" />
-            </div>
-            <AddScheduleForm
-              workflows={workflows}
-              scheduled={scheduled}
-              pending={add.isPending}
-              error={add.error}
-              onAdd={(schedule) => add.mutate(schedule)}
-              onCancel={close}
-            />
-          </div>
-        </CutFrame>
-      )}
-    </ModalDialog>
+    <CutDialog kind="yours" mark="schedule" isOpen={isOpen} onClose={close} title="Add a schedule">
+      <AddScheduleForm
+        workflows={workflows}
+        scheduled={scheduled}
+        pending={add.isPending}
+        error={add.error}
+        onAdd={(schedule) => add.mutate(schedule)}
+        onCancel={close}
+      />
+    </CutDialog>
   );
 }

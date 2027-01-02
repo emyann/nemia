@@ -56,6 +56,7 @@ export const OWN_FORMS: Readonly<Record<string, string>> = {
   'conversation/Composer.tsx': 'a composer',
   'factory/InstructionReader.tsx': 'one line: a path and Read',
   'field/Labels.tsx': 'one line: a field with Add inside it, beside the labels it edits',
+  'gate/AskPress.stories.tsx': 'a story of a press that sends a form drawn elsewhere: the form it names, with no field',
   'gate/Decide.tsx': "a step's answer",
   'gate/GateWord.tsx': "a gate's answer",
   'gate/QuestionsForm.tsx': "a step's answer",

@@ -31,7 +31,7 @@ function Form({ view, step }: { view: RunDetail; step: string }) {
       size="M"
       agents={agents.data}
       frame={(body) => (
-        <div data-run-ask-form className="min-w-0 space-y-3">
+        <div data-run-ask-form className="min-w-0 p-4">
           {body}
         </div>
       )}

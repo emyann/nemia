@@ -10,10 +10,9 @@ import { Body, Button, Card, CardContent, Title } from 'ui/ds';
 import { instantWords } from 'ui/facts/instant';
 import { container } from 'ui/facts/meaning';
 import { CutTag, Moving, MovingGroup, Refusal, useEmptied } from 'ui/parts';
-import { CutPress, PendingLine, ReadTrouble } from '@/components/look';
+import { CutDialog, PendingLine, ReadTrouble } from '@/components/look';
 import { secretsQuery } from '@/lib/api/secrets';
 import { CHIP } from '@/lib/classes';
-import { FormBox } from './FormBox';
 import { NEW_KEY, SetSecret, useSecretChange, type SecretKeyAsked } from './SetSecret';
 
 /** What a person asks to remove: a Secret, or one key of it, and what names what goes. */
@@ -142,23 +141,24 @@ function RemoveSecret({ factory, asked, isOpen, onClose }: { factory: string; as
   const { change, close } = useSecretChange(factory, onClose);
   const { name, key, users } = asked;
   return (
-    <FormBox title={`Remove ${key === undefined ? name : `${name}/${key}`}?`} isOpen={isOpen} onClose={close}>
-      <Body size="medium" data-secret-users className="min-w-0 wrap-anywhere">
-        {users.length === 0 ? 'Nothing uses it.' : `Used by ${users.join(', ')}. What starts next waits for it.`}
-      </Body>
+    <CutDialog
+      kind="final"
+      title={`Remove ${key === undefined ? name : `${name}/${key}`} for good?`}
+      question={
+        <span data-secret-users>
+          {users.length === 0 ? 'Nothing uses it.' : `Used by ${users.join(', ')}. What starts next waits for it.`}
+        </span>
+      }
+      isOpen={isOpen}
+      onClose={close}
+      action={{
+        label: 'Remove',
+        pending: change.isPending,
+        onPress: () => change.mutate(key === undefined ? { kind: 'remove', name } : { kind: 'unset', name, key }),
+      }}
+    >
       {change.error && <Refusal error={change.error} not="Not removed" />}
-      <div className="flex flex-wrap items-center justify-end gap-3">
-        <Button variant="outlined" isDisabled={change.isPending} onPress={close}>
-          Cancel
-        </Button>
-        <CutPress
-          pending={change.isPending}
-          onPress={() => change.mutate(key === undefined ? { kind: 'remove', name } : { kind: 'unset', name, key })}
-        >
-          Remove
-        </CutPress>
-      </div>
-    </FormBox>
+    </CutDialog>
   );
 }
 

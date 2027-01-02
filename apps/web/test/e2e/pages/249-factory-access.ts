@@ -44,7 +44,7 @@ export default {
       await settled(page);
       await photograph(page, path.join(OUT, `factory-access-record-${await themeOf(page)}.png`), { fullPage: true });
       await section.locator('label', { hasText: 'Enforce' }).click();
-      const dialog = page.locator('[data-access-dialog]');
+      const dialog = page.getByRole('dialog', { name: 'Enforce access?' });
       await expectVisible(dialog, 'the dialog the switch to refuse opens');
       await expectVisible(
         dialog.locator('tr[data-ungranted="list runs"]', { hasText: AGENT }),

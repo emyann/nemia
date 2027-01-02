@@ -88,7 +88,7 @@ export default {
     const files = madeFactory();
     try {
       await to(`/library?add=skill&from=${encodeURIComponent(repo)}`);
-      const add = page.locator('[data-library-add-skill]');
+      const add = page.getByRole('dialog', { name: 'Add a skill' });
       await expectVisible(add, "an address opens the Library's box");
       const typed = await add.getByRole('textbox', { name: /Source/ }).inputValue();
       if (typed !== repo) throw new Refused(`a loaded address fills the source — it holds "${typed}"`);
@@ -115,7 +115,7 @@ export default {
 
       await to(`/factories/${FACTORY}/skills`);
       await page.locator('[data-add-skill-open]').click();
-      const pick = page.locator('[data-add-skill]');
+      const pick = page.getByRole('dialog', { name: 'Add a skill' });
       await expectVisible(pick.locator(`[data-add-skill-choice="${SKILL}"]`), "the factory's Add offers the library's skill");
       await expectCount(pick.getByRole('textbox'), 0, 'and asks for no source');
       await expectVisible(pick.locator('[data-add-skill-new] a[href="/library?add=skill"]'), 'a new one is added in the Library');

@@ -52,8 +52,8 @@ const streams = (schema: unknown) => {
  * is an act on a program's process and no field of its object, so no general tool does it. And from 103 to 104 once, for the preview of a
  * view, which the owner asked for on the port by name: it fills a view sent with its schema, neither an object of a kind nor kept, so no
  * general tool answers it. And from 104 to 106 once, for the scan of what Nemia fills outside the store, started and stopped
- * (`server_scan`, `server_scan_stop`), by the owner's rule that the port does what the CLI does: a scan is work the server does, no
- * object of a kind, so no general tool starts or stops one.
+ * by a tool each, by the owner's rule that the port does what the CLI does: a scan is work the server does, no object of a kind, so no
+ * general tool starts or stops one.
  */
 const TOOL_CEILING = 106;
 

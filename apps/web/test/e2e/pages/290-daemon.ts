@@ -4,7 +4,8 @@ import type { Page } from 'playwright';
 import { fedDaemon, photograph, themeOf } from '../board.ts';
 import { expectCount, expectUncut, expectVisible, idle, Refused, settled } from '../checks.ts';
 import type { PageSpec } from '../visit.ts';
-import { OUT, store } from '../world.ts';
+import { lastPassOf } from '../seed.ts';
+import { OUT, store, storeLastPass } from '../world.ts';
 
 const MIN = 60_000;
 
@@ -38,15 +39,13 @@ export default {
    * that are stale at every 4 s: the dot warns, and the gauges say it stalled, with its silence and the command.
    * Then an api holder silent as long: said by its kind. Then each heard from
    * just now: the dot is ok, the gauges say the api's own line and no sentence. Then the api's last
-   * pass could not read a harness (`tick-stats.json`'s `unobserved`): the dot warns, `ticking, harness unread`, its title the api's line
-   * and each reason on a line of its own. The files are taken back, and the store reads as seeded again.
+   * pass could not read a harness (its cost's `unobserved`): the dot warns, `ticking, harness unread`, its title the api's line
+   * and each reason on a line of its own. The file and the pass are put back, and the store reads as seeded again.
    */
   name: 'daemon',
   route: '/factories/default/runs?bar=gauges',
   expect: async (page) => {
     const file = path.join(store!, 'daemon.json');
-    const stats = path.join(store!, 'tick-stats.json');
-    const seeded = fs.readFileSync(stats, 'utf8');
     if (fs.existsSync(file)) throw new Refused(`the seeded store has no daemon.json — ${file} is there`);
     const line = page.locator('[data-gauges] [data-daemon]');
     const dot = (kind: string, tone: string, why: string) =>
@@ -128,7 +127,7 @@ export default {
       }
 
       const unobserved = ['harness `claude`: claude agents: timed out', 'harness `codex`: its transcripts folder cannot be listed'];
-      fs.writeFileSync(stats, JSON.stringify({ ...JSON.parse(seeded), at: new Date().toISOString(), unobserved }, null, 2));
+      storeLastPass(store!, lastPassOf(new Date().toISOString(), unobserved));
       await reload(page);
       await dot('ticking', 'warn', "a daemon that ticks while its last pass could not read a harness warns on the gauges button's dot");
       const warned = page.locator('footer[data-machine-bar] [data-gauges-button][data-daemon-dot="ticking"]');
@@ -144,7 +143,7 @@ export default {
       await shoot('unobserved');
     } finally {
       fs.rmSync(file, { force: true });
-      fs.writeFileSync(stats, seeded);
+      storeLastPass(store!, lastPassOf(new Date(Date.now() - MIN).toISOString()));
     }
     await reload(page);
     await expectCount(

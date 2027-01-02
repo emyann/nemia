@@ -23,15 +23,15 @@ import { nodeChild } from '../../test/child.ts';
 import { scratch } from 'test-kit/scratch';
 import { promised } from '../../test/promised.ts';
 import { until, WAITED } from 'agent-runtime/testing';
-import { dropFactory, factoryText, passesPlanted, plantFactory } from '../../testing.ts';
+import { dropFactory, factoryText, lastPassPlanted, passesPlanted, plantFactory } from '../../testing.ts';
 import { recentPasses } from '../meter/passes.store.ts';
 import { testPlace } from '../../place/memory/index.ts';
 import { eachTest, runGiven } from '../../test/placed.ts';
 import { collector, seriesOf } from '../../test/collector.ts';
 import { story } from 'test-kit/checkpoints';
-import { beat, daemonFile, daemonStanding, lastCeilings, procStartOf } from '../runner.ts';
-import { heldServes, servesOnStore, parseDaemonFile, parsePassCost, passed, releaseStore, takeStore } from './daemon.store.ts';
-import { PHASES, passCost } from '../meter/meter.ts';
+import { beat, daemonFile, daemonStanding, procStartOf } from '../runner.ts';
+import { heldServes, servesOnStore, parseDaemonFile, passed, releaseStore, takeStore } from './daemon.store.ts';
+import { PHASES } from '../meter/meter.ts';
 import { main as cli } from '../cli/main.ts';
 import { askedQuota, DAEMON_SERIES, holdUrl, up } from './up.verb.ts';
 import { telemetryLayer } from '../telemetry/telemetry.store.ts';
@@ -811,11 +811,11 @@ test('`nemia up` says what its passes cost once a minute, not once a pass: nine 
 
 test("`nemia up --stats` reads the last pass's cost beside a daemon that holds the store, and ticks nothing", async (t) => {
   clear();
-  fs.rmSync(path.join(ROOT, 'tick-stats.json'), { force: true });
+  lastPassPlanted(ROOT);
   const none = await typed(t, ['up', '--stats'], engineOf());
   assert.equal(none.threw, undefined);
   assert.deepEqual(none.printed, [
-    `no pass has written what it cost to ${path.join(ROOT, 'tick-stats.json')} yet — no daemon holds this store: run nemia tick --stats, or start one (npm start in apps/api, or nemia up; any nemia command that files work starts one too)`,
+    `no pass has written what it cost to the store at ${ROOT} yet — no daemon holds this store: run nemia tick --stats, or start one (npm start in apps/api, or nemia up; any nemia command that files work starts one too)`,
   ]);
 
   const byHand = await typed(
@@ -942,70 +942,6 @@ test('`nemia up` says a task the runtime left out once while it lasts, and again
   e.setTick(async () => pass({ tasks: 2, unreadable: [bad, feed] }));
   assert.equal((await typed(t, ['tick'], e)).threw, undefined);
   assert.deepEqual(errors(), [`left out: ${bad}`, `left out: ${feed}`]);
-});
-
-/** A pass's cost as the meter writes one: every phase, and two harnesses observed. */
-const COST = passCost({
-  at: '2026-09-25T10:00:00.000Z',
-  ms: 212,
-  phases: Object.fromEntries(PHASES.map((p) => [p, { ms: 10, calls: 1, bytes: 100, reads: 1, spawned: 0 }])) as Parameters<
-    typeof passCost
-  >[0]['phases'],
-  harnesses: { claude: { calls: 1, ms: 118, listed: 3, spawned: 1 }, check: { calls: 1, ms: 2, listed: 40, spawned: 0, unread: 1 } },
-  records: 12,
-  overheadMs: 0.4,
-  runs: 40,
-  tasks: 5,
-  queued: 2,
-  admitted: 1,
-  waitMs: 1500,
-  load: 0.25,
-});
-
-describe('what a pass kept reads back: its cost, the ceilings; REFUSED, read as none, where it does not read', () => {
-  const text = JSON.stringify(COST);
-  const { place: _, ...noPlace } = COST.phases;
-  const unobserved = ['harness `claude`: claude agents: timed out'];
-  const refused: readonly (readonly [string, string])[] = [
-    ['half a file', text.slice(0, text.length / 2)],
-    ['another shape', '[]'],
-    ['tick.json', JSON.stringify({ sessions: 2, runs: 0 })],
-    ['a phase missing', JSON.stringify({ ...COST, phases: noPlace })],
-    ['a time below zero', JSON.stringify({ ...COST, ms: -1 })],
-    ['a phase count that is not one', JSON.stringify({ ...COST, phases: { ...COST.phases, act: { ...COST.phases.act, bytes: 'many' } } })],
-    ['harnesses not a record', JSON.stringify({ ...COST, harnesses: [] })],
-    [
-      "a harness's count that is not one",
-      JSON.stringify({ ...COST, harnesses: { claude: { calls: 1, ms: 1, listed: 'all', spawned: 0 } } }),
-    ],
-    ['what it saw, not a count', JSON.stringify({ ...COST, queued: 'two' })],
-    ['a reason it could not read a harness that is not words', JSON.stringify({ ...COST, unobserved: [1] })],
-    ['those reasons not a list', JSON.stringify({ ...COST, unobserved: 'harness `claude`: down' })],
-  ];
-  for (const [name, written] of refused) test(`a cost: ${name}`, () => assert.equal(parsePassCost(written), undefined));
-  test('a cost reads back as written, with a key a newer meter writes, what it could not read, or none of what it saw', () => {
-    assert.deepEqual(parsePassCost(text), COST);
-    assert.deepEqual(parsePassCost(JSON.stringify({ ...COST, later: 1 })), { ...COST, later: 1 }, 'the file is read whole');
-    assert.deepEqual(parsePassCost(JSON.stringify({ ...COST, unobserved })), { ...COST, unobserved });
-    const { runs: _runs, tasks: _tasks, queued: _queued, admitted: _admitted, ...older } = COST;
-    assert.deepEqual(parsePassCost(JSON.stringify(older)), older, 'a file an older tick wrote');
-  });
-
-  test('the ceilings of the last pass read back as written, and REFUSED, read as none, when a count is not one', async () => {
-    const file = path.join(ROOT, 'tick.json');
-    try {
-      fs.writeFileSync(file, JSON.stringify({ sessions: 4, runs: 2 }));
-      assert.deepEqual(lastCeilings(ROOT), { sessions: 4, runs: 2 });
-      for (const bad of [{ sessions: 4, runs: -1 }, { sessions: 4, runs: 1.5 }, { sessions: '4', runs: 2 }, { sessions: 4 }, [4, 2]]) {
-        fs.writeFileSync(file, JSON.stringify(bad));
-        assert.equal(lastCeilings(ROOT), undefined, JSON.stringify(bad));
-      }
-      fs.writeFileSync(file, '{"sessions": 4');
-      assert.equal(lastCeilings(ROOT), undefined, 'half a file');
-    } finally {
-      fs.rmSync(file, { force: true });
-    }
-  });
 });
 
 test('the daemon names on the lease what its hold serves, and names none when it holds nothing', async () => {

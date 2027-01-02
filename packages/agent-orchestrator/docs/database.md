@@ -12,7 +12,7 @@ What Nemia keeps is of six classes. Who writes a thing decides its class, and it
 | --- | --- | --- | --- |
 | definition | A person, or an agent whose proposal a person approved | A file of its factory’s own files or of a repository, which git can hold. The store keeps an index of it, and a clone of the repository under `clones/`, shared by every run, which has no row. | `definitions` |
 | setting | A person, through the board or a command | A row of the database | `factories`, `access`, `retention`, `servers` |
-| record | Nemia, of what it did and saw | A row of the database | `runs`, `tries`, `checks`, `changes`, `feed`, `frozen`, `strays`, `standing_places`, `standing_read`, `passes`, `schedule_tries`, `program_tasks`, `chat_lines`, `chat_reads` |
+| record | Nemia, of what it did and saw | A row of the database | `runs`, `tries`, `checks`, `changes`, `feed`, `frozen`, `strays`, `standing_places`, `standing_read`, `passes`, `pass_cost`, `pass_ceilings`, `schedule_tries`, `program_tasks`, `chat_lines`, `chat_reads` |
 | product | A step of a run, for whoever reads its work | A file under `runs/<id>/artifacts/<step>`, with a row | `product_folders`, `products` |
 | byproduct | A step or a tool as it works, for itself alone | A folder of its run, such as its worktrees, its installs, its cache and its check logs, with a row for the folder and none for a file in it. What the runtime keeps of its own has none. | `run_folders` |
 | upload | A person, who hands a file to Nemia | A file under `files/<namespace>/`, by its id, with a row; or a copy in the inputs folder of a run, which has one row | `files`, `run_folders` |
@@ -59,8 +59,8 @@ A file is kept where a person or a tool opens it by its path, where its bytes ar
 | `factories/<factory>/harness/` | setting | A harness reads its own settings from a folder |
 | `daemon.json` | record | Who holds the store, read before the database is opened |
 | `store.json` | record | The oldest release that can read the store, read before the database is opened |
-| `tick.json` | record | The last pass: no table holds it yet |
-| `tick-stats.json` | record | What the last pass cost: no table holds it yet |
+| `tick.json` | record | The ceilings the last pass ran with, as an earlier release kept it: made rows once, as the store is first opened, and moved under `imported/state/`. One that did not read stays, and the feed names it |
+| `tick-stats.json` | record | What the last pass cost, as an earlier release kept it: made rows once, as the store is first opened, and moved under `imported/state/`. One that did not read stays, and the feed names it |
 | `tick-recent.json` | record | The last passes, as an earlier release kept it: made rows once, as the store is first opened, and moved under `imported/state/`. One that did not read stays, and the feed names it |
 | `standing.json` | record | Where the branches stood when last asked, as an earlier release kept it: made rows once, as the store is first opened, and moved under `imported/state/`. One that did not read stays, and the feed names it |
 | `programs.json` | record | The task of each program, as an earlier release kept it: made rows once, as the store is first opened, and moved under `imported/state/`. One that did not read stays, and the feed names it |
@@ -122,6 +122,7 @@ A file is kept where a person or a tool opens it by its path, where its bytes ar
 | 37 | `runs_converted` |
 | 38 | `daemon_state` |
 | 39 | `chat` |
+| 40 | `last_pass` |
 
 ## access
 
@@ -640,6 +641,29 @@ Which pack holds the events of each packed task, one row for each, with how many
 | Name | Columns | Unique | Condition |
 | --- | --- | --- | --- |
 | `packed_tasks_pack_index` | `pack` | no |  |
+
+## pass_ceilings
+
+How many sessions and how many runs at once the last pass of the tick ran with, one row at most.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `id` | INTEGER | no |  | primary key |
+| `sessions` | INTEGER | no |  |  |
+| `runs` | INTEGER | no |  |  |
+
+## pass_cost
+
+What the last pass of the tick cost, phase by phase and harness by harness, one row at most.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `id` | INTEGER | no |  | primary key |
+| `doc` | TEXT | no |  |  |
 
 ## passes
 

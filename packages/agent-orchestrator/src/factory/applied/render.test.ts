@@ -558,6 +558,19 @@ describe('what a render refuses by name, with nothing of it to write', () => {
     const filed = JSON.parse(taken.files.find((f) => f.path === 'factory.json')?.text ?? '{}');
     assert.equal(filed.firstWorkflow, 'dev');
   });
+  test('the workflow of a first card, rendered from a setting; one the template has not is refused; empty wires none', () => {
+    const { dir } = exported();
+    edit(dir, 'nemia.yaml', (spec) => {
+      spec.settings = { ...spec.settings, v: { type: 'string', default: '' } };
+      spec.firstWorkflow = '${{ settings.v }}';
+    });
+    const taken = rendered(dir, ['v=dev']).out;
+    assert.deepEqual([taken.refusals, taken.wiring.firstWorkflow], [[], 'dev']);
+    const refused = rendered(dir, ['v=nope']).out;
+    assert.deepEqual([refused.refusals.length, refused.wiring.firstWorkflow], [1, undefined]);
+    const none = rendered(dir, ['v=']).out;
+    assert.deepEqual([none.refusals, 'firstWorkflow' in none.wiring], [[], false]);
+  });
   test("a block's variables and flags are written into the agent's file, and the loader reads them back", () => {
     const { dir } = exported();
     edit(dir, 'agents/reviewer/agent.yaml', (spec) => {

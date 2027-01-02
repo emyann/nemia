@@ -5,6 +5,7 @@
  */
 import { Cause, Effect } from 'effect';
 import { tried } from '../../runtime-client.ts';
+import { settingsWriting, type KeySettings } from '../apply/template-keys.ts';
 import type { FactoryAddOn, TemplateAt } from '../factory.ts';
 import { problemLine, type OpenTemplate } from '../../template/template.store.ts';
 import { templateReads, type TemplateReads } from '../../template/readings.verb.ts';
@@ -28,7 +29,8 @@ import type { AddOnRenamed } from '../upgrade/index.ts';
  * `<name>/<path>`), the settings held that neither it nor `offered` declares, dropped (none where nothing was held), every setting it and
  * its add-ons declare (`declared`) and those the workflows offered beside it do (`offered`, as asked), the agent its wiring hires into
  * each `<workflow>/<step>`, the closeout fields its version says it removes (`spec.upgrade.removedOutputs`), and what each of its add-ons
- * says it renamed (`spec.upgrade.renames`), with the settings held that gave way to others (`gaveWay`).
+ * says it renamed (`spec.upgrade.renames`), with the settings held that gave way to others (`gaveWay`), and the settings that write the
+ * factory's own keys (`settingsWriting`).
  */
 export type RenderedAt = {
   name: string;
@@ -44,6 +46,7 @@ export type RenderedAt = {
   removedOutputs: readonly string[];
   renames: readonly AddOnRenamed[];
   gaveWay: SettingsGaveWay;
+  keySettings: KeySettings;
 };
 
 /**
@@ -147,8 +150,8 @@ export const recordedDigest = Effect.fn('recordedDigest')(function* (
 });
 
 /** The render `rendered` refused for what it is whole, `problems`, a line each. */
-const refusedWhole = ({ version, name, declared, offered }: RenderedAt, problems: string[]) =>
-  ({ problems, version, name, settings: { declared, offered } }) satisfies Unrendered;
+const refusedWhole = ({ version, name, declared, offered, keySettings }: RenderedAt, problems: string[]) =>
+  ({ problems, version, name, settings: { declared, offered }, keySettings }) satisfies Unrendered;
 
 /**
  * `read` as a write gives it to a factory: refused where it would add to the factory's home a file nobody owns (`homeFilesRefused`). A file
@@ -190,7 +193,8 @@ function renderOpened(read: OpenTemplate, digest: string, { sets: given, held, o
   const declared = declaredSettings(read.folder, read.text);
   const { sets, dropped } = held === undefined ? { sets: given, dropped: [] } : overlaid(declared, held, given, offered);
   const { settings: params, refusals } = resolveSettings(declared, sets, offered, upgradeDeclaredIn(read.folder).removed);
-  const unrendered = { version: spec.version, name: read.name, settings: { declared, offered } };
+  const keySettings = settingsWriting(spec);
+  const unrendered = { version: spec.version, name: read.name, settings: { declared, offered }, keySettings };
   if (refusals.length)
     return { problems: refusals.map(settingWords), ...unrendered, settingsRefused: refusals } satisfies RenderedAt | Unrendered as
       | RenderedAt
@@ -224,6 +228,7 @@ function renderOpened(read: OpenTemplate, digest: string, { sets: given, held, o
     removedOutputs,
     renames: [],
     gaveWay: [],
+    keySettings,
   } satisfies RenderedAt | Unrendered as RenderedAt | Unrendered;
 }
 

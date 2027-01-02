@@ -177,6 +177,6 @@ export const NothingFound: Story = {
   args: { width: 900 },
   parameters: { msw: { handlers: storageAnswered(NO_DAYS, NOTHING_BESIDE) } },
   play: async ({ canvasElement }) => {
-    await expect(await within(canvasElement).findByText('Nothing is beside the store.')).toBeVisible();
+    await waitFor(() => expect(within(canvasElement).getByText('Nothing is beside the store.')).toBeVisible());
   },
 };

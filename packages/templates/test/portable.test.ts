@@ -131,6 +131,7 @@ const HOLDS: Array<[RegExp, (file: string) => string]> = [
   [/^nemia\.yaml$/, () => 'kind: FactoryTemplate'],
   [/^home\/CLAUDE\.md$/, () => '# Where you stand\n'],
   [/^RULES\.md$/, () => '${{ settings.areas }}'],
+  [/^NEMIA\.md$/, () => '# Involvement: ${{ settings.involvement }}\n'],
   [/^fences\/[\w-]+\.(?:allow|deny)\.yaml$/, () => '\n- '],
   [/^agents\/[\w-]+\/agent\.yaml$/, () => 'kind: Agent'],
   [/^agents\/[\w-]+\/instructions\.md$/, () => 'You are '],

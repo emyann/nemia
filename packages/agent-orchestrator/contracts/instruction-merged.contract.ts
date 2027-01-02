@@ -18,11 +18,12 @@ const instructionMergedSpec = spec<(held: InstructionHeld) => 'merged' | 'kept'>
   requires: ({ input: [held] }) => held.common || !held.base,
   ensures: {
     neverArrives: {
-      description: "A factory with no instruction, taken from a template that shipped none or another template, is given none by an upgrade",
+      description:
+        'A factory with no instruction, taken from a template that shipped none or another template, is given none by an upgrade',
       condition: ({ input: [held], output }) => held.base || held.ours || output === 'kept',
     },
     ownWordsStand: {
-      description: "An instruction written where the template shipped none stands as it is, with no conflict, once the template ships one",
+      description: 'An instruction written where the template shipped none stands as it is, with no conflict, once the template ships one',
       condition: ({ input: [held], output }) => !held.common || held.base || output === 'kept',
     },
     shippedMerges: {

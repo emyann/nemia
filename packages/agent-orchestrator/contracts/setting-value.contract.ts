@@ -65,11 +65,7 @@ const settingValueSpec = spec<(declared: SettingDeclared | undefined, held: Sett
     factoryWins: {
       description: "The factory's value, of the declared type and listed where the declaration lists any, is read, whatever the default",
       condition: ({ input: [declared, held], output }) =>
-        declared === undefined ||
-        held === undefined ||
-        !ofType(held, declared.type) ||
-        !listed(declared, held) ||
-        gives(output, held),
+        declared === undefined || held === undefined || !ofType(held, declared.type) || !listed(declared, held) || gives(output, held),
     },
     mistypedRefused: {
       description: "A factory's value of another type than the declaration's is refused as mistyped, never replaced by the default",

@@ -778,7 +778,7 @@ test("REFUSED: a control at a cut field's end stands inside its cut; one laid fl
   for (const theme of ['dark', 'light'] as const) {
     const page = await open(ENDED_FIELD, theme, { scale: SCALE });
     try {
-      await tabTo(page, 'filterInput');
+      await page.locator(`${FIELD} input`).focus();
       assert.deepEqual(await endSpill(page, `field-end-${theme}`), { clear: true, spilled: [] }, `inside the cut, in ${theme}`);
       await page.addStyleTag({ content: FLUSH_END });
       const flush = await endSpill(page, `field-end-flush-${theme}`);

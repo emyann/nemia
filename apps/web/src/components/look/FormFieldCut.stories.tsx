@@ -57,7 +57,6 @@ export const WithEnd: Story = {
     <div style={{ ...ON_PLAIN, width: 480 }}>
       <FormField
         {...args}
-        data-filter-input
         end={
           <Button type="submit" size="xsmall" variant="tonal" data-filter-button>
             Filter

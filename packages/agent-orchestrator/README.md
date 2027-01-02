@@ -4889,7 +4889,7 @@ roles, as any agent is, never a run:
   chosen), and the last one taken away takes her operating away: the keeper drops her subscription, and she stays for the conversation,
   resting after 15 quiet minutes. A store with no binding at all has her off: nothing upgrades into it. A message in her chat starts her
   bound or not, a new task resuming her last session. A session stopped from outside is not filed again until the person speaks.
-- **`edit` is Semi-auto.** The role lets her act in the factory; what waits on the person prompts them: an answer to it — `approve` of a
+- **`edit` lets her act.** She acts in the factory; what waits on the person prompts them: an answer to it — `approve` of a
   gate or of a loop out of rounds, `retry --round`, a `retry` of a step at its gate, on its question, out of rounds or at its cap, any
   `--budget` — is refused her by the roles (`edit` does not answer, and her session works in no factory of its own, so every write of
   hers outside a binding is refused too) and asked of the person by her admission (`nemia admit`, a hook asked before each of her shell
@@ -4912,8 +4912,8 @@ roles, as any agent is, never a run:
 - **Look at a `.claude/settings.json` or a `CLAUDE.md` in her folder.** Nemia writes neither, and leaves one that is there, since it
   cannot tell who wrote it; her session reads both. Before the wall held her folder her session could write them, so delete what you did
   not write.
-- **`admin` is Auto.** The binding to `admin` is Semi-auto with one difference: an answer the person's confirmed list allows in the run's
-  current state is given unasked, since the roles grant her the answer; anything else asks, as under `edit`. A rule names the
+- **`admin` lets her answer too.** It is `edit` with one difference: an answer the person's confirmed list allows in the run's
+  current state is let through unasked, since the roles grant her the answer; anything else asks, as under `edit`. A rule names the
   answer (`approve`, `retry`), the steps it holds at, a dollar line the run's spend stays under (`under`), and its
   conditions over the run's state: `recommends` (the step signed `done`, and each question it asks carries a recommendation),
   `checked` (its check exited 0: a step with no check does not meet it), `accepted` (no loop asks for another round, and none was
@@ -4931,6 +4931,8 @@ roles, as any agent is, never a run:
   reads it as the new name; the store's folder `auto/` keeps its name, so no confirmed rule is orphaned. A confirm carries the rule's words as the person read them, and is refused (`Conflict`), writing nothing, once the rule
   under that id reads otherwise. A rule nobody confirmed allows nothing, a try that raises a step's cap is always asked, and a list that
   does not read allows nothing. At the api the roles alone decide; the rules are the gate beside them.
+  Roles say what she can do; what she should decide is the factory's word, `Involvement:` in its instruction, whose table is in her own
+  (`nemia/agents/nemia.md`, *Who decides*). The word is guidance: no check reads it, and it grants nothing.
 - **`nemia memory [<fact>]`** reads what she keeps, one fact a file in `$WF_ROOT/nemia/memory/`. She alone writes it: to prune it, ask
   her.
 

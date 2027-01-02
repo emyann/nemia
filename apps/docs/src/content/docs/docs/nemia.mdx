@@ -19,11 +19,22 @@ step's work.
 **She owns** her session, her memory, and the work you have handed her: watching runs, starting cards, holding a run, and sending a
 step a message.
 
-**She never touches** what is yours to decide: a gate, a step's question to you, a loop out of rounds, a step at its budget, and your
-bindings.
+**She leaves to you** what is yours to decide, and your bindings. You choose how much that is, [below](#how-involved-you-want-to-be).
 
 **You reach her** by chatting with her session, from a terminal, the board, or a phone once her bridge is set up. `nemia status` shows
 her status and how to reach her.
+
+## How involved you want to be
+
+Say it with one word in a factory's [instruction](/docs/factories/#its-instruction), such as `Involvement: Direction`:
+
+- **Everything**: you make every decision. This is what holds when you say nothing.
+- **Direction**: you decide what gets built. The operator decides how, and tells you afterwards.
+- **Exceptions**: the operator decides both, and tells you afterwards.
+
+Whatever the word, some things always wait for you: anything that weakens security, safety or performance, wider access, anything that
+can't be undone, and spending past your line. The word gives no access: her role and your confirmed rules still apply. It is an instruction
+she follows, not a limit Nemia enforces.
 
 ## Her roles
 
@@ -35,7 +46,7 @@ her says how much you hand over:
 - **`edit`**: she is on. Only what needs you prompts you: answering a gate, a question, a loop, or a cap. So does any write that
   can't be undone, or that changes your settings or a factory. Everything else is hers.
 - **`admin`**: like `edit`, with one difference: if your confirmed list allows an answer, given the run's current state, she
-  gives it without asking. The built-in rule, "decide when all agree", approves only when all five conditions hold:
+  can give it without asking, if the factory's word leaves that decision to her. The built-in rule, "decide when all agree", approves only when all five conditions hold:
   - the step signed off `done` with a recommendation for each question (`recommends`);
   - its check exited 0 (`checked`);
   - no loop asks for another round (`accepted`);
@@ -76,7 +87,7 @@ On top of that, her agent file (`packages/agent-orchestrator/nemia/agents/nemia.
 - stopping a process by its name;
 - running the older `wf` or the runtime's `ae` commands to get around her own commands.
 
-Her instructions also list what she never does: answer a gate on her own judgment beyond your confirmed list, scan the disk for
+Her instructions also list what she never does: answer what is yours to decide without your word, scan the disk for
 repositories, bind herself, or edit a run's record, a journal, or a factory's files by hand. When the system is wrong, she says so
 and proposes a fix.
 

@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Moving, MovingGroup } from 'ui/parts';
+import { Moving, MovingGroup, Refusal as SaidRefusal } from 'ui/parts';
 import { Body } from 'ui/ds';
 import type { Refusal } from '@/lib/refusal';
 import { LazyBlocked } from './LazyBlocked';
@@ -30,16 +30,7 @@ export function RefusalBox({
   return (
     <MovingGroup>
       {refusal !== null && refusal.remedies.length === 0 && (
-        <Moving key="said" moved="row" data-refused={of} className="space-y-1 border border-failure bg-failure-container px-3 py-2">
-          <div role="alert" className="space-y-1">
-            <Body size="medium" className="font-medium text-on-failure-container">
-              {not}. The api refused it:
-            </Body>
-            <Body size="small" className="font-mono whitespace-pre-wrap break-words text-on-failure-container">
-              {refusal.message}
-            </Body>
-          </div>
-        </Moving>
+        <Moving as={SaidRefusal} key="said" moved="row" role="alert" data-refused={of} error={refusal} not={not} />
       )}
       {refusal !== null && refusal.remedies.length > 0 && (
         <Moving key="fixes" moved="row" data-refused={of} className="min-w-0 space-y-2 border border-failure px-3 py-3">

@@ -6,8 +6,8 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Reading, ReadingLines } from 'ui/parts';
-import { TextLink, PendingButton, ReadTrouble } from '@/components/look';
-import { Body, Card, CardContent, Label, Select, SelectItem, Tag, Title } from 'ui/ds';
+import { TextLink, ReadTrouble } from '@/components/look';
+import { Body, Button, Card, CardContent, Label, Select, SelectItem, Tag, Title } from 'ui/ds';
 import type { TurnOnRole } from '../../../contracts/nemia-turn-on.contract.ts';
 import { factoryInstructionQuery } from '@/lib/api/factories';
 import { bindNemia, nemiaQuery, unbindNemia, type NemiaBinding } from '@/lib/api/nemia';
@@ -55,16 +55,16 @@ function BoundRow({ binding: b, asked, onOff }: { binding: NemiaBinding; asked: 
       </Body>
       {b.factory !== null && (
         <div>
-          <PendingButton
+          <Button
             variant="outlined"
             size="xsmall"
             data-nemia-turn-off
-            pending={asked === b.binding}
+            isLoading={asked === b.binding}
             isDisabled={asked !== null}
             onPress={onOff}
           >
             Turn off
-          </PendingButton>
+          </Button>
         </div>
       )}
     </div>
@@ -100,9 +100,9 @@ function Unbound({
             <SelectItem key={each} id={each} label={roleWord(each)} />
           ))}
         </Select>
-        <PendingButton variant="outlined" size="xsmall" data-nemia-turn-on pending={pending} onPress={onOn}>
+        <Button variant="outlined" size="xsmall" data-nemia-turn-on isLoading={pending} onPress={onOn}>
           Turn on
-        </PendingButton>
+        </Button>
       </div>
       <Body component="span" size="small" className="text-on-surface-variant">
         {roleLine(role)}

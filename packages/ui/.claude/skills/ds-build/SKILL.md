@@ -190,7 +190,7 @@ file, `<kit>/tokens/bridge-shadcn.css`, where the entry CSS imports it. `bg-prim
     grows in place, a pop-up, a tab, a rail item, a row, a calendar month.
   - **Four parts may repeat**, to say that something is under way:
     `LoadingIndicator`, the indeterminate `ProgressIndicator`, `Skeleton` and
-    the loading `Button`'s spinner. All four are still under reduced motion.
+    the spinner of a loading button. All four are still under reduced motion.
   - **A dialog and a modal side sheet grow out of the control that opened
     them** and shrink back into it. The kit finds that control by itself: write
     nothing for it, and open the dialog from the press (`onPress`), since one
@@ -305,10 +305,15 @@ opacity follows the state.
   so is another corner (`rounded-shape-full` for what stands for a button).
   An action in progress: `LoadingIndicator` or `ProgressIndicator`, whose
   `shape="wavy"` is the expressive form; a very small circle stays flat.
-- A button whose action runs takes `isLoading`: it takes no second press
-  and says "Loading" to a screen reader, or its `loadingLabel` ("Saving").
-  It draws a round arc, or the shapes the project's `loadingIndicator` recipe
-  names: never place a `LoadingIndicator` in a button by hand.
+- A `Button` or an `IconButton` whose action runs takes `isLoading`: it
+  refuses every press, a trigger's around it and the Enter that clicks it from
+  a field of its form included, and keeps its look and the focus, whatever its
+  `isDisabled` says. Write no wrapper for that. Guard `onSubmit` only where the
+  form can be sent without this button: it has a second submit button, or the
+  code calls `form.requestSubmit()`. It says "Loading" to a screen reader, or
+  the project's words, or its `loadingLabel` ("Saving"). It draws a round arc,
+  or the glyph or shapes the project's recipes name (`loadingButton`,
+  `loadingIndicator`): never place a `LoadingIndicator` in a button by hand.
   What comes of the action is the page's to say: a snackbar, or a
   `role="status"` line.
 - A dialog that holds a form or a list is still a `ModalDialog` with
@@ -407,7 +412,8 @@ its own, all given once at the root by `RecipesProvider`
 A `ContextMenu` is restyled by `menu` and `menuItem`.
 A `Dialog` is restyled by `dialogContent` (its box) and `modal` (its scrim).
 `LoadingIndicator`'s recipe says also which of Material's seven shapes are
-drawn (`extendLoadingIndicatorRecipe`), in a loading `Button` too.
+drawn (`extendLoadingIndicatorRecipe`), in a loading `Button` or
+`IconButton` too, unless the recipe `loadingButton` names an `icon`.
 Never copy the component for its look, and never write the same classes on
 every instance.
 Use the names the project's recipe has (read its file, and its `## Shapes and

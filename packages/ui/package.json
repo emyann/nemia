@@ -36,6 +36,7 @@
     "./ds/utils": "./src/ds/utils.ts",
     "./ds/icons": "./src/ds/icons.tsx",
     "./ds/components/*": "./src/ds/components/*.tsx",
+    "./ds/components/loading-button": "./src/ds/components/loading-button.tsx",
     "./parts": "./src/parts/index.ts",
     "./facts/*": "./src/facts/*.ts",
     "./facts/question-draft/questionDraft": "./src/facts/question-draft/questionDraft.ts",

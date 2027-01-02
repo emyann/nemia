@@ -17,9 +17,8 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Body, TextField } from 'ui/ds';
+import { Body, Button, TextField } from 'ui/ds';
 import { TEXT_LINK, Instant } from 'ui/parts';
-import { PendingButton } from '@/components/look';
 import { SIGN_IN_HELD } from '../../lib/api/signInHeld.ts';
 import {
   completeSignIn,
@@ -79,8 +78,8 @@ function PasteBack({ out, pasting }: { out: SignInOut | null; pasting: Pasting }
         inputClassName="font-mono"
         className="min-w-64 flex-1"
       />
-      <PendingButton
-        pending={out === 'complete'}
+      <Button
+        isLoading={out === 'complete'}
         variant="outlined"
         size="xsmall"
         isDisabled={out !== null || pasting.pasted.trim() === ''}
@@ -88,7 +87,7 @@ function PasteBack({ out, pasting }: { out: SignInOut | null; pasting: Pasting }
         className="mt-2"
       >
         Complete
-      </PendingButton>
+      </Button>
     </div>
   );
 }
@@ -109,9 +108,9 @@ function Waiting({
   onCancel: () => void;
 }) {
   const cancel = (
-    <PendingButton pending={out === 'sign-out'} isDisabled={out !== null} variant="outlined" size="xsmall" onPress={onCancel}>
+    <Button isLoading={out === 'sign-out'} isDisabled={out !== null} variant="outlined" size="xsmall" onPress={onCancel}>
       Cancel
-    </PendingButton>
+    </Button>
   );
   if (started.route === 'device') {
     return (
@@ -179,17 +178,17 @@ export function SignInView({
     <div data-server-sign-in={shown.at} className="flex flex-col gap-2">
       {shown.at === 'connected' ? (
         <div className="flex flex-wrap items-center gap-3">
-          <PendingButton pending={out === 'sign-out'} isDisabled={out !== null} variant="outlined" size="xsmall" onPress={onSignOut}>
+          <Button isLoading={out === 'sign-out'} isDisabled={out !== null} variant="outlined" size="xsmall" onPress={onSignOut}>
             Sign out
-          </PendingButton>
+          </Button>
         </div>
       ) : shown.at === 'waiting' ? (
         <Waiting started={shown.started} out={out} pasting={pasting} onCancel={onSignOut} />
       ) : (
         <div className="flex flex-wrap items-center gap-3">
-          <PendingButton pending={out === 'sign-in'} isDisabled={out !== null} variant="outlined" size="xsmall" onPress={onSignIn}>
+          <Button isLoading={out === 'sign-in'} isDisabled={out !== null} variant="outlined" size="xsmall" onPress={onSignIn}>
             {shown.at === 'ended' ? 'Sign in again' : 'Sign in'}
-          </PendingButton>
+          </Button>
           {shown.at === 'ended' && <span className="text-body-small text-on-surface-variant">{shown.why}</span>}
         </div>
       )}

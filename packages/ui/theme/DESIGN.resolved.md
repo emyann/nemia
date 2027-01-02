@@ -1158,7 +1158,7 @@ wait, and each is drawn one way.
 | --- | --- | --- |
 | A first read | the shape of what is coming, and no count, no zero and no "nothing" until the read is in | `Reading` |
 | A re-read of content already shown | the old content, in its own ink, under a thin line | `Rereading` |
-| A press still out | its control keeps its look and the focus, draws the wait's glyph and takes no second press | `CutPress`, `CutIconPress`, `PendingButton`, `PendingIconButton` (a menu's own button too), `PendingSwitch`, and `pending` on `CutSelect`, `CutComboBox` and `RadioTile` |
+| A press still out | its control keeps its look and the focus, draws the wait's glyph and takes no second press | the kit's `Button` and `IconButton` with `isLoading` (a menu's own button too), `CutPress`, `CutIconPress`, `PendingSwitch`, and `pending` on `CutSelect`, `CutComboBox` and `RadioTile` |
 | A short read: one answered in a line, or one that asks a harness or git | the wait's glyph with its words | `PendingLine` |
 | A picture still loading | its place, held | `Picture` |
 | A result that arrives later | the thing asked for stands in its place at once, with the wait's glyph and a word for what is under way | `Pending` |

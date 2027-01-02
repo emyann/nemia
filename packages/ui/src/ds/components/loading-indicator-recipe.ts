@@ -8,9 +8,10 @@ import { tv } from "../utils";
 /**
  * What the components that draw a project's loading indicator share: the names
  * of its shapes, its classes, its recipe's type, the key `loadingIndicator` of
- * `RecipesProvider`, the context, and the hook a loading `Button` asks. It
- * holds no outline: those are in `./LoadingIndicator.tsx`, which a button
- * never imports, so a project that chooses no shapes does not carry them.
+ * `RecipesProvider`, the context, and the hook `./loading-button.tsx` asks for
+ * a loading button's glyph. It holds no outline: those are in
+ * `./LoadingIndicator.tsx`, which a button never imports, so a project that
+ * chooses no shapes does not carry them.
  */
 
 /** One of the seven shapes the loading indicator can draw, by name. */
@@ -55,7 +56,9 @@ export const loadingIndicatorLook = /*#__PURE__*/ tv({
  *
  * `draw` is made with it (`extendLoadingIndicatorRecipe`), never written by
  * hand: those shapes as a bare, silent svg in the text's colour, `size` px
- * wide, for a component that shows its own wait and has its own name.
+ * wide, for a component that shows its own wait and has its own name. A glyph
+ * of the project's own is given to its loading buttons instead
+ * (`extendLoadingButtonRecipe`).
  */
 export type LoadingIndicatorRecipe = {
   readonly shapes: LoadingIndicatorShapes;

@@ -9,7 +9,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Program } from 'objects';
-import { PendingButton } from '@/components/look';
 import { Moving, MovingGroup, useEmptied } from 'ui/parts';
 import { Body, Button, Label, Tag } from 'ui/ds';
 import { focusRing } from 'ui/ds/utils';
@@ -86,9 +85,9 @@ function Skip({ run, name, asking, ...told }: { run: RunDetail; name: string; as
         <Body size="small" component="span" className="min-w-0 wrap-anywhere">
           Skip {name}?
         </Body>
-        <PendingButton pending={skip.isPending} variant="outlined" size="xsmall" onPress={() => skip.mutate()}>
+        <Button isLoading={skip.isPending} variant="outlined" size="xsmall" onPress={() => skip.mutate()}>
           {skip.isPending ? 'Skipping…' : 'Skip'}
-        </PendingButton>
+        </Button>
         <Button
           variant="outlined"
           size="xsmall"

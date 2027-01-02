@@ -8,7 +8,6 @@ import { runObjectQuery } from '../../lib/api/run.ts';
 import { removeRun } from '../../lib/api/runs.ts';
 import { runsMoved } from '@/lib/runWrites';
 import { useRunNamespace } from '@/lib/runNamespace';
-import { PendingButton } from '@/components/look';
 import { sayRemoved } from '@/lib/written';
 import { FilesFate } from './FilesFate';
 
@@ -61,9 +60,9 @@ export function RemoveRun({ id, onClose, leave = false }: { id: string; onClose:
         <Button variant="outlined" size="xsmall" onPress={onClose} isDisabled={remove.isPending}>
           Cancel
         </Button>
-        <PendingButton pending={remove.isPending} variant="tonal" color="error" size="xsmall" onPress={() => remove.mutate()}>
+        <Button isLoading={remove.isPending} variant="tonal" color="error" size="xsmall" onPress={() => remove.mutate()}>
           {remove.isPending ? 'Removing…' : 'Remove'}
-        </PendingButton>
+        </Button>
       </div>
     </div>
   );

@@ -13,8 +13,8 @@
  */
 import { useState } from 'react';
 import { CheckIcon } from 'lucide-react';
-import { Body, Checkbox, Radio, RadioGroup } from 'ui/ds';
-import { CutBubble, PendingButton } from '@/components/look';
+import { Body, Button, Checkbox, Radio, RadioGroup } from 'ui/ds';
+import { CutBubble } from '@/components/look';
 import { CutTag, TEXT_LINK, Pending, Refusal } from 'ui/parts';
 import { container } from 'ui/facts/meaning';
 import { askAnswered, askState, linksOf, type ChatAsk as Ask } from '@/lib/chatFollowing';
@@ -248,8 +248,8 @@ export function ChatAsk({
             <Options question={question} pick={pick} onPick={setPick} />
           </fieldset>
           <div className="flex flex-wrap items-center gap-2">
-            <PendingButton
-              pending={out}
+            <Button
+              isLoading={out}
               data-chat-answer
               variant="outlined"
               size="xsmall"
@@ -257,7 +257,7 @@ export function ChatAsk({
               onPress={() => onAnswer(ask.call, [pick])}
             >
               Answer
-            </PendingButton>
+            </Button>
             <AskLinks text={ask.text} />
           </div>
           {answering !== undefined && <AskAnswering answering={answering} />}

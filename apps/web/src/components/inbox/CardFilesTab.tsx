@@ -2,9 +2,9 @@ import { ByteSize } from 'effect';
 import { PaperclipIcon } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CARD_FILES_BYTES_MOST, CARD_FILES_MOST, type CardFileStatus } from 'objects';
-import { Body, DropZone, FileTrigger } from 'ui/ds';
+import { Body, Button, DropZone, FileTrigger } from 'ui/ds';
 import { FailureBox, FileName, Glyph, Reading, ReadingLines, Refusal } from 'ui/parts';
-import { FileTree, FileView, PendingButton, type FileContent, type FileTreeRow, ReadTrouble } from '@/components/look';
+import { FileTree, FileView, type FileContent, type FileTreeRow, ReadTrouble } from '@/components/look';
 import { attachToCard, cardFileUrl, cardPreviewUrl, detachFromCard, type InboxCardPage } from '@/lib/api/inbox';
 import { cardFileTextQuery } from '@/lib/cardFileText';
 import { extensionOf, fileFormOf, languageOf, READ_MOST, treeWordOf } from 'ui/facts/fileForms';
@@ -65,9 +65,9 @@ function AttachZone({
           </Body>
         </span>
         <FileTrigger allowsMultiple onSelect={(list) => onAttach([...(list ?? [])])}>
-          <PendingButton pending={pending} isDisabled={held} variant="tonal" size="small">
+          <Button isLoading={pending} isDisabled={held} variant="tonal" size="small">
             Choose files
-          </PendingButton>
+          </Button>
         </FileTrigger>
       </DropZone>
       {refused !== null && <Refusal error={{ message: refused }} not="Not changed" />}
@@ -215,15 +215,15 @@ export function CardFilesTab({
             file={opened}
             remove={
               canChange ? (
-                <PendingButton
+                <Button
                   variant="outlined"
                   size="xsmall"
-                  pending={detach.isPending && detach.variables === opened.name}
+                  isLoading={detach.isPending && detach.variables === opened.name}
                   isDisabled={attach.isPending || detach.isPending}
                   onPress={() => detach.mutate(opened.name)}
                 >
                   Remove
-                </PendingButton>
+                </Button>
               ) : undefined
             }
           />

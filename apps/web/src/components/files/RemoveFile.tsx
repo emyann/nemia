@@ -3,7 +3,6 @@ import { flushSync } from 'react-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Trash2, X } from 'lucide-react';
 import type { Product } from 'objects';
-import { PendingButton } from '@/components/look';
 import { Body, Button, GrowSurface, GrowTrigger } from 'ui/ds';
 import { Refusal } from 'ui/parts';
 import { removeProduct } from '@/lib/api/products';
@@ -72,9 +71,9 @@ export function RemoveFile({ file, drawn, onRemoved }: { file: Product; drawn: '
           <Button variant="outlined" size="xsmall" isDisabled={remove.isPending} slot="close">
             Cancel
           </Button>
-          <PendingButton variant="outlined" color="error" size="xsmall" pending={remove.isPending} onPress={() => remove.mutate()}>
+          <Button variant="outlined" color="error" size="xsmall" isLoading={remove.isPending} onPress={() => remove.mutate()}>
             {word}
-          </PendingButton>
+          </Button>
         </div>
       </GrowSurface>
     </GrowTrigger>

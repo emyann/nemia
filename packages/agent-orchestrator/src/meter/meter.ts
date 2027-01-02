@@ -105,7 +105,7 @@ export const sessionsOf = (
   };
 };
 
-/** A pass's cost as it reads back off disk: what it saw is absent from a file an older tick wrote, which kept none of it. */
+/** A pass's cost as it reads back off the store: what it saw is absent from one an older tick wrote, which kept none of it. */
 export type PassCostRead = Omit<PassCost, keyof Seen> & Partial<Seen>;
 
 /**
@@ -210,7 +210,7 @@ export const summaryLine = (i: Interval, now: number) => {
   );
 };
 
-/** What a pass saw, said in a line, and its journal reads: none from a file an older tick wrote, which kept none of it. */
+/** What a pass saw, said in a line, and its journal reads: none from one an older tick wrote, which kept none of it. */
 const seenLines = ({ runs, tasks, queued, admitted, phases }: PassCostRead) =>
   runs === undefined
     ? []
@@ -221,7 +221,7 @@ const seenLines = ({ runs, tasks, queued, admitted, phases }: PassCostRead) =>
 
 /**
  * The last pass, phase by phase and harness by harness, for `nemia up --stats` and `nemia tick --stats`.
- * @param c The last pass's cost, as read back off disk.
+ * @param c The last pass's cost, as read back off the store.
  */
 export const breakdownLines = (c: PassCostRead) => {
   const rows = PHASES.map((p) => [

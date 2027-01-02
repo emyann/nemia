@@ -39,6 +39,8 @@
  * `0038_daemon_state` adds the tables of what the daemon keeps for itself, and makes rows once of the files an earlier release kept it in
  * (`daemon-state.store.ts`).
  * `0039_chat` adds the tables of the chats, and makes rows once of the files an earlier release kept Nemia's in (`chat-tables.store.ts`).
+ * `0040_last_pass` adds the tables of what the last pass cost and ran with, and makes rows once of the files an earlier release kept them
+ * in (`last-pass.store.ts`).
  */
 import { Data, Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
@@ -49,6 +51,7 @@ import { folderRetention } from './folder-retention.store.ts';
 import { strays } from './strays-table.store.ts';
 import { headersMoved } from './headers-moved.store.ts';
 import { journalsEnded } from './journals-imported.store.ts';
+import { lastPass } from './last-pass.store.ts';
 import { pastPrefix } from './keyspace.ts';
 import { readIndexes } from './read-indexes.store.ts';
 import { runsConverted } from './runs-converted.store.ts';
@@ -971,6 +974,7 @@ export const KEYSPACE_MIGRATIONS = {
   '0037_runs_converted': runsConverted,
   '0038_daemon_state': daemonState,
   '0039_chat': chatTables,
+  '0040_last_pass': lastPass,
 } satisfies Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
 
 /** The highest migration the code knows: the id of the last of `KEYSPACE_MIGRATIONS`. */

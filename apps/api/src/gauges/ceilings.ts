@@ -6,7 +6,7 @@
  * `buckets`, each the observations at most `le`, counted from the first bucket on (cumulative, as OpenTelemetry's are not). Its `type` is
  * Effect's own word for the kind; a kind the api keeps none of is answered with its name and kind alone.
  */
-import type { Metric } from 'effect';
+import { Effect, type Metric } from 'effect';
 import { lastCeilings, lastPassCost, slotsRead, slotWord } from 'agent-orchestrator';
 import type { Ceilings, MetricRead } from 'objects';
 import type { Served } from '../layer.ts';
@@ -25,13 +25,13 @@ export type { Ceilings, MetricRead };
  * @param s The request's services, its caller and the place it is answered in.
  */
 export async function ceilingsOf(s: Served) {
-  const { cap, inFlight, held } = await s.inRequest(slotsRead());
+  const [{ cap, inFlight, held }, last, pass] = await s.inRequest(Effect.all([slotsRead(), lastCeilings(s.home), lastPassCost(s.home)]));
   return {
-    last: lastCeilings(s.home) ?? null,
+    last: last ?? null,
     cap,
     inFlight,
     held: [...held].map(([run, slot]) => ({ run, ...slot, word: slotWord(slot) })),
-    pass: lastPassCost(s.home) ?? null,
+    pass: pass ?? null,
   };
 }
 

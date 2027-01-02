@@ -44,6 +44,7 @@ import {
   storeRunAt,
   storeCardAt,
   storeCardTryAt,
+  storeLastPass,
   storeFactory,
   storeFactoryAt,
   storeRecord,
@@ -1716,8 +1717,8 @@ export function seedInbox(root: string, repo: string, now = Date.now()) {
  * FACTORIES.hiring, about the checkout: `first` names `dev` and was queued first; `refused` names a workflow nobody has,
  * and the tick's try of its start is written down as refused (a row, of the card as it stands), so it keeps its place and
  * says why. `third` names `dev`, no repository and no factory: a card queued before a queue asked for a factory, which the tick refused
- * for that, its try written down too; it is the default floor's one ghost. And the ceilings the daemon's last pass ran with
- * (`tick.json`): a cap of `cap` runs in flight.
+ * for that, its try written down too; it is the default floor's one ghost. And the ceilings the daemon's last pass ran with:
+ * a cap of `cap` runs in flight.
  */
 export const QUEUE = {
   first: {
@@ -1777,7 +1778,7 @@ const queuedCardText = (card: { workflow: string; body: string }, queued: string
   `---\nworkflow: ${card.workflow}\n${repo ? `repo: ${repo}\n` : ''}queued: ${queued}\n${factory ? `factory: ${factory}\n` : ''}---\n${card.body}\n`;
 
 /**
- * What the daemon's last pass cost, as the tick writes it to `tick-stats.json` (`recordPassCost`): 212 ms over twelve run records, most of
+ * What the daemon's last pass cost, as the tick keeps it (`recordRecentPass`): 212 ms over twelve run records, most of
  * it observing claude.
  */
 const PASS = {
@@ -1808,8 +1809,18 @@ const PASS = {
 } as const;
 
 /**
- * Write QUEUE into the store at `root`, `first` and `refused` about the checkout at `repo`: the cards, the two refused tries, `tick.json`,
- * and what the pass that wrote it cost (`tick-stats.json`, PASS).
+ * What the daemon's last pass left in the seeded store, one that ended at `at`: the ceilings of QUEUE, and its cost (PASS).
+ * @param at When the pass ended, an ISO time.
+ * @param unobserved Why it could not read a harness, a line each; none by default.
+ */
+export const lastPassOf = (at: string, unobserved?: readonly string[]) => ({
+  cost: { ...PASS.cost(at), ...(unobserved ? { unobserved } : {}) },
+  ceilings: { sessions: QUEUE.sessions, runs: QUEUE.cap },
+});
+
+/**
+ * Write QUEUE into the store at `root`, `first` and `refused` about the checkout at `repo`: the cards, the two refused tries, and
+ * what the daemon's last pass ran with and cost (`lastPassOf`).
  */
 export function seedQueue(root: string, repo: string, now = Date.now()) {
   const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
@@ -1828,8 +1839,7 @@ export function seedQueue(root: string, repo: string, now = Date.now()) {
     const tried = { at: ago(card.triedMinutesAgo), text, repo, why, refused: true };
     storeCardTryAt(root, card.name, tried);
   }
-  write(path.join(root, 'tick.json'), JSON.stringify({ sessions: QUEUE.sessions, runs: QUEUE.cap }, null, 2));
-  write(path.join(root, 'tick-stats.json'), JSON.stringify(PASS.cost(ago(1)), null, 2));
+  storeLastPass(root, lastPassOf(ago(1)));
 }
 
 /**

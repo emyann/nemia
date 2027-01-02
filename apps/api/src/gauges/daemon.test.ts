@@ -10,9 +10,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { app } from '../app.ts';
 import { daemonOf } from './daemon.ts';
+import { lastPassPlanted } from 'agent-orchestrator/testing';
 import { daemonLine, PHASES, procStartOf, staleAfterMs, STALE_FLOOR_MS, standingLine } from 'agent-orchestrator';
 const FILE = path.join(root, 'daemon.json');
-const STATS = path.join(root, 'tick-stats.json');
 
 type Daemon = import('./daemon.ts').Daemon;
 type DaemonFile = import('agent-orchestrator').DaemonFile;
@@ -56,7 +56,7 @@ async function get() {
   return ((await res.json()) as { daemon: Daemon }).daemon;
 }
 
-/** What a pass cost as the tick writes it (`recordPassCost`), at `at`, with what it could not read of a harness. */
+/** What a pass cost as the tick keeps it (`recordRecentPass`), at `at`, with what it could not read of a harness. */
 const passAt = (at: string, unobserved?: string[]) => ({
   at,
   ms: 212,
@@ -74,7 +74,7 @@ const UNREAD = ['harness `claude`: claude agents: timed out'];
 describe('GET /api/daemon: the standing of each daemon.json, as `nemia get runs` judges it, and the file never written', () => {
   afterEach(() => {
     fs.rmSync(FILE, { recursive: true, force: true });
-    fs.rmSync(STATS, { force: true });
+    lastPassPlanted(root);
   });
   test('with no daemon.json, nothing ticks the store, and the api makes none', async () => {
     const d = await get();
@@ -173,13 +173,13 @@ describe('GET /api/daemon: the standing of each daemon.json, as `nemia get runs`
   });
   test('a ticking daemon whose last pass could not read a harness says why; nobody else says it, nor a pass from before it started', async () => {
     put(written(0));
-    fs.writeFileSync(STATS, JSON.stringify(passAt(new Date().toISOString(), UNREAD)));
+    lastPassPlanted(root, { cost: passAt(new Date().toISOString(), UNREAD) });
     assert.deepEqual((await get()).unobserved, UNREAD);
-    fs.writeFileSync(STATS, JSON.stringify(passAt(new Date().toISOString())));
+    lastPassPlanted(root, { cost: passAt(new Date().toISOString()) });
     assert.deepEqual((await get()).unobserved, [], 'a pass that read every harness says nothing');
-    fs.writeFileSync(STATS, JSON.stringify(passAt(ago(41 * MIN), UNREAD)));
+    lastPassPlanted(root, { cost: passAt(ago(41 * MIN), UNREAD) });
     assert.deepEqual((await get()).unobserved, [], 'REFUSED: the last pass of a daemon before this one');
-    fs.writeFileSync(STATS, JSON.stringify(passAt(new Date().toISOString(), UNREAD)));
+    lastPassPlanted(root, { cost: passAt(new Date().toISOString(), UNREAD) });
     put(written(0, { stoppedAt: new Date().toISOString() }));
     assert.equal((await get()).kind, 'stopped');
     assert.deepEqual((await get()).unobserved, [], 'REFUSED: a daemon that stopped reads nothing now');

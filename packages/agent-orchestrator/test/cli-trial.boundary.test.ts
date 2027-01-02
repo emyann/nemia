@@ -42,7 +42,7 @@ test('REFUSED at shipped defaults: the checkout on a store that runs an install 
     const { status, stderr } = nemia(root, argv);
     assert.equal(status, 2, `nemia ${argv.join(' ')}: ${stderr}`);
   }
-  assert.equal(fs.existsSync(path.join(root, 'tick.json')), false, 'the refused tick ran no pass');
+  assert.equal(fs.existsSync(path.join(root, 'db')), false, 'the refused tick ran no pass');
 });
 
 test('the checkout runs on that store told NEMIA_ON_INSTALLED=1, and on a store with no pointer', () => {

@@ -2981,7 +2981,7 @@ What was built, the cap:
   when read, or it filed something). Then each run with nothing filed, oldest first, is advanced with the slot as counted so far (`advance(e,
   run, slot)`), and counted once it filed. Results come back in the store's order. Nothing is carried between passes.
 - **The words.** `wf get runs` says `waiting for a run slot (2 of 2 in flight)` on a held run's roots (`listing`'s `slot`, `slotWord`), judged over
-  the store by `runSlots` with the cap the last pass ran with (`$WF_ROOT/tick.json`, `lastCeilings`); `wf tick` on the run's line; `wf decide`
+  the store by `runSlots` with the cap the last pass ran with (the row of `pass_ceilings`, `lastCeilings`); `wf tick` on the run's line; `wf decide`
   in place of `still running`. `wf up` prints both ceilings in words when it starts (`ceilingLines`).
 - **The wait on the timeline.** The first pass that holds a run writes `slotHeldAt` on its record, and says so once in its notes. `timeline`
   then counts `createdAt` → first filing as the run's `slot` (`SlotWait`) and in its total's `queued`, on a `run slot` row of `wf decide`'s
@@ -3072,9 +3072,9 @@ Round 2's review found three things, each fixed:
 
 - **`wf get runs` and `wf decide` read the cap from their own shell.** The README's own example sets `WF_MAX_RUNS` on `wf up` alone, and from
   another shell a run the daemon held read plain `waiting`, and `wf decide` said still running; a shell with another value printed a wrong
-  count. Each pass now writes the ceilings it ran with to `$WF_ROOT/tick.json` when they change (`recordCeilings`), the tick its one writer,
+  count. Each pass now writes the ceilings it ran with to the row of `pass_ceilings` when they change (`recordCeilings`), the tick its one writer,
   and `runSlots` reads the cap there, falling back to the shell's own only before any pass has written it. Tested in
-  `test/queue-store.test.ts` through `wf get runs` and `wf decide`, run with no `WF_MAX_RUNS`, with `5`, `1` and `two`; with the file removed, the
+  `test/queue-store.test.ts` through `wf get runs` and `wf decide`, run with no `WF_MAX_RUNS`, with `5`, `1` and `two`; with the row removed, the
   shell's own; and a pass with no cap writing `0`, which a shell setting `1` reads. Reading the shell again, and a pass not writing, fail it.
 - **A queued card whose `repo:` folder was deleted left the queue with nothing said.** `parseInboxCard` refuses a `repo:` that names no
   directory, so the listing had no `queued` for it, and no pass tried it: `wf up` said nothing, though the brief names the repository gone as
@@ -3200,7 +3200,7 @@ What was measured:
   refusal verbatim, a status line, and an answer with nothing in it. Eight breaks, each failing 1 test.
 - `npm run e2e`, in both themes:
   - the seed writes three queued cards into the store's `inbox/` as `wf inbox queue` writes them (`seedQueue`). The second names a workflow
-    nobody has, and its refused try is written as the tick writes one. `tick.json` gets a cap of 4;
+    nobody has, and its refused try is written as the tick writes one. The last pass's ceilings get a cap of 4;
   - the `factory` page draws three ghosts in queue order, each with its place, first line, workflow and repository, linked to
     `/inbox/<name>`. The refused one says why in the package's words, and the others mark no try. No ghost is a node, every ghost is left of
     the floor, and the header reads `3 of 4 run slots taken · 3 queued`. Every earlier expectation of the page held: node ids, the four edges,

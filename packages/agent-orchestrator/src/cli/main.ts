@@ -115,12 +115,12 @@ async function tickVerb(env: Env, args: Args, e: Engine, place: Place) {
 }
 
 /** `nemia up --stats`: what the last pass cost, read off the store at `home`, ticking nothing, and who wrote it. */
-function upStats(home: string) {
-  const cost = lastPassCost(home);
+async function upStats(home: string) {
+  const cost = await Effect.runPromise(lastPassCost(home));
   const daemon = storeRefusal(home, 'tick') !== undefined;
   if (!cost)
     return console.log(
-      `no pass has written what it cost to ${path.join(home, 'tick-stats.json')} yet — ${daemon ? 'the daemon that holds this store writes it after its next pass' : 'no daemon holds this store: run nemia tick --stats, or start one (npm start in apps/api, or nemia up; any nemia command that files work starts one too)'}`,
+      `no pass has written what it cost to the store at ${home} yet — ${daemon ? 'the daemon that holds this store writes it after its next pass' : 'no daemon holds this store: run nemia tick --stats, or start one (npm start in apps/api, or nemia up; any nemia command that files work starts one too)'}`,
     );
   for (const line of breakdownLines(cost)) console.log(line);
   return console.log(

@@ -146,7 +146,7 @@ const ROWS: Readonly<Record<string, readonly [readonly RefusalRemedy[], readonly
     keptFixes(['own-proposals', 'wider-access'], 'kim', 'mill'),
     [[], ['nemia bind own-proposals kim --factory mill', 'nemia bind wider-access kim --factory mill']],
   ],
-  'an act of the whole store': [keptFixes(['unvouched-code'], 'kim', null), [[], []]],
+  'an act of the whole store': [keptFixes(['unvouched-code'], 'kim', null), [[], ['nemia bind unvouched-code kim --all-factories']]],
   'an act an agent lacks the role of': [keptFixes(['factory-instruction'], null, 'mill'), [[], []]],
   'a commit to fetch': [fetchFixes(), [[]]],
   'no such conflict': [conflictFixes(CHOICE, ['NEMIA.md', 'RULES.md']), [["nemia factory resolve mill '<NEMIA.md|RULES.md>' --ours"]]],

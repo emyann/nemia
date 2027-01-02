@@ -1,6 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor } from 'storybook/test';
-import { ACCESS_BINDINGS, accessStands, acts, bindingOf, ESCALATES, written } from '../../../.storybook/fixtures/roles';
+import {
+  ACCESS_BINDINGS,
+  ACCESS_CLUSTER_BINDINGS,
+  accessStands,
+  acts,
+  bindingOf,
+  ESCALATES,
+  written,
+} from '../../../.storybook/fixtures/roles';
 import { inHours, user } from '../../../.storybook/gateRole';
 import { settled } from 'ui/stories/play';
 import { heldBindingOf } from '@/lib/roles';
@@ -39,6 +47,23 @@ export const TakeBack: Story = {
     );
     await waitFor(() =>
       expect(document.activeElement).toBe(canvasElement.querySelector('[data-binding="signers"] [data-binding-subjects]')),
+    );
+    await settled(canvasElement);
+  },
+};
+
+/** The store's bindings: Take back writes the one of every factory, and `owner` stays on it. */
+export const TakeBackStoreWide: Story = {
+  args: { bindings: ACCESS_CLUSTER_BINDINGS.map(heldBindingOf) },
+  play: async ({ canvas, canvasElement }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Take back operator from kim' }));
+    await waitFor(() =>
+      expect(written).toEqual([
+        {
+          at: 'clusterrolebindings/operators',
+          body: { roleRef: { kind: 'ClusterRole', name: 'operator' }, subjects: [{ kind: 'User', name: 'owner' }] },
+        },
+      ]),
     );
     await settled(canvasElement);
   },

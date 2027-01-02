@@ -67,6 +67,7 @@ export const AtRest: Story = {
   play: async () => {
     const dialog = await opened();
     await expect(dialog.getByRole('button', { name: 'Bind' })).toBeDisabled();
+    await expect(document.body.querySelector('[data-bind-reach]')).toBeNull();
     await userEvent.click(dialog.getByRole('button', { name: /Role/ }));
     await waitFor(() =>
       expect(

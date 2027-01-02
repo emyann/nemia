@@ -364,6 +364,14 @@ describe('POST …/approve with `decided`: whose decision it was, as who approve
     const approval = await shown('r-gate-unsaid');
     assert.ok(approval && !('decided' in approval), 'nothing fills it in');
   });
+  test('REFUSED: a decision of their own that names a user besides, and nothing is written', async () => {
+    const own = gatedRun('r-gate-both');
+    const res = await approveOver('plan', { decided: { how: 'own', of: 'ann' } }, BOARD, 'r-gate-both');
+    assert.equal(res.status, 400);
+    const cause = ((await res.json()) as Status).details?.causes?.[0];
+    assert.deepEqual([cause?.reason, cause?.field], ['FieldValueInvalid', 'payload.decided.of']);
+    assert.deepEqual([asked('r-gate-both'), runText(root, 'r-gate-both')], [[], own]);
+  });
   test('REFUSED: a user who relays their own word, and nothing is written', async () => {
     gatedRun('r-gate-own-word');
     const res = await approveOver('plan', { decided: { how: 'relayed', of: 'owner' } }, BOARD, 'r-gate-own-word');

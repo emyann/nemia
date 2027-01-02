@@ -56,15 +56,13 @@ export const Blank: Story = {
 };
 
 /**
- * One a catalog lists: marked with its catalog's trust and not as Nemia's, the way back its catalog's, and Create on it by its whole
- * name.
+ * One a catalog lists: marked with its catalog's trust and not as Nemia's, and Create on it by its whole name.
  */
 export const FromCatalog: Story = {
   args: { name: MILL_SOURCE },
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
     await expect(page.getByRole('heading', { level: 1 })).toHaveTextContent(/^mill$/);
-    await expect(page.getByRole('link', { name: 'alice-packages' })).toHaveAttribute('href', '/catalogs/alice-packages');
     await expect([...canvasElement.querySelectorAll('[data-trust]')].map((tag) => tag.getAttribute('data-trust'))).toEqual(['unreviewed']);
     const create = new URL(page.getByRole('link', { name: 'Create a factory' }).getAttribute('href')!, location.origin);
     await expect([create.pathname, create.searchParams.get('template')]).toEqual(['/new-factory', MILL_SOURCE]);

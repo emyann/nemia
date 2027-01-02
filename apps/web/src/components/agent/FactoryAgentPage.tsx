@@ -233,7 +233,7 @@ function Who({
             </span>
           </Hovered>
         </div>
-        <Title size="medium" component="p" data-agent-role className="m-0 font-sans font-semibold">
+        <Title size="medium" component="p" data-agent-role className="m-0 font-sans">
           {agent.role ?? 'No role yet'}
         </Title>
         {agent.description && (

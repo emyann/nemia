@@ -121,7 +121,7 @@ const drawn = async (page: Page) =>
 
 export default {
   /**
-   * A factory's own agent, read in its factory, is drawn read only: the frame's head names the agent as a person is named, its ring is lit
+   * A factory's own agent, read in its factory, is drawn read only: the page names the agent as a person is named, its ring is lit
    * while a session of it is at work, and the line under its description names the run it works on, linked, with no Working section for
    * one session. A "Read only" tag says the factory owns it, the step it is hired into is a link, and its file is read on the page,
    * then as written. Its stats are drawn under a Stats heading, and Month keeps `?range=30` in the address and asks the

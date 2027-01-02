@@ -80,7 +80,7 @@ export default meta;
 
 type Story = StoryObj<Args>;
 
-const READING: Args = { place: 'roles', span: 'reading', read: '[data-roles-page="loaded"]' };
+const READING: Args = { place: 'roles', span: 'reading', read: '[data-slot="fab-menu"]' };
 const WIDE: Args = { place: 'proposals', span: 'wide', read: '[data-factory-proposal]' };
 const BLEED: Args = { place: 'settings', span: 'bleed', read: '[data-disk="files"]' };
 

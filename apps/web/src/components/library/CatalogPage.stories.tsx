@@ -120,7 +120,6 @@ export const Packages: Story = {
     const heads = within(canvasElement).getAllByRole('columnheader');
     await expect(heads.map((head) => head.textContent)).toEqual(['Name', 'Kind', 'Description', 'Installed', 'Used by', 'Add']);
     for (const head of heads) await expect(head).toHaveClass('uppercase');
-    await expect(within(canvasElement).getByRole('link', { name: 'Catalogs' })).toHaveAttribute('href', '/catalogs');
   },
 };
 

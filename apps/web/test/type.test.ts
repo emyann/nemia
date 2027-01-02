@@ -145,11 +145,6 @@ export const DRESSED: { file: string; classes: string; why: string }[] = [
     classes: 'text-label-large m-0 font-label font-extrabold uppercase',
     why: "a plate's title stands beside its numeral in the label face (Archivo, weight 800), as the Runs page settled it",
   },
-  {
-    file: 'src/components/agent/FactoryAgentPage.tsx',
-    classes: 'text-title-large m-0 font-sans font-semibold',
-    why: "an agent's role heads its page in the body face at 22/28 semibold, as its board (B5) draws it, where the title role is the display face, regular",
-  },
 ];
 
 /** Every class string of `root`'s `src` outside the kit that `dressed` finds and `kept` lists not for its file, as `file (classes)`. */

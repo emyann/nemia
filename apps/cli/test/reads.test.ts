@@ -931,6 +931,7 @@ const CLOSEOUT_PRINTED: readonly {
         {
           at: '2026-12-27T18:48:00.000Z',
           actor: { kind: 'user', user: 'owner' },
+          decided: { how: 'relayed', of: 'ann' },
           base: 'b',
           head: 'h',
           message: 'nearly',
@@ -950,7 +951,14 @@ const CLOSEOUT_PRINTED: readonly {
         },
       ],
     },
-    said: ['no closeout yet', '2026-12-27T18:48:00.000Z', 'nearly', 'accepted  modified  a.png', 'declined  added  b.md: too long'],
+    said: [
+      'no closeout yet',
+      '2026-12-27T18:48:00.000Z',
+      "on ann's word",
+      'nearly',
+      'accepted  modified  a.png',
+      'declined  added  b.md: too long',
+    ],
   },
 ];
 

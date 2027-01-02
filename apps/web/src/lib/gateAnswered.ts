@@ -17,16 +17,18 @@ import type { StepView } from './runView.ts';
 export const lastOfEach: LastOfEach = (paths) => paths.flatMap((path, i) => (paths.some((later, j) => j > i && later === path) ? [] : [i]));
 
 /**
- * The files of a try's answers, each once, as `filesShown` takes them, with the answer it got last: who gave it, when, and the words of a
- * no, its own or those given for the whole.
+ * The files of a try's answers, each once, as `filesShown` takes them, with the answer it got last: who gave it, when, whose decision it
+ * was, and the words of a no, its own or those given for the whole.
  * @param answers The answers of the try, oldest first.
  */
 function answeredFiles(answers: readonly Frozen<FilesAnswered>[]) {
-  const all = answers.flatMap(({ items, at, actor, message }) => items.map((item) => ({ item, at, actor, message })));
+  const all = answers.flatMap(({ items, ...given }) => items.map((item) => ({ item, ...given })));
   return lastOfEach(all.map(({ item }) => item.path)).flatMap((place) =>
-    all.slice(place, place + 1).flatMap(({ item, at, actor, message }) => {
+    all.slice(place, place + 1).flatMap(({ item, at, actor, decided, message }) => {
       const words = item.answer === 'decline' ? (item.message ?? message ?? null) : null;
-      return owedFiles([item]).map((file) => ({ ...file, said: { answer: item.answer, words, at, actor } }) satisfies AnsweredFile);
+      return owedFiles([item]).map(
+        (file) => ({ ...file, said: { answer: item.answer, words, at, actor, decided } }) satisfies AnsweredFile,
+      );
     }),
   );
 }

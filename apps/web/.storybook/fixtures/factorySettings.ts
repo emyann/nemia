@@ -5,7 +5,7 @@
 import { createElement, type ReactNode } from 'react';
 import { QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
-import type { Factory as FactoryObject, FactorySetting, FactorySettings, Template } from 'objects';
+import type { Decided, Factory as FactoryObject, FactorySetting, FactorySettings, Template } from 'objects';
 import { factoriesQuery, type Factory } from '../../src/lib/api/factories';
 import { factorySettingsQuery } from '../../src/lib/api/settings';
 import { factoryWorkflowsQuery } from '../../src/lib/api/workflows';
@@ -112,8 +112,10 @@ export const settingsAnswers = (
       if (how.refuses !== undefined) return HttpResponse.json(refusal(422, how.refuses), { status: 422 });
       return HttpResponse.json(proposal(FILED, 'waiting', how.widens), { status: 201 });
     }),
-    http.post('/api/namespaces/:namespace/proposals/:name/approve', () => {
+    http.post('/api/namespaces/:namespace/proposals/:name/approve', async ({ request }) => {
       const filed = sent.at(-1);
+      const { decided } = (await request.json()) as { decided?: Decided };
+      if (decided?.how !== 'own') return HttpResponse.json(refusal(400, 'a save is the decision of who presses it'), { status: 400 });
       sent.push('approve');
       if (how.approvalRefused !== undefined) return HttpResponse.json(refusal(409, how.approvalRefused), { status: 409 });
       if (filed !== undefined && filed !== 'approve') for (const [name, value] of Object.entries(filed.settings)) read = holding(read, name, value);

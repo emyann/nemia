@@ -8,6 +8,7 @@
  * read past the gate, so one that waits again asks again; what is drawn under `GateHeld` stays as it is, its folds and its focus.
  */
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import type { Decided } from 'objects';
 import { type Question } from 'ui/facts/closeoutParts';
 import { type QuestionAnswer, type RetryMode } from '../../lib/api/asks.ts';
 import { askedIn, askedSaid } from '../../lib/asks';
@@ -207,7 +208,8 @@ export function backOf(step: string, so: AnswersSoFar, owed: FileAnswers, sendin
       bare: sendBackBody({ ...said, mode: 'continue', objection: '' }).answers !== undefined,
       modes: true,
       sending: sending.sendBack,
-      onSend: (objection: string, mode: RetryMode) => sending.sendBack.mutate(sendBackBody({ ...said, mode, objection })),
+      onSend: (objection: string, mode: RetryMode, decided: Decided) =>
+        sending.sendBack.mutate({ ...sendBackBody({ ...said, mode, objection }), decided }),
     };
   }
   if (owed.press === 'approve' || owed.declined) return null;
@@ -216,7 +218,7 @@ export function backOf(step: string, so: AnswersSoFar, owed: FileAnswers, sendin
     bare: false,
     modes: false,
     sending: sending.declining,
-    onSend: (objection: string) => sending.declining.mutate({ files, message: objection }),
+    onSend: (objection: string, _mode: RetryMode, decided: Decided) => sending.declining.mutate({ files, message: objection, decided }),
   };
 }
 

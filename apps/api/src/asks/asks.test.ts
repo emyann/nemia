@@ -426,6 +426,7 @@ describe('a person answers a blocked step, rechecks a refused check and continue
   s.test(
     "a try a person answered carries the answer and who gave it, as `nemia decide` prints it — the note says `answered`, as `list`'s does — and a try nobody answered, none",
     async () => {
+      const ON_ANNS = { how: 'relayed', of: 'ann' } as const;
       const A = 'r-answered';
       plantRun(
         root,
@@ -456,7 +457,12 @@ describe('a person answers a blocked step, rechecks a refused check and continue
       signedOff('t-a-implement-try2', { outcome: 'done', summary: 'Used Postgres.', artifacts: [] });
       signedOff('t-a-plan', blocked);
       signedOff('t-a-plan-try2', { outcome: 'done', summary: 'Planned it.', artifacts: [] });
-      plantAsk(root, A, 'done/retry-implement-2', JSON.stringify({ mode: 'continue', message: 'Postgres.', at: at(30), actor: SEATED }));
+      plantAsk(
+        root,
+        A,
+        'done/retry-implement-2',
+        JSON.stringify({ mode: 'continue', message: 'Postgres.', at: at(30), actor: SEATED, decided: ON_ANNS }),
+      );
       plantAsk(root, A, 'done/retry-plan-2', JSON.stringify({ mode: 'fresh', at: at(30), actor: SEATED }));
 
       const run = await object(A);
@@ -481,6 +487,11 @@ describe('a person answers a blocked step, rechecks a refused check and continue
         [...implementTries, ...planTries].map((t: { answeredBy?: unknown }) => t.answeredBy),
         [undefined, SEATED, undefined, undefined],
         'who answered, off the ask, on the try it answered; a try asked with nothing said answers nothing, so names no one',
+      );
+      assert.deepEqual(
+        [...implementTries, ...planTries].map((t: { decided?: unknown }) => t.decided),
+        [undefined, ON_ANNS, undefined, undefined],
+        'whose decision it was, off the same ask, as who answered said; not said where the ask does not say',
       );
       assert.equal(implementTries[0].closeout!.needs, blocked.needs, "the question the answer answers is on the try before's closeout");
       assert.equal(implement.needs, null, 'the current try signed off done');

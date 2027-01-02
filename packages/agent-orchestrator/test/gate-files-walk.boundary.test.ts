@@ -456,20 +456,22 @@ test('one file accepted and one declined: the no goes to the step that made it w
 });
 
 describe('the answers a gate of files was given are read off its tries, each with what it was for', () => {
-  const saidOf = (answer: { at: string; actor?: unknown; message?: string } | undefined) => ({
+  const saidOf = (answer: { at: string; actor?: unknown; message?: string; decided?: unknown } | undefined) => ({
     at: typeof answer?.at === 'string' && !Number.isNaN(Date.parse(answer.at)),
     actor: answer?.actor,
     message: answer?.message,
+    decided: answer?.decided,
   });
 
   test('one accepted and one declined with words, once the work went back', async () => {
     const run = await reviewed({ 'docs/a.md': 'a2\n', 'docs/b.md': 'b2\n' });
     const files = { acceptFile: ['docs/a.md'], declineFile: ['docs/b.md=say it plainly'], message: 'almost' };
-    await runWith(run.e, APPROVE.handler({ runId: run.id, step: 'publish', ...files, caller: OWNER }));
+    const decided = { how: 'relayed', of: 'ann' } as const;
+    await runWith(run.e, APPROVE.handler({ runId: run.id, step: 'publish', ...files, decided, caller: OWNER }));
     await run.tick();
     await run.rework({ 'docs/b.md': 'b3\n' });
     const [first] = (await run.answers())[0] ?? [];
-    assert.deepEqual(saidOf(first), { at: true, actor: actorOf(OWNER), message: 'almost' });
+    assert.deepEqual(saidOf(first), { at: true, actor: actorOf(OWNER), message: 'almost', decided });
     assert.deepEqual(await run.seen(), [
       [
         [
@@ -543,10 +545,15 @@ describe('the answers a gate of files was given are read off its tries, each wit
 
   test('a yes, then the file changed and a second yes: each answer reads its own content', async () => {
     const run = await reviewed({ 'docs/a.md': 'a2\n' });
-    await run.approve();
+    await run.approve({ decided: { how: 'own' } });
     commit(run.work().workspace!, { 'docs/a.md': 'a3\n' });
     await run.tick();
     await run.approve();
+    assert.deepEqual(
+      (await run.answers()).flat().map((a) => a.decided),
+      [{ how: 'own' }, undefined],
+      'the first, its approval spent, still says whose decision it was; the second did not say',
+    );
     assert.deepEqual(await run.seen(), [[[['docs/a.md', 'accept', null, 'a\n', 'a2\n']], [['docs/a.md', 'accept', null, 'a\n', 'a3\n']]]]);
   });
 

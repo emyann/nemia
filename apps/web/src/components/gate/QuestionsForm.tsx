@@ -4,6 +4,7 @@
  * checked against what the step asks now and written in the package's words. Beside it, what the rows of the same section share: the words
  * a step asks in (`Asks`), `Use recommended` (`RecommendButton`) and a try just asked for (`AskedRow`).
  */
+import { useWhose, WhoseDecision } from '@/components/look';
 import { useId, useState } from 'react';
 import type { Question } from 'ui/facts/closeoutParts';
 import { askedSaid, type Answer } from '../../lib/asks';
@@ -108,8 +109,10 @@ export function QuestionsForm({ runId, offer }: { runId: string; offer: Extract<
   const [note, setNote] = useState('');
   const [mode, setMode] = useState<AnswerMode>('continue');
   const field = useId();
+  const whose = useWhose();
   const ask = useAsk(runId, offer.step, () => setNote(''));
   if (ask.isSuccess) return <AskedRow step={offer.step} said={askedSaid(ask.data)} />;
+  const { decided } = whose;
   const left = unanswered(offer.questions, draft);
   return (
     <Body
@@ -130,7 +133,8 @@ export function QuestionsForm({ runId, offer }: { runId: string; offer: Extract<
         className="space-y-2"
         onSubmit={(event) => {
           event.preventDefault();
-          ask.mutate({ mode, answers: answersFrom(offer.questions, draft), ...(note.trim() ? { message: note } : {}) });
+          if (decided)
+            ask.mutate({ mode, answers: answersFrom(offer.questions, draft), ...(note.trim() ? { message: note } : {}), decided });
         }}
       >
         <Questions questions={offer.questions} context={formContextOf(runId, offer.step, draft, setDraft)} />
@@ -147,9 +151,10 @@ export function QuestionsForm({ runId, offer }: { runId: string; offer: Extract<
           <AskPress
             form={`${field}-form`}
             pending={ask.isPending}
-            held={left.length > 0}
+            held={left.length > 0 || decided === null}
             why={left.length > 0 ? `Not answered: ${left.join(' · ')}` : undefined}
             quiet={Boolean(offer.blocking)}
+            aside={<WhoseDecision whose={whose} isDisabled={ask.isPending} />}
           >
             {OFFERS.answer.button}
           </AskPress>

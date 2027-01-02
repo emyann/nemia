@@ -57,6 +57,7 @@ export const WordsOpen: Story = {
     await userEvent.click(pressIn(canvasElement));
     await waitFor(() =>
       expect(gateSent.approve).toEqual({
+        decided: { how: 'own' },
         files: [{ path: OWED.home.path, content: OWED.home.content, answer: 'decline', message: 'The rail is cut.' }],
       }),
     );

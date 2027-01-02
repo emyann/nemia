@@ -8,7 +8,7 @@
  * own query client with them (`seeded`), its queries never asked of the network, so the part draws the state the story names.
  */
 import { QueryClient } from '@tanstack/react-query';
-import { OWNER_USER, PROPOSAL_OFFERS, type Proposal, type ProposalPhase } from 'objects';
+import { OWNER_USER, PROPOSAL_OFFERS, type Decided, type Proposal, type ProposalPhase } from 'objects';
 import { GOOD_VIEW, NOTES_SCHEMA } from './views';
 import type { InboxEntry } from '../../src/lib/api/inbox';
 import { definitionNowKey } from '../../src/lib/api/proposals';
@@ -20,6 +20,9 @@ export const FACTORY = 'nemia';
 
 /** The instant every fixture is dated to, so a story draws the same words whatever day it is drawn on. */
 const AT = '2026-11-15T18:00:00.000Z';
+
+/** The person's own decision, as a press on the board records it. */
+const OWN = { how: 'own' } as const satisfies Decided;
 
 /** The phases that follow a decline: the person's, named. */
 const DECLINING: readonly ProposalPhase[] = ['declined'];
@@ -49,8 +52,8 @@ export const proposal = (name: string, phase: ProposalPhase, widens = false) => 
   status: {
     phase,
     proposedBy: { agent: 'nemia' },
-    ...(PROPOSAL_OFFERS[phase].approve || DECLINING.includes(phase) ? {} : { approvedBy: { by: 'person' as const, at: AT } }),
-    ...(DECLINING.includes(phase) ? { declinedBy: { user: OWNER_USER, at: AT } } : {}),
+    ...(PROPOSAL_OFFERS[phase].approve || DECLINING.includes(phase) ? {} : { approvedBy: { by: 'person' as const, at: AT, decided: OWN } }),
+    ...(DECLINING.includes(phase) ? { declinedBy: { user: OWNER_USER, at: AT, decided: OWN } } : {}),
     changes: [{ resource: 'hires', name: 'build.plan', verb: 'update', access: widens ? 'widens' : 'same' }],
     widens,
   },
@@ -60,10 +63,11 @@ export const proposal = (name: string, phase: ProposalPhase, widens = false) => 
  * A proposal the person declined, as the api answers it: the machinery's sentence, and beside who declined it the words they gave.
  * @param name The proposal's name.
  * @param message Why they declined it; none where they gave none.
+ * @param decided Whose decision it was.
  */
-export const declined = (name: string, message?: string) => {
+export const declined = (name: string, message?: string, decided: Decided = OWN) => {
   const made = proposal(name, 'declined');
-  const declinedBy = { user: OWNER_USER, at: AT, ...(message === undefined ? {} : { message }) };
+  const declinedBy = { user: OWNER_USER, at: AT, decided, ...(message === undefined ? {} : { message }) };
   return { ...made, status: { ...made.status, declinedBy, message: 'it was declined.' } } satisfies Proposal;
 };
 
@@ -690,7 +694,7 @@ export const listed = (name: string, phase: ProposalPhase, at: string, title: st
       proposedBy: more.by ?? { user: 'owner' },
       ...(more.approvedBy === null || !JUDGED_YES.includes(phase)
         ? {}
-        : { approvedBy: more.approvedBy ?? { by: 'person' as const, user: 'owner', at } }),
+        : { approvedBy: more.approvedBy ?? { by: 'person' as const, user: 'owner', at, decided: OWN } }),
       ...(more.declinedBy === undefined ? {} : { declinedBy: more.declinedBy }),
       ...(more.message === undefined ? {} : { message: more.message }),
       changes: objects.map((o) => ({

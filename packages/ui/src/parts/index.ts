@@ -12,6 +12,7 @@ export { CodeBlock } from './code-block.tsx';
 export { CopyId } from './CopyId.tsx';
 export { cutEdge, cutFoot, cutHold, cutPoints, cutRing, cutShape, type CutSize } from './cut.ts';
 export { CutTag } from './CutTag.tsx';
+export { Decision } from './Decision.tsx';
 export { DiffBar, DiffCount, DiffItem, DiffLines } from './Diff.tsx';
 export { FieldDiff, emptyWords } from './FieldDiff.tsx';
 export { FileLabel, FileName } from './FileName.tsx';

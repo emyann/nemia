@@ -100,6 +100,7 @@ export const Declined: Story = {
     await userEvent.click(pressIn(canvasElement));
     await taken(canvasElement, /try 2 asked/);
     await expect(gateSent.approve).toEqual({
+      decided: { how: 'own' },
       files: [
         { path: OWED.home.path, content: OWED.home.content, answer: 'decline', message: 'The action is under the fold.' },
         { path: OWED.runs.path, content: OWED.runs.content, answer: 'accept' },
@@ -135,6 +136,7 @@ export const AcceptAllSent: Story = {
     await userEvent.click(pressIn(canvasElement));
     await taken(canvasElement, /approved, try 1/);
     await expect(gateSent.approve).toEqual({
+      decided: { how: 'own' },
       files: [OWED.home, OWED.font].map(({ path, content }) => ({ path, content, answer: 'accept' })),
     });
     await settled(canvasElement);
@@ -164,6 +166,7 @@ export const SentBackWhole: Story = {
     await userEvent.click(gate.getByRole('button', { name: 'Send it back' }));
     await taken(canvasElement, /try 2 asked/);
     await expect(gateSent.approve).toEqual({
+      decided: { how: 'own' },
       message: 'Draw them again.',
       files: [OWED.home, OWED.runs, OWED.removed].map(({ path, content }) => ({ path, content, answer: 'decline' })),
     });

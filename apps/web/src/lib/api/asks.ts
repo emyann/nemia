@@ -5,7 +5,7 @@
  */
 
 import { Schema } from 'effect';
-import { RunConditionWritten, type RetryMode, type RunApprove, type RunStepStatus } from 'objects';
+import { type Decided, RunConditionWritten, type RetryMode, type RunApprove, type RunStepStatus } from 'objects';
 import { decoded } from './read.ts';
 import { call, runs, write } from './objects.ts';
 
@@ -49,13 +49,14 @@ const TRY_MAY = "The ask may be written: look at the step's note on the run's pa
  * @param namespace The namespace of the run: its factory's, `default` for a run of none.
  * @param runId The run's id.
  * @param step The step to try again.
- * @param how How it is tried: the mode, a model, words for the try, the budget raised to in dollars, and the answers to its questions.
+ * @param how How it is tried: the mode, a model, words for the try, the budget raised to in dollars, the answers to its questions,
+ * and whose decision the answer is, which the api takes only beside words or answers.
  */
 export async function askTry(
   namespace: string,
   runId: string,
   step: string,
-  how: { mode: RetryMode; model?: string; message?: string; budget?: number; answers?: readonly QuestionAnswer[] },
+  how: { mode: RetryMode; model?: string; message?: string; budget?: number; answers?: readonly QuestionAnswer[]; decided?: Decided },
 ) {
   const asked = await runs.retry(namespace, runId, step, how, TRY_MAY);
   return decoded(retryRoute(namespace, runId, step), AskedTrySchema, asked, TRY_MAY);
@@ -85,7 +86,8 @@ export async function askTry(
  * @param namespace The namespace of the run: its factory's, `default` for a run of none.
  * @param runId The run's id.
  * @param step The step waiting at its gate, or the loop's step out of rounds.
- * @param how The approval's words, the answers to the step's questions, the caps changed at the gate, and the answers to its files.
+ * @param how The approval's words, the answers to the step's questions, the caps changed at the gate, the answers to its files, and
+ * whose decision it is.
  */
 export const approveStep = (
   namespace: string,
@@ -98,6 +100,7 @@ export const approveStep = (
     declined?: readonly { node: string; name: string }[];
     accepted?: readonly { node: string; name: string }[];
     files?: RunApprove['files'];
+    decided?: Decided;
   },
 ) =>
   runs

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { CutPress, InDeck, PendingButton } from '@/components/look';
 
 /**
@@ -8,6 +9,7 @@ import { CutPress, InDeck, PendingButton } from '@/components/look';
  * @param props.held Whether it waits on a field.
  * @param props.why What it waits on, said on its hover.
  * @param props.quiet Whether the dialog's filled press is another's, a fix's.
+ * @param props.aside What is said beside it: whose decision the answer is.
  * @param props.children Its words.
  */
 export function AskPress({
@@ -16,6 +18,7 @@ export function AskPress({
   held,
   why,
   quiet = false,
+  aside,
   children,
 }: {
   form: string;
@@ -23,23 +26,27 @@ export function AskPress({
   held: boolean;
   why?: string | undefined;
   quiet?: boolean;
+  aside?: ReactNode;
   children: string;
 }) {
   const words = pending ? 'Asking…' : children;
   return (
-    <InDeck>
+    <InDeck aside={aside}>
       {(inDeck) => (
-        <span title={why} className="inline-flex">
-          {inDeck && !quiet ? (
-            <CutPress form={form} type="submit" pending={pending} isDisabled={held}>
-              {words}
-            </CutPress>
-          ) : (
-            <PendingButton form={form} pending={pending} variant="outlined" type="submit" isDisabled={held}>
-              {words}
-            </PendingButton>
-          )}
-        </span>
+        <>
+          <span title={why} className="inline-flex">
+            {inDeck && !quiet ? (
+              <CutPress form={form} type="submit" pending={pending} isDisabled={held}>
+                {words}
+              </CutPress>
+            ) : (
+              <PendingButton form={form} pending={pending} variant="outlined" type="submit" isDisabled={held}>
+                {words}
+              </PendingButton>
+            )}
+          </span>
+          {!inDeck && aside}
+        </>
       )}
     </InDeck>
   );

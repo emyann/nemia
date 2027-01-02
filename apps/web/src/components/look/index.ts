@@ -21,6 +21,7 @@ export { RankTag } from './RankTag';
 export { FENCE_EDGE, FenceCount, FigureMove, type GoodWay, type Moved } from './ForAgainst';
 export { CutTextArea } from './CutTextArea';
 export { CutTextField } from './CutTextField';
+export { useWhose, WhoseDecision, type WhoseHeld } from './WhoseDecision';
 export { CutIconPress } from './CutIconPress';
 export { CutFrame, FRAMED_ROW, FRAMED_TABLE, TableAtCut, type FrameHue } from './CutFrame';
 export { CountBadge } from './CountBadge';

@@ -312,6 +312,7 @@ export function gateRun({ asks = [], changes = [], questions = [], more = {}, ti
     ...tryOf(2, CODES.gate, true, closeout),
     answer: answered ?? null,
     answeredBy: { kind: 'user', user: 'operator', token: 'ops' },
+    decided: { how: 'relayed', of: 'ann' },
   };
   const tries = answered ? [asked, second] : [tryOf(1, CODES.gate, true, closeout)];
   const design = {

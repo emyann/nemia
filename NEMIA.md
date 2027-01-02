@@ -14,7 +14,7 @@ team that works it is the `sdlc` template's, `packages/templates/sdlc/agents/`, 
 - A change its card settles, needing no design whatever its size, goes to `quick` (`--workflows quick`, or `workflow: quick` on its card): implement, then a review,
   then a landing nobody is asked to approve — Agora's pass files it. `packages/templates/sdlc/workflows/quick/WORKFLOW.md` says what goes through it; a card that
   leaves a decision open goes straight to `build`.
-- A quick or build run's change is read by Agora, not by the person (build's spec is the person's, at the design step's gate): there is
+- A quick or build run's change is read by Agora, not by the person (build's spec is answered at the design step's gate): there is
   nothing to bring you for its landing, and `nemia approve` is refused
   there (*What waits on the person*, below, says what is still yours on such a run, and how to ask to read one yourself).
 - A landing that refused says why (`nemia decide <run>` prints the land step's words). Where the work must change, the person fixes it on the run's
@@ -36,8 +36,8 @@ another or drop, with what its stats say.
 
 ## What waits on the person
 
-- `build`'s design step's gate (Seldon's spec) is the person's when the spec changes the model, a layer's contract or anything of
-  taste: a name, a shipped instruction, the board's look. Bring it with the spec's `why` and its placement findings quoted.
+- Which decisions are the person's, and which step's gate is whose, is said in the instruction the store keeps (`nemia factory words
+  nemia`, *Involvement*). It wins where a line of this file reads otherwise.
 - **A `build` or `quick` run's landing is not gated at all, and waits on nobody**: its review's pass files land on the next tick, and the land step,
   a wait node with no session, waits on conditions the landing add-on's program writes (`nemia approve <run> land` is refused there). There is nothing to
   bring the person about it. What is still theirs on such a run: a check that refused, a review that asked twice and is `exhausted` (`nemia retry <run>

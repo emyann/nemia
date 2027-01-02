@@ -204,13 +204,16 @@ changed without a new version number, the change is still rejected: publish a ne
 
 A conflict in a file that belongs to an object of the tree is resolved by a proposal of that object, its owner:
 
-| The conflicted file                                                        | Its owner                                                     |
-| -------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| A text file directly in a workflow's folder: a step, a script next to them | that Workflow, its other files in `spec.files`                |
-| An agent's file, or the result schema or a view next to it                 | that Agent, in `spec.output`, `spec.view` and `spec.gateView` |
-| A text file in a skill's folder, at any depth                              | that Skill, its other files in `spec.files`                   |
-| A step's hire in the factory's file (`hires`)                              | the Hire named `<workflow>.<step>`                            |
-| The rules and the instruction file, RULES.md and NEMIA.md                  | the Factory itself                                            |
+| The conflicted file                                                                                       | Its owner                                                     |
+| --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| A text file directly in a workflow's folder: a step, a script next to them (but not its README.md, below) | that Workflow, its other files in `spec.files`                |
+| An agent's file, or the result schema or a view next to it                                                | that Agent, in `spec.output`, `spec.view` and `spec.gateView` |
+| A text file in a skill's folder, at any depth                                                             | that Skill, its other files in `spec.files`                   |
+| A step's hire in the factory's file (`hires`)                                                             | the Hire named `<workflow>.<step>`                            |
+| The rules and the instruction file, RULES.md and NEMIA.md                                                 | the Factory itself                                            |
+
+A workflow's README.md is the exception. A conflict in it proposes the Workflow too, but no spec carries a README, so the factory's own
+file is kept whatever you choose.
 
 `nemia factory resolve` records each choice. Once every conflict of an owner has a choice, it proposes that object as the choices
 make it, at its current version, and prints the command that approves it: `nemia proposals approve <proposal> -n <factory>`. The
@@ -223,7 +226,10 @@ and so on) shows up in `nemia factory upgrade --dry-run` as a conflict, with the
 not recorded: keep the existing version with `--ours`, or provide a file.
 
 Every other conflict is settled by your choice alone. That covers the factory file's other keys (its revisions policy is your
-setting) or the whole file, a file nested deeper in a workflow's folder, and a file that isn't text. A carried file, in the tree's
-carried folder (a script that a check runs), also stays your choice. Every workflow shares it, so no object owns it, and a proposal's
-access review judges what an agent may do, not what a script does. Giving carried files their own kind waits on a way to review that
-code.
+setting) or the whole file, a file nested deeper in a workflow's folder, a file that isn't text, and a shared script, in
+the tree's carried folder.
+
+A shared script belongs to the template or the add-on that brings it, and changes with a new version of that package. No proposal
+changes one, because some shared scripts are the code of programs that run on the host. A script of the factory's own goes next to the
+step that runs it, where a proposal of the Workflow can change it, or in [an add-on of your own](/docs/attach-an-add-on/#write-your-own),
+which can bring a new shared script but not replace one that is there.

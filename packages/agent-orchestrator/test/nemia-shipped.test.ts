@@ -320,7 +320,7 @@ test('each reason a try waits on the person for has a section of bring-what-wait
 const SECTIONS: Record<string, string[]> = {
   'skills/recruit-or-create/SKILL.md': ['When', 'Search', 'Read each against the need', 'Propose', 'Recruit', 'Create'],
   'skills/first-meeting/SKILL.md': ['When', 'Introduce yourself', 'The offer', 'Never unasked'],
-  'agents/nemia.md': ['What you learn of the person'],
+  'agents/nemia.md': ['Who decides', 'What you learn of the person'],
   'skills/bring-what-waits/SKILL.md': ["A factory's upgrade", "A factory's takeover"],
   'skills/create-a-factory/SKILL.md': ['1. Ask what it is for', '2. Propose a template, where one fits', '9. Stop, and say what stands'],
   'skills/write-a-card/SKILL.md': ["Read the factory's rules first", 'Its labels'],

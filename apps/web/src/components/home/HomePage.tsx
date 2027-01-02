@@ -4,9 +4,9 @@
  * of the runs not finished (`useFactoryLines`), and asks nothing of its own.
  */
 import { useQuery } from '@tanstack/react-query';
-import { AtWorkSign, CutFrame, FactoryMark, MeaningTag, RankTag, SectionHead, TextLink, useArrivals, SentWord } from '@/components/look';
+import { AtWorkSign, CutFrame, FactoryMark, RankTag, SectionHead, TextLink, useArrivals, SentWord } from '@/components/look';
 import { Moving, MovingGroup, useEmptied } from 'ui/parts';
-import { Body, Label, Title } from 'ui/ds';
+import { Body, Label, Tag, Title } from 'ui/ds';
 import { WaitReason } from '../run/WaitReason';
 import { factoriesQuery, type Factory } from '@/lib/api/factories';
 import { openRunsQuery } from '@/lib/api/runs';
@@ -58,9 +58,9 @@ function WaitingRow({ row, names, arrives }: { row: BellRow; names: readonly str
         </Body>
       )}
       {row.waitsFor.map((word, at) => (
-        <MeaningTag key={word} hue="yours" data-wait-ring={at === 0 ? '' : undefined}>
+        <Tag key={word} color="yours" data-wait-ring={at === 0 ? '' : undefined}>
           {word}
-        </MeaningTag>
+        </Tag>
       ))}
       {row.blocks.length > 0 && (
         <div className={REASON}>

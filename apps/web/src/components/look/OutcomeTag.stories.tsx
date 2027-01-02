@@ -26,7 +26,7 @@ export const Applied: Story = {
   play: async ({ canvasElement }) => {
     const tag = read(canvasElement, 'applied');
     await expect(tag.textContent).toBe('✓applied');
-    await expect(tag).toHaveAttribute('data-meaning', 'sage');
+    await expect(tag).toHaveAttribute('data-color', 'sage');
   },
 };
 
@@ -46,7 +46,7 @@ export const Failed: Story = {
   play: async ({ canvasElement }) => {
     const tag = read(canvasElement, 'failed');
     await expect(tag.textContent).toBe('!failed');
-    await expect(tag).toHaveAttribute('data-meaning', 'failure');
+    await expect(tag).toHaveAttribute('data-color', 'failure');
   },
 };
 
@@ -56,7 +56,7 @@ export const Waiting: Story = {
   play: async ({ canvasElement }) => {
     const tag = read(canvasElement, 'waiting');
     await expect(tag.textContent).toBe('waiting');
-    await expect(tag).toHaveAttribute('data-meaning', 'yours');
+    await expect(tag).toHaveAttribute('data-color', 'yours');
   },
 };
 
@@ -66,6 +66,6 @@ export const Stale: Story = {
   play: async ({ canvasElement }) => {
     const tag = read(canvasElement, 'stale');
     await expect(tag.textContent).toBe('stale');
-    await expect(tag).toHaveAttribute('data-meaning', 'grey');
+    await expect(tag).toHaveAttribute('data-color', 'grey');
   },
 };

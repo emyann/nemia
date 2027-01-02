@@ -11,7 +11,7 @@ import type { CardNote, CardSpend, CardTime, HeadFact, PartHead as Head, PartSiz
 import type { Awaited } from '@/lib/waitLine';
 import { cn } from '@/lib/utils';
 import { RankWord } from '../../agent/RankWord';
-import { ConditionLine, LimitBar, MeaningTag } from '../../look';
+import { ConditionLine, LimitBar } from '../../look';
 import { CutTag, Reading, ReadingLines } from 'ui/parts';
 
 /** The ink of the time box's figure, by its kind's meaning. */
@@ -38,15 +38,9 @@ function Key({ children, className }: { children: string; className?: string }) 
 export function StateTag({ head }: { head: Head }) {
   return (
     <CutTag edge={head.tag.variant === 'outlined'}>
-      {head.tag.color === 'alive' ? (
-        <MeaningTag data-step-tag hue="alive" className="uppercase">
-          {head.tag.word}
-        </MeaningTag>
-      ) : (
-        <Tag data-step-tag color={head.tag.color} variant={head.tag.variant} className="uppercase">
-          {head.tag.word}
-        </Tag>
-      )}
+      <Tag data-step-tag color={head.tag.color} variant={head.tag.variant} className="uppercase">
+        {head.tag.word}
+      </Tag>
     </CutTag>
   );
 }

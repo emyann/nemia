@@ -33,7 +33,6 @@ export { Marker } from './Marker';
 export { MarkdownEditor } from './MarkdownEditor';
 export type { EditorProblem, EditorStatus } from './MarkdownEditorView';
 export { MotionRoot, PageFade, SlideAlong } from './MotionRoot';
-export { MeaningTag } from './MeaningTag';
 export { OutcomeTag } from './OutcomeTag';
 export { Pager } from './Pager';
 export { PageName, Plate, type PlateHue } from './Plate';

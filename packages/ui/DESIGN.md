@@ -161,6 +161,11 @@ follows the spec.
 - **Switch:** a plate that says On or Off in a cell (*The switch*), where
   Material has a pill and a round handle that slides. It is drawn by a recipe,
   so it reads none of Material's switch tokens.
+- **Tag:** it takes the meanings as colours (`yours`, `alive`, `failure`, and
+  rest's `grey` and `sage`), and a variant, `ink`, the colour's ink with no
+  ground and no border, for a tag whose cut draws its edge. The theme's
+  roles have no colour for a session at work. They are a recipe's
+  (`apps/web/src/components/look/tag.recipe.ts`).
 - **Checkbox, selected:** `--md-comp-checkbox-selected-container-color` is
   `on-surface`, where Material has `primary`;
   `--md-comp-checkbox-selected-icon-color` is `surface`, where Material has

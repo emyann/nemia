@@ -2,9 +2,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CircleAlert, type LucideIcon, ShieldCheck, ShieldOff } from 'lucide-react';
 import { type BareAllowed, type Wall, WALL_NEED } from 'objects';
-import { MeaningTag, PendingButton, PendingSwitch } from '@/components/look';
+import { PendingButton, PendingSwitch } from '@/components/look';
 import { Moving, MovingGroup, Instant } from 'ui/parts';
-import { Body, Button, TextField } from 'ui/ds';
+import { Body, Button, Tag, TextField } from 'ui/ds';
 import { allowBare, disallowBare, wallQuery } from '@/lib/api/wall';
 import { WriteRefusal } from '@/lib/api/read';
 import { WALL_WORDS, wallShown } from '@/lib/wall';
@@ -180,12 +180,12 @@ export function WallRow({ wall }: { wall: Wall }) {
       className="flex flex-col py-3"
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <MeaningTag hue={drawn.hue} data-piece-word title={drawn.hover}>
+        <Tag color={drawn.hue} data-piece-word title={drawn.hover}>
           <span className="inline-flex items-center gap-1">
             <Glyph aria-hidden className="size-3.5" />
             {drawn.text}
           </span>
-        </MeaningTag>
+        </Tag>
         <Body size="medium" component="span" className="font-mono break-all">
           {WALL_NEED}
         </Body>

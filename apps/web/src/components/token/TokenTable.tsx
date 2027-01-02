@@ -1,8 +1,8 @@
 import { useRef } from 'react';
 import { UserRound } from 'lucide-react';
-import { Body, Cell, Column, Label, Row, Skeleton, Table, TableBody, TableHeader } from 'ui/ds';
+import { Body, Cell, Column, Label, Row, Skeleton, Table, TableBody, TableHeader, Tag } from 'ui/ds';
 import { cn } from 'ui/ds/utils';
-import { CutFrame, FRAMED_ROW, FRAMED_TABLE, MeaningTag, TableAtCut } from '@/components/look';
+import { CutFrame, FRAMED_ROW, FRAMED_TABLE, TableAtCut } from '@/components/look';
 import { Reading, Instant } from 'ui/parts';
 import type { Token } from '@/lib/api/tokens';
 import { rolesWord, tokenColumnsOf } from '@/lib/tokens';
@@ -74,9 +74,9 @@ function TokenRow({
             <span className="inline-flex flex-wrap items-center gap-1">
               <Instant at={token.expiresAt} about="Expires" className="whitespace-nowrap" />
               {token.expired && (
-                <MeaningTag hue="failure" data-token-expired>
+                <Tag color="failure" data-token-expired>
                   expired
-                </MeaningTag>
+                </Tag>
               )}
             </span>
           )}

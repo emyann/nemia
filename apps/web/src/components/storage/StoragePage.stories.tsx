@@ -7,17 +7,12 @@ import { factoriesQuery } from '@/lib/api/factories';
 import { atRest } from 'ui/stories/play';
 import { offering } from '../../../.storybook/fixtures/factories';
 import {
-  FIRST_FAILED,
   MANY_FACTORIES,
   NO_DAYS,
   NOT_MEASURED,
-  NOTHING_BESIDE,
   ONE_FACTORY,
-  RESCANNING,
-  SCAN_FAILED,
   SCANNED,
   SCANNING,
-  STOPPED,
   storageAnswered,
 } from '../../../.storybook/fixtures/storage';
 import { StoragePage } from './StoragePage';
@@ -203,85 +198,3 @@ export const Scanned: Story = {
 
 /** The same at 360 pixels: the bars of what is beside the store under the store's own. */
 export const ScannedNarrow: Story = { ...Scanned, args: { width: 360 } };
-
-/** Another scan at work: the last result stays. */
-export const Rescanning: Story = {
-  parameters: { msw: { handlers: storageAnswered(ONE_FACTORY, RESCANNING) } },
-  play: async ({ canvasElement }) => {
-    const page = await drawn(canvasElement);
-    await expect(canvasElement.querySelector('[data-scan-line]')).toHaveTextContent('Scanning');
-    await expect(page.getByRole('region', { name: 'Beside the store' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
-  },
-};
-
-/** A scan that failed after a whole one: it says so and why, and the last result stays. */
-export const ScanFailed: Story = {
-  parameters: { msw: { handlers: storageAnswered(ONE_FACTORY, SCAN_FAILED) } },
-  play: async ({ canvasElement }) => {
-    const page = await drawn(canvasElement);
-    await expect(page.getByText('Scan failed: The daemon ended while it ran.')).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Beside the store' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Scan again' })).toBeVisible();
-  },
-};
-
-/** The first scan failed: the block says so and why, over the way to start another. */
-export const FirstScanFailed: Story = {
-  parameters: { msw: { handlers: storageAnswered(ONE_FACTORY, FIRST_FAILED) } },
-  play: async ({ canvasElement }) => {
-    const page = await drawn(canvasElement);
-    await expect(page.getByText('Scan failed: The daemon ended while it ran.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Scan' })).toBeVisible();
-  },
-};
-
-/** The first scan, stopped. */
-export const Stopped: Story = {
-  parameters: { msw: { handlers: storageAnswered(ONE_FACTORY, STOPPED) } },
-  play: async ({ canvasElement }) => {
-    const page = await drawn(canvasElement);
-    await expect(page.getByText('Stopped')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Scan' })).toBeVisible();
-  },
-};
-
-/** A scan that found nothing outside the store says so in the map's place. */
-export const NothingBeside: Story = {
-  parameters: { msw: { handlers: storageAnswered(ONE_FACTORY, NOTHING_BESIDE) } },
-  play: async ({ canvasElement }) => {
-    const page = await drawn(canvasElement);
-    await expect(page.getByText('Nothing is beside the store.')).toBeVisible();
-  },
-};
-
-/** Scan pressed, then Stop: the block changes over in its place each time, and the focus goes to the press that takes the other's. */
-export const Pressed: Story = {
-  parameters: { msw: { handlers: storageAnswered(ONE_FACTORY) } },
-  play: async ({ canvasElement }) => {
-    const page = await drawn(canvasElement);
-    const block = canvasElement.querySelector('[data-scan-block]')!;
-    await userEvent.click(page.getByRole('button', { name: 'Scan' }));
-    await waitFor(() => expect(page.getByText('Scanning')).toBeVisible());
-    await expect(canvasElement.querySelector('[data-scan-block]'), 'the block stays, and what it says changes').toBe(block);
-    const stop = page.getByRole('button', { name: 'Stop' });
-    await waitFor(() => expect(stop).toHaveFocus());
-    await userEvent.click(stop);
-    await waitFor(() => expect(page.getByText('Stopped')).toBeVisible());
-    await waitFor(() => expect(page.getByRole('button', { name: 'Scan' })).toHaveFocus());
-    atRest();
-  },
-};
-
-/** Stop pressed on a scan that had just ended by itself: its result is drawn, with no error, and the focus is on Scan again. */
-export const StoppedTooLate: Story = {
-  parameters: { msw: { handlers: storageAnswered(ONE_FACTORY, SCANNING, SCANNED) } },
-  play: async ({ canvasElement }) => {
-    const page = await drawn(canvasElement);
-    await userEvent.click(page.getByRole('button', { name: 'Stop' }));
-    await waitFor(() => expect(page.getByRole('region', { name: 'Beside the store' })).toBeVisible());
-    await expect(page.queryByRole('alert')).toBeNull();
-    await waitFor(() => expect(page.getByRole('button', { name: 'Scan again' })).toHaveFocus());
-    atRest();
-  },
-};

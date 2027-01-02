@@ -326,6 +326,8 @@ export const apiEnvOf = (root: string, bin: string) =>
     /** The folder the api's tick works in; a request is placed by its factory alone, the checkout read through FACTORIES' `hiring`. */
     HKB_REPO: path.join(root, 'checkout'),
     CLAUDE_CONFIG_DIR: path.join(root, 'claude'),
+    /** The command line's cache, which a scan of what is beside the store sizes: in the store, never this machine's. */
+    XDG_CACHE_HOME: path.join(root, 'cache'),
     /** The quota asked of the e2e's claude on every read, so the quota page reads the answer it has just written. */
     HKB_QUOTA_KEEP_MS: '0',
     /**

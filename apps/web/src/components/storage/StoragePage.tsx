@@ -28,7 +28,7 @@ import { notCounted, scanBlocks, scanShown } from '@/lib/storageScan';
 import { Body, Button, Headline, Label, Menu, Skeleton, Title } from 'ui/ds';
 import { cn } from 'ui/ds/utils';
 import { FileName, Instant, Reading, Refusal } from 'ui/parts';
-import { NotCountedList, ScanBlock, ScanLine, useFocusOnPress, useScan } from './StorageScan';
+import { NotCountedList, NothingBeside, ScanBlock, ScanLine, useFocusOnPress, useScan } from './StorageScan';
 
 /** How the map draws each fate. */
 const TONE: Record<StorageFate, SpaceTone> = { Kept: 'kept', Leaves: 'leaves', Yours: 'yours' };
@@ -255,17 +255,18 @@ const Measured = ({ at, unread }: { at: string; unread: number | null }) => (
 /** A side's blocks as the map draws them. */
 const toneBlocks = (blocks: readonly StorageBlock[]) => mapBlocks(blocks).map(({ fate, ...block }) => ({ ...block, tone: TONE[fate] }));
 
-/** A line in the place of a map there is none of. */
-const NoMap = ({ children }: { children: ReactNode }) => (
-  <Body size="large" component="p" className="m-0">
-    {children}
-  </Body>
-);
-
 /** The store's side: its map, or that nothing has measured it. */
 const storeSide = (storage: StoreStorage, blocks: readonly StorageBlock[]) =>
   storage.at === null
-    ? { id: 'store', head: <TotalHead name="The store" total="Not measured" />, instead: <NoMap>Not measured yet.</NoMap> }
+    ? {
+        id: 'store',
+        head: <TotalHead name="The store" total="" />,
+        instead: (
+          <Body size="large" component="p" className="m-0">
+            Not measured yet.
+          </Body>
+        ),
+      }
     : {
         id: 'store',
         head: <TotalHead name="The store" total={sizeOr(storage.bytes)} />,
@@ -298,8 +299,7 @@ const besideSide = (scanner: Scanner, blocks: readonly StorageBlock[]) => {
     };
   const head = <TotalHead name="Beside it" total={roundSize(scan.last.bytes)} />;
   if (bytesIn(blocks) > 0) return { ...side, head, label: 'Beside the store', blocks: toneBlocks(blocks) };
-  const isEmpty = scan.last.folders.length === 0;
-  return { ...side, head, instead: <NoMap>{isEmpty ? 'Nothing is beside the store.' : 'Nothing beside the store has a size.'}</NoMap> };
+  return { ...side, head, instead: <NothingBeside last={scan.last} /> };
 };
 
 /** When the store was measured, and the last scan's line beside it, once there is a result. */

@@ -397,6 +397,29 @@ export function storeFactory(name: string, text: string) {
 }
 
 /**
+ * A folder outside the seeded store with a file in it, mounted read-only on the factory `factory`, for a scan to find.
+ * @param factory The factory's name.
+ * @param name The folder's name.
+ * @returns Puts the factory back, and takes away the folder and what a scan wrote in the store.
+ */
+export function mountedBeside(factory: string, name: string) {
+  const beside = apiEnv.WF_FOLDER_ROOTS;
+  if (store === undefined || !beside) throw new Error('no store is served, so nothing is beside it: serve one first');
+  const scanned = path.join(store, 'storage-scan.json');
+  const folder = path.join(beside, name);
+  const before = storedFactory(factory);
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, 'held'), 'x'.repeat(64 * 1024));
+  const { volumes, ...rest } = JSON.parse(before) as { volumes: object[] };
+  storeFactory(factory, JSON.stringify({ ...rest, volumes: [...volumes, { path: folder, readOnly: true }] }, null, 2));
+  return () => {
+    storeFactory(factory, before);
+    fs.rmSync(folder, { recursive: true, force: true });
+    fs.rmSync(scanned, { force: true });
+  };
+}
+
+/**
  * The MCP servers recorded for the factory `name` in the seeded store, by server name: none where none is recorded.
  * @param name The factory's name.
  */

@@ -169,7 +169,8 @@ export const TwoSides: Story = {
     const perWeight = shelf.reduce((sum, one) => sum + one.area, 0) / shelf.reduce((sum, one) => sum + one.weight, 0);
     for (const { weight, area, slack } of [...shelf, ...yard]) await expect(Math.abs(area - weight * perWeight)).toBeLessThanOrEqual(slack);
     await expect(within(canvasElement).getByRole('img', { name: 'Old carts of Ines, 12 GB, Yours, Lent, Behind the gate' })).toBeVisible();
-    const name = within(canvasElement).getByText('Old carts o');
+    const name = canvasElement.querySelector('[data-space-side="yard"] [data-space-block="yours"] [data-slot="typography"]')!;
+    await expect(name).toHaveTextContent('Old carts o');
     await expect(getComputedStyle(name).textTransform, 'a name a person gave keeps its own case').toBe('none');
     await expect(getComputedStyle(name).fontSize).toBe('13px');
   },

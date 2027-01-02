@@ -211,6 +211,16 @@ export const ScanBlock = ({ scanner, shown }: { scanner: Read; shown: Shown }) =
   </div>
 );
 
+/**
+ * What stands in the place of a map where the last whole scan sized nothing.
+ * @param props.last What it found.
+ */
+export const NothingBeside = ({ last }: { last: ScanResult }) => (
+  <Body size="large" component="p" className="m-0">
+    {last.folders.length === 0 ? 'Nothing is beside the store.' : 'Nothing beside the store has a size.'}
+  </Body>
+);
+
 /** When the last whole scan ran, how long it took, and how many names it could not read. */
 const LastScan = ({ last }: { last: ScanResult }) => (
   <Quiet>
@@ -256,7 +266,7 @@ export const ScanLine = ({ scanner, shown, last }: { scanner: Read; shown: Shown
  */
 export const NotCountedList = ({ items }: { items: readonly NotCounted[] }) =>
   items.length === 0 ? null : (
-    <section data-storage-uncounted className="flex min-w-0 flex-col gap-1">
+    <section data-storage-uncounted className="flex min-w-0 flex-col gap-1 pt-4">
       <Label size="large" component="h2" className="m-0 uppercase">
         Not counted
       </Label>

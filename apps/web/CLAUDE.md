@@ -204,8 +204,9 @@ chart; `RuleBar` and `RangeBar` place a figure by `shareOf` and `spanOf`, in who
 `sparkPoint`, all of `lib/chart.ts`, proved by `contracts/chart-scale.contract.ts` for whole figures alone, in a unit of the caller's
 own, cents or milliseconds);
 `SpaceMap` for what something holds as blocks sized by what they weigh, solid, hatched or a yellow outline by what becomes of each (`kept`,
-`leaves`, `yours`), which is a list of bars in a box under its `@xl` and folds that list under the map from there, and `SpaceLegend` for the three
-looks' words (`packages/ui/DESIGN.md`, *A map of space*; `spaceMap`, `lib/spaceMap.ts`, its edges proved by `contracts/space-map.contract.ts` and
+`leaves`, `yours`), which is a list of bars in a box under its `@xl` and folds that list under the map from there; handed two `sides` it draws both on one
+scale (`spaceSides`, `lib/spaceMap.ts`, proved by `contracts/space-sides.contract.ts`), and a side with no map draws what it is given
+`instead`; and `SpaceLegend` for the three looks' words, with one for a dashed box where there is one (`packages/ui/DESIGN.md`, *A map of space*; `spaceMap`, `lib/spaceMap.ts`, its edges proved by `contracts/space-map.contract.ts` and
 the whole map held by `test/space-map.test.ts`);
 `RankTag` for a value of a scale of two to four levels, a cut tag on the ladder of four rungs, `Level` for one of a longer or varying
 scale, flat pips before its word (`rungOf` and `levelOf`, `packages/ui/src/facts/rank.ts`, which holds the fixed scales and their direction, proved by
@@ -492,8 +493,10 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   A picture a branch of the run changed opens there too, at `?view=.changed/<branch>:<path>`, its files that branch's `pictures` of the run's
   record (`branchPictures`, `lib/branchPictures.ts`), which `BranchPictures` draws under Changed on the run's page. Where a file opens, over the page or in a new tab, is
   `useViewer` (`lib/useViewer.ts`), and the button is `OpenWide` (`packages/ui/src/parts/OpenWide.tsx`), for a step's files, a gate's and a branch's alike.
-- What the store takes is the Storage page's (`/storage`, `components/storage/`), off the one read `storageQuery`: its blocks, its words and its
-  line of days are `lib/storage.ts` (the line proved by `contracts/retention-line.contract.ts`). Each fate is the read's, and no row has a press.
+- What the store takes is the Storage page's (`/storage`, `components/storage/`), off the read `storageQuery`: its blocks, its words and its
+  line of days are `lib/storage.ts` (the line proved by `contracts/retention-line.contract.ts`). What is beside the store is the scan's,
+  `scanQuery`, which the api keeps and the browser does not: what is drawn, pressed and said of it is `scanShown` (`lib/storageScan.ts`, proved
+  by `contracts/scan-shown.contract.ts`), drawn by `StorageScan.tsx`. Each fate is the read's, and no row has a press.
   Whether a factory it names still exists is read from what the sidebar already asked (`factoriesQuery`, never enabled there).
 - The files of every run are the Files page's (`/files`, `components/files/`), off the api's list of products alone: what its filters ask,
   what a row lets a person do and what the totals say are `lib/files.ts` (proved by `contracts/file-acts.contract.ts`), and a removal tells every cache

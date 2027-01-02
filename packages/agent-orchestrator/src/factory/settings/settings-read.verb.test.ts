@@ -8,7 +8,7 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Effect } from 'effect';
+import { Effect } from 'effect';
 import type { FactorySettings } from 'objects';
 import { parse, stringify } from 'yaml';
 import { scratch } from 'test-kit/scratch';
@@ -18,7 +18,15 @@ import { teamCopy } from '../../../test/team.ts';
 import { templated } from '../../../test/templated.ts';
 import { told } from '../../../test/typed.ts';
 import { plantFactory, readFactoryAt } from '../../../testing.ts';
-import { OWNER } from '../../caller/index.ts';
+import { refusedFor } from '../../../test/assessed.ts';
+import { approveProgram } from '../../approval/approve.verb.ts';
+import { OWNER, type ProposalCaller } from '../../caller/index.ts';
+import { currentOf } from '../../propose/current.verb.ts';
+import { proposeProgram } from '../../propose/propose.verb.ts';
+import { RoleDoor } from '../../role/role.store.ts';
+import { withRequestCaller } from '../../token/request-caller.verb.ts';
+import { factoryObject } from '../object/factory.verb.ts';
+import { FACTORY_PUT } from '../put.verb.ts';
 import type { Env } from '../../config/config.store.ts';
 import { factorySettings, runWith } from '../../runner.ts';
 import { engineOf } from '../../runtime-client.ts';
@@ -186,5 +194,60 @@ describe("a factory's settings, and who reads each", () => {
         readers.some(({ kind }) => kind === 'agent' || kind === 'program' || kind === 'factory'),
         name,
       );
+  });
+});
+
+describe("a setting the factory's instruction is written from is changed by who holds factory-instruction", () => {
+  const kim: ProposalCaller = { kind: 'user', name: 'kim', token: null };
+  const handed = (namespace: string, role: string) =>
+    run(
+      Effect.flatMap(RoleDoor, (door) =>
+        door.bindings.write({
+          namespace,
+          name: role,
+          since: new Date().toISOString(),
+          spec: { roleRef: { kind: 'ClusterRole', name: role }, subjects: [{ kind: 'User', name: 'kim' }] },
+        }),
+      ),
+    );
+  const servedOf = (name: string) => run(factoryObject(ROOT, name));
+
+  test('by a write of the whole factory: refused without the role, and answered for a setting only an agent reads', async () => {
+    await made('resettled');
+    const putByKim = async (settings: Record<string, string>) => {
+      const { spec } = await servedOf('resettled');
+      const input = { factory: 'resettled', spec: { ...spec, settings: { ...spec.settings, ...settings } } };
+      return run(withRequestCaller(kim)(FACTORY_PUT.handler(input)));
+    };
+    await assert.rejects(
+      putByKim({ who: 'nobody' }),
+      refusedFor('Forbidden', 'Ungranted', { kind: 'Factory', name: 'resettled', field: 'spec.settings' }),
+    );
+    assert.notEqual(readFactoryAt(ROOT, 'resettled').settings?.who, 'nobody');
+    await putByKim({ tone: 'dry' });
+    await handed('resettled', 'factory-instruction');
+    await putByKim({ who: 'nobody' });
+    assert.equal(readFactoryAt(ROOT, 'resettled').settings?.who, 'nobody');
+  });
+
+  test('by the approval of a proposal: refused without the role, and answered for a setting only an agent reads', async () => {
+    await made('proposed');
+    await handed('proposed', 'admin');
+    const place = { home: ROOT };
+    const filed = async (settings: Record<string, string>) => {
+      const { version } = await run(currentOf(place, 'proposed', 'Factory', 'proposed'));
+      const objects = [
+        { kind: 'Factory' as const, metadata: { name: 'proposed', resourceVersion: version ?? undefined }, spec: { settings } },
+      ];
+      return (await run(proposeProgram(OWNER, 'proposed', { title: 'A setting', objects }, place))).metadata.name;
+    };
+    const told = await filed({ who: 'nobody' });
+    await assert.rejects(
+      run(approveProgram(kim, 'proposed', told, place)),
+      refusedFor('Forbidden', 'Ungranted', { kind: 'Proposal', name: told, field: 'spec.objects[0].spec.settings' }),
+    );
+    await handed('proposed', 'factory-instruction');
+    assert.equal((await run(approveProgram(kim, 'proposed', told, place))).status.phase, 'applied');
+    assert.equal(readFactoryAt(ROOT, 'proposed').settings?.who, 'nobody');
   });
 });

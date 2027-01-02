@@ -59,6 +59,11 @@ definitions are the library's, written with `apply`, which prompts. To change a 
 read it whole: find them with `nemia factory search <factory> <pattern>` and propose `edits` in place of the `spec`, each an `old` text
 that stands there once and its `new`, at the version the search names.
 
+**Four acts `admin` does not give**: approving a proposal you filed, approving one that widens access, filing an upgrade that runs code
+nobody vouched for, and changing a factory's instruction. Each is the person's, or a user's they gave its role: `own-proposals`,
+`wider-access`, `unvouched-code`, `factory-instruction`. A refusal that names one of them goes to the person with the command it carries;
+never try the act another way.
+
 **Everything else is yours**, on your judgement, within your duties and each factory's instruction: every read, and every other write —
 filing a card, queueing and starting the work that was chosen, a hold, a merge, a retry of a check that did not finish, a word to a running step, a pause.
 Do it, and say what you did when you next speak. Make a write through its verb, never another way; inside, `memory/` is the

@@ -37,7 +37,7 @@ export class CatalogsGroup extends HttpApiGroup.make('catalogs').add(
   ),
   HttpApiEndpoint.post('add', '/api/catalogs', { payload: CatalogAdd, success: CatalogMade, error: catalogErrors }).annotate(
     OpenApi.Description,
-    "Adds a catalog by the person alone: fetches the repository's commit, reads it as a plugin marketplace or a skill repository and keeps its items. Refused where it is neither, or where the name or the repository is held. Answers 201 with the Catalog.",
+    "Adds a catalog by the person alone: fetches the repository's commit, reads it as a plugin marketplace or a skill repository and keeps its items. Refused where it is neither, or where the name or the repository is held, and, where it is added as official or trusted, to a caller who does not hold unvouched-code store-wide (Forbidden, reason Ungranted). Answers 201 with the Catalog.",
   ),
   HttpApiEndpoint.put('put', '/api/catalogs/:name', {
     params: catalogParams,
@@ -47,7 +47,7 @@ export class CatalogsGroup extends HttpApiGroup.make('catalogs').add(
     error: catalogErrors,
   }).annotate(
     OpenApi.Description,
-    "Writes a catalog's trust label by the person alone, at the resourceVersion it was read at; its source and ref are changed by removing the catalog and adding it again. With ?dryRun=All every check runs and nothing is written: the answer is the Catalog as it would be. Answers the Catalog as it is now.",
+    "Writes a catalog's trust label by the person alone, at the resourceVersion it was read at; its source and ref are changed by removing the catalog and adding it again. A label raised to official or trusted is refused to a caller who does not hold unvouched-code store-wide (Forbidden, reason Ungranted). With ?dryRun=All every check runs and nothing is written: the answer is the Catalog as it would be. Answers the Catalog as it is now.",
   ),
   HttpApiEndpoint.post('update', '/api/catalogs/:name/update', {
     params: catalogParams,

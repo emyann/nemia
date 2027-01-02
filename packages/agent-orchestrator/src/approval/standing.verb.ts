@@ -2,7 +2,8 @@
  * What a caller stands on in a factory when it approves a proposal (`Standing`, `contracts/proposal-approval.contract.ts`): what the roles
  * bound to it there grant of the proposal (`recordedGrantsFor`, with each role's rules, judged by `approvalGranted` and `changesGranted`
  * as they stand now, and by `escalationUntil` over each Role and RoleBinding it writes, until the ends it gives), and, for an agent, the
- * rules for auto a user confirmed it over that factory's proposals (`proposalRulesIn`). Read afresh at each approval and each pass.
+ * rules for auto a user confirmed it over that factory's proposals (`proposalRulesIn`); and which of the approvals `admin` does not give
+ * it holds (`kept`), each as a gate that names its role would take its answer. Read afresh at each approval and each pass.
  */
 import { Clock, Effect, Option, Schema } from 'effect';
 import { RULE_VOCABULARY, RoleBindingSpec, RoleSpec } from 'objects';
@@ -12,10 +13,12 @@ import type { BoundGrant } from '../../contracts/role-grant.contract.ts';
 import { tried } from '../runtime-client.ts';
 import { listInForce, proposalRulesIn } from '../auto/index.ts';
 import { readConfirmed } from '../auto/auto.store.ts';
-import { endsWritten, type GrantedRules } from '../role/index.ts';
+import { endsWritten, gateAnswerOf, type GrantedRules, type KeptRole } from '../role/index.ts';
 import { escalationUntil, gatesHeldBy, grantsAt, recordedGrantsFor } from '../role/grant.verb.ts';
 import { rulesOfRoleRef } from '../role/role-ref.store.ts';
 import { RoleDoor } from '../role/role.store.ts';
+import { filedFactory } from '../factory/door/factories.store.ts';
+import { settingsInstruct, type SettingsSent } from '../factory/settings/judged.verb.ts';
 import { approvalGranted, changesGranted, subjectOf } from './approval.ts';
 
 const roleSpecOf = Schema.decodeUnknownOption(RoleSpec);
@@ -113,7 +116,13 @@ export const standingOf = (home: string, caller: Caller, facts: ProposalFacts, p
       widens: r.widens,
       proposedBy: r.proposedBy,
     }));
-    return { rules, roles: { approval: approvalGranted(caller, facts, bound), changes: changesGranted(caller, facts, bound), access } };
+    const holds = (role: KeptRole) => gateAnswerOf(role, factory, subjectOf(caller, factory), bound) === 'taken';
+    const kept = { own: holds('own-proposals'), wider: holds('wider-access'), instruction: holds('factory-instruction') };
+    return {
+      rules,
+      kept,
+      roles: { approval: approvalGranted(caller, facts, bound), changes: changesGranted(caller, facts, bound), access },
+    };
   });
 
 /**
@@ -127,16 +136,59 @@ const writtenAs = (resource: string, verb: 'create' | 'update' | 'delete') => {
   return verb === 'create' && verbs !== undefined && !verbs.includes('create') && verbs.includes('update') ? 'update' : verb;
 };
 
+/** Whether an agent or a user made a proposal, null for one made before users that names neither. */
+const proposerOf = ({ agent, user }: ProposalMade['status']['proposedBy']) =>
+  agent !== undefined ? ('agent' as const) : user !== undefined ? ('user' as const) : null;
+
+/**
+ * Whether `object` of a proposal writes the factory's instruction: a Factory whose spec carries one.
+ * @param object The object the proposal writes.
+ */
+export const writesInstruction = (object: ProposalMade['spec']['objects'][number]) =>
+  object.kind === 'Factory' && (object.spec as { readonly instruction?: unknown } | undefined)?.instruction !== undefined;
+
+/**
+ * Whether `object` of a proposal writes settings of the Factory, which its template may write the instruction from.
+ * @param object The object the proposal writes.
+ */
+export const writesSettings = (object: ProposalMade['spec']['objects'][number]) =>
+  object.kind === 'Factory' && settingsOf(object) !== undefined;
+
+/** The settings `object`, a Factory, names, undefined for none. */
+const settingsOf = (object: ProposalMade['spec']['objects'][number]) =>
+  (object.spec as { readonly settings?: SettingsSent } | undefined)?.settings;
+
 /**
  * A proposal as approval reads it, waiting or not as `waiting` says.
  * @param proposal The proposal as the store holds it, or as it is made before it is written.
  * @param waiting Whether it waits on an approval.
  */
-export const factsOf = (proposal: ProposalMade, waiting: boolean) => ({
+const factsOf = (proposal: ProposalMade, waiting: boolean) => ({
   factory: proposal.metadata.namespace ?? '',
   name: proposal.metadata.name,
   proposedBy: proposal.status.proposedBy.agent ?? proposal.status.proposedBy.user ?? null,
+  proposer: proposerOf(proposal.status.proposedBy),
   waiting,
   changes: proposal.status.changes.map(({ resource, name, verb }) => ({ resource, name, verb: writtenAs(resource, verb) })),
   widens: proposal.status.widens,
+  instructs: proposal.spec.objects.some(writesInstruction),
+});
+
+/**
+ * `factsOf` as `caller`'s approval is judged: for a user, a proposal that changes a setting the factory's instruction is written from
+ * writes the instruction too, read over the settings the factory holds now (`settingsInstruct`). An agent is judged by its rules, which
+ * ask nothing of it.
+ * @param home The store's root.
+ * @param caller The user or agent that approves.
+ * @param proposal The proposal as the store holds it, or as it is made before it is written.
+ * @param waiting Whether it waits on an approval.
+ */
+export const factsFor = Effect.fnUntraced(function* (home: string, caller: Caller, proposal: ProposalMade, waiting: boolean) {
+  const facts = factsOf(proposal, waiting);
+  const object = proposal.spec.objects.find(writesSettings);
+  const settings = object && settingsOf(object);
+  if (facts.instructs || caller.kind !== 'user' || settings === undefined) return facts;
+  const factory = yield* filedFactory(facts.factory, 'upgrade').pipe(Effect.orElseSucceed(() => undefined));
+  if (factory === undefined) return facts;
+  return { ...facts, instructs: yield* settingsInstruct(home, factory, settings) };
 });

@@ -6,7 +6,11 @@
  * reads), grant every change the proposal makes (its verb on its resource and name), each judged by the roles' one judgement
  * (`grantOf`), and hold every rule of each Role and RoleBinding the proposal writes, at the proposal's factory (`escalationOf`,
  * `escalation.contract.ts`), so no caller grants by an approval what it does not hold itself; since the built-in `edit` grants no answer,
- * only a role that answers (`admin`, or one written so) approves. A user approves outright, its own proposals among them. An agent
+ * only a role that answers (`admin`, or one written so) approves. A user approves outright, under no rule, but three approvals stay kept
+ * from whoever holds `admin` alone (`KeptApproval`): of a proposal it made itself, of one that widens access, and of one that writes the
+ * factory's instruction. Each is a role of its own, held as the role a gate names is (`gateAnswerOf`, `gate-role.contract.ts`): the user
+ * `owner` holds them all by the built-in `system:gates`, and hands one on by binding it, so who operates for a person is not that person
+ * until they say so. An agent
  * approves only in its own factory (a store-wide session in any), only under one of its confirmed rules that covers every change and
  * says outright it takes a widening where the proposal widens access, and never a proposal its own agent made, from any session of it.
  * The approver is judged as its agent, the subject its rules are confirmed for, in the proposal's factory: never by the step or run of
@@ -72,16 +76,28 @@ export type MayPropose = Implementation<typeof mayProposeSpec>;
 
 /**
  * A proposal as approval reads it: its factory and name, who proposed it (a user's or an agent's name; null: a proposal made before users
- * that names no agent, the owner's), whether it waits, its changes, and whether it widens.
+ * that names no agent, the owner's) and which of the two that is (`proposer`, null with it), whether it waits, its changes, whether it
+ * widens, and whether it writes the factory's instruction (`instructs`: a Factory object whose spec carries one).
  */
 export type ProposalFacts = {
   readonly factory: string;
   readonly name: string;
   readonly proposedBy: string | null;
+  readonly proposer: CallerKind | null;
   readonly waiting: boolean;
   readonly changes: readonly Change[];
   readonly widens: boolean;
+  readonly instructs: boolean;
 };
+
+/**
+ * An approval `admin` does not give a user, by the name of the built-in role that does: of its own proposal, of a proposal that widens
+ * access, and of one that writes the factory's instruction.
+ */
+export type KeptApproval = 'own-proposals' | 'wider-access' | 'factory-instruction';
+
+/** Which of the kept approvals the caller holds in the proposal's factory, each as a gate that names that role would take its answer. */
+export type KeptHeld = { readonly own: boolean; readonly wider: boolean; readonly instruction: boolean };
 
 /**
  * What the roles bound to the caller grant of one proposal, as `approvalGranted` and `changesGranted` judge them: whether they grant the
@@ -92,17 +108,20 @@ export type ProposalFacts = {
 export type RolesGrant = { readonly approval: boolean; readonly changes: boolean; readonly access: boolean };
 
 /**
- * What the caller stands on in the proposal's factory: its confirmed rules (an agent's; a user approves under none), and what its roles
- * grant of this proposal (`approvalGranted`, `changesGranted` and `escalationOf`, read from every binding that could hold it there: the
- * factory's RoleBindings and every ClusterRoleBinding, the built-in ones among them).
+ * What the caller stands on in the proposal's factory: its confirmed rules (an agent's; a user approves under none), the kept approvals
+ * it holds (`kept`, a user's; an agent's rules say what it approves), and what its roles grant of this proposal (`approvalGranted`,
+ * `changesGranted` and `escalationOf`, read from every binding that could hold it there: the factory's RoleBindings and every
+ * ClusterRoleBinding, the built-in ones among them).
  */
 export type Standing = {
   readonly rules: readonly ProposalRule[];
+  readonly kept: KeptHeld;
   readonly roles: RolesGrant;
 };
 
 /**
- * Why an approval is refused: any refusal of a proposal, `Ungranted` where the caller's roles do not grant the approval or a change, and
+ * Why an approval is refused: any refusal of a proposal, `Ungranted` where the caller's roles do not grant the approval or a change or
+ * the approval is a kept one the user does not hold (`keptLacking` names which), and
  * `Escalates` where the proposal writes a Role or a RoleBinding that grants a rule the caller does not hold.
  */
 export type ApprovalRefusedReason = ProposalRefusal;
@@ -177,6 +196,41 @@ const someRuleTakes = (rules: readonly ProposalRule[], p: ProposalFacts) => rule
 /** Whether the caller's roles grant the approval and every change, and it holds every rule the proposal's roles and bindings grant. */
 const rolesHold = (standing: Standing) => standing.roles.approval && standing.roles.changes && standing.roles.access;
 
+/** Whether `caller` is the user who made `p`: a user and an agent of one name are two. */
+const isOwnUsers = (caller: Caller, p: ProposalFacts) =>
+  caller.kind === 'user' && p.proposer === 'user' && p.proposedBy !== null && p.proposedBy === caller.name;
+
+/** Whether a user holds every kept approval `p` asks of it. */
+const keptHold = (caller: Caller, p: ProposalFacts, kept: KeptHeld) =>
+  (!isOwnUsers(caller, p) || kept.own) && (!p.widens || kept.wider) && (!p.instructs || kept.instruction);
+
+const keptLackingSpec = spec<(caller: Caller, proposal: ProposalFacts, kept: KeptHeld) => readonly KeptApproval[]>({
+  ensures: {
+    itsOwn: {
+      description: 'A user lacks own-proposals exactly where it made the proposal itself and does not hold that role',
+      condition: ({ input: [caller, p, kept], output }) => output.includes('own-proposals') === (isOwnUsers(caller, p) && !kept.own),
+    },
+    wider: {
+      description: 'A user lacks wider-access exactly where the proposal widens access and it does not hold that role',
+      condition: ({ input: [caller, p, kept], output }) =>
+        output.includes('wider-access') === (caller.kind === 'user' && p.widens && !kept.wider),
+    },
+    instruction: {
+      description: 'A user lacks factory-instruction exactly where the proposal writes the instruction and it does not hold that role',
+      condition: ({ input: [caller, p, kept], output }) =>
+        output.includes('factory-instruction') === (caller.kind === 'user' && p.instructs && !kept.instruction),
+    },
+  },
+  open: true,
+});
+
+/**
+ * `keptLacking`'s type, which `src/approval/approval.ts` takes: the roles a user must be handed before its approval of a proposal is
+ * taken, none for an agent, whose rules judge it. The order and any repeat are the code's (`open`): a refusal names each, whatever the
+ * order.
+ */
+export type KeptLacking = Implementation<typeof keptLackingSpec>;
+
 const approvalGrantedSpec = spec<(caller: Caller, proposal: ProposalFacts, bound: readonly BoundGrant[]) => boolean>({
   ensures: {
     grantedWhereTheRolesGrantIt: {
@@ -232,6 +286,20 @@ const proposalApprovalSpec = spec<(caller: Caller, proposal: ProposalFacts, stan
         'No caller approves a proposal that writes a role or a role binding granting a rule the caller does not hold at the proposal’s factory',
       condition: ({ input: [, , standing], output }) => standing.roles.access || output.kind === 'refused',
     },
+    noUserApprovesItsOwnUnlessHanded: {
+      description: 'No user approves a proposal it made itself unless it holds own-proposals, whatever else its roles grant',
+      condition: ({ input: [caller, p, standing], output }) => !isOwnUsers(caller, p) || standing.kept.own || output.kind === 'refused',
+    },
+    noUserWidensUnlessHanded: {
+      description: 'No user approves a proposal that widens access unless it holds wider-access, whoever made it',
+      condition: ({ input: [caller, p, standing], output }) =>
+        caller.kind === 'agent' || !p.widens || standing.kept.wider || output.kind === 'refused',
+    },
+    noUserInstructsUnlessHanded: {
+      description: 'No user approves a proposal that writes the factory’s instruction unless it holds factory-instruction',
+      condition: ({ input: [caller, p, standing], output }) =>
+        caller.kind === 'agent' || !p.instructs || standing.kept.instruction || output.kind === 'refused',
+    },
     aUserApprovesOutright: {
       description: 'A user’s approval is outright, never under a rule',
       condition: ({ input: [caller], output }) => caller.kind === 'agent' || output.kind === 'refused' || output.by === 'person',
@@ -246,9 +314,10 @@ const proposalApprovalSpec = spec<(caller: Caller, proposal: ProposalFacts, stan
     },
     aUserApprovesWhatItsRolesHold: {
       description:
-        'A user approves a waiting proposal, its own among them, wherever its roles grant the approval and every change and it holds every rule the proposal grants',
+        'A user approves a waiting proposal wherever its roles grant the approval and every change, it holds every rule the proposal grants, and it holds each kept approval the proposal asks',
       condition: ({ input: [caller, p, standing], output }) =>
-        !(caller.kind === 'user' && p.waiting && rolesHold(standing)) || (output.kind === 'approved' && output.by === 'person'),
+        !(caller.kind === 'user' && p.waiting && rolesHold(standing) && keptHold(caller, p, standing.kept)) ||
+        (output.kind === 'approved' && output.by === 'person'),
     },
     anAgentApprovesWhenAllHold: {
       description:

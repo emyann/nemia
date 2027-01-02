@@ -453,6 +453,32 @@ export const startFixes = (unknown: readonly string[], suggested: readonly strin
 export const personFixes = () =>
   served([{ name: 'Have a person file it', hint: 'A person files it, on the board or from their own shell.' }]);
 
+/**
+ * An act `admin` does not give, asked by who does not hold the role that does: a holder does it, or the role is handed over, by `nemia
+ * bind` for a user in a factory, else by a binding written, which words say.
+ * @param roles The built-in roles that are lacked.
+ * @param user The user who asked; null for an agent, which `nemia bind` names none of.
+ * @param factory The factory the act is in; null for the whole store, or a factory not made yet.
+ */
+export const keptFixes = (roles: readonly string[], user: string | null, factory: string | null) => {
+  const all = roles.join(' and ');
+  return served([
+    { name: 'Ask who holds the role', hint: `Ask a user who holds ${all} to do it: the owner does, and whoever they handed it to.` },
+    user !== null && factory !== null
+      ? {
+          name: roles.length === 1 ? 'Have the role handed over' : 'Have the roles handed over',
+          acts: roles.map((role) => ({
+            command: 'bind',
+            args: { role: { value: role }, user: { value: user }, factory: { value: factory } },
+          })),
+        }
+      : {
+          name: roles.length === 1 ? 'Have the role bound' : 'Have the roles bound',
+          hint: `Have who holds ${all} write a ${factory === null ? 'ClusterRoleBinding' : 'RoleBinding'} of the ClusterRole ${all} that names this caller, with nemia apply -f.`,
+        },
+  ]);
+};
+
 /** A commit to fetch where no git place is reached: words, since where it is run is what changes. */
 export const fetchFixes = () => served([{ name: 'Run it on the daemon', hint: 'Run it through the daemon, which fetches it.' }]);
 

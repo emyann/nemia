@@ -878,9 +878,14 @@ describe('the check of a template folder: the whole folder passes, and each rule
         roleRef: { kind: 'ClusterRole', name: 'system:gates' },
         subjects: [{ kind: 'Agent', name: 'implementer' }],
       });
+      docs['rolebindings/kept/rolebinding.yaml'] = doc('RoleBinding', 'kept', {
+        roleRef: { kind: 'ClusterRole', name: 'wider-access' },
+        subjects: [{ kind: 'Agent', name: 'implementer' }],
+      });
     });
     assertRefused(bound, 'rolebindings/signers/rolebinding.yaml', ['spec', 'roleRef', 'name'], 'signer');
     assertRefused(bound, 'clusterrolebindings/all/clusterrolebinding.yaml', ['spec', 'roleRef', 'name'], 'system:gates');
+    assertRefused(bound, 'rolebindings/kept/rolebinding.yaml', ['spec', 'roleRef', 'name'], 'wider-access');
   });
   test('a duty of a program is taken as one of its writes: names it, and each that names nothing is refused where it stands', () => {
     const FILE = 'programs/keeper/program.yaml';

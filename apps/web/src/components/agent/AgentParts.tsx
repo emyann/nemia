@@ -8,36 +8,10 @@ import { linkOptions } from '@tanstack/react-router';
 import { factoryLevel, Trail } from '../nav/Trail';
 import { usePagePlace } from '../nav/useSeat';
 import { definitionLink, workflowLink } from '../../lib/factoryAddress';
-import { container, hairline } from 'ui/facts/meaning';
-import { AgentFace, RouteLink } from '@/components/look';
+import { AgentFace, FromBadge, RouteLink } from '@/components/look';
 import { Body } from 'ui/ds';
 
 const LINK = 'underline decoration-outline hover:decoration-on-surface';
-
-/** The word for each origin an agent is read from. */
-const AGENT_FROM: Readonly<Record<AgentListing['from'], string>> = {
-  factory: "the factory's",
-  repo: 'this repository',
-  user: 'the user library',
-  builtin: 'Built in',
-};
-
-/** Where an agent is read from, as the Workflows page badges a workflow: yours, this repository's, the factory's or Nemia's. */
-export function FromBadge({ from }: { from: AgentListing['from'] }) {
-  return (
-    <Body
-      size="small"
-      component="span"
-      data-from={from}
-      className={cn(
-        'px-2 py-0.5 leading-none font-medium',
-        from === 'user' ? container.grey : 'bg-surface-container-highest text-on-surface-variant',
-      )}
-    >
-      {AGENT_FROM[from]}
-    </Body>
-  );
-}
 
 /**
  * A node that names an agent, or a step it fills, linked to its step's page: `workflow › step`; a repository's, a factory's own, and a
@@ -285,20 +259,12 @@ export function SkillSourceBadge({ from, foundIn = null }: { from: SkillSource |
   const folder = from === null && foundIn !== null;
   const lost = from === null && !folder;
   return (
-    <Body
-      size="small"
-      component="span"
+    <FromBadge
+      word={folder ? SOURCE_BADGES.repo : from ? SOURCE_BADGES[from] : 'not found'}
+      tone={lost ? 'failure' : from === 'builtin' ? 'hairline' : 'quiet'}
       data-skill-from={folder ? 'folder' : (from ?? 'none')}
-      className={cn(
-        'shrink-0 px-2 py-0.5 leading-none font-medium',
-        from === 'user' && container.grey,
-        (from === 'repo' || folder) && 'bg-surface-container-highest text-on-surface-variant',
-        from === 'builtin' && hairline,
-        lost && container.failure,
-      )}
-    >
-      {folder ? SOURCE_BADGES.repo : from ? SOURCE_BADGES[from] : 'not found'}
-    </Body>
+      className="shrink-0"
+    />
   );
 }
 

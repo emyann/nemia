@@ -10,6 +10,7 @@ import { container } from 'ui/facts/meaning';
 import { CARD_WORDS } from '../../lib/words';
 import { useNow } from 'ui/parts';
 import { Body } from 'ui/ds';
+import { StateChip } from '@/components/look';
 import { namespaceOf } from '@/lib/factories';
 import { RefusalBox } from '../remedy/RefusalBox';
 
@@ -20,15 +21,9 @@ import { RefusalBox } from '../remedy/RefusalBox';
 export function CardStateChip({ state }: { state: CardState }) {
   const { word, title, hue } = CARD_WORDS[state];
   return (
-    <Body
-      size="small"
-      component="span"
-      data-card-state={state}
-      title={title}
-      className={`inline-flex items-center whitespace-nowrap px-1.5 py-0.5 font-mono leading-none ${container[hue]}`}
-    >
+    <StateChip data-card-state={state} title={title} className={container[hue]}>
       {word}
-    </Body>
+    </StateChip>
   );
 }
 

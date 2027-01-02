@@ -1,27 +1,13 @@
 /**
- * The parts the Workflows page's cards and a workflow's own page share: where a workflow is read from, your workflows' folder, why
+ * The parts the Workflows page's cards and a workflow's own page share: your workflows' folder, why
  * one has no builder, and what either page says of a place it lists no workflows in.
  */
 import type { ReactNode } from 'react';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { storeQuery } from '../../lib/api/store.ts';
 import { type WorkflowRow } from '../../lib/api/workflows.ts';
-import { fromWord, type ListPlace } from '../../lib/factories';
+import { type ListPlace } from '../../lib/factories';
 import { repoName } from '../../lib/factory';
-import { container } from 'ui/facts/meaning';
-
-/** Where a workflow is read from, read in `factory` (`fromWord`): the user library, this repository's, or the factory's. */
-export function FromBadge({ from, factory }: { from: WorkflowRow['from']; factory?: string }) {
-  return (
-    <span
-      className={`px-2 py-0.5 text-body-small leading-none font-medium ${
-        from === 'user' ? container.grey : 'bg-surface-container-highest text-on-surface-variant'
-      }`}
-    >
-      {fromWord(from, factory)}
-    </span>
-  );
-}
 
 /** Your workflows' folder, as the api answers it (`storeQuery`). */
 export function YoursFolder() {

@@ -7,8 +7,8 @@ import { WorkflowAside, WorkflowSteps } from './WorkflowSteps';
 import { WorkflowCostLine } from './WorkflowCostLine';
 import { Body } from './WorkflowBody';
 import { WorkflowFiles } from './WorkflowFiles';
-import { FromBadge, NoBuilder, Unplaced } from './WorkflowParts';
-import { CutPress, GraphMark, MarkLegend, pressStep, FactoryTags, StripTabList } from '@/components/look';
+import { NoBuilder, Unplaced } from './WorkflowParts';
+import { CutPress, GraphMark, MarkLegend, pressStep, FactoryTags, FromBadge, StripTabList } from '@/components/look';
 import { Glyph } from 'ui/parts';
 import { factoriesQuery, factoryTriggersQuery, type Factory } from '@/lib/api/factories';
 import {
@@ -27,7 +27,7 @@ import { gatesOf } from '@/lib/stepTags';
 import { startsOf } from '@/lib/triggers';
 import { useBar } from '@/lib/useBar';
 import { useFrameSize } from '@/lib/useFrameSize';
-import { listPlace, whyNotStarted, workflowFactories } from '@/lib/factories';
+import { fromWord, listPlace, whyNotStarted, workflowFactories } from '@/lib/factories';
 import { workflowLink, workflowsLink } from '@/lib/factoryAddress';
 import { DEFAULT_NAMESPACE } from 'objects';
 import type { FileAsked } from '../../../contracts/workflow-files.contract.ts';
@@ -442,7 +442,7 @@ function WorkflowHeader({
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <Glyph name="workflows" className="size-5 shrink-0 text-on-surface-variant" />
         <h1 className="min-w-0 break-all font-mono text-body-large font-semibold">{name}</h1>
-        <FromBadge from={from} factory={factory} />
+        <FromBadge word={fromWord(from, factory)} />
         <FactoryTags names={tags} linked />
         {(press || onBuild || removable) && <span aria-hidden className="ml-auto" />}
         {press}

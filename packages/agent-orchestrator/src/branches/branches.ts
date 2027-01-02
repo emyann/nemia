@@ -34,9 +34,9 @@ export function resultSteps(steps: readonly StepSpec[], run?: Run) {
 
 /**
  * The branches of a run's result, each once, in the order of its steps: each result step's own (`resultSteps`), or, for one that runs no
- * session and has none on the record (a wait, a condition, a card, a workflow node, a command), those its work came from: the branches of
- * the nearest steps before it that have one. So a run that ends on a node past its work still names that work, and is read merged once it
- * is on the base. A session step with no branch yet names none. Pure.
+ * session and has none on the record (a condition, a card, a workflow node, a wait with no workspace before it), those its work came
+ * from: the branches of the nearest steps before it that have one. So a run that ends on a node past its work still names that work, and
+ * is read merged once it is on the base. A session step with no branch yet names none. Pure.
  * @param run The run.
  * @param steps Its steps.
  */

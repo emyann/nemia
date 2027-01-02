@@ -371,7 +371,7 @@ test('REFUSED: a folder of workflows is not a workflow, and the refusal names th
 
 test('the shipped examples are valid workflows too', () => {
   const examples = path.join(import.meta.dirname, '..', 'wf-examples');
-  for (const d of fs.readdirSync(examples, { withFileTypes: true }).filter((e) => e.isDirectory())) {
+  for (const d of fs.readdirSync(examples, { withFileTypes: true }).filter((e) => e.isDirectory() && e.name !== 'agents')) {
     assert.ok(loadWorkflows(path.join(examples, d.name)).length, `${d.name} has steps`);
   }
 
@@ -1087,13 +1087,14 @@ const readIn = (dir: string) => (file: string) => {
   }
 };
 
-/** Every workflow folder there is to read: the tests' team's `dev`, and the package's examples. */
+/** Every workflow folder there is to read: the tests' team's `dev`, and the package's examples, whose agents are in `agents/` beside them. */
 const everyFolder = () => {
   const examples = path.join(import.meta.dirname, '..', 'wf-examples');
   return [
     TEAM_DEV,
     ...fs
       .readdirSync(examples)
+      .filter((name) => name !== 'agents')
       .map((name) => path.join(examples, name))
       .filter((dir) => fs.statSync(dir).isDirectory()),
   ] satisfies string[];

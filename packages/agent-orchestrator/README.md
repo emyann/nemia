@@ -1670,6 +1670,11 @@ The rule is git's, and `assess` decides it as a pure function:
 
 Followers that a condition routes apart are not siblings: when two steps wait on one condition and are started by routes of it with none in common, a run takes one of them, so the one it takes is its parent's only follower and **inherits** (`routedApart`, applied by `ranShape`). A card, workflow or wait node has no workspace, so it is no sibling either: a step beside one inherits as if it were alone, whether the node is on a route or on none. A command node has one, and a step beside it forks.
 
+A step that follows a command alone inherits the workspace the command ran in, which is the one of the step before the command. So where two
+commands follow one step they share its workspace, and the step after each **forks** from its own command (`lineShared`, proved by
+`contracts/line-shared.contract.ts`, applied by `ranShape`). Each of the two is handed off as it ends: the first to end commits what both
+have written so far, under its own name. Nothing is lost, but the commit's name can be wrong.
+
 **`after: a, b` already meant "wait for both". It now also means "and give me both."** No new key:
 the thing the author asked for is the thing they get.
 
@@ -3113,8 +3118,7 @@ wrote on the next pass. A person's write or approved proposal over a template's 
 
 ## A command node: `run:`
 
-A node with `run:` and no session runs its shell line as a workload of its own on the `command` harness, in its first parent's
-workspace, told its parent's closeout (`WF_CLOSEOUT`), its parent's files folder (`WF_PARENT_ARTIFACTS`) and the file it may answer in (`WF_ANSWER`). Every node that runs signs off with a
+A node with `run:` and no session runs its shell line as a workload of its own on the `command` harness, told its parent's closeout (`WF_CLOSEOUT`), its parent's files folder (`WF_PARENT_ARTIFACTS`) and the file it may answer in (`WF_ANSWER`). Every node that runs signs off with a
 closeout: a session's own, a condition's answer, a command's exit. Exit 0 signs it off `done`, its output the JSON object it left in `WF_ANSWER`
 (decoded by `output:`); any other exit fails it, and an answer that is not one JSON object leaves it unsigned. The runtime keeps the
 first 4096 bytes of an answer (`TERMINATION_MESSAGE_BYTES`) and says nothing of a cut, so an answer stays well under them, never a
@@ -3123,6 +3127,14 @@ kept (`answerCut`). Its closeout's summary, the one line its step's row shows, i
 (each try runs the line afresh), a failure policy by exit code, `nemia retry` and `gate:` as a step does, and nothing a session or a
 check needs (`check:`, `checks:`, `workspace:`, `resume:`, a route, an instruction). It acts as the agent it names, under a token
 bound to its try, and load refuses one that names none.
+
+It runs in the workspace of the nearest step before it that stood in one of the run's (`commandHome`, proved by
+`contracts/command-home.contract.ts`), the first its `after:` names where several did. Where none did, it is cut one as a first session step
+is (`commandPlaceFor`): a folder with the run's inputs, or a worktree off the run's base with its dependencies. It never runs in a person's
+clone. Its record keeps that workspace and its branch, so the step after it continues there, a retry runs there again, and it is handed off
+as a session step is: in a repository run what it leaves uncommitted is committed on the branch under its name, and a command that writes
+nothing moves no branch. So is a file something else left there: a command before a landing commits it, and the landing then waits for `ci` on
+the new head.
 
 ## A wait node: `waitsFor:`
 
@@ -3134,8 +3146,8 @@ protection rules gate a job in the same way. The loader lays each name as a cond
 reads a step's checks reads these: its row says `checking`, names each undecided condition and the program that writes it (or that none
 does), and the same words reach `nemia get runs`, the board and the MCP port.
 
-The node files no task. When its parents have passed, the pass lays its record with its checks and no task (`taskId` is null), in its
-first parent's workspace, and stands on its checks alone: `pending`, `checking`, `verified`, or `failed (check)` where a condition is
+The node files no task. When its parents have passed, the pass lays its record with its checks and no task (`taskId` is null), in
+the workspace a command there would run in (`commandHome`), or in none where no step before it stood in one, and stands on its checks alone: `pending`, `checking`, `verified`, or `failed (check)` where a condition is
 written False. A False refuses it as any failed check does and the run waits on a person: `retries:` is refused at load, and
 `nemia retry --recheck` is a new try, whose conditions are written afresh, since a condition belongs to the try it was written for.
 It takes `kind:`, `after:`, `place:` and `waitsFor:`; load refuses any other key, `gate:` and `check:` among them, an instruction, an

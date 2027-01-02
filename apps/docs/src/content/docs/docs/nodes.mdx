@@ -59,14 +59,25 @@ packages/templates/sdlc/workflows/build/file-cards.md
 
 ## Command
 
-A command node runs one shell line, with no session. It acts as an agent, the one it names or the one the factory
-[hires](/docs/factories/#hires) into it: its calls to Nemia are judged by that agent's [roles](/docs/roles/).
+A command node runs one shell line, with no session. This one prepares a file for the step after it:
 
 ```snippet
-packages/templates/add-ons/accept-files/steps/accept-files.md
+packages/agent-orchestrator/wf-examples/prepare/prepare.md
 ```
 
-This one runs `true`, which does nothing: it is there for its gate, which asks you about the files the run changed.
+```snippet
+packages/agent-orchestrator/wf-examples/prepare/write.md
+```
+
+A command works where the step before it worked. A command that comes first gets a folder of its own, with the files you gave the run. The
+next step continues there, so `write` finds the list.
+
+With `place: git`, the same two files work in a repository. The command runs in the run's own worktree, never in your clone, and what it
+leaves there is committed on the run's branch. Two commands that run side by side after one step share its worktree: the first to end
+commits what both have written so far, under its own name.
+
+A command acts as an agent, the one it names or the one the factory [hires](/docs/factories/#hires) into it: its calls to Nemia are judged
+by that agent's [roles](/docs/roles/).
 
 ## Wait
 

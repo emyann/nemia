@@ -25,15 +25,19 @@
  *   working directory: Claude Code allows a read through a symlink only when the link and its target both match, so a `dontAsk` job is
  *   denied `Read`, `Grep` and `ls` under a linked `node_modules` with no prompt.
  *
- * The same file says where a step works (`workspacePlan`, `givenPlan`), what the cut it works in is called (`cutName`, `LINE_NAME`) and
- * which finished steps hand their work off on a pass (`handOffDue`).
+ * The same file says where a step works (`workspacePlan`, `givenPlan`) and where a command and a wait node stand
+ * (`homeOf`), what the cut it works in is called (`cutName`, `LINE_NAME`) and which finished steps hand their work off on a pass
+ * (`handOffDue`).
  */
 import path from 'node:path';
+import { isCommandNode } from '../command-node/index.ts';
 import { isJoin } from '../joined/index.ts';
 import { conditionOf, routesTo, type StepSpec } from '../step/step.ts';
 import { placeOf, type Run, type TaskPhase } from '../record/record.ts';
 import type { CheckoutInstallOf } from '../../contracts/checkout-install.contract.ts';
 import type { WorktreeDepsOf } from '../../contracts/worktree-deps.contract.ts';
+import type { CommandHome } from '../../contracts/command-home.contract.ts';
+import type { LineShared } from '../../contracts/line-shared.contract.ts';
 import type { InputsGiven } from '../../contracts/inputs-given.contract.ts';
 import type { RoutedApart } from '../../contracts/routed-apart.contract.ts';
 
@@ -451,18 +455,19 @@ export function givenPlan(run: Pick<Run, 'place' | 'inputs' | 'cards' | 'steps'>
  * Which workspace a step needs (`WorkspacePlan`). Pure. A fan-in
  * merges onto the first of its parents by name. Followers that can never work beside each other (`routedApart`: a condition routes them
  * apart, or one of them has no workspace) are one line, which `ranShape` has already made of them: the one that works is its parent's only
- * follower, and inherits.
+ * follower, and inherits. The only follower of a command forks from it where another command runs in the same workspace (`shared`).
  * @param steps The workflow's steps.
  * @param step The step asked about.
+ * @param shared Whether the workspace the step would continue in is one another command runs in (`ranShape`'s `shared`).
  */
-export function workspacePlan(steps: readonly StepSpec[], step: StepSpec) {
+export function workspacePlan(steps: readonly StepSpec[], step: StepSpec, shared = false) {
   const [first, ...also] = [...step.after].sort();
   if (first === undefined) return { kind: 'fork', from: null } satisfies WorkspacePlan;
   if (also.length) return { kind: 'merge', from: first, also } satisfies WorkspacePlan;
 
   const parent = first;
   const siblings = steps.filter((s) => s.after.includes(parent));
-  return (siblings.length === 1 ? { kind: 'inherit', from: parent } : { kind: 'fork', from: parent }) satisfies WorkspacePlan;
+  return (siblings.length === 1 && !shared ? { kind: 'inherit', from: parent } : { kind: 'fork', from: parent }) satisfies WorkspacePlan;
 }
 
 /**
@@ -491,6 +496,62 @@ const works = (s: StepSpec) => s.kind !== 'card' && s.kind !== 'workflow' && s.k
 /** Whether a node is a join, or the split a join of `steps` waits for: a step after the join is cut from all the work before the split. */
 const ofAJoin = (steps: readonly StepSpec[], s: StepSpec) =>
   isJoin(s) || (s.workflow !== undefined && steps.some((j) => isJoin(j) && j.after.includes(s.name)));
+
+/**
+ * Whose workspace a node with no session of its own stands in: the nearest step before it that stood in a workspace of the run's, which in
+ * a repository run is one with a branch; null where none did. Pure, proved by `contracts/command-home.contract.ts`.
+ * @param before The steps before the node, nearest first, each with the workspace and the branch its record names.
+ * @param repository Whether the run works in a repository.
+ * @public
+ */
+export const commandHome: CommandHome = (before, repository) =>
+  before.find((stood) => stood.workspace !== null && (!repository || stood.branch !== null))?.step ?? null;
+
+/**
+ * Whether a command outside a line of work runs in its workspace, so that the step after the line is cut one of its own. Pure, proved by
+ * `contracts/line-shared.contract.ts`.
+ * @param line The command the step follows and the steps whose workspace it stood in.
+ * @param steps The steps that may run beside the step, as the line is read.
+ * @public
+ */
+export const lineShared: LineShared = (line, steps) =>
+  steps.some((s) => s.command && !line.includes(s.name) && s.after.some((name) => line.includes(name)));
+
+/** The steps before `step`, nearest first: those it waits on, in its file's order, then those each of them waits on, each once. */
+const stepsBefore = (steps: readonly StepSpec[], step: StepSpec) => {
+  const names = new Set(step.after);
+  for (const name of names) for (const before of steps.find((s) => s.name === name)?.after ?? []) names.add(before);
+  return [...names];
+};
+
+/**
+ * Where a command or a wait node stands (`commandHome`), off the run's record: the step whose workspace it is, the workspace and its
+ * branch. Undefined where no step before the node stood in a workspace of the run's.
+ * @param run The run's steps and its place.
+ * @param steps The run's workflow.
+ * @param step The node.
+ */
+export function homeOf(run: Pick<Run, 'steps' | 'place'>, steps: readonly StepSpec[], step: StepSpec) {
+  const stood = stepsBefore(steps, step).map((name) => {
+    const { workspace = null, branch = null } = run.steps[name] ?? {};
+    return { step: name, workspace, branch };
+  });
+  const name = commandHome(stood, placeOf(run) === 'git');
+  const { workspace, branch } = (name === null ? undefined : run.steps[name]) ?? {};
+  return name === null || workspace === undefined ? undefined : { step: name, workspace, ...(branch === undefined ? {} : { branch }) };
+}
+
+/** The line of work a command stands in: the command, then the home of each while that is a command or a wait node, nearest first. */
+const lineOf = (run: Pick<Run, 'steps' | 'place'>, steps: readonly StepSpec[], command: StepSpec) => {
+  const line = [command.name];
+  for (let at: StepSpec | undefined = command; at !== undefined;) {
+    const home = homeOf(run, steps, at);
+    if (home === undefined) break;
+    line.push(home.step);
+    at = steps.find((s) => s.name === home.step && (isCommandNode(s) || s.kind === 'wait'));
+  }
+  return line;
+};
 
 /** The leaf a run's own line of work is cut under: `worktrees/<run>/run`, on the branch its place names for that leaf. */
 export const LINE_NAME = 'run';
@@ -525,12 +586,13 @@ export function cutName(steps: readonly StepSpec[], step: StepSpec) {
  * one the step was filed without (`StepRecord.without`), whose work it does not take. A
  * follower that can never work beside `step` (`routedApart`: both run on routes of one condition, sharing none, or one of them has no
  * workspace) is left out too: `step` is then its parent's only follower and continues its worktree and branch. A workflow of steps with no
- * condition is the workflow. Pure.
- * @param run The run's steps, which say which were filed.
+ * condition is the workflow. Where `step` follows a command alone, `shared` says whether another command that may run beside `step` stands
+ * in the workspace it would continue in (`lineShared`): one before `step` or after it never does, nor one a condition routes apart. Pure.
+ * @param run The run's steps, which say which were filed and where each stood, and its place.
  * @param steps The run's workflow.
  * @param step The step whose workspace is cut.
  */
-export function ranShape(run: Pick<Run, 'steps'>, steps: readonly StepSpec[], step: StepSpec) {
+export function ranShape(run: Pick<Run, 'steps' | 'place'>, steps: readonly StepSpec[], step: StepSpec) {
   const byName = new Map(steps.map((s) => [s.name, s]));
   // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
   const through = (name: string, seen: ReadonlySet<string> = new Set()): string[] => {
@@ -552,5 +614,25 @@ export function ranShape(run: Pick<Run, 'steps'>, steps: readonly StepSpec[], st
   const without = run.steps[step.name]?.without ?? [];
   const onIt = { ...step, after: step.after.filter((name) => !without.includes(name)) };
   const ran = { ...onIt, after: parents(onIt).filter(filed) };
-  return { steps: shaped.map((s) => (s.name === step.name ? ran : s)), step: ran };
+  const [only, ...others] = ran.after;
+  const command = only === undefined || others.length ? undefined : byName.get(only);
+  const standsAfter = (s: StepSpec) => {
+    const names = new Set(s.after);
+    for (const name of names) {
+      const before = byName.get(name);
+      if (before !== undefined && !works(before)) for (const further of parents(before)) names.add(further);
+    }
+    return [...names];
+  };
+  const mayRunBeside = (s: StepSpec, of: StepSpec) =>
+    !downstreamOf(steps, s.name).has(step.name) && !downstreamOf(steps, step.name).has(s.name) && !routedApart(routedOf(s), routedOf(of));
+  const shared =
+    isCommandNode(command) &&
+    lineShared(
+      lineOf(run, steps, command),
+      shaped
+        .filter((s) => isCommandNode(s) && mayRunBeside(s, command))
+        .map((s) => ({ name: s.name, after: standsAfter(s), command: true })),
+    );
+  return { steps: shaped.map((s) => (s.name === step.name ? ran : s)), step: ran, shared };
 }

@@ -18,6 +18,7 @@ import {
   handOffDue,
   inFlight,
   LINE_NAME,
+  ranShape,
   retryable,
   retryRefusal as retryRefused,
   stepStatus,
@@ -761,6 +762,43 @@ describe('workspacePlan: where each step works', () => {
     const wide = [step('a'), step('b')];
     assert.deepEqual(workspacePlan(wide, wide[0]), { kind: 'fork', from: null });
     assert.deepEqual(workspacePlan(wide, wide[1]), { kind: 'fork', from: null });
+  });
+});
+
+describe('a step after a command: where it works once the command ran', () => {
+  const command = (name: string, after: string[]) => ({ ...step(name, after), kind: 'command' as const, run: 'true' });
+  const planned = (steps: StepSpec[], name: string) => {
+    const s = steps.find((x) => x.name === name);
+    assert.ok(s);
+    const at = { taskId: 't', workspace: '/wt/run', branch: 'wf/r-1/run' };
+    const ran = steps.filter((x) => x.name !== name && x.kind !== 'card');
+    const shaped = ranShape({ steps: Object.fromEntries(ran.map((x) => [x.name, at])) }, steps, s);
+    return workspacePlan(shaped.steps, shaped.step, shaped.shared);
+  };
+  const one = step('one');
+  const left = command('left', ['one']);
+  const right = command('right', ['one']);
+  test('the only step after a lone command continues where the command ran', () => {
+    assert.deepEqual(planned([one, left, step('a', ['left'])], 'a'), { kind: 'inherit', from: 'left' });
+  });
+  test('the step after each of two commands that follow one step forks from its own command', () => {
+    const steps = [one, left, right, step('a', ['left']), step('b', ['right'])];
+    assert.deepEqual(planned(steps, 'a'), { kind: 'fork', from: 'left' });
+    assert.deepEqual(planned(steps, 'b'), { kind: 'fork', from: 'right' });
+  });
+  test('so it does where the other command follows the step through a wait node or a card', () => {
+    for (const kind of ['wait', 'card'] as const) {
+      const between: StepSpec = { ...step('between', ['one']), kind };
+      const steps = [one, left, between, command('right', ['between']), step('a', ['left']), step('b', ['right'])];
+      assert.deepEqual([planned(steps, 'a').kind, planned(steps, 'b').kind], ['fork', 'fork'], kind);
+    }
+  });
+  test('a command before the step, after it, or on another route of one condition never runs beside it', () => {
+    const chain = [one, left, command('right', ['left']), step('a', ['right']), command('last', ['one', 'a'])];
+    assert.deepEqual(planned(chain, 'a'), { kind: 'inherit', from: 'right' });
+    const pick: StepSpec = { ...step('pick', ['one']), kind: 'condition', routes: { l: ['left'], r: ['right'] } };
+    const routed = [one, pick, command('left', ['pick']), command('right', ['pick']), step('a', ['left'])];
+    assert.deepEqual(planned(routed, 'a'), { kind: 'inherit', from: 'left' });
   });
 });
 

@@ -7,7 +7,7 @@ import path from 'node:path';
 import { FACTORIES_FOLDER } from '../factory/harness-folder/harness-folder.ts';
 import { HARNESSES } from '../harness/harness.ts';
 import { currentRelease, installedReleases, releasesDir } from '../release/release.store.ts';
-import { newestFirst, releaseStands } from '../retention/retention.ts';
+import { newestFirst, releaseStands } from '../retention/index.ts';
 import { storeNameKnown } from '../store-files/index.ts';
 import { uploadsDir } from '../store-files/paths.store.ts';
 import type { DiskKind, DiskPart } from 'objects';

@@ -52,7 +52,6 @@ const REMOVERS: Readonly<Record<DiskKind, Remover>> = {
 /**
  * What an entry of no factory may be a stray of (`strays`): a folder of a run no row names, or its worktrees; undefined for any other
  * entry. A record or a mark beside a run's folder is never judged a stray.
- * @param entry The entry.
  */
 export const strayOf = ({ part, kind, factory }: Pick<DiskEntry, 'part' | 'kind' | 'factory'>) => {
   if (factory !== undefined || kind === 'records' || kind === 'marks') return undefined;

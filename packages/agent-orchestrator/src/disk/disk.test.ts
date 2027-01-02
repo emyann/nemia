@@ -391,14 +391,15 @@ describe("`withKept`: what the runtime keeps by task laid over a walk's entries"
       { taskId: 't-n2', engine: {}, handed: 50, home: 500, unread: 0 },
       { taskId: 't-p1', engine: {}, handed: 30, unread: 0 },
     ];
+    const factoryOf = (taskId: string) => (taskId === 't-p1' ? 'acme' : factoryOfTask(taskId));
     const sessions = (of: readonly DiskEntry[]) =>
       of.filter((entry) => entry.part === 'sessions').map((entry) => [entry.kind, entry.factory, entry.bytes]);
-    const laid = withKept(entries, kept, factoryOfTask);
+    const laid = withKept(entries, kept, factoryOf);
     assert.deepEqual(sessions(laid), [
       ['harness-records', 'nemia', 120],
       ['harness', 'nemia', 0],
       ['home-records', 'nemia', 500],
-      ['harness-records', 'pipao', 30],
+      ['harness-records', 'acme', 30],
     ]);
     const inStore = sumOf(laid, 'engine') + sumOf(laid, 'sessions') - 500;
     assert.equal(inStore, 1000 + 100, 'what the walk read, once');

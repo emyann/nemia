@@ -48,11 +48,6 @@
       "meaning": "what the daemon prints about every factory of the machine, kept where its output goes: systemd's journal, under the unit it runs as (`journal`), or a file, one launchd or a start on demand writes among them (`file`); nowhere for a daemon that prints to a terminal or a pipe. Read a page at a time, by `admin` or a role that grants its read apart from the daemon's."
     },
     {
-      "term": "Disk kind",
-      "meaning": "what a part of the store's disk holds, the closed set under each part (`DISK_KINDS`, `packages/objects/src/words-storage.ts`): a worktree's checkout and dependencies; a run's pictures, handed files, inputs, records, marks and work folders; the content runs freeze and share (`frozen`); the engine's session output, check output, session files, journals and bodies; the sessions' records in a factory's harness folder, the rest of that folder, and the records in the folder of the machine's user (`home-records`); checks and series, each its part whole; and, of the rest, the clones, the tools, the release in use and the older ones, the old files moved aside (`imported`), the uploads, the caches, the database, the factories' own files and the names Nemia does not know (`unknown`), with `runs-other`, `engine-other` and `other` the rest of theirs. The `kind` label of a series line (`disk.bytes`).",
-      "type": "DiskKind"
-    },
-    {
       "term": "Informer",
       "meaning": "the daemon's memory of each run's judgement: what its pass judged of a run, served to the run's object, its sub-resources and the runs list while every input it was judged on holds — a run at rest across passes, a moving run within the pass that judged it — and judged again once one moves or a write through the api names the run. It also marks a finished run's observed status as recorded, so the pass leaves that run unbuilt until its judgement moves or ten minutes pass. In memory alone: a restarted daemon starts with none, and a read through it waits while the daemon's first pass fills it.",
       "see": {

@@ -228,6 +228,10 @@
             {
               "path": "packages/objects/src/run-step.ts",
               "why": "another sense: the release a session ran on (`SessionRelease`), a checkout's folder, not a wait"
+            },
+            {
+              "path": "packages/objects/src/words-storage.ts",
+              "why": "another sense: a run's checkout on the disk, a kind of what the store holds (`DISK_KINDS`), not a wait"
             }
           ]
         }
@@ -405,6 +409,14 @@
             {
               "path": "packages/objects/src/commands-runs-answer.ts",
               "why": "another sense: words said as the person, never as an agent"
+            },
+            {
+              "path": "packages/objects/src/storage.ts",
+              "why": "another sense: what of the store is the person's to decide, a fate (`STORAGE_FATES`), not where a definition is read from"
+            },
+            {
+              "path": "packages/objects/src/words-storage.ts",
+              "why": "another sense: the fate of a part of the store only a person removes (`STORAGE_FATES`), not where a definition is read from"
             }
           ]
         }
@@ -1931,6 +1943,11 @@
       "meaning": "a link in a skill's folder, or on the way to it, whose target is outside the folder its links may stay inside.",
       "type": "CauseCode",
       "retired": []
+    },
+    {
+      "term": "Disk kind",
+      "meaning": "what a part of the store's disk holds, the closed set under each part (`DISK_KINDS`, `packages/objects/src/words-storage.ts`): a worktree's checkout and dependencies; a run's pictures, handed files, inputs, records, marks and work folders; the content runs freeze and share (`frozen`); the engine's session output, check output, session files, journals and bodies; the sessions' records in a factory's harness folder, the rest of that folder, and the records in the folder of the machine's user (`home-records`); checks and series, each its part whole; and, of the rest, the clones, the tools, the release in use and the older ones, the old files moved aside (`imported`), the uploads, the caches, the database, the factories' own files and the names Nemia does not know (`unknown`), with `runs-other`, `engine-other` and `other` the rest of theirs. The `kind` label of a series line (`disk.bytes`).",
+      "type": "DiskKind"
     },
     {
       "term": "Storage fate",

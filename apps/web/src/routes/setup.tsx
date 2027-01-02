@@ -133,20 +133,10 @@ function Pairings() {
   );
 }
 
-/** The page's name, which needs no read. */
-function SetupHead() {
-  return (
-    <header className="flex flex-col gap-1">
-      <h1 className="text-title-large">Setup</h1>
-    </header>
-  );
-}
-
-/** Setup while its readiness is read: its head, and the shape of the readiness list. */
+/** Setup while its readiness is read: the shape of the readiness list. */
 function SetupReading() {
   return (
     <article data-setup-reading className="flex flex-col gap-8">
-      <SetupHead />
       <ReadinessReading />
     </article>
   );
@@ -156,7 +146,6 @@ function SetupReading() {
 function SetupPage() {
   return (
     <article data-setup className="flex flex-col gap-8">
-      <SetupHead />
       <Readiness />
       <Pairings />
     </article>

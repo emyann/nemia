@@ -1,6 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { expectFileKeys, expectRendered, expectSource, filesIn, servedMeanings, sidebarPlaceLitOf, sidebarPlaceOf } from '../board.ts';
+import {
+  expectFileKeys,
+  expectRendered,
+  expectSource,
+  filesIn,
+  servedMeanings,
+  sidebarPlaceLitOf,
+  sidebarPlaceOf,
+  trailLevel,
+} from '../board.ts';
 import { expectCount, expectVisible, idle, Refused } from '../checks.ts';
 import { checkoutIn, FACTORIES, WORKFLOWS } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -26,10 +35,7 @@ export default {
       const folder = path.join(store!, 'checkout', 'workflows', good.name);
       const before = filesIn(folder);
       await expectVisible(page.locator('h1', { hasText: /^review$/ }), 'the page names the step');
-      await expectVisible(
-        page.locator('nav[aria-label="Where you are"]').getByText(good.name, { exact: true }),
-        `and the workflow it is a step of (${good.name}), in its trail`,
-      );
+      await expectVisible(trailLevel(page, good.name), `and the head leads up to the workflow it is a step of (${good.name})`);
       for (const tab of ['Overview', 'Agent', 'Skills', 'MCP', 'Tools', 'File'])
         await expectVisible(
           page.getByRole('tab', { name: new RegExp(`^${tab}`) }),

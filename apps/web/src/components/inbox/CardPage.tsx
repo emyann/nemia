@@ -10,9 +10,6 @@ import { factoriesQuery } from '@/lib/api/factories';
 import { labelCard } from '@/lib/api/labels';
 import { workflowNameOf } from '@/lib/api/workflows';
 import { factoryRepoOf, triedShown, type CardRefusal } from '@/lib/inbox';
-import { seatFactory } from '../nav/nav';
-import { useSeat } from '../nav/useSeat';
-import { factoryLevel, inboxLevel, Trail } from '../nav/Trail';
 import { CardActions } from './CardActions';
 import { CardAside, asideShown } from './CardAside';
 import { CardAsks } from './CardAsks';
@@ -110,7 +107,6 @@ export function CardPage({ name, tab, file }: { name: string; tab?: 'files' | un
   const [refusal, setRefusal] = useState<Omit<CardRefusal, 'entry'> | null>(null);
   return (
     <article aria-label={`Card ${card.name}`} className="space-y-6">
-      <CardTrail name={card.name} />
       <CardHeader card={card} onRefused={setRefusal} />
 
       <Refused refusal={refusal && { ...refusal, entry: card }} onDone={() => setRefusal(null)} />
@@ -179,12 +175,4 @@ export function CardPage({ name, tab, file }: { name: string; tab?: 'files' | un
       </Tabs>
     </article>
   );
-}
-
-/**
- * Where a card's page is: its factory where the page sits under one, the Inbox, and the card, by its `name`.
- */
-export function CardTrail({ name }: { name: string }) {
-  const factory = seatFactory(useSeat());
-  return <Trail levels={[...factoryLevel(factory), inboxLevel(factory), { name }]} />;
 }

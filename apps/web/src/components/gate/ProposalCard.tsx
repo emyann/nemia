@@ -1,6 +1,6 @@
 /**
  * A factory's proposal, as its page draws it and as her chat draws it under her words (`ChatProposal`): one part, read live, never a
- * copy, in the `form` it is given. The page (`page`) is the trail's, then one line of who proposed and who judged it, its title, its body
+ * copy, in the `form` it is given. The page (`page`) is one line of who proposed and who judged it, its title, its body
  * as Markdown and its objects as chips, then two columns of the part's own width: the views it changes, drawn (`ProposalViews`), over
  * each object's diff (`ProposalDiff`), and a sticky aside of the Status box, the contents of the changes, its revisions and its name.
  * Under 960 px of its own width it stacks: who proposed it, the text, the changes folded, the decision, each diff, and the facts. The

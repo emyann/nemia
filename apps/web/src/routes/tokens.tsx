@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { Refusal } from 'ui/parts';
-import { Body, Title } from 'ui/ds';
+import { Body } from 'ui/ds';
 import { TokenTable, TokensReading } from '@/components/token/TokenTable';
 import { tokensQuery } from '@/lib/api/tokens';
 
@@ -22,11 +22,6 @@ function TokensPage() {
   const read = useQuery(tokensQuery);
   return (
     <article data-tokens-page={read.isError ? 'refused' : read.data ? 'loaded' : 'reading'} className="flex flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <Title size="large" component="h1" title="For programs and operator sessions outside runs.">
-          Tokens
-        </Title>
-      </header>
       {read.isError ? (
         <Refusal error={read.error} not="Not listed" />
       ) : !read.data ? (

@@ -104,7 +104,7 @@ function ItemsTable({
 }
 
 /**
- * One catalog, under the way back to the Library's Catalogs: where it is read from, the commit it was read at and when, its trust label,
+ * One catalog: where it is read from, the commit it was read at and when, its trust label,
  * which the person sets here, Update and Remove, and its items, each with what it says it is for and whether it is installed, a template
  * with a link to its page and one to the New factory form with it chosen. A removal goes back to Catalogs. A write the api refuses is
  * said in its words.
@@ -125,9 +125,6 @@ export function CatalogPage({ name }: { name: string }) {
   return (
     <article className="flex flex-col gap-6" data-catalog-page={name}>
       <header className="flex flex-col gap-1">
-        <Body size="small" component="div" data-catalog-back>
-          <TextLink to="/catalogs">Catalogs</TextLink>
-        </Body>
         <div className="flex flex-wrap items-center gap-2">
           <Title size="large" component="h1">
             <Body size="large" component="span" className="font-mono">

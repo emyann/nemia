@@ -1,6 +1,5 @@
-import { createFileRoute, linkOptions } from '@tanstack/react-router';
+import { createFileRoute } from '@tanstack/react-router';
 import { ProposalCard } from '@/components/gate/ProposalCard';
-import { factoryLevel, Trail } from '@/components/nav/Trail';
 import { proposalQuery } from '@/lib/api/proposals';
 
 /**
@@ -15,18 +14,11 @@ export const Route = createFileRoute('/factories/$factory_/proposals/$name')({
   component: ProposalPage,
 });
 
-/** The proposal, as its own part draws it (`ProposalCard`), under where it is: its factory, its proposals, and itself. */
+/** The proposal, as its own part draws it (`ProposalCard`). */
 function ProposalPage() {
   const { factory, name } = Route.useParams();
   return (
     <article data-proposal-page={name} className="flex flex-col gap-6">
-      <Trail
-        levels={[
-          ...factoryLevel(factory),
-          { name: 'Proposals', to: linkOptions({ to: '/factories/$factory/proposals', params: { factory } }) },
-          { name },
-        ]}
-      />
       <ProposalCard factory={factory} name={name} />
     </article>
   );

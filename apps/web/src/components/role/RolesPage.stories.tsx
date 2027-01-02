@@ -70,7 +70,7 @@ const takenBack = (page: HTMLElement) =>
   [...page.querySelectorAll('[data-section="bindings"] button')].map((one) => one.getAttribute('aria-label'));
 
 /**
- * A factory's page: its Roles beside the ClusterRoles, its RoleBindings, and the calls that reached it, with the trail to its settings.
+ * A factory's page: its Roles beside the ClusterRoles, its RoleBindings, and the calls that reached it.
  * Its action floats, and Take back stands on the user of a binding a person wrote: not on the owner, an agent, a step, a program, or a
  * user of the template's binding.
  */
@@ -94,7 +94,6 @@ export const Factory: Story = {
     ]);
     await expect(page.querySelectorAll('[data-section="ungranted"] tr[data-ungranted]')).toHaveLength(2);
     await expect(page.querySelector('[data-offer="granted"]')).toHaveTextContent('Granted by reviewer');
-    await expect(page.querySelector('[data-trail]')).toHaveTextContent('Settings');
   },
 };
 

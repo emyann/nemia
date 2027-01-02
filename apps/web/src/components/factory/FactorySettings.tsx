@@ -11,8 +11,7 @@ import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { Ellipsis } from 'lucide-react';
 import { ScanLines, FrameGrid, StripTabList } from '@/components/look';
-import { factoryLevel, Trail } from '@/components/nav/Trail';
-import { Body, IconButton, Menu, Tab, TabPanel, Tabs, Title } from 'ui/ds';
+import { Body, IconButton, Menu, Tab, TabPanel, Tabs } from 'ui/ds';
 import { factoriesQuery, factoryRulesQuery, factoryStorageQuery, factoryTriggersQuery } from '@/lib/api/factories';
 import { factoryProgramsQuery } from '@/lib/api/programs';
 import { nemiaQuery } from '@/lib/api/nemia';
@@ -128,21 +127,9 @@ export function FactorySettings({
   const { data: triggers } = useQuery({ ...factoryTriggersQuery(name), enabled: factory !== undefined && !factory.default });
   const { data: nemia } = useQuery(nemiaQuery);
   const { data: storage } = useQuery({ ...factoryStorageQuery(name), enabled: factory !== undefined });
-  const head = (
-    <header className="flex flex-col gap-3">
-      <Trail levels={[...factoryLevel(name), { name: 'Settings' }]} />
-      <div className="flex items-center gap-2">
-        <Title component="h1" size="large">
-          {name}
-        </Title>
-        {factory?.commands.home != null && <HeadMenu line={factory.commands.home} />}
-      </div>
-    </header>
-  );
   if (factory === undefined)
     return (
       <Page name={name} gap="gap-8">
-        {head}
         <GoneFactory name={name} />
       </Page>
     );
@@ -176,10 +163,12 @@ export function FactorySettings({
   };
   return (
     <Page name={name} gap="gap-6">
-      {head}
-      <Body component="p" size="medium" className="text-on-surface-variant">
-        Where your workflows run, with the agents it hires.
-      </Body>
+      <header className="flex items-center justify-between gap-2">
+        <Body component="p" size="medium" className="text-on-surface-variant">
+          Where your workflows run, with the agents it hires.
+        </Body>
+        {factory.commands.home != null && <HeadMenu line={factory.commands.home} />}
+      </header>
       <SettingsGlance factory={factory} programs={programs} nemiaOn={nemiaOn} storage={storage}>
         <SettingsWaits factory={factory} programs={programs} rulesError={rules?.error ?? null} />
       </SettingsGlance>

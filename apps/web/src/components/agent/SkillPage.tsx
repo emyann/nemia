@@ -4,7 +4,7 @@ import { Body, Button } from 'ui/ds';
 import { FileView, PendingSwitch, TrustTag } from '@/components/look';
 import { Glyph } from 'ui/parts';
 import { Instructions } from './AgentFile';
-import { DefinitionTrail, AgentLink, SkillRefused, SkillSourceBadge } from './AgentParts';
+import { AgentLink, SkillRefused, SkillSourceBadge } from './AgentParts';
 import { LibraryUse } from './LibraryUse';
 import { SkillForm } from './SkillForm';
 import { saveSkill, SkillRefusal, skillQuery, switchPreload, type SkillDetail, type SkillDraft, type SkillSaved } from '@/lib/api/skills';
@@ -53,8 +53,6 @@ export function SkillPage({
 
   return (
     <article className="space-y-6">
-      <DefinitionTrail kind="skill" name={name} place={place} />
-
       <header className="space-y-2">
         <Named skill={skill} />
         <GivenBy detail={detail} place={place} />

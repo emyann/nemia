@@ -35,19 +35,18 @@ const OLD: ReadonlyArray<[string, string, 'Runs' | 'Inbox' | 'Workflows' | 'Agen
   [`/agents/repo/${AGENT.name}?factory=${FACTORY}`, `${AT}/agents/${AGENT.name}?from=repo`, 'Agents'],
 ];
 
-/** Every page under the factory's path, each place of the factory and the pages beneath them. */
-const PAGES: readonly string[] = [
-  `${AT}/runs`,
-  `${AT}/inbox`,
-  `${AT}/workflows`,
+/** Each place of the factory, a page its head names. */
+const PLACES: readonly string[] = ['runs', 'inbox', 'workflows', 'agents', 'skills', 'proposals', 'settings'].map((one) => `${AT}/${one}`);
+
+/** Pages beneath the places, each of one thing, which names itself. */
+const THINGS: readonly string[] = [
   `${AT}/workflows/repo/${WORKFLOW}`,
   `${AT}/workflows/repo/${WORKFLOW}/review`,
-  `${AT}/agents`,
   `${AT}/agents/${AGENT.name}?from=repo`,
-  `${AT}/skills`,
-  `${AT}/proposals`,
-  `${AT}/settings`,
 ];
+
+/** Every page under the factory's path. */
+const PAGES = [...PLACES, ...THINGS];
 
 /** Goes to `to` in this tab and waits for its reads. */
 async function visit(page: Page, to: string) {
@@ -96,7 +95,8 @@ async function headNamesFactory(page: Page) {
     const factory = head.getByRole('link', { name: FACTORY, exact: true });
     await expectVisible(factory, `the head of ${one} names the factory ${FACTORY}`);
     await expectVisible(factory.locator('[data-factory-mark]'), `and draws its mark`);
-    await expectVisible(head.locator('[data-page-name]'), `and then the page's name`);
+    if (PLACES.includes(one)) await expectVisible(head.locator('[data-page-name]'), `and then the page's name`);
+    else await expectCount(head.locator('[data-page-name]'), 0, `and not the name of ${one}, which its page says`);
     const href = await factory.getAttribute('href');
     if (href !== BEFORE) throw new Refused(`the factory in the head of ${one} leads to ${BEFORE} — it leads to ${href}`);
   }

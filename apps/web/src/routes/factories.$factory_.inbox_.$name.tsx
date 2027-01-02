@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
-import { CardTrail, CardPage } from '../components/inbox/CardPage';
+import { CardPage } from '../components/inbox/CardPage';
 import { cardQuery } from '../lib/api/inbox.ts';
 import { namespaceOf } from '../lib/api/namespace.ts';
 import { objectHome } from '../lib/factoryAddress';
@@ -20,21 +20,11 @@ export const Route = createFileRoute('/factories/$factory_/inbox_/$name')({
   },
   validateSearch: cardSearch,
   component: Page,
-  errorComponent: Failed,
+  errorComponent: ({ error }) => <ReadTrouble what="this card" error={error} />,
 });
 
 /** The card's page, read off its address. */
 function Page() {
   const { tab, file } = Route.useSearch();
   return <CardPage name={Route.useParams().name} tab={tab} file={file} />;
-}
-
-/** That the card could not be loaded, and why, under where its page is. */
-function Failed({ error }: { error: unknown }) {
-  return (
-    <div className="space-y-3">
-      <CardTrail name={Route.useParams().name} />
-      <ReadTrouble what="this card" error={error} />
-    </div>
-  );
 }

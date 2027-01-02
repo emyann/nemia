@@ -359,7 +359,8 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   (`packages/ui/stories/held.ts`), which lets go of it once the story is over.
 - A story that reads the api, through MSW handlers or with none, is tagged `network` (Storybook's `tags`, at its meta or on itself), and
   one that opens a layer over the whole window at rest `overlay`: the design system's producer (`tools/design-system/README.md`)
-  draws neither in a card, refuses a story with handlers and no tag, and its CI job names a story that waits on the api untagged.
+  draws a card for the stories of the look and the shared parts alone, neither tag in one: there it refuses a story with handlers and no
+  tag, and its CI job names a story that waits on the api untagged.
   The stories' stage (`.storybook/stage.tsx`: the ground, the router, the query client) is the producer's `NemiaRoot` too.
 - `test/stories.test.ts` holds the stories (`test/stories.ts`, the rules): a title opens with `Look/`, `Frame/`, `Store/`,
   `Factory/`, `Run/` or `Pages/`, by where the part sits, with no exception; and, each against the baseline, whose

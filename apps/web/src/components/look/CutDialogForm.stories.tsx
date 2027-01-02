@@ -1,10 +1,11 @@
 import { useState, type ComponentProps } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
-import { Button, GrowSurface, GrowTrigger } from 'ui/ds';
+import { Button } from 'ui/ds';
 import { grown } from 'ui/stories/play';
 import { fits, settled, pressOutside, wears } from '../../../.storybook/dialog';
 import { CutDialog } from './CutDialog';
+import { CutGrow } from './CutGrow';
 import * as dialogs from './CutDialog.stories';
 import { CutPress } from './CutButton';
 import { CutTextField } from './CutTextField';
@@ -76,24 +77,28 @@ export const LongForm: Story = {
   },
 };
 
-/** A question grown from a button of the dialog's own screen: its form keeps its buttons, and the dialog's deck its own. */
+/** A button that grows into a form of one field. */
+function AddsAList() {
+  const [isOpen, setOpen] = useState(false);
+  return (
+    <CutGrow press={<Button variant="outlined">Add a list</Button>} title="Add a list" isOpen={isOpen} onOpenChange={setOpen}>
+      <Lines fields={1} onSend={fn()} />
+    </CutGrow>
+  );
+}
+
+/** A form grown from a button of the dialog's own screen: its buttons stand in its own deck, and the dialog's deck keeps its own. */
 export const HoldsAQuestion: Story = {
   args: {
     title: 'The words it was told',
-    children: (
-      <GrowTrigger>
-        <Button variant="outlined">Add a list</Button>
-        <GrowSurface head="title" title="Add a list" className="w-80">
-          <Lines fields={1} onSend={fn()} />
-        </GrowSurface>
-      </GrowTrigger>
-    ),
+    children: <AddsAList />,
   },
   play: async () => {
     const { box, held } = await settled();
     await userEvent.click(held.getByRole('button', { name: 'Add a list' }));
     const question = await grown('Add a list');
-    await expect(within(question).getByRole('button', { name: 'Add' })).toBeVisible();
+    const own = within(question.querySelector<HTMLElement>('[data-dialog-deck]')!);
+    await expect(own.getAllByRole('button').map((one) => one.textContent)).toEqual(['Cancel', 'Add']);
     const deck = within(box.querySelector<HTMLElement>('[data-dialog-deck]')!);
     await expect(deck.getAllByRole('button').map((one) => one.textContent)).toEqual(['Close']);
   },

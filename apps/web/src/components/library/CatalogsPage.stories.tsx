@@ -169,7 +169,7 @@ export const RemovedGoes: Story = {
     const list = page.getByRole('region', { name: 'Catalogs' });
     const removed = async (name: string) => {
       await userEvent.click(page.getByRole('button', { name: `Remove ${name}` }));
-      const asked = await grown(`Remove ${name}?`);
+      const asked = await within(document.body).findByRole('alertdialog', { name: `Remove ${name}?` });
       const folds = focusAsItFolds(asked);
       await userEvent.click(within(asked).getByRole('button', { name: 'Remove' }));
       return folds;

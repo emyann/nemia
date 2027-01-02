@@ -11,7 +11,6 @@ import { upgradeHandler } from '../../../.storybook/fixtures/applied';
 import { factoryNamesQuery } from '@/lib/api/factories';
 import { CatalogPage } from './CatalogPage';
 import { refusal } from '../../../.storybook/fixtures/refusal';
-import { grown } from 'ui/stories/play';
 
 /** One catalog's page, its read seeded; one story a state: a marketplace, a skill repository with an installed skill, and a label set. */
 const meta: Meta<typeof CatalogPage> = {
@@ -87,17 +86,14 @@ export const TrustChanged: Story = {
   },
 };
 
-/** Remove answered on the catalog's page: the question grows down from the press, and the removal goes back to Catalogs. */
+/** Remove answered on the catalog's page: the question is asked in a dialog, and the removal goes back to Catalogs. */
 export const RemovedLeaves: Story = {
   ...of(MARKETPLACE),
   tags: ['network'],
   parameters: { msw: [http.delete('/api/catalogs/acme-market', () => HttpResponse.json(MARKETPLACE))] },
   play: async ({ canvasElement }) => {
-    const press = within(canvasElement).getByRole('button', { name: 'Remove acme-market' });
-    const top = press.getBoundingClientRect().top;
-    await userEvent.click(press);
-    const asked = await grown('Remove acme-market?');
-    await expect(Math.abs(asked.getBoundingClientRect().top - top)).toBeLessThan(3);
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Remove acme-market' }));
+    const asked = await within(document.body).findByRole('alertdialog', { name: 'Remove acme-market?' });
     await userEvent.click(within(asked).getByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(document.querySelector('[data-story-ground]')?.getAttribute('data-at')).toBe('/catalogs'));
   },

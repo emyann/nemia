@@ -64,7 +64,7 @@ export const GrownNarrow: Story = {
     const box = plate.getBoundingClientRect();
     await expect(box.left).toBeGreaterThanOrEqual(0);
     await expect(box.right).toBeLessThanOrEqual(window.innerWidth);
-    const body = plate.querySelector<HTMLElement>('[data-slot="grow-surface-body"]')!;
+    const body = plate.querySelector<HTMLElement>('[data-grown-screen]')!;
     await expect(body.scrollWidth).toBe(body.clientWidth);
   },
 };

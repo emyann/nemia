@@ -141,7 +141,7 @@ export function CatalogPage({ name }: { name: string }) {
           <Instant at={catalog.status.readAt} about="Read" />
         </Body>
       </header>
-      <CatalogActions catalog={catalog} grows="down" onRemoved={() => navigate({ to: '/catalogs' })} />
+      <CatalogActions catalog={catalog} onRemoved={() => navigate({ to: '/catalogs' })} />
       <div className="flex max-w-xs flex-col gap-2">
         <CutSelect
           label="Trust"

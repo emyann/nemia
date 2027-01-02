@@ -1,16 +1,16 @@
 /**
- * The delete of a factory, the last card of its General settings: Delete…, which grows where it stands into its question — what goes and
- * what stays, what becomes of the files (`FilesFate`, kept unless asked), and, while runs are not finished, their names and whether they
- * are cancelled first, without which Delete waits. The api answers at once and the daemon goes on, so the surface then says how far it is
- * and what it waits on, read each second (`factoryDeletionQuery`), whoever closes it. Once nothing of the factory is left its page has none
- * to show, and says what the delete kept and left in its place (`GoneFactory`).
+ * The delete of a factory, the last card of its General settings: Delete…, which grows into the board's dialog with its question — what
+ * goes and what stays, what becomes of the files (`FilesFate`, kept unless asked), and, while runs are not finished, their names and
+ * whether they are cancelled first, without which Delete waits. The api answers at once and the daemon goes on, so the dialog then says
+ * how far it is and what it waits on, read each second (`factoryDeletionQuery`), whoever closes it. Once nothing of the factory is left
+ * its page has none to show, and says what the delete kept and left in its place (`GoneFactory`).
  */
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FactoryDeletion, filesWords, productsFateOf } from 'objects';
-import { PendingButton, PendingLine, TextLink } from '@/components/look';
+import { CutDialog, CutPress, InDeck, PendingLine, TextLink } from '@/components/look';
 import { Refusal } from 'ui/parts';
-import { Body, Button, Card, CardContent, Checkbox, GrowSurface, GrowTrigger, Title } from 'ui/ds';
+import { Body, Button, Card, CardContent, Checkbox, Title } from 'ui/ds';
 import { deleteFactory, factoryDeletionQuery, factoryStorageQuery, type Factory } from '@/lib/api/factories';
 import { openRunsQuery } from '@/lib/api/runs';
 import { FilesFate } from '../run/FilesFate';
@@ -62,8 +62,8 @@ function Unfinished({
   );
 }
 
-/** The question: what goes, what becomes of the files, the runs in the way, then Cancel and Delete. */
-function Question({ name, onCancel }: { name: string; onCancel: () => void }) {
+/** The question: what goes, what becomes of the files, the runs in the way, then Cancel and Delete in the dialog's deck. */
+function Question({ name }: { name: string }) {
   const queryClient = useQueryClient();
   const [fate, setFate] = useState(productsFateOf('Factory', null));
   const [cancel, setCancel] = useState(false);
@@ -90,26 +90,19 @@ function Question({ name, onCancel }: { name: string; onCancel: () => void }) {
           <Refusal error={ask.error} not="Not deleted" />
         </div>
       )}
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button variant="outlined" onPress={onCancel} isDisabled={ask.isPending}>
-          Cancel
-        </Button>
-        <PendingButton
-          pending={ask.isPending}
-          variant="tonal"
-          color="error"
-          isDisabled={runs.length > 0 && !cancel}
-          onPress={() => ask.mutate()}
-        >
-          Delete
-        </PendingButton>
-      </div>
+      <InDeck busy={ask.isPending}>
+        {() => (
+          <CutPress pending={ask.isPending} isDisabled={runs.length > 0 && !cancel} onPress={() => ask.mutate()}>
+            Delete
+          </CutPress>
+        )}
+      </InDeck>
     </div>
   );
 }
 
 /** How far the delete is: the runs left, and each it waits on with why. */
-function Progress({ deletion: { runs, waiting, message }, onClose }: { deletion: FactoryDeletion; onClose: () => void }) {
+function Progress({ deletion: { runs, waiting, message } }: { deletion: FactoryDeletion }) {
   return (
     <div data-delete-progress={runs.left} className="flex min-w-0 flex-col gap-4">
       <PendingLine at="now">{runs.left === 0 ? 'Deleting…' : `Deleting… ${runsWords(runs.left)} left`}</PendingLine>
@@ -132,11 +125,6 @@ function Progress({ deletion: { runs, waiting, message }, onClose }: { deletion:
       <Body size="small" component="p" colorRole="on-surface-variant">
         It goes on if you leave.
       </Body>
-      <div className="flex justify-end">
-        <Button variant="outlined" onPress={onClose}>
-          Close
-        </Button>
-      </div>
     </div>
   );
 }
@@ -149,7 +137,7 @@ export function DeleteFactory({ factory }: { factory: Pick<Factory, 'name' | 'de
   return factory.default ? null : <DeleteCard name={factory.name} deleting={factory.deleting} />;
 }
 
-/** The card, with its press and what it grows into. */
+/** The card, with its press and the dialog it grows into. */
 function DeleteCard({ name, deleting }: { name: string; deleting: boolean }) {
   const [isOpen, setOpen] = useState(false);
   const { data: deletion } = useQuery({ ...factoryDeletionQuery(name), enabled: deleting });
@@ -166,23 +154,12 @@ function DeleteCard({ name, deleting }: { name: string; deleting: boolean }) {
         classNames={{ header: 'mb-0' }}
       />
       <div>
-        <GrowTrigger isOpen={isOpen} onOpenChange={setOpen}>
-          <Button variant="outlined" color="error">
-            {deleting ? 'Deleting…' : 'Delete…'}
-          </Button>
-          <GrowSurface
-            head="title"
-            title={`Delete ${name}`}
-            className="w-[min(28rem,calc(100vw-2rem))]"
-            classNames={{ title: 'break-words' }}
-          >
-            {underway ? (
-              <Progress deletion={underway} onClose={() => setOpen(false)} />
-            ) : (
-              <Question name={name} onCancel={() => setOpen(false)} />
-            )}
-          </GrowSurface>
-        </GrowTrigger>
+        <Button variant="outlined" color="error" onPress={() => setOpen(true)}>
+          {deleting ? 'Deleting…' : 'Delete…'}
+        </Button>
+        <CutDialog kind="final" title={`Delete ${name} for good?`} isOpen={isOpen} onClose={() => setOpen(false)}>
+          {underway ? <Progress deletion={underway} /> : <Question name={name} />}
+        </CutDialog>
       </div>
     </Card>
   );

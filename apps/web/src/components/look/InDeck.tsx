@@ -1,14 +1,14 @@
 /**
- * The deck of the dialog a thing stands in (`CutDialog`): where its buttons go. What the dialog holds knows what its press needs, a form
- * its draft say, so it draws the press itself, in the deck, by a portal (`InDeck`). A press that sends a form there is tied to it by the
- * `form` attribute, so Enter in a field still sends it.
+ * The deck of the dialog a thing stands in (`CutDialog`, or `CutGrow` where it grew in place): where its buttons go. What the dialog
+ * holds knows what its press needs, a form its draft say, so it draws the press itself, in the deck, by a portal (`InDeck`). A press that
+ * sends a form there is tied to it by the `form` attribute, so Enter in a field still sends it.
  */
 import { createContext, useContext, useEffect, useLayoutEffect, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { createPortal } from 'react-dom';
 import { HeadingContext } from 'react-aria-components';
 import { Button } from 'ui/ds';
 
-/** A dialog's deck, as `CutDialog` hands it to what it holds. */
+/** A dialog's deck, as `CutDialog` and `CutGrow` hand it to what they hold. */
 interface Deck {
   /** Where the buttons are drawn, null until the deck is. */
   readonly place: HTMLElement | null;
@@ -41,8 +41,8 @@ export function DeckGiven({ deck, children }: { deck: Deck; children: ReactNode 
 }
 
 /**
- * The deck of the dialog this stands in, null where it stands in none: a popover, a sheet or a grown question opened from inside a dialog
- * is a React Aria dialog of its own, which hands down a title's slot of its own.
+ * The deck of the dialog this stands in, null where it stands in none: a popover or a sheet opened from inside a dialog is a React Aria
+ * dialog of its own, which hands down a title's slot of its own, and a form grown there (`CutGrow`) hands down its own deck.
  */
 export function useDeck() {
   const deck = useContext(DeckContext);

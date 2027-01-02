@@ -329,7 +329,7 @@ test('a file removed folds out of the Files page, its gap closed; under reduced 
     const files = page.locator('[data-files-page] li[data-file]');
     const before = await files.count();
     await page.locator('[data-files-page] li[data-file]').last().locator('[data-file-away="remove"]').click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).waitFor();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Remove', exact: true }).waitFor();
     return { before, frames: await pressed(page, 'Remove', '[data-files-page] li[data-file]', '[data-files-page] ul', count) };
   };
   await stepped(story, false, async (page) => {
@@ -1005,7 +1005,7 @@ const growth = (page: Page, move: string) =>
   );
 
 test(
-  'REFUSED: a FAB grows where it stands from its own box, yellow and cut into its plate, and folds back; at once under reduced motion',
+  'REFUSED: a FAB grows where it stands from its own box, yellow and cut, into the frame, and folds back; at once under reduced motion',
   WAITED,
   async () => {
     const id = 'store-addcatalog--grown';
@@ -1022,9 +1022,9 @@ test(
         const grows = await growth(page, 'the FAB grows once it is pressed');
         await fab.click({ timeout: COMES_MS });
         const grown = await grows();
-        await atRest(page.locator(GROWN), 'the plate has grown', COMES_MS);
+        await page.locator('[data-cut-dialog][data-settled]').waitFor({ timeout: COMES_MS });
         const plate = await boxOf(page, GROWN);
-        const folds = await growth(page, 'the plate folds on Escape');
+        const folds = await growth(page, 'the frame folds on Escape');
         await page.keyboard.press('Escape');
         const folded = await folds();
         if (still) {
@@ -1036,7 +1036,7 @@ test(
         const [first, last] = grown.ends;
         assert.ok(first && same(first.box, from), `it starts on the FAB: ${JSON.stringify([first?.box, from])}`);
         assert.deepEqual([first.ground, first.cut], [yellow, '16px'], "in the FAB's yellow and its cut");
-        assert.ok(last && same(last.box, plate) && last.cut.startsWith('12'), `and ends as the plate, its cut smaller: ${last?.cut}`);
+        assert.ok(last && same(last.box, plate) && last.cut.startsWith('18'), `and ends as the frame, in its cut: ${last?.cut}`);
         const back = folded.ends[1];
         assert.ok(back && same(back.box, from), `it folds into the FAB: ${JSON.stringify([back?.box, from])}`);
       } finally {
@@ -1046,14 +1046,14 @@ test(
   },
 );
 
-/** What grows in place on the Catalogs pages, by its story, its press and the window's width: the FAB, Remove on a card, and on a page. */
+/** What grows in place, by its story, its press and the window's width: from the FAB, and from a button. */
 const GROWS = [
   ['store-addcatalog--grown', 'Add a catalog', 1707],
   ['store-addcatalog--grown', 'Add a catalog', 390],
-  ['store-addcatalog--grown', 'Remove acme-market', 1707],
-  ['store-addcatalog--grown', 'Remove acme-market', 390],
-  ['pages-catalogpage--marketplace', 'Remove acme-market', 1707],
-  ['pages-catalogpage--packages-narrow', 'Remove nemia-packages', 390],
+  ['factory-declineproposal--declining', 'Decline', 1707],
+  ['factory-declineproposal--declining', 'Decline', 390],
+  ['run-gaterolehandon--grown', 'Hand on', 1707],
+  ['run-gaterolehandon--grown', 'Hand on', 390],
 ] as const;
 
 test('REFUSED: what grows in place widens the window at a frame of its growth or its fold, wide or narrow', WAITED, async () => {
@@ -1572,21 +1572,22 @@ const secondBeat = (page: Page) =>
     }),
   );
 
-/** The story of a dialog's press, how tall its dialog is, and where its mark drops from. */
+/** The story of a press that a dialog, or a form in its frame, grows from, and where its mark drops from. */
 const DROPS = [
-  { id: 'look-cutdialog--opens', from: 'before its title' },
-  { id: 'look-cutdialogform--opens-tall', from: 'just above its tab' },
+  { id: 'look-cutdialog--opens', press: '[data-opens]', from: 'before its title' },
+  { id: 'look-cutdialogform--opens-tall', press: '[data-opens]', from: 'just above its tab' },
+  { id: 'look-floatingaction--at-rest', press: '[data-variant="fab"]', from: 'before its title' },
 ] as const;
 
 test(
   "REFUSED: a dialog's mark, tab and ticks move for longer than 350 ms from its landing, or its mark past its tab by more than 3 pixels",
   WAITED,
   async () => {
-    for (const { id, from } of DROPS) {
+    for (const { id, press, from } of DROPS) {
       const page = await openStory(browser, served.at, 'dark', id);
       try {
         const beat = await secondBeat(page);
-        await page.locator('[data-opens]').click();
+        await page.locator(press).click();
         const { moves, mark } = await beat();
         for (const part of ['data-tab-plate', 'data-tab-hatch', 'data-tab-mark', 'data-dialog-tick'])
           assert.ok(
@@ -1609,7 +1610,7 @@ test(
       const held = await openStory(browser, served.at, 'dark', id, { still: true });
       try {
         const beat = await secondBeat(held);
-        await held.locator('[data-opens]').click();
+        await held.locator(press).click();
         const { moves, mark } = await beat();
         assert.deepEqual(moves, [], `${id}: nothing of it moves for a person who asked for that`);
         assert.ok(

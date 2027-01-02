@@ -88,7 +88,7 @@ const fits = async (form: HTMLElement) => {
   await expect(box.left).toBeGreaterThanOrEqual(0);
   await expect(box.right).toBeLessThanOrEqual(window.innerWidth);
   await expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
-  const body = form.querySelector<HTMLElement>('[data-slot="grow-surface-body"]')!;
+  const body = form.querySelector<HTMLElement>('[data-grown-screen]')!;
   await expect(body.scrollWidth).toBe(body.clientWidth);
   await expect(form.querySelectorAll('[data-cut-button="press"]')).toHaveLength(1);
 };

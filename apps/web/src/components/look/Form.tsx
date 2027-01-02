@@ -9,7 +9,7 @@ const Floats = createContext(false);
 
 /**
  * The surface that is no React Aria dialog and holds forms as one does (the frame's side sheet, docked beside the page): every `Form` under
- * it stands its buttons at the right. A dialog, a popover, a modal side sheet and a grown surface need none: each is a React Aria dialog.
+ * it stands its buttons at the right. A dialog, a popover, a modal side sheet and a grown form need none: each is a React Aria dialog.
  * @param props.children What the surface holds.
  */
 export function FormsFloat({ children }: { children: ReactNode }) {
@@ -48,7 +48,7 @@ export interface FormAction {
  * The row at a form's foot, by the surface the form is in (`DESIGN.md`, *How a form is laid out*). In a page, from the left: the press that
  * sends it, filled unless quiet, Discard changes, Cancel, the note, and what else the row holds. In a floating surface, at the right:
  * Cancel, Discard changes and the press last, the note and the rest at the left, or over them where one line does not hold both. In a
- * dialog the row stands in its deck (`InDeck`), outside the form `form` names, which the press still sends.
+ * dialog, or a form grown in place, the row stands in its deck (`InDeck`), outside the form `form` names, which the press still sends.
  */
 function ActionRow({
   action: { label, pending, isDisabled, onDiscard, onCancel, busy = false, note, beside, quiet = false },

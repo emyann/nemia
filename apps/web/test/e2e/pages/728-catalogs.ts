@@ -16,8 +16,8 @@ export default {
   /**
    * The Library's Catalogs tab: the floating Add a catalog grows into its form, which takes a scratch git repository holding one skill,
    * left Unreviewed; it folds back, the focus on the FAB, and the catalog's card has arrived with that label and the count `1 skill`.
-   * Update reads a second skill committed since; Remove grows into its question, Escape folds it back to the button, and its answer takes
-   * the card away with no reload. The page deletes the repository after, and the catalog where it is left.
+   * Update reads a second skill committed since; Remove asks in a dialog, Escape closes it back into the button, and its answer takes the
+   * card away with no reload. The page deletes the repository after, and the catalog where it is left.
    */
   name: 'catalogs',
   route: '/catalogs',
@@ -61,7 +61,7 @@ export default {
       await card.locator('[data-catalog-update]').click();
       await expectVisible(card.locator('[data-catalog-counts]', { hasText: '2 skills' }), 'Update reads the second skill');
       const press = card.locator('[data-catalog-remove]');
-      const question = page.getByRole('dialog', { name: `Remove ${CATALOG}?` });
+      const question = page.getByRole('alertdialog', { name: `Remove ${CATALOG}?` });
       await press.click();
       await expectVisible(question.locator('[data-catalog-stays]', { hasText: 'Nothing from it is installed.' }), 'Remove says what stays');
       await page.keyboard.press('Escape');

@@ -1,4 +1,5 @@
 import { extendDialogContentRecipe } from 'ui/ds/components/DialogContent';
+import { extendGrowSurfaceRecipe } from 'ui/ds/components/GrowSurface';
 
 /**
  * The frame of the board's one dialog (`DESIGN.md`, *The dialog*), as the kit's dialog content is restyled by it: a grid whose first three
@@ -10,7 +11,7 @@ export const cutDialogRecipe = extendDialogContentRecipe({
   slots: {
     base: [
       'grid max-h-[calc(100dvh-2rem)] max-w-none min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)_auto] overflow-visible',
-      'border border-outline bg-surface-container-low p-[7px] shadow-none [--md3-field-notch:var(--md-sys-color-background)]',
+      'border border-outline bg-surface-container-low p-[7px] shadow-none [--frame-edge:1px] [--md3-field-notch:var(--md-sys-color-background)]',
       '[corner-shape:bevel] supports-[corner-shape:bevel]:rounded-tr-[18px]',
       'before:col-start-1 before:row-start-1 before:row-end-4 before:min-h-28 before:border before:border-outline-variant before:bg-background',
       'before:[corner-shape:bevel] supports-[corner-shape:bevel]:before:rounded-tr-[11px]',
@@ -27,3 +28,49 @@ export const cutDialogRecipe = extendDialogContentRecipe({
     actions: 'col-start-1 row-start-4 mt-0 block min-w-0 space-x-0 pt-2',
   },
 });
+
+/** How the grown screen's head comes and goes: as the kit's content does, in over the second half of the way in, out over the first. */
+const FADES = [
+  'motion-safe:group-data-morph/grow:[transition:opacity_calc(var(--md3-duration-medium-2)*0.5)_linear_calc(var(--md3-duration-medium-2)*0.5)]',
+  'motion-safe:group-data-morph/grow:group-data-entering/grow:[transition:none]',
+  'motion-safe:group-data-morph/grow:group-data-entering/grow:opacity-0',
+  'motion-safe:group-data-morph/grow:group-data-exiting/grow:[transition:opacity_calc(var(--md3-duration-short-4)*0.5)_linear]',
+  'motion-safe:group-data-morph/grow:group-data-exiting/grow:opacity-0',
+].join(' ');
+
+/**
+ * The same frame on a surface that grows where its button stands (`CutGrow`), as the kit's grown surface is restyled by it. What grows is
+ * `surface`, the frame's edge and ground; the black screen is the head and the box that scrolls under it (`GROWN_SCREEN`), one over the
+ * other by a pixel so that no seam shows, and comes in with the content: at rest from the start, it would stand past the button. The kit
+ * clips the panel's sides, for a head that travels from the button, which this one does not: the clip is lifted, since the ticks stand
+ * 4 pixels outside.
+ */
+export const cutGrowRecipe = extendGrowSurfaceRecipe({
+  slots: {
+    base: 'p-2 [--frame-edge:0px] [--md3-field-notch:var(--md-sys-color-background)] [&>[role=dialog]]:overflow-visible',
+    surface:
+      'rounded-none border border-outline bg-surface-container-low shadow-none [corner-shape:bevel] supports-[corner-shape:bevel]:rounded-tr-[18px]',
+    body: 'flex min-h-0 flex-col overflow-visible p-0',
+  },
+  compoundVariants: [
+    {
+      head: 'title',
+      class: {
+        head: [
+          'block min-h-0 border border-b-0 border-outline-variant bg-background px-[21px] pt-[19px]',
+          '[corner-shape:bevel] supports-[corner-shape:bevel]:rounded-tr-[11px]',
+          FADES,
+        ].join(' '),
+        title: [
+          'm-0 font-plain text-[20px] leading-[26px] font-semibold tracking-normal break-words',
+          'motion-safe:group-not-data-settled/dialog:group-data-[mark-way=title]/dialog:translate-x-[30px]',
+          'motion-safe:group-data-morph/grow:group-data-settled/dialog:[transition:translate_320ms_var(--md-sys-motion-easing-emphasized-decelerate),opacity_100ms_linear]',
+        ].join(' '),
+      },
+    },
+  ],
+});
+
+/** The box of a grown surface's screen that scrolls, under its title. */
+export const GROWN_SCREEN =
+  '-mt-px min-h-0 min-w-0 overflow-y-auto border border-t-0 border-outline-variant bg-background px-[21px] pt-[15px] pb-5';

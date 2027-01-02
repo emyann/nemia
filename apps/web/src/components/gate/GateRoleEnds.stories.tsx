@@ -82,7 +82,7 @@ export const AtNarrow: Story = {
     const plate = await open();
     await picks(plate, /Ends/, 'At');
     await within(plate).findByLabelText('Time');
-    const body = plate.querySelector<HTMLElement>('[data-slot="grow-surface-body"]')!;
+    const body = plate.querySelector<HTMLElement>('[data-grown-screen]')!;
     await expect(body.scrollWidth).toBe(body.clientWidth);
   },
 };

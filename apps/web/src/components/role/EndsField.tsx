@@ -21,7 +21,7 @@ const LENGTHS = [
 
 /**
  * When a role handed on ends: never, until taken back, after a length, or at a time, each asked in a field that comes under it as it is
- * picked. The time is the browser's own typed field, in the page's flow: no surface opens over the grown plate that holds the form. One
+ * picked. The time is the browser's own typed field, in the page's flow: no surface opens over the grown surface that holds the form. One
  * that has passed, or that does not read, is said so; the form that holds it reads the end as it is sent (`endsAt`).
  * @param props.ends What is asked so far.
  * @param props.onEnds Given what is asked at each change.

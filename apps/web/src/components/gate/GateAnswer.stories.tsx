@@ -14,11 +14,12 @@ const meta: Meta<typeof GateAnswer> = {
 };
 export default meta;
 
-/** Opened: the words as they were written, and who gave them. */
+/** Opened: the words as they were written, who gave them and on whose word. */
 export const Open: StoryObj<typeof GateAnswer> = {
   play: async ({ canvasElement, canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: /Your answer on try 1/ }));
     await waitFor(() => expect(canvasElement.querySelector('[data-your-answer]')?.textContent).toBe(ANSWER));
+    await expect(canvasElement.querySelector('[data-decided="relayed"]')).toHaveTextContent("on ann's word");
     await settled(canvasElement);
   },
 };

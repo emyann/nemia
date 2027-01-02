@@ -150,9 +150,12 @@ export type FileAnswers = { drafts: readonly FileDraft[]; writing: readonly File
 export const answersStanding = (answers: FileAnswers) =>
   answers.drafts.filter((one) => !answers.writing.some((open) => open.path === one.path && open.content === one.content));
 
-/** A file a gate asked about, with the answer it got: who gave it and when, and the words of a no. */
+/** A file a gate asked about, with the answer it got: who gave it, when and whose decision it was, and the words of a no. */
 export type AnsweredFile = ReturnType<typeof owedFiles>[number] & {
-  readonly said: Frozen<Pick<FilesAnswered, 'at' | 'actor'>> & { readonly answer: FileDraft['answer']; readonly words: string | null };
+  readonly said: Frozen<Pick<FilesAnswered, 'at' | 'actor' | 'decided'>> & {
+    readonly answer: FileDraft['answer'];
+    readonly words: string | null;
+  };
 };
 
 /**

@@ -26,9 +26,9 @@ export function Actor({ actor, className }: { actor: ActorRead | undefined; clas
       colorRole="on-surface-variant"
       data-actor={actor.kind}
       title={`Made by ${words}`}
-      className={cn('inline-flex min-w-0 items-center gap-1', className)}
+      className={cn('inline-flex min-w-0 items-baseline gap-1', className)}
     >
-      <Glyph aria-hidden className="size-3.5 shrink-0" />
+      <Glyph aria-hidden className="size-3.5 shrink-0 self-center" />
       <span className="break-words">{words}</span>
     </Body>
   );

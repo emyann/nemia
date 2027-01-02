@@ -6,7 +6,7 @@
  * the approval it is read from is set aside after the record is written: it is then kept once. Pure.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-import type { Actor } from 'objects';
+import type { Actor, Decided } from 'objects';
 import type { FileOwed } from './gate-files.contract.ts';
 
 /**
@@ -20,7 +20,7 @@ export type AnswerMark = { readonly try: number; readonly at: string };
 
 /**
  * One answer of a gate of files, whole: `message` is the words given for all of it, and `refused` why a no was not taken, where the run
- * went on past the gate before it was filed.
+ * went on past the gate before it was filed. `decided` is whose decision it was, as who gave it says: absent, they did not say.
  */
 export type FilesAnswer = AnswerMark & {
   readonly base: string;
@@ -28,6 +28,7 @@ export type FilesAnswer = AnswerMark & {
   readonly files: readonly FileAnswered[];
   readonly message?: string;
   readonly actor?: Actor;
+  readonly decided?: Decided;
   readonly refused?: string;
 };
 

@@ -13,7 +13,7 @@
  * step of many tries is never asked whole.
  */
 import { Effect } from 'effect';
-import { actorWords, type Args, BODY_PAGE, type FilesAnswered, type StepCloseout, type StepTry, wholeOf } from 'objects';
+import { actorWords, type Args, BODY_PAGE, decidedWords, type FilesAnswered, type StepCloseout, type StepTry, wholeOf } from 'objects';
 import { Refused } from '../client.ts';
 import { answered } from '../commands/answer.ts';
 import { switchArg, textArg } from '../commands/requests.ts';
@@ -41,10 +41,10 @@ const closeoutLines = (n: number, c: StepCloseout) => [
   ...(c.refused.length ? ['', 'refused:', ...c.refused.map((r) => `  ${r}`)] : []),
 ];
 
-/** An answer the try was given at a gate that lists files: when and by whom, its words, and a line a file with what was said of it. */
-const answerLines = ({ at, actor, message, items }: FilesAnswered) => [
+/** An answer the try was given at a gate that lists files: when, by whom and whose decision, its words, and a line a file. */
+const answerLines = ({ at, actor, decided, message, items }: FilesAnswered) => [
   '',
-  `files answered at ${at}${actor === undefined ? '' : ` by ${actorWords(actor)}`}:`,
+  `files answered at ${at}${actor === undefined ? '' : ` by ${actorWords(actor)}`} · ${decidedWords(decided)}:`,
   ...(message === undefined ? [] : [`  ${message}`]),
   ...items.map(
     (f) => `  ${f.answer === 'accept' ? 'accepted' : 'declined'}  ${f.change}  ${f.path}${f.message === undefined ? '' : `: ${f.message}`}`,

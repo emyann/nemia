@@ -6,7 +6,7 @@ import { cn } from '../../lib/utils';
 import { TRY_WORDS, verdictWords } from '../../lib/words';
 import { Markdown } from 'ui/parts';
 import { Json } from 'ui/parts';
-import { Actor } from 'ui/parts';
+import { Actor, Decision } from 'ui/parts';
 import type { Frozen } from 'ui/facts/frozen';
 import { Body } from 'ui/ds';
 
@@ -77,15 +77,21 @@ export function AsItCame({ raw }: { raw: unknown }) {
 
 /**
  * What a person said to a try when they asked for it, as the CLI's `decide` prints it under the try before's question: `your answer`;
- * under it who answered (`Actor`), where the try says.
+ * under it who answered (`Actor`), where the try says, and whose decision it was (`Decision`).
+ * @param props.answer The words.
+ * @param props.by Who gave them.
+ * @param props.decided Whose decision it was, as who gave them said.
  */
-export function YourAnswer({ answer, by }: { answer: string; by: StepTry['answeredBy'] }) {
+export function YourAnswer({ answer, by, decided }: { answer: string; by: StepTry['answeredBy']; decided: StepTry['decided'] }) {
   return (
     <div className="space-y-0.5">
       <p data-your-answer className="whitespace-pre-wrap break-words">
         <span className="font-medium text-on-surface-variant">your answer:</span> {answer}
       </p>
-      <Actor actor={by} />
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <Actor actor={by} />
+        <Decision decided={decided} />
+      </div>
     </div>
   );
 }

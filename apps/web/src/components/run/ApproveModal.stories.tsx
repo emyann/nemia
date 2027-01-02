@@ -152,7 +152,7 @@ export const Open: StoryObj<{ step: string }> = {
     const dialog = await waitFor(() => within(document.body).getByRole('dialog', { name: `Approve ${args.step}` }));
     await waitFor(() => expect(dialog.querySelector('[data-gate-place="sheet"]')).not.toBeNull());
     await expect(dialog.querySelector('[data-gate-eyebrow]')).toHaveTextContent(/^Try \d+$/);
-    await expect(inDeck(dialog)).toEqual(['Cancel', 'Send back', 'Approve']);
+    await expect(inDeck(dialog)).toEqual(['For someone else', 'Cancel', 'Send back', 'Approve']);
   },
 };
 
@@ -205,7 +205,7 @@ export const AnswerOpen: StoryObj<{ step: string }> = {
     const asks = await waitFor(() => within(dialog).getByRole('region', { name: `What ${args.step} asks of you` }));
     await waitFor(() => expect(within(asks).getByText(QUESTION)).toBeVisible());
     await expect(within(asks).getByRole('radio', { name: /Beside each part/ })).toBeInTheDocument();
-    await expect(inDeck(dialog)).toEqual(['Cancel', 'Answer and continue']);
+    await expect(inDeck(dialog)).toEqual(['For someone else', 'Cancel', 'Answer and continue']);
     await expect(dialog.querySelector('[data-gate]'), 'and no gate: the step waits on an answer, not an approval').toBeNull();
   },
 };

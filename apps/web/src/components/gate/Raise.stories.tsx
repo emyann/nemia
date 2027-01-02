@@ -59,7 +59,9 @@ export const Over: Story = {
     await userEvent.type(page.getByRole('textbox', { name: OFFERS.answer.field('implement') }), 'The second');
     await userEvent.clear(field);
     await userEvent.type(field, '7.25{Enter}');
-    await waitFor(() => expect(asked.at(-1)).toMatchObject({ mode: 'continue', budget: 7.25, message: 'The second' }));
+    await waitFor(() =>
+      expect(asked.at(-1)).toMatchObject({ mode: 'continue', budget: 7.25, message: 'The second', decided: { how: 'own' } }),
+    );
     await waitFor(() => expect(page.getByRole('button', { name: 'Asking…' })).toHaveAttribute('aria-disabled', 'true'));
   },
 };

@@ -1,11 +1,13 @@
 /**
- * A press of a fix (`runPress`) as the page holds it: what is given of its commands, which of them went, and how the last press ended.
+ * A press of a fix (`runPress`) as the page holds it: what is given of its commands, whose decision an answer is, which of them went, and
+ * how the last press ended.
  */
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import type { RefusalRemedy } from 'objects';
 import { pressFrom } from '@/lib/pressFrom';
 import type { Remake } from '@/lib/refusal';
+import { useWhose } from '@/components/look';
 import { againOf, askOf, filledOf, givenAt, runPress, type Commands, type Given } from './fix';
 
 /** Where a blocker is pressed: what the page that draws it knows, and the part does not. */
@@ -36,7 +38,8 @@ export type BlockedPress = {
 export function usePress(fix: Commands, press: BlockedPress, last: boolean, onOut: (out: boolean) => void) {
   const [given, setGiven] = useState<Given>(() => givenAt(fix));
   const [taken, setTaken] = useState<readonly string[]>([]);
-  const commands = filledOf(fix.acts, given, press.namespace);
+  const whose = useWhose();
+  const commands = filledOf(fix.acts, given, press.namespace, whose.decided);
   const again = againOf(fix, given, press.again?.given);
   const run = useMutation({
     onMutate: () => onOut(true),
@@ -46,6 +49,7 @@ export function usePress(fix: Commands, press: BlockedPress, last: boolean, onOu
       if (pressed.end !== 'done') return pressed;
       if (commands.length > 0) await press.moved();
       setTaken([]);
+      whose.onTyped(null);
       press.done();
       if (again?.picked) press.again?.make(again.picked);
       return pressed;
@@ -57,6 +61,7 @@ export function usePress(fix: Commands, press: BlockedPress, last: boolean, onOu
   return {
     given,
     setGiven,
+    whose,
     commands,
     again,
     sent,

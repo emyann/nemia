@@ -65,6 +65,7 @@ export const Recommended: Story = {
     await waitFor(() =>
       expect(asked.at(-1)).toMatchObject({
         mode: 'continue',
+        decided: { how: 'own' },
         answers: [
           { question: KEEP.title, chose: ['Its closeouts'] },
           { question: TOLD.title, chose: ['The run page', 'The feed'] },

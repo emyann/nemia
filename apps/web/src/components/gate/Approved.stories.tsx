@@ -31,6 +31,7 @@ function Given({ whole, width }: { whole: boolean; width: number }) {
             at: '2026-10-12T17:00:00.000Z',
             message: whole ? 'Keep it small.' : null,
             actor: { kind: 'user', user: 'kim' },
+            ...(whole ? { decided: { how: 'relayed', of: 'ann' } as const } : {}),
           }}
           {...(whole ? asked : {})}
         />
@@ -58,6 +59,7 @@ export const EveryAsk: Story = {
     const stands = [...canvasElement.querySelectorAll('[data-ask-stands]')].map((row) => row.getAttribute('data-ask-stands'));
     await expect(stands).toEqual(['toDo', 'done', 'waits', 'met', 'never']);
     await expect(canvasElement.querySelector(`[data-change$="${CARDS[1].name}"]`)).toHaveTextContent(/declined/);
+    await expect(canvasElement.querySelector('[data-decided="relayed"]')).toHaveTextContent("on ann's word");
   },
 };
 
@@ -81,4 +83,9 @@ export const TickedAfter: Story = {
 };
 
 /** A step that asked nothing more, approved with no words. */
-export const Bare: Story = { args: { whole: false } };
+export const Bare: Story = {
+  args: { whole: false },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-decided="unsaid"]')).toHaveTextContent('decision not said');
+  },
+};

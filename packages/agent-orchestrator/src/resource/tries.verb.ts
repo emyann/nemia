@@ -54,7 +54,7 @@ import { typeOf } from './file-type.ts';
 import { workFolderOf } from './files.store.ts';
 import { filesNamed, nameUnder, valueOf, type StepArtifact, type StepValue } from '../step-files/step-files.ts';
 import { checksIn, decidingCheck, severalChecks, type CheckStderr, type StepCheck } from './checks.verb.ts';
-import { type Actor, type FieldShape, filesHandedOf, type GateAsks, type Outcome, type ViewSource } from 'objects';
+import { type Actor, type Decided, type FieldShape, filesHandedOf, type GateAsks, type Outcome, type ViewSource } from 'objects';
 
 /**
  * A person's approval of the try a gated step is on (`approvalOf`), off their file (`nemia approve`): the try, when, and the words given
@@ -200,6 +200,8 @@ export type StepTry = {
   answer: string | null;
   /** Who gave that answer (`actor`, off the same ask file): absent where nobody answered, or the ask names no caller. */
   answeredBy?: Actor;
+  /** Whose decision that answer was, as who gave it said (`decided`, off the same ask file): absent where they did not say. */
+  decided?: Decided;
   /** The answers it was given at a gate that lists files, oldest first (`filesAnsweredServed`): absent where it was given none. */
   filesAnswered?: readonly FilesAnswered[];
 };
@@ -415,12 +417,14 @@ const sentBackIn = ({ sentBack }: EarlierTry) => {
   return { sentBack: { ...(by ? { by } : {}), ...(message === undefined ? {} : { message }) } } satisfies Pick<StepTry, 'sentBack'>;
 };
 
-/** Who said what a try was asked for with, where words were said and the caller is known. */
-const answeredByIn = (ask: ReturnType<typeof answerOf>) =>
-  (ask?.message !== undefined && ask.actor ? { answeredBy: ask.actor } : {}) satisfies Pick<StepTry, 'answeredBy'> as Pick<
-    StepTry,
-    'answeredBy'
-  >;
+/** Who said what a try was asked for with, and whose decision they said it was, each where words were said and the ask holds it. */
+const answeredByIn = (ask: ReturnType<typeof answerOf>) => {
+  if (ask?.message === undefined) return {};
+  return {
+    ...(ask.actor ? { answeredBy: ask.actor } : {}),
+    ...(ask.decided ? { decided: ask.decided } : {}),
+  } satisfies Pick<StepTry, 'answeredBy' | 'decided'>;
+};
 
 /** The answers the try `n` of a step was given at a gate of files, where it was given any (`filesAnsweredServed`). */
 const filesAnsweredIn = (run: Run, name: string, n: number) => {

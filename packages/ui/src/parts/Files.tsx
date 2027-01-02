@@ -31,6 +31,7 @@ import type { ViewContext } from '../facts/viewContext.ts';
 import { Body, Button, Disclosure, DisclosurePanel } from '../ds/index.ts';
 import { cn } from '../ds/utils.ts';
 import { Actor } from './Actor.tsx';
+import { Decision } from './Decision.tsx';
 import { Choice, ChoiceGroup } from './ChoiceGroup.tsx';
 import { Declining } from './Declining.tsx';
 import { FileName } from './FileName.tsx';
@@ -313,6 +314,7 @@ function Said({ file: { path, said } }: { file: AnsweredFile }) {
           {ANSWERED[said.answer]}
         </Body>
         <Actor actor={said.actor} />
+        <Decision decided={said.decided} />
         <Body size="small" component="span" colorRole="on-surface-variant">
           <Instant at={said.at} />
         </Body>

@@ -103,18 +103,17 @@ export const installsAwaited = (f: Pick<Setting, 'trees'>) => [...f.trees.values
 const inParents = (step: StepSpec) => isScript(step) || isCommandNode(step);
 
 /**
- * The workspace a ready step starts in where the record names one: the one it continues, a command's being its home's (`homeOf`) and a
- * script's its first parent's, or its own from before a round; else undefined.
+ * The workspace a ready step starts in where the record names one: the one it continues, a command's and a script's being its home's
+ * (`homeOf`), or its own from before a round; else undefined.
  */
 const readyIn = (f: Setting, step: StepSpec) => {
   const { run, reads } = f;
   if (isWaitNode(step)) return undefined;
-  if (isCommandNode(step)) return (homeOf(run, reads.steps, step) ?? run.steps[step.name])?.workspace;
+  if (inParents(step)) return (homeOf(run, reads.steps, step) ?? run.steps[step.name])?.workspace;
   const { steps, step: ran, shared } = ranShape(run, reads.steps, step);
   const plan = workspacePlan(steps, ran, shared);
-  const [first] = [...step.after].sort();
-  const from = isScript(step) ? first : plan.kind === 'inherit' ? plan.from : step.name;
-  return from === undefined ? undefined : run.steps[from]?.workspace;
+  const from = plan.kind === 'inherit' ? plan.from : step.name;
+  return run.steps[from]?.workspace;
 };
 
 /** Whether `workspace` is one the run cut for itself, by its path, and so one the run may make again. */
@@ -232,7 +231,8 @@ export const setUp = Effect.fn('setUp')(function* (f: Setting, due: Filed) {
   const held = new Set<string>();
   const { filed, all } = stepsOf(due);
   for (const name of all) {
-    const named = filed.has(name) ? run.steps[name]?.workspace : readyIn(f, stepNamed(f, name));
+    const step = stepNamed(f, name);
+    const named = filed.has(name) && !isScript(step) ? run.steps[name]?.workspace : readyIn(f, step);
     const ask = treeAsked(f, name, due);
     const stands = yield* readyOn(f, run, name, named, now);
     if (!stands || (named !== undefined && ask !== undefined && !(yield* treeReady(f, name, named, ask)))) held.add(name);
@@ -283,12 +283,12 @@ export const cutFor = Effect.fnUntraced(function* (home: string, f: Setting, ste
 });
 
 /**
- * Where a command node runs, and what that workspace needs besides itself (`besideHeard`): where it ran before, for a try of one whose
- * record says it; else the workspace of the nearest step before it that stood in one of the run's (`homeOf`); else one cut for it as a
+ * Where a command node or a script condition runs, and what that workspace needs besides itself (`besideHeard`): where it ran before, for
+ * a try of one whose record says it; else the workspace of the nearest step before it that stood in one of the run's (`homeOf`); else one cut for it as a
  * first session step's is (`cutFor`), off the run's base and never off the steps it waits on, none of which stood in any. Undefined,
  * and noted, where the place did not answer or what it is cut from is not ready. Never the repository's own checkout.
  * @param f The pass's filing, whose run is written where one is cut.
- * @param step The command node.
+ * @param step The command node or the script condition.
  * @param tried The record of the try behind it, for a try; absent for a node filed for the first time.
  */
 export const commandPlaceFor = Effect.fnUntraced(function* (f: Setting, step: StepSpec, tried?: StepRecord) {

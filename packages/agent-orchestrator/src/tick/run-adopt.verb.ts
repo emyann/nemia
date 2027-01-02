@@ -15,6 +15,7 @@ import { answersIn } from '../views/views.verb.ts';
 import { assess } from './assess.ts';
 import { tryFiled } from './file.verb.ts';
 import { isCommandNode } from '../command-node/index.ts';
+import { isScript } from '../script/script.store.ts';
 import { readRun, recordNamed, type RunRead, type RunReadHow } from './told.verb.ts';
 import type { Run } from '../record/record.ts';
 import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
@@ -60,9 +61,9 @@ const adoptChecks = Effect.fnUntraced(function* (e: Engine, read: RunRead) {
  * Either way the try is recorded as filing it records it (`tryFiled`): on what the run's pins and frozen steps are now, never on what the
  * try behind it was filed on.
  *
- * A pass that files tries (`files`) adopts none of a command whose record names no workspace: the try is still due, and filing it finds
- * the place it runs in, records it and takes up the task filed (`fileCommandTry`), where a try adopted here would leave the steps after it
- * with no workspace to continue in.
+ * A pass that files tries (`files`) adopts none of a command or a script condition whose record names no workspace: the try is still due,
+ * and filing it finds the place it runs in, records it and takes up the task filed (`fileCommandTry`, `fileScriptTry`), where a try
+ * adopted here would leave the steps after it with no workspace to continue in.
  */
 const adoptTries = Effect.fnUntraced(function* (e: Engine, read: RunRead, files: boolean) {
   const { run, steps, views, phaseOf, signedOff: closeoutOf, asked, verdictOf, checkKillOf, asks, roundAsks, spendOf, tipOf } = read;
@@ -90,7 +91,7 @@ const adoptTries = Effect.fnUntraced(function* (e: Engine, read: RunRead, files:
       adopted.push(r.step);
       continue;
     }
-    if (files && r.mode !== 'recheck' && isCommandNode(step) && held?.workspace === undefined) continue;
+    if (files && r.mode !== 'recheck' && (isCommandNode(step) || isScript(step)) && held?.workspace === undefined) continue;
     const taskId = r.mode === 'recheck' ? checkTaskId(run, r.step, r.try) : stepTaskId(run, r.step, r.try);
     const view = yield* engineAsked('view', e.view(taskId));
     if (!view.state.brief) continue;

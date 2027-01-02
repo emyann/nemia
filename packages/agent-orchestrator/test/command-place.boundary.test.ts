@@ -1,5 +1,5 @@
 /**
- * Where a command node (`run:`) works, on real folders and real git: each command runs on the runtime's own command harness, in the
+ * Where a command node (`run:`) and a script condition (`route: { script }`) work, on real folders and real git: each command runs on the runtime's own command harness, in the
  * workspace the pass filed it in, and each session is settled by hand on the stand-in. First in a run, it is given a workspace of the
  * run's with the run's inputs, never the person's clone; after a step, it runs where that step worked; and the step after it continues
  * there and finds what it wrote, committed on the run's branch in a repository run.
@@ -40,14 +40,14 @@ const git = (cwd: string, ...args: string[]) =>
     stdio: ['ignore', 'pipe', 'pipe'],
   }).trim();
 
-/** The stand-in `hand`, whose sessions a test settles, with each command task filed on `real`, the daemon's own engine, in its place. */
-const commandsOn = (real: Engine, hand: Engine) => {
+/** The stand-in `hand`, whose sessions a test settles, with each task of `harnesses` filed on `real`, the daemon's own engine, instead. */
+const commandsOn = (real: Engine, hand: Engine, harnesses: readonly string[]) => {
   const commands = new Set<string>();
   const of = (id: string | undefined) => (id !== undefined && commands.has(id) ? real : hand);
   return {
     ...hand,
     file: (spec) => {
-      if (spec.harness === 'command' && spec.id !== undefined) commands.add(spec.id);
+      if (spec.harness !== undefined && harnesses.includes(spec.harness) && spec.id !== undefined) commands.add(spec.id);
       return of(spec.id).file(spec);
     },
     view: (id) => of(id).view(id),
@@ -62,23 +62,29 @@ const commandsOn = (real: Engine, hand: Engine) => {
   } satisfies Engine as Engine;
 };
 
-/** The steps of a workflow, each by its name: a command's line, or a session's where it has none, and its other lines of frontmatter. */
-type Nodes = Readonly<Record<string, { readonly run?: string; readonly lines?: readonly string[] }>>;
+/**
+ * The steps of a workflow, each by its name: a command's line, a script condition's script, or a session's where it has neither, and its
+ * other lines of frontmatter.
+ */
+type Nodes = Readonly<Record<string, { readonly run?: string; readonly script?: string; readonly lines?: readonly string[] }>>;
 
 /** A workflow folder of `nodes`, each working in `place`. */
 const workflowOf = (place: 'git' | 'folder', nodes: Nodes) => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  for (const [name, { run, lines = [] }] of Object.entries(nodes)) {
-    const kind = lines.some((line) => line.startsWith('waitsFor:')) ? 'wait' : run === undefined ? 'step' : 'command';
+  for (const [name, { run, script, lines = [] }] of Object.entries(nodes)) {
+    const waits = lines.some((line) => line.startsWith('waitsFor:'));
+    const kind = waits ? 'wait' : script !== undefined ? 'condition' : run === undefined ? 'step' : 'command';
+    if (script !== undefined) fs.writeFileSync(path.join(dir, `${name}.mjs`), script);
     const own = [
-      ...(kind === 'wait' ? [] : ['agent: implementer']),
+      ...(kind === 'wait' || kind === 'condition' ? [] : ['agent: implementer']),
+      ...(script === undefined ? [] : [`route: { script: ${name}.mjs }`]),
       ...(run === undefined ? [] : [`run: ${JSON.stringify(run)}`]),
       ...lines,
     ];
     fs.writeFileSync(
       path.join(dir, `${name}.md`),
-      `---\nkind: ${kind}\nplace: ${place}\n${own.join('\n')}\n---\n${kind === 'step' ? `${name} it\n` : ''}`,
+      `---\nkind: ${kind}\nplace: ${place}\n${own.join('\n')}\n---\n${kind === 'step' || kind === 'condition' ? `${name} it\n` : ''}`,
     );
   }
   return dir;
@@ -120,10 +126,16 @@ const cloneNow = (repo: string) => ({
  * ending on a pass: `ran` runs a command to its end and answers its exit code, `signed` signs a session off, having written files where
  * it works, `written` writes a wait node's condition True, and `met` passes the check that read it.
  */
-async function started(t: TestContext, place: 'git' | 'folder', nodes: Nodes | string, inputs: readonly string[] = []) {
+async function started(
+  t: TestContext,
+  place: 'git' | 'folder',
+  nodes: Nodes | string,
+  inputs: readonly string[] = [],
+  harnesses: readonly string[] = ['command'],
+) {
   const real = engine(ENV);
   const hand = sessions();
-  const e = commandsOn(real, engineOf(hand.layer));
+  const e = commandsOn(real, engineOf(hand.layer), harnesses);
   const repo = place === 'git' ? aClone() : undefined;
   const workflowDir = typeof nodes === 'string' ? nodes : workflowOf(place, nodes);
   const { id } = await runPlaced(
@@ -137,10 +149,8 @@ async function started(t: TestContext, place: 'git' | 'folder', nodes: Nodes | s
     return workspace;
   };
   const pass = () => runWith(e, advanceRun(record()));
-  const ran = async (step: string) => {
-    const taskId = record().steps[step]?.taskId;
-    assert.ok(taskId, `${step} is filed`);
-    const ended = await until(
+  const ended = async (taskId: string) => {
+    const last = await until(
       t,
       async () => {
         await Effect.runPromise(real.tick());
@@ -151,7 +161,12 @@ async function started(t: TestContext, place: 'git' | 'folder', nodes: Nodes | s
       { everyMs: 50 },
     );
     await pass();
-    return ended.state.attempts.at(-1)?.exitCode;
+    return { cwd: last.state.cwd, exitCode: last.state.attempts.at(-1)?.exitCode };
+  };
+  const ran = async (step: string) => {
+    const taskId = record().steps[step]?.taskId;
+    assert.ok(taskId, `${step} is filed`);
+    return (await ended(taskId)).exitCode;
   };
   const signed = (step: string, files: Readonly<Record<string, string>> = {}) => {
     for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(at(step), name), text);
@@ -172,7 +187,7 @@ async function started(t: TestContext, place: 'git' | 'folder', nodes: Nodes | s
   const head = (step: string) => git(at(step), 'rev-parse', 'HEAD');
   const cloneUntouched = () => assert.deepEqual(repo === undefined ? undefined : cloneNow(repo), before, "the person's clone is as it was");
   await pass();
-  return { id, e, repo, record, at, pass, ran, signed, written, met, read, head, cloneUntouched };
+  return { id, e, repo, record, at, pass, ended, ran, signed, written, met, read, head, cloneUntouched };
 }
 
 /** A command that says where it runs, in the file `<name>.txt`. */
@@ -342,6 +357,105 @@ describe('a command node in a repository run', () => {
       w.cloneUntouched();
     },
   );
+});
+
+/** A script condition's script: it says where it runs in `picked.txt`, and answers the route `go`; `first` is run before it. */
+const PICKS = (first = '') =>
+  `import fs from 'node:fs';\n${first}\nfs.writeFileSync('picked.txt', process.cwd());\nfs.writeFileSync(process.env.WF_ANSWER, '{"route":"go"}');\n`;
+
+/** A script condition of two routes, `go` to each of `go` and `stop` to the end, after `after` where it names one. */
+const picking = (go: string, after?: string, first?: string) => ({
+  script: PICKS(first),
+  lines: [...(after === undefined ? [] : [`after: ${after}`]), `routes: { go: ${go}, stop: end }`],
+});
+
+describe('a script condition', () => {
+  test('first in a folder run, it has a folder of the run with its inputs, and the step it starts continues there', WAITED, async (t) => {
+    const w = await started(t, 'folder', { pick: picking('web', undefined, "fs.readFileSync('given/inputs/notes.md');"), web: {} }, [
+      NOTES,
+    ]);
+    assert.equal(await w.ran('pick'), 0);
+    assert.equal(w.at('pick'), path.join(ROOT, 'runs', w.id, 'work', 'pick'));
+    assert.equal(w.at('web'), w.at('pick'));
+    assert.equal(w.read('web', 'picked.txt'), fs.realpathSync(w.at('pick')));
+  });
+
+  test("first in a repository run, it runs in a worktree of the run, never in the person's clone", WAITED, async (t) => {
+    const w = await started(t, 'git', { pick: picking('web'), web: {} });
+    assert.equal(await w.ran('pick'), 0);
+    w.cloneUntouched();
+    const worktree = path.join(ROOT, 'worktrees', w.id, 'run');
+    assert.deepEqual([w.at('pick'), w.at('web')], [worktree, worktree]);
+    assert.equal(w.read('web', 'picked.txt'), fs.realpathSync(worktree));
+    assert.equal(git(worktree, 'status', '--porcelain'), '', 'what it left is committed for the step it starts');
+  });
+
+  test('first, with a route that starts two steps, it hands each a worktree of its own', WAITED, async (t) => {
+    const w = await started(t, 'git', { pick: picking('[docs, web]'), docs: {}, web: {} });
+    assert.equal(await w.ran('pick'), 0);
+    assert.equal(new Set([w.at('pick'), w.at('docs'), w.at('web')]).size, 3);
+    assert.deepEqual(
+      [w.read('docs', 'picked.txt'), w.read('web', 'picked.txt')],
+      [w.read('pick', 'picked.txt'), w.read('pick', 'picked.txt')],
+    );
+  });
+
+  test('behind a wait node that is first, it has a worktree of the run too', WAITED, async (t) => {
+    const w = await started(t, 'git', { ready: { lines: ['waitsFor: [go]'] }, pick: picking('web', 'ready'), web: {} });
+    await w.written('ready', 'go');
+    await w.met('ready');
+    assert.equal(await w.ran('pick'), 0);
+    w.cloneUntouched();
+    assert.equal(w.at('web'), w.at('pick'));
+  });
+
+  test('after a session, it runs where that one worked, and the step it starts continues there', WAITED, async (t) => {
+    const w = await started(t, 'git', { plan: {}, pick: picking('web', 'plan'), web: {} });
+    await w.signed('plan');
+    assert.equal(await w.ran('pick'), 0);
+    assert.equal(w.at('web'), w.at('plan'));
+    assert.equal(w.read('web', 'picked.txt'), fs.realpathSync(w.at('plan')));
+    w.cloneUntouched();
+  });
+
+  test('after two sessions, it runs where the first by name worked, and the step it starts continues there', WAITED, async (t) => {
+    const w = await started(t, 'git', { a: {}, b: {}, pick: picking('web', 'b, a'), web: {} });
+    await w.signed('a');
+    await w.signed('b');
+    assert.equal(await w.ran('pick'), 0);
+    assert.equal(w.read('web', 'picked.txt'), fs.realpathSync(w.at('a')));
+    assert.equal(w.at('web'), w.at('a'));
+  });
+
+  test('first, and tried again after it failed, it runs its script again in the worktree of its first try', WAITED, async (t) => {
+    const once = "if (!fs.existsSync('tried.txt')) { fs.writeFileSync('tried.txt', ''); process.exit(1); }";
+    const w = await started(t, 'git', { pick: picking('web', undefined, once), web: {} });
+    assert.equal(await w.ran('pick'), 1);
+    const first = w.at('pick');
+    await runWith(w.e, retryRun(w.id, 'pick', { mode: 'fresh' }));
+    await w.pass();
+    assert.equal(await w.ran('pick'), 0);
+    assert.deepEqual([w.at('pick'), w.at('web')], [first, first]);
+    w.cloneUntouched();
+  });
+});
+
+describe('a wait node first in a run', () => {
+  for (const place of ['folder', 'git'] as const)
+    test(`in a ${place} run, its check runs in no clone and passes once its condition is True`, WAITED, async (t) => {
+      const w = await started(
+        t,
+        place,
+        { ready: { lines: ['waitsFor: [go]'] }, web: { lines: ['after: ready'] } },
+        [],
+        ['command', 'check'],
+      );
+      await w.written('ready', 'go');
+      const { cwd, exitCode } = await w.ended(w.record().steps.ready?.check?.taskId ?? '');
+      assert.equal(exitCode, 0);
+      assert.notEqual(cwd, w.repo);
+      assert.ok(w.record().steps.web?.taskId, 'the step after it is filed');
+    });
 });
 
 /** A review, a command on each side of a landing, and the landing: the end of a workflow that builds a change. */

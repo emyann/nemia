@@ -2596,8 +2596,11 @@ condition took or, at its gate, proposes, with who answered it (`by`: table, scr
 condition that took another route and which. No reader takes it from the step's sentence.
 
 Any kind may answer `unsure` with its reason instead: the condition reads `blocked`, and a person names the route. A table or a script
-condition names no `agent:`. No condition has a workspace of its own: it cuts no worktree and commits nothing, and a step after it takes
-its workspace as if it followed the condition's first parent; load refuses `workspace:`, `check:`, `retries:` and `resume:` on it.
+condition names no `agent:`. A step after a condition takes its workspace as if it followed the condition's first parent, whose work the
+condition adds nothing to; load refuses `workspace:`, `check:`, `retries:` and `resume:` on it. A script runs where a command node there
+would (`commandHome`, *A command node*, below), its first parent by name asked first, and never in a person's clone. Where no step before
+it stood in a workspace of the run's, it is cut one as a first command is: its record keeps it, what the script leaves there is handed off
+under the condition's name, and the step it starts continues there. `nemia retry` runs the script again, in the same place.
 
 A route names the nodes it starts, so a node needs no key to say which route it runs on: the condition adds itself to the `after:` of
 each node its routes name. `end` is the reserved target: the run ends on that route, which succeeds, and no node is named `end`. Load
@@ -3150,7 +3153,7 @@ reads a step's checks reads these: its row says `checking`, names each undecided
 does), and the same words reach `nemia get runs`, the board and the MCP port.
 
 The node files no task. When its parents have passed, the pass lays its record with its checks and no task (`taskId` is null), in
-the workspace a command there would run in (`commandHome`), or in none where no step before it stood in one, and stands on its checks alone: `pending`, `checking`, `verified`, or `failed (check)` where a condition is
+the workspace a command there would run in (`commandHome`), or in none where no step before it stood in one, and stands on its checks alone, each printed in the node's files folder: `pending`, `checking`, `verified`, or `failed (check)` where a condition is
 written False. A False refuses it as any failed check does and the run waits on a person: `retries:` is refused at load, and
 `nemia retry --recheck` is a new try, whose conditions are written afresh, since a condition belongs to the try it was written for.
 It takes `kind:`, `after:`, `place:` and `waitsFor:`; load refuses any other key, `gate:` and `check:` among them, an instruction, an

@@ -105,6 +105,11 @@ export const NUMBERS: Numbers[] = [
     why: "a file's lines counted, a number grouped by thousands in English: no date, no hour",
   },
   { file: 'src/lib/skills.ts', count: 4, why: "a skill's token counts, each a number grouped by thousands in English: no date, no hour" },
+  {
+    file: 'src/lib/storageScan.ts',
+    count: 1,
+    why: 'the names a scan read or could not, a number grouped by thousands in English: no date, no hour',
+  },
 ];
 
 /** What is wrong in a file, by its rule: an hour option, a formatter, the library, or calls in a locale. */

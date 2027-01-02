@@ -43,6 +43,8 @@ const KEPT: Readonly<Record<string, string>> = {
     'the warning of a removal nothing takes back, in the approved words: when what is counted goes, at once or after its notice',
   'apps/web/src/components/run/FilesFate.tsx#They stay, listed in default. Whoever may read files there may read these.':
     'the approval asked it before the press: where the files kept will be listed, and who may then read them',
+  'apps/web/src/components/storage/StorageScan.tsx#Sizes what Nemia’s work fills outside the store: factories’ volumes and the command line’s cache.':
+    "a concept of Nemia's own, told once, before the first scan: what a scan reads, so a person knows what they start",
 };
 
 /**

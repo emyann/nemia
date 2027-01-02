@@ -409,6 +409,60 @@ test('REFUSED: what is under the waiting row turns back as it folds or opens, or
 });
 
 /**
+ * Presses the scan's press `name` and reads the scan once a frame until the press `then` has stood alone and still for ten: whether what it
+ * said before was seen leaving, and the faintest it was drawn.
+ */
+const scanPressed = async (page: Page, name: string, then: string) => {
+  await page.getByRole('button', { name, exact: true }).waitFor();
+  return page.evaluate(
+    async ({ name, then }) => {
+      const at = (press: string) => document.querySelector<HTMLElement>(`[data-scan-press="${press}"]:not([data-leaving] *)`);
+      const seen = { left: false, faintest: 1 };
+      at(name.replace('Scan again', 'ScanAgain'))!.click();
+      for (let still = 0; still < 10;) {
+        await new Promise((next) => {
+          requestAnimationFrame(next);
+        });
+        const items = [...document.querySelectorAll('[data-scan-block] > div > *, [data-scan-line] > div > *')];
+        const faint = Math.min(1, ...items.map((item) => Number(getComputedStyle(item).opacity)));
+        const leaves = items.some((item) => item.hasAttribute('data-leaving'));
+        seen.left ||= leaves;
+        seen.faintest = Math.min(seen.faintest, faint);
+        still = at(then) !== null && !leaves && faint === 1 ? still + 1 : 0;
+      }
+      return seen;
+    },
+    { name, then },
+  );
+};
+
+test(
+  'REFUSED: a press of the scan changes nothing over, one that ends by itself moves, or either under reduced motion',
+  WAITED,
+  async () => {
+    for (const [story, name, then] of [
+      ['store-storagescan--block', 'Scan', 'Stop'],
+      ['store-storagescan--line', 'Scan again', 'Stop'],
+    ] as const) {
+      await opened(story, false, async (page) => {
+        const { left, faintest } = await scanPressed(page, name, then);
+        assert.ok(left && faintest < 1, `${story}: what it said fades as the other comes`);
+      });
+      await opened(story, true, async (page) => {
+        assert.deepEqual(await scanPressed(page, name, then), { left: false, faintest: 1 }, `${story}: at once`);
+      });
+    }
+    await opened('store-storagescan--rescanning', false, async (page) => {
+      assert.deepEqual(
+        await scanPressed(page, 'Stop', 'ScanAgain'),
+        { left: false, faintest: 1 },
+        'a scan that had ended is drawn at once',
+      );
+    });
+  },
+);
+
+/**
  * Has the waiting row of the story read again, without the run `gone` where one is named, scrolled `by` in the same turn, and says how far
  * off its place each run that stays was drawn, once a frame until it has been still for ten.
  */

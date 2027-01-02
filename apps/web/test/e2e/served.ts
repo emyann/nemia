@@ -101,7 +101,10 @@ export function cleanUp() {
   for (const { child } of servers) {
     if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM');
   }
-  if (store) removeWhole(store);
+  if (store) {
+    removeWhole(store);
+    removeWhole(cacheOf(store));
+  }
   setStore(undefined);
 }
 
@@ -311,6 +314,13 @@ const withoutProgram = (pathValue: string, program: string) =>
 const folderRootOf = (root: string) => `${root}-folders`;
 
 /**
+ * The cache folder the worker's api and what it starts are given (`XDG_CACHE_HOME`), beside the store `root`: a scan sizes the command
+ * line's cache there, never this machine's, and what a harness caches as it serves is no write of a page. It goes with the store.
+ * @param root The worker's store.
+ */
+const cacheOf = (root: string) => `${root}-cache`;
+
+/**
  * The api's environment over `root`: Claude Code's transcripts are in the store (CLAUDE_CONFIG_DIR), where the engine reads a session's
  * conversation, never from this machine's.
  */
@@ -326,6 +336,7 @@ export const apiEnvOf = (root: string, bin: string) =>
     /** The folder the api's tick works in; a request is placed by its factory alone, the checkout read through FACTORIES' `hiring`. */
     HKB_REPO: path.join(root, 'checkout'),
     CLAUDE_CONFIG_DIR: path.join(root, 'claude'),
+    XDG_CACHE_HOME: cacheOf(root),
     /** The quota asked of the e2e's claude on every read, so the quota page reads the answer it has just written. */
     HKB_QUOTA_KEEP_MS: '0',
     /**

@@ -469,8 +469,16 @@ word each:
 
 The look is never the only sign: a block's name to a screen reader, its tooltip
 and the list under the map say the same in words. A block shows its name, its
-line and its size by its own room, and nothing where it has none. In a narrow
-box the blocks are a list of bars. Nothing in a map moves.
+line and its size by its own room, and nothing where it has none. A name a
+person gave keeps its own case, in `body-small`. In a narrow box the blocks are
+a list of bars. Nothing in a map moves.
+
+Two maps side by side are on one scale: a block of either is as large as what it
+holds against a block of the other, and so are their bars. Each takes its share
+of the width. One under a quarter of both keeps a quarter of the width, is as
+much shorter as the scale asks, and has its list open under it. What nobody has
+read yet is a dashed box of `outline` in the place of its map, with no ground,
+and the legend names it while it stands there.
 
 ### A rank
 
@@ -1001,6 +1009,7 @@ press: a step that newly waits on the person, and a count that changed.
 | A card or a row comes | up 8 pixels, fading in | 180 | standard decelerate |
 | It goes, and its gap closes | fades, then the others travel | 110, then 180 | standard accelerate, then decelerate |
 | A row of what waits is folded or opened | its cards and its short rows change over in one place, and what is under them travels | 110 to go, 180 to come | standard accelerate, and decelerate |
+| Scan, Scan again or Stop is pressed on the Storage page | what the block or the line says changes over in one place | 110 to go, 180 to come | standard accelerate, and decelerate |
 | A page changes | up 8 pixels, or 12 along its tabs, the way the person went | 200 | standard decelerate |
 | A tab inside a page | the line glides and the panel slides | 250 | the kit's |
 | A chip of a step's page or panel is pressed | its view slides 12 pixels in, the way the person went along the chips | 200 | standard decelerate |

@@ -1,12 +1,17 @@
 /**
  * Where a map of space puts its blocks (`spaceMap`), each as large as what it holds: filled strip by strip, every edge the share of what
- * comes before it. The two edges' arithmetic is proved by `contracts/space-map.contract.ts`, and the whole map is held by
+ * comes before it; and how two maps stand side by side on one scale (`spaceSides`). The two edges' arithmetic is proved by
+ * `contracts/space-map.contract.ts`, the two sides by `contracts/space-sides.contract.ts`, and the whole map is held by
  * `test/space-map.test.ts`. Pure.
  */
 import type { PlaceIn, SideShareOf, SpaceBox } from '../../contracts/space-map.contract.ts';
+import type { SpaceSides } from '../../contracts/space-sides.contract.ts';
 
 /** The whole side of the map, in the steps a place is counted in. */
 const SIDE = 10_000;
+
+/** The least width one of two maps takes: a quarter of the room, in the same steps. */
+const LEAST = 2_500;
 
 /**
  * What a weight takes of a side, in whole ten-thousandths.
@@ -24,6 +29,21 @@ export const sideShareOf: SideShareOf = (weight: number, total: number) => Math.
  * @param share The edge's share of the span, in ten-thousandths.
  */
 export const placeIn: PlaceIn = (from: number, to: number, share: number) => from + Math.round(((to - from) * share) / SIDE);
+
+/**
+ * What each of two maps takes of the room both stand in, on one scale: its share of the width at the whole height, or, under a quarter of
+ * both, a quarter of the width and as much shorter as the scale asks.
+ * @param first What the first map weighs, above zero.
+ * @param second What the second weighs, above zero.
+ */
+export const spaceSides: SpaceSides = (first: number, second: number) => {
+  if (3 * first < second)
+    return { first: { across: LEAST, down: sideShareOf(3 * first, second) }, second: { across: SIDE - LEAST, down: SIDE } };
+  if (3 * second < first)
+    return { first: { across: SIDE - LEAST, down: SIDE }, second: { across: LEAST, down: sideShareOf(3 * second, first) } };
+  const across = sideShareOf(first, first + second);
+  return { first: { across, down: SIDE }, second: { across: SIDE - across, down: SIDE } };
+};
 
 /** The sum of some weights. */
 const sumOf = (weights: readonly number[]) => weights.reduce((sum, weight) => sum + weight, 0);

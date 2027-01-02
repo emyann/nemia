@@ -4,7 +4,7 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { durationWords } from '../src/lib/duration.ts';
+import { durationWords, spelledDuration } from '../src/lib/duration.ts';
 
 const S = 1000;
 const M = 60 * S;
@@ -37,4 +37,16 @@ describe('durationWords: a duration in its two largest units, at the grain asked
     ];
     for (const [ms, said] of rows) assert.equal(durationWords(ms, 'minute'), said, String(ms));
   });
+});
+
+test('spelledDuration: in a sentence, its two largest units, one that holds none left out', () => {
+  const rows: Array<[number, string]> = [
+    [0, '0 s'],
+    [59 * S, '59 s'],
+    [60 * S, '1 min'],
+    [134 * S, '2 min 14 s'],
+    [3_780 * S, '1 h 3 min'],
+    [-5 * S, '0 s'],
+  ];
+  for (const [ms, said] of rows) assert.equal(spelledDuration(ms), said, String(ms));
 });

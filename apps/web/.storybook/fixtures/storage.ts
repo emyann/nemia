@@ -109,8 +109,8 @@ const FOUND = found([
   volume('Store copy', '/srv/store-copy', ['mill', 'harbour'], true, { bytes: gb(12), fate: 'Yours', judgedAt: 'Root' }),
   volume('packages', '/srv/cache/packages', ['mill'], false, { bytes: gb(6.4), elsewhere: 2, unread: 3 }),
   folder({ kind: 'Runtime', path: '/var/lib/engine', bytes: gb(4.3) }),
-  folder({ kind: 'Client', path: '/home/mira/.cache/nemia', bytes: gb(2.7) }),
-  volume('notes', '/home/mira', ['harbour'], true, { bytes: null, unsized: 'Home', names: 0 }),
+  folder({ kind: 'Client', path: '/srv/mira/.cache/nemia', bytes: gb(2.7) }),
+  volume('notes', '/srv/mira', ['harbour'], true, { bytes: null, unsized: 'Home', names: 0 }),
 ]);
 
 /** No scan was ever started. */

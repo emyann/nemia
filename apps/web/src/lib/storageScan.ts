@@ -19,6 +19,12 @@ export const scanShown: ScanShownOf = (phase: ScanPhaseWord, hasResult: boolean)
   says: phase === 'None' || phase === 'Succeeded' ? 'Nothing' : phase,
 });
 
+/**
+ * Whether a scan runs now, whose figures are read again each second.
+ * @param phase Where the last scan stands, undefined while it was not read.
+ */
+export const isScanning = (phase: ScanPhaseWord | undefined) => phase === 'Running';
+
 /** A folder a scan was asked. */
 type ScanFolder = ScanResult['folders'][number];
 

@@ -62,16 +62,19 @@ this component." in its doc comment and cites, beside it, the Material page
 of each thing it borrows. A React Aria component that Material 3 does not
 describe joins that group when one of the screens the kit measures itself
 on needs it, or when a project asks the kit for it: it is built there, from
-Material's foundations and the nearest Material component.
-Until then, and for anything neither Material nor React Aria describes, a
-component the kit does not have is the project's: it is written beside the
-kit, not inside it, on `react-aria-components`, following the rules below.
+Material's foundations and the nearest Material component. So does a general
+part that neither of them describes, when a project had to write it for want of
+one: it holds no word of that project's. If this project writes such a part, ask
+the kit for it.
+Until then, a component the kit does not have is the project's: it is written
+beside the kit, not inside it, on `react-aria-components`, following the rules
+below.
 
-For some of those the kit has a block to start from: a pager, a stepper, a
-radio drawn as a tile, a carousel of content that is read, a public page's
-header, an application's frame whose navigation follows its width
-(`pager-block`, `stepper-block`, `radio-tile-block`,
-`reading-carousel-block`, `site-header-block`, `app-shell-block`). `npx shadcn add @ds/pager-block`
+For some compositions a product edits as its own, the kit has a block to start from: a pager, a stepper, a
+carousel of content that is read, a public page's header, an application's
+frame whose navigation follows its width
+(`pager-block`, `stepper-block`, `reading-carousel-block`,
+`site-header-block`, `app-shell-block`). `npx shadcn add @ds/pager-block`
 copies one into the project's components, outside `<kit>`. It is the
 project's from then on: edit it freely, an update of the kit never replaces
 it. It imports the kit's components from `<kit>`'s barrel, so it needs the
@@ -190,7 +193,8 @@ file, `<kit>/tokens/bridge-shadcn.css`, where the entry CSS imports it. `bg-prim
     grows in place, a pop-up, a tab, a rail item, a row, a calendar month.
   - **Four parts may repeat**, to say that something is under way:
     `LoadingIndicator`, the indeterminate `ProgressIndicator`, `Skeleton` and
-    the spinner of a loading button. All four are still under reduced motion.
+    the spinner of a loading button or switch. All four are still under
+    reduced motion.
   - **A dialog and a modal side sheet grow out of the control that opened
     them** and shrink back into it. The kit finds that control by itself: write
     nothing for it, and open the dialog from the press (`onPress`), since one
@@ -253,6 +257,12 @@ file, `<kit>/tokens/bridge-shadcn.css`, where the entry CSS imports it. `bg-prim
     changes on one `NavigationRail`. Two rails swapped for each other do not
     glide. A collapsed rail is 96dp, or 80 with `isNarrow`: give `className` a
     width for the expanded one only.
+  - **A `RelativeTime` keeps its words up to date by itself**, each minute: give
+    it the instant and no timer, and no `key` that changes.
+  - **A `RollingNumber` rolls once when its value changes**, whoever changed it,
+    in 250 ms, and draws its first value at once. The old figure stays on the
+    page meanwhile, hidden from a screen reader: a test waits for it to go. It
+    is for a count that changes now and then, never for a clock.
   - **Tabs move by themselves**: one indicator glides to the selected tab, and
     the content slides the way the person went. The old panel stays on the
     page, inert, for 100 ms: a test that reads a panel by its text waits for
@@ -267,6 +277,9 @@ opacity follows the state.
   supportingText="…">`, the label first and the switch at the row's end.
   A row of filter chips on a phone: `<ChipGroup isScrollable>`. A slider
   whose value is a time or a word: `formatValue`.
+- A table, a plan or a row that is only wider than its place: `SideScroll`, a
+  box with an arrow for each side that has more. A set of pictures or cards
+  that is browsed, each sized and placed by a layout: `Carousel`.
 - Something pressed that no kit control holds (an avatar that opens a menu,
   a card pressed whole, a line of a list of your own): `Pressable`, a button
   or with `href` a link around any content, with the state layer and the
@@ -305,6 +318,22 @@ opacity follows the state.
   so is another corner (`rounded-shape-full` for what stands for a button).
   An action in progress: `LoadingIndicator` or `ProgressIndicator`, whose
   `shape="wavy"` is the expressive form; a very small circle stays flat.
+- A short wait whose answer has no shape to draw: `LoadingLine`, the indicator
+  with words that say what loads. Content already shown that is read again:
+  `BusyRegion` around it all along, with `isBusy` turned on and off. Never
+  replace it with a `Skeleton`, nor dim it.
+- What failed, or what a person must know, said where it happened and as long as
+  it is true: `InlineAlert`, a line, or `variant="contained"`, a box with a
+  `title`. It is announced when it arrives; `role="note"` for one that is on the
+  page from the start. The passing word on an action that is over is a
+  `snackbar`, and an error of one field is the field's `errorMessage`.
+- A form is a `Form`: its fields in `FormFields` (up to `columns`, as there is
+  room) and `FormSection`, what was refused of the whole in `errorMessage`,
+  cleared as it is sent again, and its buttons in `actions`, the **main one
+  first**. The form places them: at the start on a page; at the end, the main
+  one last, in a dialog, a popover or a modal sheet. Write no row, no order and no
+  side by hand. In a surface that is no dialog (a side sheet docked beside the
+  page) say `surface` if it must be placed as in one.
 - A `Button` or an `IconButton` whose action runs takes `isLoading`: it
   refuses every press, a trigger's around it and the Enter that clicks it from
   a field of its form included, and keeps its look and the focus, whatever its
@@ -314,13 +343,28 @@ opacity follows the state.
   the project's words, or its `loadingLabel` ("Saving"). It draws a round arc,
   or the glyph or shapes the project's recipes name (`loadingButton`,
   `loadingIndicator`): never place a `LoadingIndicator` in a button by hand.
+  A `Switch` whose change is being saved takes `isLoading` too, and waits the
+  same way, with the glyph on its handle.
   What comes of the action is the page's to say: a snackbar, or a
   `role="status"` line.
 - A dialog that holds a form or a list is still a `ModalDialog` with
   `actions`: give it `children` too, and they sit between the headline and
   the two buttons. `type: "submit"` and `form: "<the form's id>"` on the
-  confirm make it submit the form; while it `isLoading` the dialog is not
+  confirm make it submit the `Form`, which then has no `actions` of its own; while it `isLoading` the dialog is not
   dismissed.
+- Where a dialog's content knows its own buttons (a form in a component of its
+  own, a deck of cards), give the `ModalDialog` `actions="content"` and write
+  the buttons inside the content, in a `DialogActions`: they are drawn in the
+  dialog's foot. A submit button there is outside the form in the page, so it
+  names it (`type="submit" form="<the form's id>"`). While the request runs,
+  set the `ModalDialog`'s `isPending`, since it cannot see those buttons.
+- Closed content that is heavy, or must not run unseen: `<DisclosurePanel
+  unmountOnClose>` takes it off the page. Never for the fields of a form: what
+  was typed is lost as the section closes, and is not sent.
+- Tabs that do not fit their row: `<TabList isScrollable showArrows>` draws an
+  arrow at each end and keeps the open tab in view, with `arrowLabels` in the
+  page's language. A button beside the tabs is its `beside`, and what stands at
+  the row's far end its `end`: wrap the row in nothing.
 
 - **A short form or a question, asked where its button stands**, is a
   `GrowSurface` in a `GrowTrigger`, beside a `Button` of any variant, a FAB or an
@@ -411,9 +455,11 @@ its own, all given once at the root by `RecipesProvider`
 (`<kit>/recipes-provider.tsx`).
 A `ContextMenu` is restyled by `menu` and `menuItem`.
 A `Dialog` is restyled by `dialogContent` (its box) and `modal` (its scrim).
+`Form`'s recipe says also on which side its actions stand, on a page and in a
+dialog (`extendFormRecipe`, `actionsSide`); their order follows.
 `LoadingIndicator`'s recipe says also which of Material's seven shapes are
-drawn (`extendLoadingIndicatorRecipe`), in a loading `Button` or
-`IconButton` too, unless the recipe `loadingButton` names an `icon`.
+drawn (`extendLoadingIndicatorRecipe`), in a loading `Button`,
+`IconButton` or `Switch` too, unless the recipe `loadingButton` names an `icon`.
 Never copy the component for its look, and never write the same classes on
 every instance.
 Use the names the project's recipe has (read its file, and its `## Shapes and
@@ -443,7 +489,7 @@ One rule: **an edit of a kit file is allowed, priced and rarely needed.**
   another role, a value in the component's recipe where it exports one, a
   `className` on the component, a class on one of its
   named parts through `classNames` (on a component whose doc comment lists
-  its parts: `Avatar`, `Badge`, `BottomNavigation`, `BottomSheet`, `Breadcrumb`, `Card`, `Carousel` and `CarouselItem`, `Checkbox` and its group, `Chip` and `ChipGroup`, `DialogContent`, `DisclosureTrigger`, `EmptyState`, `FabMenu`, `GrowSurface`, `IconButton`, `ImageField`, `ListItem`, `LoadingIndicator`, `Menu`, `MenuItem`, `Meter`, `Modal`, `NavigationDrawer`, `NavigationRail`, `Pressable`, `ProgressIndicator`, `Radio` and its group, `Segment`, `SideSheet`, `Slider`, `Snackbar`, `SplitButton`, `Switch`, `Table`'s `Column` and `Cell`, `Tab`, `Tag`, `Toolbar`, `Tooltip`, `TopAppBar`, `TreeItem`,
+  its parts: `Avatar`, `Badge`, `BottomNavigation`, `BottomSheet`, `Breadcrumb`, `BusyRegion`, `Card`, `Carousel` and `CarouselItem`, `Checkbox` and its group, `Chip` and `ChipGroup`, `CopyText`, `DialogContent`, `DisclosureTrigger`, `EmptyState`, `FabMenu`, `Form`, `FormSection`, `GrowSurface`, `IconButton`, `ImageField`, `InlineAlert`, `ListItem`, `LoadingIndicator`, `LoadingLine`, `Menu`, `MenuItem`, `Meter`, `MiddleTruncate`, `Modal`, `NavigationDrawer`, `NavigationRail`, `Pressable`, `ProgressIndicator`, `Radio` and its group, `RadioTile` and its group, `RollingNumber`, `Segment`, `SideScroll` and `SideArrows`, `SideSheet`, `Slider`, `Snackbar`, `SplitButton`, `Switch`, `Table`'s `Column` and `Cell`, `Tab`, `TabList`, `Tag`, `Toolbar`, `Tooltip`, `TopAppBar`, `TreeItem`,
   the fields and the search;
   a part's name is a prop, and a release that renames one lists it as a
   break), a wrapper component in the project, a new component beside the

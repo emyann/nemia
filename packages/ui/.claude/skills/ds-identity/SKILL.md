@@ -98,7 +98,8 @@ matter and one CSS block.
   the project loads. No `typography` at all means Roboto.
 - **`rounded`**: the six corners. Sharp looks lower them all; `full` stays a
   pill unless the brief wants square buttons.
-- **`## Reference CSS`** in the body: elevation (a glow instead of a shadow, a
+- **`## Reference CSS`** in the body: the corner shape (`--md3-corner-shape`:
+  a cut, a notch; `design-md.md` lists the values), elevation (a glow instead of a shadow, a
   hairline, `none`), state layer opacities, easings, durations, and
   `--md3-dark-mode: class` or `system`, and the component tokens a departure
   points at another role (below). `medium-2` times a dialog, a sheet, a drawer
@@ -317,10 +318,19 @@ moved onto it.
 
 ## What tokens cannot say: the recipe file
 
-A shape that is not a radius (a cut corner), a pressed shape or none, a
+**One corner shape for the product is a token**, not a recipe: a cut, a notch
+or a bevel is `--md3-corner-shape` in the reference block, and Card, Tag, the
+dialogs and the FAB wear it with nothing else written. A button wears it in its
+shape `square` alone, since a full corner that is cut is a sliver: make
+`square` the default in `extendButtonRecipe` and `extendIconButtonRecipe`. A
+table takes its frame's corner from `--table-corner`.
+
+A recipe is for what differs on one component (a tag cut at one corner), and
+for a component that does not read the token yet (the fields, chips, menus,
+sheets, snackbars and button groups among them). A pressed shape or none, a
 variant of the project's own, another default: `DESIGN.md`'s front matter has
-no field for them, and the generator does not read them. They are written
-twice, in this order:
+no field for them either, and the generator does not read them. They are
+written twice, in this order:
 
 1. **In words, in `DESIGN.md`**, under `## Shapes and variants`: one line a
    value, as a person would say it ("Buttons: two opposite corners cut 12 px,
@@ -479,11 +489,22 @@ twice, in this order:
      `elevation: "medium"` and `"high"` where it answers them, or it has the
      one shadow its value gives. It may style the parts of the `CardContent`
      inside it.
+   - Where a form's actions stand is data, not a class:
+     `extendFormRecipe({ actionsSide: { page: "end" } })`, for `page` and
+     `dialog`, each `start` or `end`. The kit's are `start` on a page and `end` in
+     a dialog. The order follows the side: the main action is first at the start
+     and last at the end.
    - An icon button's variant needs a rule for `selection: "selected"`, or a
      toggle looks the same on and off, and for `container: "none"`, or
      `isContained={false}` changes nothing; a transparent one needs
      `isDisabled: true` too, or it turns grey when disabled. Nothing warns of
      these.
+   - An icon button's `square` wears the project's corner shape; `round`, the
+     default, never does.
+   - A table in a frame with a corner needs that corner as `--table-corner`, or
+     the frame cuts its last row's ring:
+     `slots: { base: "[--table-corner:var(--md-sys-shape-corner-medium)]" }`. A
+     table that resizes takes it on `container`.
    - A tab that is selected and disabled takes your rule for a selected tab:
      follow it with one of `isDisabled: true`.
    - A tag's colour is one entry that works in every variant: it sets
@@ -492,6 +513,10 @@ twice, in this order:
      `--tag-on-outline`:
      `extendTagRecipe({ variants: { color: { waiting: "[--tag-tonal:#ffe08a] [--tag-on-tonal:#3d2e00] …" } } })`.
      Name it in `TagColors`. Each text colour reads on its ground at 4.5:1.
+   - A tag's variant `dashed` reads the outline's two measures, as `outlined`
+     does. `stateLayer` is drawn on a link alone (`href`). One cut at a single
+     corner wins over the project's corner shape:
+     `slots: { base: "rounded-none rounded-tr-[8px] [corner-shape:bevel]" }`.
    - A component whose axis is `selection` has the values `unselected` and
      `selected`: a `selected` of the project's says every part's colour.
    - The shape behind a selected destination is the part `indicator` of
@@ -529,6 +554,7 @@ component's own file.
 | `bottomNavigation` | `BottomNavigation.tsx` | `list`, `item`, `destination`, `indicator`, `fill`, `stateLayer`, `iconBox`, `icon`, `label` | `selection` |
 | `bottomSheet` | `BottomSheet.tsx` | `dragHandle`, `dragHandlePill`, `header`, `content`, `scrim`, `panel` | none |
 | `breadcrumbs` | `Breadcrumbs.tsx` | `item`, `link`, `separator` | none |
+| `busyRegion` | `BusyRegion.tsx` | `indicator`, `content` | none |
 | `button` | `Button.tsx` | `stateLayer`, `content`, `icon`, `label` | `variant`, `size`, `shape`, `color`, `press` |
 | `buttonGroup` | `ButtonGroup.tsx` | `item`, `button`, `iconButton` | `size`, `shape`, `press` |
 | `card` | `Card.tsx` | `stateLayer`, `content`, `media`, `header`, `headline`, `supportingText`, `actions` | `variant` |
@@ -537,21 +563,26 @@ component's own file.
 | `checkboxGroup` | `Checkbox.tsx` | `label`, `supportingText`, `error` | none |
 | `chip` | `Chip.tsx` | `row`, `stateLayer`, `label`, `icon`, `checkIcon`, `trailingIcon`, `action`, `remove`, `partLayer` | `variant` (no new name), `press` |
 | `chipGroup` | `Chip.tsx` | `label`, `row`, `strip`, `message` | none |
+| `copyText` | `CopyText.tsx` | `text`, `button` | none |
 | `dialogContent` | `DialogContent.tsx` | `header`, `icon`, `title`, `supportingText`, `body`, `actions` | none |
 | `disclosure` | `Disclosure.tsx` | `group`, `header`, `trigger`, `stateLayer`, `leadingIcon`, `label`, `indicator`, `panel`, `panelContent` | `variant` |
 | `divider` | `Divider.tsx` | none | `variant` |
 | `emptyState` | `EmptyState.tsx` | `content`, `mediaContainer`, `media`, `textContainer`, `title`, `description`, `actionsContainer` | `size` |
 | `fabMenu` | `FabMenu.tsx` | `fab`, `fabStateLayer`, `fabIcons`, `fabIcon`, `closeIcon`, `list`, `row`, `connector`, `item`, `itemStateLayer`, `icon`, `label` | `color`, `size`, `shape`, `motion`, `press` |
+| `form` | `Form.tsx` | `section`, `legend`, `fields`, `errorMessage`, `actions` | none, and `actionsSide`, below |
 | `gridList` | `GridList.tsx` | `item` | none |
 | `growSurface` | `GrowSurface.tsx` | `surface`, `head`, `close`, `title`, `body` | none |
 | `iconButton` | `IconButton.tsx` | `stateLayer`, `icon` | `variant`, `size`, `shape`, `press`, `container` |
+| `inlineAlert` | `InlineAlert.tsx` | `title`, `content` | `variant`, `color` |
 | `link` | `Link.tsx` | none | `color`, `underline` |
 | `listItem` | `ListItem.tsx` | `stateLayer`, `leadingElement`, `content`, `headline`, `supportingText`, `trailingElement` | `selection` |
 | `loadingButton` | `loading-button.tsx` | none: it holds no class | `icon` and `label`, below |
 | `loadingIndicator` | `LoadingIndicator.tsx` | `svg`, `container`, `activeIndicator` | `variant` (no new name), and `shapes`, below |
+| `loadingLine` | `LoadingLine.tsx` | `indicator`, `label` | none |
 | `menu` | `Menu.tsx` | `header`, `divider` | none |
 | `menuItem` | `MenuItem.tsx` | `stateLayer`, `leadingIcon`, `content`, `label`, `supportingText`, `shortcut`, `trailingIcon` | `selection` |
 | `meter` | `Meter.tsx` | `header`, `label`, `value`, `track`, `activeIndicator`, `remainingTrack`, `stopIndicator` | `color` |
+| `middleTruncate` | `MiddleTruncate.tsx` | `start`, `end` | none |
 | `modal` | `Modal.tsx` | `overlay` | none |
 | `navigationDrawer` | `NavigationDrawer.tsx` | `inner`, `header`, `footer`, `divider`, `headline`, `list`, `destination`, `stateLayer`, `icon`, `label`, `trailing`, `scrim`, `panel` | `selection` |
 | `navigationRail` | `NavigationRail.tsx` | `header`, `headerSpace`, `footer`, `list`, `item`, `destination`, `indicator`, `stateLayer`, `iconBox`, `icon`, `text`, `labelBox`, `labelPlace`, `label`, `badgePlace` | `selection` |
@@ -561,7 +592,12 @@ component's own file.
 | `progressIndicator` | `ProgressIndicator.tsx` | `header`, `label`, `value`, `track`, `activeIndicator`, `remainingTrack`, `stopIndicator`, `circle`, `activeStroke`, `remainingStroke` | none; the default of `shape` (`flat`, `wavy`) |
 | `radio` | `Radio.tsx` | `target`, `stateLayer`, `ring`, `dot` | `selection` |
 | `radioGroup` | `Radio.tsx` | `label`, `supportingText`, `error` | `orientation` |
+| `radioTile` | `RadioTile.tsx` | `target`, `text`, `title`, `description` | none |
+| `radioTileGroup` | `RadioTile.tsx` | `tiles` | `layout` |
+| `relativeTime` | `RelativeTime.tsx` | none | none |
+| `rollingNumber` | `RollingNumber.tsx` | `entering`, `leaving` | none |
 | `segmentedButton` | `SegmentedButton.tsx` | `segment`, `stateLayer`, `content`, `icon`, `label` | `selection`, `press` |
+| `sideScroll` | `SideScroll.tsx` | `arrows`, `arrow`, `scroller` | none |
 | `sideSheet` | `SideSheet.tsx` | `header`, `content`, `footer`, `scrim`, `panel`, `track` | none |
 | `skeleton` | `Skeleton.tsx` | none | `shape` |
 | `slider` | `Slider.tsx` | `label`, `output`, `track`, `segment`, `stop`, `thumb` | `track` |
@@ -569,8 +605,8 @@ component's own file.
 | `splitButton` | `SplitButton.tsx` | `leading`, `trailing`, `chevron` | `variant`, `size`, `shape` |
 | `switch` | `Switch.tsx` | `track`, `target`, `stateLayer`, `handle`, `icon`, `text`, `label`, `supportingText` | `selection`, `labelPosition` |
 | `table` | `Table.tsx` | `container`, `header`, `column`, `columnContent`, `columnResizable`, `columnLabel`, `resizer`, `sortIcon`, `body`, `row`, `cell`, `cellText`, `footer` | `density` |
-| `tabs` | `Tabs.tsx` | `list`, `tab`, `stateLayer`, `content`, `labelRow`, `iconBox`, `icon`, `label`, `indicator`, `panel` | `variant`, `selection` |
-| `tag` | `Tag.tsx` | `label` | `variant`, `color` |
+| `tabs` | `Tabs.tsx` | `row`, `strip`, `arrow`, `beside`, `end`, `list`, `tab`, `stateLayer`, `content`, `labelRow`, `iconBox`, `icon`, `label`, `indicator`, `panel` | `variant`, `selection` |
+| `tag` | `Tag.tsx` | `stateLayer`, `icon`, `label` | `variant`, `color` |
 | `toolbar` | `Toolbar.tsx` | `group`, `fab` | `color` |
 | `tooltip` | `Tooltip.tsx` | `content`, `headline`, `supportingText`, `arrow` | `variant` |
 | `topAppBar` | `TopAppBar.tsx` | `row`, `leading`, `inlineTitle`, `stackedTitle`, `title`, `subtitle`, `search`, `actions` | `variant` (no new name) |
@@ -579,8 +615,10 @@ component's own file.
 Then look at it: the component's stories under the project's theme, a press
 and the keyboard ring included, in both schemes. A shape made of
 `border-radius` and `corner-shape` keeps the ring, the outline and the
-shadow; say in `DESIGN.md` that browsers without `corner-shape` draw it
-rounded.
+shadow; say in `DESIGN.md` that browsers without `corner-shape` (Firefox 162,
+Safari before 27.3) draw it rounded, at the same size. The kit was not tested
+in Safari: look at it there. Look too at the text near a large cut: padding
+does not follow the corner's size.
 
 Nothing checks that the words and the recipe agree: change both together, in
 one commit. For a component with no recipe the look is written under `## Where we differ from Material` as wanted, and asked of the
@@ -663,10 +701,31 @@ colour, outline and shadow are what grows out of the trigger. A surface of
 another colour also says it to the fields it holds, on `base`:
 `[--md3-field-notch:var(--md-sys-color-surface-container)]`.
 
+### A warning
+
+**The kit's inline alert has `error` and `neutral`**, since Material has no role
+for a warning. A project that warns adds it in two places. In `DESIGN.md`, a
+static colour, `warning-key`, which gives its four roles in both schemes. In the
+recipe file, one entry, which works in both variants:
+
+```tsx
+const inlineAlert = extendInlineAlertRecipe({
+  variants: {
+    color: {
+      warning:
+        "[--alert-ink:var(--md-sys-color-warning)] [--alert-container:var(--md-sys-color-warning-container)] [--alert-on-container:var(--md-sys-color-on-warning-container)]",
+    },
+  },
+});
+const recipes = { button, iconButton, inlineAlert };
+```
+
+Name it in `InlineAlertColors`. `success` and the like are added the same way.
+
 ### The wait of a loading button
 
-**What a `Button` and an `IconButton` show and say while `isLoading`** is chosen
-once. Ask whether the project waits with a mark of its own, and in which words
+**What a `Button`, an `IconButton` and a `Switch` show and say while `isLoading`**
+is chosen once; a switch shows it on its handle. Ask whether the project waits with a mark of its own, and in which words
 and language. Write both under `## Shapes and variants` ("Waiting: our ring,
 \"Working…\"."), then add them to the recipe file:
 
@@ -706,7 +765,7 @@ const recipes = { button, iconButton, loadingIndicator };
 - Put first the shape that could stand alone: it is what reduced motion
   shows, still, and what Safari turns without morphing.
 - One indicator chooses for itself with `shapes={["pill", "oval"]}`.
-- The choice reaches every loading `Button` and `IconButton` (`isLoading`)
+- The choice reaches every loading `Button`, `IconButton` and `Switch` (`isLoading`)
   under the provider: a link, a toggled `Button`, a FAB and a dialog's actions
   too. The shapes stand in the
   icon's place, at its size (20 px in the two smaller sizes) and in the

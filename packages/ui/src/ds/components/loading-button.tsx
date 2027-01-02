@@ -8,10 +8,10 @@ import { announce, cn } from "../utils";
 import { useChosenLoadingIndicator } from "./loading-indicator-recipe";
 
 /**
- * What a loading `Button` and a loading `IconButton` share: the glyph that
- * stands in the icon's place, the project's choice of that glyph and of the
- * words a screen reader hears (the key `loadingButton` of `RecipesProvider`),
- * and how every press is refused.
+ * What a loading `Button`, a loading `IconButton` and a loading `Switch` share:
+ * the glyph that stands in the icon's place, the project's choice of that glyph
+ * and of the words a screen reader hears (the key `loadingButton` of
+ * `RecipesProvider`), and how every press is refused.
  *
  * Material draws the wait of a button with its loading indicator
  * (https://m3.material.io/components/loading-indicator/guidelines).
@@ -124,7 +124,7 @@ function startsAsSpaceIsLetGo(button: HTMLElement) {
 }
 
 /**
- * Refuses every press of the button `own` holds while `isLoading`, and says the
+ * Refuses every press of the button, or the switch, that `own` holds while `isLoading`, and says the
  * wait to a screen reader as it starts. Returns the props to spread after the
  * button's own.
  *
@@ -141,7 +141,7 @@ function startsAsSpaceIsLetGo(button: HTMLElement) {
  * button a plain one, and leaves an unnamed announcer in the page.
  */
 export function useLoadingPress(
-  own: React.RefObject<HTMLButtonElement | null>,
+  own: React.RefObject<HTMLElement | null>,
   isLoading: boolean,
   loadingLabel: string | undefined,
 ) {

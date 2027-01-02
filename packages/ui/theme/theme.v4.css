@@ -228,6 +228,18 @@
   --md-sys-shape-corner-extra-large: 0;
   --md-sys-shape-corner-full: 0;
 
+  /* ---- The project's corner shape ----
+     How a corner is drawn, a cut say: CSS's `corner-shape`, one value for all
+     four corners or up to four (top left, top right, bottom right, bottom
+     left). Material has no such token, so the name is the kit's. Card, Button
+     (`square` and the FAB), IconButton (`square`), Tag, Dialog and Table wear
+     it on their corners of the scale above. A full corner does not: cut, a
+     pill is a sliver. A browser without `corner-shape` draws it round, at the
+     same size.
+     Value set from the reference block of the project's DESIGN.md by
+     `npm run theme:generate`: edit it there, not here. */
+  --md3-corner-shape: round;
+
   /* ---- MD3 elevation ----
      Values set from the reference block of the project's DESIGN.md by
      `npm run theme:generate`: edit them there, not here. */

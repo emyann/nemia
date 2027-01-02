@@ -1,7 +1,7 @@
 /**
  * Nemia's session as an api test plants it: her task journalled filed and spawned, its session an attached one at work — its run file
  * written as its holder writes one, held by this process — its transcript written where Claude Code keeps one, and her session file naming
- * it (`withHer`); `said` appends to a session's transcript afterwards. Her chat's own files are planted by none of it.
+ * it (`withHer`); `said` appends to a session's transcript afterwards. Her chat's own lines are planted by none of it.
  *
  * Read by the tests of her chat on the api (`nemia-chat.test.ts`).
  */
@@ -9,7 +9,7 @@ import { config, root } from './harness.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { taskJournalWritten } from 'agent-orchestrator/testing';
+import { chatDropped, taskJournalWritten } from 'agent-orchestrator/testing';
 
 /** The moment every planted line is written from. */
 const T0 = Date.parse('2026-10-15T12:00:00.000Z');
@@ -41,7 +41,7 @@ export const said = (sessionId: string, words: string[], from = 0) => {
 
 /**
  * Her task at work: journalled as filed and spawned, its session's run file (`<engine>/runs/attached/ae_<task>_1.json`) saying it is at
- * work under this process and naming her session's id, its transcript `words`, and her session record naming it; her chat's files none.
+ * work under this process and naming her session's id, its transcript `words`, and her session record naming it; her chat holding nothing.
  */
 export function withHer(words: string[]) {
   const task = `nemia-${randomUUID().slice(0, 8)}`;
@@ -57,6 +57,6 @@ export function withHer(words: string[]) {
   said(sessionId, words);
   fs.mkdirSync(path.join(root, 'nemia'), { recursive: true });
   fs.writeFileSync(path.join(root, 'nemia', 'session.json'), JSON.stringify({ tasks: [task] }));
-  fs.rmSync(path.join(root, 'nemia', 'chat'), { recursive: true, force: true });
+  chatDropped(root);
   return { task, sessionId } satisfies { task: string; sessionId: string };
 }

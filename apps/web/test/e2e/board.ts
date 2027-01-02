@@ -36,6 +36,9 @@ import {
   storedMarker,
   taskJournalDropped,
   taskJournalWritten,
+  dropStoredChat,
+  storeChat,
+  storedChatBroken,
 } from './world.ts';
 export { refusal } from '../../.storybook/fixtures/refusal.ts';
 
@@ -1117,10 +1120,11 @@ const herTranscriptLine = (line: HerLine, i: number, at: (seconds: number) => st
 /**
  * Plants Nemia's chat in the store the worker serves: her session record naming her task, her task journalled filed and spawned as her
  * transcript's first line is written (a line timed before her attempt began is her parent session's, never drawn), her
- * session's run file as its holder writes one (`herRun`), her session's transcript, the person's outbox and their read mark. Each file
- * is written as the keeper, the api and the runtime write theirs — a key they leave out absent, never null.
+ * session's run file as its holder writes one (`herRun`), her session's transcript, and, in the store's database, the lines of her chat
+ * and the person's read mark. Each file is written as the keeper, the api and the runtime write theirs — a key they leave out absent,
+ * never null.
  *
- * Answers what takes it back: every file it made removed. A page calls it in a `try` and
+ * Answers what takes it back: every file it made removed, and her chat emptied. A page calls it in a `try` and
  * the take-back in its `finally`, so no page after it reads her.
  */
 export function herChat(what: HerChat) {
@@ -1161,46 +1165,28 @@ export function herChat(what: HerChat) {
   const said = what.said ?? [];
   fs.mkdirSync(path.dirname(transcript), { recursive: true });
   fs.writeFileSync(transcript, lines(said.flatMap((line, i) => herTranscriptLine(line, i, at))));
-  if (what.outbox?.length) {
-    fs.mkdirSync(path.join(nemiaDir, 'chat'), { recursive: true });
-    fs.writeFileSync(path.join(nemiaDir, 'chat', 'outbox.jsonl'), lines(what.outbox));
-  }
-  const delivered = (what.told ?? []).flatMap((told, i) =>
-    told.delivers === undefined ? [] : [{ id: told.delivers, said: at(2 + i), attempt: 1 }],
-  );
-  if (delivered.length > 0) {
-    fs.mkdirSync(path.join(nemiaDir, 'chat'), { recursive: true });
-    fs.writeFileSync(path.join(nemiaDir, 'chat', 'delivered.jsonl'), lines(delivered));
-  }
-  if (what.asks?.length) {
-    const chat = path.join(nemiaDir, 'chat');
-    fs.mkdirSync(chat, { recursive: true });
-    fs.writeFileSync(
-      path.join(chat, 'asks.jsonl'),
-      lines(
-        what.asks.map((ask, i) => ({
-          id: ask.id,
-          at: at(300 + i),
-          questions: ask.questions.map((question) => ({ ...question, multiSelect: question.multiSelect ?? false })),
-        })),
-      ),
-    );
-    const answered = what.asks.flatMap((ask, i) =>
-      ask.answers === undefined ? [] : [{ id: ask.id, at: at(360 + i), answers: ask.answers }],
-    );
-    if (answered.length > 0) fs.writeFileSync(path.join(chat, 'answers.jsonl'), lines(answered));
-    const closed = what.asks.flatMap((ask, i) => (ask.cut === true ? [{ id: ask.id, how: 'cut', at: at(380 + i) }] : []));
-    if (closed.length > 0) fs.writeFileSync(path.join(chat, 'asks-closed.jsonl'), lines(closed));
-  }
+  const asks = what.asks ?? [];
+  storeChat({
+    outbox: what.outbox ?? [],
+    delivered: (what.told ?? []).flatMap((told, i) =>
+      told.delivers === undefined ? [] : [{ id: told.delivers, said: at(2 + i), attempt: 1 }],
+    ),
+    asks: asks.map((ask, i) => ({
+      id: ask.id,
+      at: at(300 + i),
+      kind: 'question',
+      questions: ask.questions.map((question) => ({ ...question, multiSelect: question.multiSelect ?? false })),
+    })),
+    answers: asks.flatMap((ask, i) => (ask.answers === undefined ? [] : [{ id: ask.id, at: at(360 + i), answers: ask.answers }])),
+    closed: asks.flatMap((ask, i) => (ask.cut === true ? [{ id: ask.id, how: 'cut', at: at(380 + i) }] : [])),
+    ...(what.read === undefined ? {} : { read: { through: what.read, at: at(600) } }),
+  });
   if (what.untrusted !== undefined)
     fs.writeFileSync(path.join(nemiaDir, 'untrusted.json'), `${JSON.stringify({ refused: what.untrusted })}\n`);
   if (what.unkept !== undefined) fs.writeFileSync(path.join(nemiaDir, 'unkept.json'), `${JSON.stringify(what.unkept)}\n`);
-  if (what.read !== undefined) {
-    fs.mkdirSync(path.join(nemiaDir, 'chat'), { recursive: true });
-    fs.writeFileSync(path.join(nemiaDir, 'chat', 'read.json'), `${JSON.stringify({ through: what.read, at: at(600) })}\n`);
-  }
   return (() => {
     fs.rmSync(nemiaDir, { recursive: true, force: true });
+    dropStoredChat();
     taskJournalDropped(root, NEMIA_TASK);
     fs.rmSync(path.join(root, 'claude', 'projects', NEMIA_PROJECT), { recursive: true, force: true });
     fs.rmSync(herRunFile, { force: true });
@@ -1208,24 +1194,13 @@ export function herChat(what: HerChat) {
 }
 
 /**
- * Her chat made unreadable where it stands: a line the chat's record does not decode, written on the person's outbox, which every read
- * of her chat refuses (`decoded` in the orchestrator's `chat/chat.store.ts`) while it is there. The api's chat stream then says
- * `unreadable` with `retrying` on its next look at her chat's files (`Beats.chatFiles` in apps/api) and goes on reading, which is
- * what her panel draws as a quiet band.
+ * Her chat made unreadable where it stands: a row of her chat that is no line of it, which every read of her chat refuses while it is
+ * there (the orchestrator's `chat/chat.store.ts`). The api's chat stream then says `unreadable` with `retrying` on its next look at her
+ * chat (`Beats.chatLook` in apps/api) and goes on reading, which is what her panel draws as a quiet band.
  *
- * Answers what puts it back — the file as it was, or gone where there was none — so the read works on the beat after and the band goes.
- * Called between `herChat` and its take-back, whose removal of her folder would take the file too.
+ * Answers what puts it back, so the read works on the beat after and the band goes. Called between `herChat` and its take-back.
  */
-export function herChatUnreadable() {
-  const file = path.join(store!, 'nemia', 'chat', 'outbox.jsonl');
-  const held = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : undefined;
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, `${held ?? ''}{"id":"half-written"}\n`);
-  return (() => {
-    if (held === undefined) fs.rmSync(file, { force: true });
-    else fs.writeFileSync(file, held);
-  }) satisfies () => void;
-}
+export const herChatUnreadable = () => storedChatBroken();
 
 /**
  * Her turn over, as her holder writes it once a turn of the session it holds has ended: her run file `idle`, which the engine reads
@@ -1237,13 +1212,11 @@ export function herTurnOver() {
 }
 
 /**
- * The stop the api writes when the turn she was answering is ended, on her chat's own file as `chatStop` appends it: one line, so a
- * second visit of a page reads the one stop it made. Her chat draws it as the keeper's quiet marker.
+ * The stop the api writes when the turn she was answering is ended, in her chat as `chatStop` appends it: one line,
+ * taken back with the rest by `herChat`'s take-back. Her chat draws it as the keeper's quiet marker.
  */
 export function herStopped(at: string) {
-  const dir = path.join(store!, 'nemia', 'chat');
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'stops.jsonl'), `${JSON.stringify({ at, attempt: 1 })}\n`);
+  storeChat({ stops: [{ at, attempt: 1 }] });
 }
 
 /** Her face in the sidebar (or in the top bar on a narrow screen), the frame's side sheet that holds her chat or a bar, and her panel. */

@@ -28,7 +28,7 @@ export default {
    * of its own with nothing else asked, and the tag says she proposes. Taken, the tag turns to `Proposed` and the line under her words
    * says what the person chose — board 6 — with no button left to press.
    *
-   * Her task, her level and her chat's files are taken back after.
+   * Her task, her level and her chat are taken back after.
    */
   name: 'chat-proposal',
   route: '/',

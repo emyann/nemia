@@ -65,6 +65,16 @@ describe('a waiting step’s line says what blocks it and how much it asks, and 
     assert.deepEqual(owedBy(read, words()), []);
     assert.deepEqual(owedBy(shuffled, words()), []);
   });
+  test('REFUSED: a stopped step whose run is pruned asks nobody, and is not said again for what blocked it', () => {
+    const pruned = feedWords(
+      listed({ note: 'another note' }),
+      { steps: {}, pruned: { at: AT, worktrees: [] } },
+      { status: 'failed' },
+      undefined,
+      { waitOf: () => ({ blockers: [{ message: 'Another reason.' }], questions: 0 }) },
+    );
+    assert.deepEqual(owedBy(owedBy([], words()), pruned), []);
+  });
   test('a step stopped before lines said what blocks it is not said again', () => {
     const before = owedBy([], words()).map((line) => {
       const { blockers: _blockers, questions: _questions, toDo: _count, ...said } = line;

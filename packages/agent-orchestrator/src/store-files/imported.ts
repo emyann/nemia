@@ -3,6 +3,7 @@
  * does with it (`importedFate`) and the words it is said in. Pure.
  */
 import { bytesWords } from 'objects';
+import type { StateFileLeft } from './imported.model.ts';
 import type { ImportedAnnounced, ImportedFateOf, ImportedSeen } from '../../contracts/imported-folder.contract.ts';
 
 export type { ImportedSeen } from '../../contracts/imported-folder.contract.ts';
@@ -54,18 +55,15 @@ export const importedJournalsNote = (at: string) =>
 /** What is said of the folder before a sweep has said when it goes. */
 export const IMPORTED_FOUND_NOTE = `imported/ holds files earlier releases left, which nothing reads: the feed says within minutes when it is removed, at least 7 days ahead. To keep it, make an empty file named ${KEEP} in it`;
 
-/** The name of the mark, among the `conversions`, of the old files of the daemon's own state the upgrade left where they are. */
+/** The name of the mark, among the `conversions`, of the old files the upgrade left where they are: the daemon's own state and the chat. */
 export const STATE_LEFT = 'state';
-
-/** An old file of the daemon's own state the upgrade left where it is, by its path from the store's root, and why. */
-export type StateFileLeft = { readonly at: string; readonly why: string };
 
 /**
  * What the feed says of the old files the upgrade left where they are.
  * @param files The files, each with why it was left.
  */
 export const stateLeftNote = (files: readonly StateFileLeft[]) =>
-  `the upgrade left ${files.length === 1 ? 'an old file' : `${files.length} old files`} of the daemon's state in the store's folder: ${files.map(({ at, why }) => `${at} (${why})`).join('; ')}. What read of them is in the database, nothing reads the files any more, and Nemia does not remove them: remove each once you have taken what you want from it.`;
+  `the upgrade left ${files.length === 1 ? 'an old file' : `${files.length} old files`} in the store's folder: ${files.map(({ at, why }) => `${at} (${why})`).join('; ')}. What read of them is in the database, nothing reads the files any more, and Nemia does not remove them: remove each once you have taken what you want from it.`;
 
 /**
  * What the feed says once the folder is removed.

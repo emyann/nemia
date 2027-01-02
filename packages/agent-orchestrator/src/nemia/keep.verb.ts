@@ -1,7 +1,7 @@
 /**
  * The keeper of Nemia: each beat, the bindings that name her read again (`bindingsNaming`), the keeper's record of her session
  * (`session.json`: her tasks and
- * the marks of her current one), her current task read off the engine, her subscription off the store and her chat's files, and what is
+ * the marks of her current one), her current task read off the engine, her subscription and her chat off the store, and what is
  * owed done (`nemiaDue`). Two roles on one session. **Conversation**: a word of the person's in her chat files her where no task of hers is
  * open, bound or not, as a new task continuing her last session (`resumeFrom`), after her harness's trust is given to her own folder where
  * it is not (`trustHer`), why where that write is refused recorded for the person (`writeUntrusted`); with no binding naming her, once
@@ -15,7 +15,7 @@
  * the keeper's is marked so, and filed again only on a word of the person's after the mark. A session filed with another definition than
  * the one built into the store (her plugin folder, `builtinDefinition`) is rolled once nothing waits on it: ended as a rest ends it, and
  * filed again, where she is wanted, continuing her conversation. Level-triggered: it carries nothing between beats, so a restart owes what
- * the files and the engine say.
+ * the store and the engine say.
  *
  * A verb: it reaches the runtime through the client (`EngineService`), run by the Nemia controller (`controller/nemia.verb.ts`, which
  * `up` starts), and her subscription through the Subscription door (`SubscriptionDoor`) and the person's custom words for her through
@@ -43,7 +43,7 @@ import { Conflict, type Refusal } from '../refusal/refusal.ts';
 import { herState, latest } from './her-state.verb.ts';
 import { EngineService, asked, folderTrust, over, tried, trustFolder, type Engine } from '../runtime-client.ts';
 import { PERMISSION_ALWAYS, fileableRule } from 'agent-runtime/vocabulary';
-import { readAnswers, readAnswersDone, readAsks } from '../chat/chat.store.ts';
+import { readChat } from '../chat/chat.store.ts';
 import type { Ask, AskAnswer } from '../chat/index.ts';
 import { answersDue, sayOutbox, recordAsks } from '../chat/say.verb.ts';
 import {
@@ -52,6 +52,7 @@ import {
   filedPrompt,
   herTasks,
   madeMemory,
+  nemiaChat,
   nemiaDir,
   ownBin,
   readAllows,
@@ -267,16 +268,18 @@ const answeredOf = (ask: Ask | undefined, answer: AskAnswer) => ({
  * so a rule a person took out of the file stays out. A file of theirs that did not read is moved aside, not written over, and warned of.
  */
 const keepAllows = (home: string) =>
-  tried(() => {
-    const dir = nemiaDir(home);
-    const carried = new Set(readAnswersDone(dir).map((mark) => mark.id));
-    const asks = new Map(readAsks(dir).map((ask) => [ask.id, ask]));
-    const kept = readAllows(home);
-    const now = readAnswers(dir)
-      .filter((answer) => !carried.has(answer.id))
-      .reduce<readonly string[]>((rules, answer) => allowsKept(rules, answeredOf(asks.get(answer.id), answer)), kept);
-    return now.length > kept.length ? writeAllows(home, now) : undefined;
-  }).pipe(
+  readChat(nemiaChat(home)).pipe(
+    Effect.flatMap((chat) =>
+      tried(() => {
+        const carried = new Set(chat.done.map((mark) => mark.id));
+        const asks = new Map(chat.asks.map((ask) => [ask.id, ask]));
+        const kept = readAllows(home);
+        const now = chat.answers
+          .filter((answer) => !carried.has(answer.id))
+          .reduce<readonly string[]>((rules, answer) => allowsKept(rules, answeredOf(asks.get(answer.id), answer)), kept);
+        return now.length > kept.length ? writeAllows(home, now) : undefined;
+      }),
+    ),
     Effect.tap((aside) =>
       aside === undefined
         ? Effect.void
@@ -370,9 +373,9 @@ const ACTS: Record<Exclude<NemiaAct, 'trust'>, (e: Engine, beat: Beat) => Effect
       if ((yield* door.subscriptions.list()).listed.some((s) => s.name === NEMIA_SUBSCRIPTION)) yield* door.subscriptions.drop(HERS);
     }),
   sayCustom,
-  sayOutbox: (e, { home, id }) => sayOutbox(id, nemiaDir(home)).pipe(over(e), Effect.asVoid),
-  record: (e, { home, id }) => recordAsks(id, nemiaDir(home)).pipe(over(e), Effect.asVoid),
-  answer: (e, { home, id }) => keepAllows(home).pipe(Effect.andThen(answersDue(id, nemiaDir(home)).pipe(over(e))), Effect.asVoid),
+  sayOutbox: (e, { home, id }) => sayOutbox(id, nemiaChat(home)).pipe(over(e), Effect.asVoid),
+  record: (e, { home, id }) => recordAsks(id, nemiaChat(home)).pipe(over(e), Effect.asVoid),
+  answer: (e, { home, id }) => keepAllows(home).pipe(Effect.andThen(answersDue(id, nemiaChat(home)).pipe(over(e))), Effect.asVoid),
 };
 
 /** One act owed on her current task, counted once done. */
@@ -419,7 +422,7 @@ const HERS = SubscriptionName.read(NEMIA_SUBSCRIPTION);
 /**
  * One beat: where she is, gathered once (`herState`: the bindings that name her, the keeper's record of her session, her current task,
  * her subscription,
- * her folder's trust and her chat's files, her state worked out of them) and the person's custom words read (words that do not read are
+ * her folder's trust and her chat, her state worked out of them) and the person's custom words read (words that do not read are
  * owed as changed, so their refusal is said by the act that tells her them, as the beat's failure once every other act owed is done:
  * none waits on it); whether the conversation is quiet enough for her to rest (`quietOf`, her idle mark against the latest word said or
  * answered to her, at least `restAfterMs` old on the wall clock); each act owed (`nemiaDue`) asked of her machine (`nemiaMove`) before

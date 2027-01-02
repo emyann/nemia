@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { givenAndTakenBack } from '../access.ts';
 import { photograph, themeOf, ungrantedTakenBack } from '../board.ts';
 import { expectCount, expectVisible, Refused, settled } from '../checks.ts';
 import { DIAMOND, FACTORIES } from '../seed.ts';
@@ -12,12 +13,17 @@ const FACTORY = FACTORIES.hiring.name;
 /** The agent that makes the call, and the name its role and binding take. */
 const AGENT = 'e2e-roles-operator';
 
+/** The role created on the store's page, and the user it is bound to in every factory. */
+const ROLE = 'e2e-store-role';
+const TAKER = 'e2e-store-taker';
+
 export default {
   /**
    * What the Roles page shows and writes: an agent's session lists a factory's runs
    * (no role grants it, so the api records the call), and the factory's Roles page lists the call, its command
    * word `get` beside it, offered as a new role. One press writes a ClusterRole and a ClusterRoleBinding named for the agent, and the row
-   * then reads granted. The store's Roles page lists the built-in roles, that role and binding, and the call. It takes its writes back —
+   * then reads granted. The store's Roles page lists the built-in roles, that role and binding, and the call; and
+   * on it a role is created, bound to a user and taken back (`givenAndTakenBack`). It takes its writes back —
    * the role, the binding, the token and the record of the call — so each page after it reads the store as seeded.
    */
   name: 'roles',
@@ -63,6 +69,14 @@ export default {
       );
       await settled(page);
       await photograph(page, path.join(OUT, `roles-store-${await themeOf(page)}.png`), { fullPage: true });
+      await givenAndTakenBack(page, {
+        factory: null,
+        role: ROLE,
+        user: TAKER,
+        bound: async () => {
+          await photograph(page, path.join(OUT, `roles-store-bound-${await themeOf(page)}.png`), { fullPage: true });
+        },
+      });
     } finally {
       await page.request.delete(api(`/api/clusterrolebindings/${AGENT}`), { data: {} });
       await page.request.delete(api(`/api/clusterroles/${AGENT}`), { data: {} });

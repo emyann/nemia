@@ -1,6 +1,7 @@
 /**
- * The dialog that binds a role of a factory to a user: the role, picked among those the viewer may hand on, and the user, one there is or
- * a name typed, and when it ends. It writes the binding named as the role is (`bindRole`), as a gate's Hand on does.
+ * The dialog that binds a role to a user in a factory, or for the whole store, whose reach it says: the role, picked among those the viewer
+ * may hand on, and the user, one there is or a name typed, and when it ends. It writes the binding named as the role is (`bindRole`), as a
+ * gate's Hand on does.
  */
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -17,13 +18,13 @@ import { RoleForm, useRoleWrite, type RoleWrite } from './RoleForm';
 type Asked = { role: HeldRole; user: string; expiresAt: string | null };
 
 /**
- * The users the binding named as `role` is gives it to, each with the end of their hold; none where that binding grants a role of the other
- * kind.
+ * The users the binding named as `role` is, in `factory` or for the whole store, gives it to, each with the end of their hold; none where
+ * that binding grants a role of the other kind.
  */
-const holdersOf = (role: HeldRole | undefined, bindings: readonly HeldBinding[]) =>
+const holdersOf = (factory: string | null, role: HeldRole | undefined, bindings: readonly HeldBinding[]) =>
   bindings
     .filter(
-      (one) => one.kind === 'RoleBinding' && one.name === role?.name && one.roleRef.name === role.name && one.roleRef.kind === role.kind,
+      (one) => one.namespace === factory && one.name === role?.name && one.roleRef.name === role.name && one.roleRef.kind === role.kind,
     )
     .flatMap((one) => one.subjects.flatMap((subject) => (subject.kind === 'User' ? [subject] : [])));
 
@@ -32,7 +33,17 @@ const holdersOf = (role: HeldRole | undefined, bindings: readonly HeldBinding[])
  * with no end is given it again only until one. `owner`
  * holds the built-in admin and is never taken off a binding here, so is never put on one.
  */
-function BindForm({ roles, bindings, write }: { roles: readonly HeldRole[]; bindings: readonly HeldBinding[]; write: RoleWrite<Asked> }) {
+function BindForm({
+  factory,
+  roles,
+  bindings,
+  write,
+}: {
+  factory: string | null;
+  roles: readonly HeldRole[];
+  bindings: readonly HeldBinding[];
+  write: RoleWrite<Asked>;
+}) {
   const [picked, setPicked] = useState('');
   const [user, setUser] = useState('');
   const [ends, setEnds] = useState(NO_END);
@@ -40,7 +51,7 @@ function BindForm({ roles, bindings, write }: { roles: readonly HeldRole[]; bind
   const known = useQuery(usersQuery);
   const typed = user.trim();
   const role = roles.find(({ name }) => name === picked);
-  const holders = holdersOf(role, bindings);
+  const holders = holdersOf(factory, role, bindings);
   const endless = ends.when === 'never' && holders.some((one) => one.name === typed && one.expiresAt === undefined);
   const held = typed === 'owner' ? 'admin' : !write.pending && endless ? picked : null;
   const off = role === undefined || typed === '' || held !== null || endsAt(ends, now) === undefined;
@@ -66,6 +77,11 @@ function BindForm({ roles, bindings, write }: { roles: readonly HeldRole[]; bind
         />
       </FormFields>
       <EndsField ends={ends} onEnds={setEnds} />
+      {factory === null && (
+        <Body size="small" component="p" data-bind-reach className="m-0 break-words">
+          Reaches every factory, those made later too.
+        </Body>
+      )}
       {held !== null && (
         <Body size="small" component="p" role="status" className="m-0 break-words">
           {typed} holds {held}
@@ -86,7 +102,8 @@ export function BindRole({
   isOpen,
   onClose,
 }: {
-  factory: string;
+  /** The factory the role is bound in, null for the whole store. */
+  factory: string | null;
   /** The roles offered, those the viewer may hand on. */
   roles: readonly HeldRole[];
   bindings: readonly HeldBinding[];
@@ -96,7 +113,7 @@ export function BindRole({
   const write = useRoleWrite(({ role, user, expiresAt }: Asked) => bindRole(factory, role.name, user, 'on', expiresAt, role.kind), onClose);
   return (
     <CutDialog kind="yours" title="Bind a role" fromYours isOpen={isOpen} pending={write.pending} onClose={write.close}>
-      <BindForm roles={roles} bindings={bindings} write={write} />
+      <BindForm factory={factory} roles={roles} bindings={bindings} write={write} />
     </CutDialog>
   );
 }

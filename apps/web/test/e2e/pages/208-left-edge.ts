@@ -41,6 +41,7 @@ const ROUTES: Readonly<Record<string, Drawn | Gone | Redirects>> = {
   '/settings': { at: '/settings' },
   '/setup': { at: '/setup' },
   '/stats': { at: '/stats' },
+  '/storage': { at: '/storage' },
   '/templates': { at: '/templates' },
   '/tokens': { at: '/tokens' },
   '/welcome': { redirects: 'a store that has a factory is sent on to Home; its steps, which redirect nobody, are visited' },

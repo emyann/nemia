@@ -18,7 +18,7 @@ import {
 } from '../src/components/nav/nav.ts';
 
 describe("STORE_LINES and FACTORY_PLACES: the sidebar's store lines and an open factory's places, in their order", () => {
-  test('Home and Waiting above the factories, Library, Files and Stats at the foot, each leading to its page', () => {
+  test('Home and Waiting above the factories, Library, Files, Storage and Stats at the foot, each leading to its page', () => {
     assert.deepEqual(
       STORE_LINES.top.map((line) => [line.label, line.href]),
       [
@@ -31,6 +31,7 @@ describe("STORE_LINES and FACTORY_PLACES: the sidebar's store lines and an open 
       [
         ['Library', '/templates'],
         ['Files', '/files'],
+        ['Storage', '/storage'],
         ['Stats', '/stats'],
       ],
     );
@@ -71,6 +72,7 @@ describe('seatOf: each page of the seat table at its level, under its destinatio
       ['/library', 'library'],
       ['/library/x', 'library'],
       ['/files', 'files'],
+      ['/storage', 'storage'],
       ['/stats', 'stats'],
       ['/nemia', 'nemia'],
       ['/chat', 'chat'],
@@ -114,6 +116,7 @@ describe('seatOf: each page of the seat table at its level, under its destinatio
       '/libraryx',
       '/runsx',
       '/filesx',
+      '/storagex',
       '/statsx',
       '/settingsx',
       '/factories',
@@ -164,6 +167,7 @@ describe("headOf: a place is named in the head, a thing by its page under the le
       ['/runs', 'Runs'],
       ['/inbox', 'Inbox'],
       ['/files', 'Files'],
+      ['/storage', 'Storage'],
       ['/stats', 'Stats'],
       ['/nemia', 'Nemia'],
       ['/chat', 'Nemia'],

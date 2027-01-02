@@ -1,6 +1,8 @@
 /**
- * The words of access. `nemia bind <role> <user> --factory <factory> [--expires <when> | --off]` hands a role to a user in a factory, until
- * an end where one is given, or takes it back, by one whole write of the RoleBinding named as the role is (`roleBindOf`). `nemia access
+ * The words of access. `nemia bind <role> <user> (--factory <factory> | --all-factories) [--expires <when> | --off]` hands a role to a user
+ * in a factory, or in every one, until an end where one is given, or takes it back, by one whole write of the RoleBinding, or the
+ * ClusterRoleBinding, named as the role is (`roleBindOf`). Which of the two is always typed, so a `--factory` forgotten never hands a role
+ * out everywhere. `nemia access
  * <factory> record|refuse [--dry-run]`, served by `PUT /api/factories/:name/access`, whose handler takes the person's token alone, sets
  * what the factory does with a call no role grants: record it, or refuse it. With `--dry-run` it writes nothing and lists, from the
  * Ungranted records, each call that would now be refused. Out of an agent's reach (class `none`): a mode written is a grant withheld. And
@@ -53,7 +55,7 @@ export const ACCESS_WORDS = {
 } as const satisfies CommandWords;
 
 /** What `nemia bind` takes. */
-const BIND_USAGE = '<role> <user> --factory <factory> [--expires <when> | --off]';
+const BIND_USAGE = '<role> <user> (--factory <factory> | --all-factories) [--expires <when> | --off]';
 
 /** How `nemia bind` is typed, as its refusals end on it. */
 const BIND_SHAPE = `nemia bind ${BIND_USAGE}, as nemia bind signer sam --factory hiring`;
@@ -71,19 +73,27 @@ const endRefusal = (args: Args) => {
     : null;
 };
 
-/** `nemia bind <role> <user> --factory <factory>`: a role handed to a user in a factory, or, with `--off`, taken back. */
+/** What a `nemia bind` that says neither reach, or both, is told. */
+const BIND_REACH = `nemia bind takes one factory by --factory, or every one, those made later too, by --all-factories: ${BIND_SHAPE}.`;
+
+/** `nemia bind <role> <user>`: a role handed to a user in a factory, or in every one, or, with `--off`, taken back. */
 export const BIND_WORDS = {
   name: 'bind',
-  served: [{ endpoint: 'rolebindings.put', tool: false }],
+  served: [
+    { endpoint: 'rolebindings.put', tool: false },
+    { endpoint: 'clusterrolebindings.put', tool: false },
+  ],
   port: { through: 'apply' },
   usage: BIND_USAGE,
   help: [
     'hand a role to a user in a factory, or take it back with --off: the user',
     'joins or leaves the RoleBinding named as the role is, and whoever else it',
-    'names stays. Only someone who holds the role may, and it holds at once,',
-    'for a gate that already waits too. --expires 8h, 2d, YYYY-MM-DD or',
-    'YYYY-MM-DDTHH:MM ends it by itself then; with none it lasts until taken',
-    'back, and typed again it takes the end given now',
+    'names stays. --all-factories hands over a role of the store in every',
+    'factory, those made later too, by the ClusterRoleBinding of that name.',
+    'Only someone who holds the role may, and it holds at once, for a gate',
+    'that already waits too. --expires 8h, 2d, YYYY-MM-DD or YYYY-MM-DDTHH:MM',
+    'ends it by itself then; with none it lasts until taken back, and typed',
+    'again it takes the end given now',
   ],
   spec: {
     positionals: [
@@ -95,9 +105,16 @@ export const BIND_WORDS = {
         flag: '--factory',
         kind: 'name',
         key: 'factory',
+        way: true,
         port: { keys: ['namespace'] },
         takes: `--factory takes the factory the role is handed over in: ${BIND_SHAPE}`,
-        twice: `nemia bind takes --factory once, one factory at a time: ${BIND_SHAPE}`,
+      },
+      {
+        flag: '--all-factories',
+        kind: 'switch',
+        key: 'allFactories',
+        way: true,
+        port: { off: 'apply says it by the kind, a ClusterRoleBinding' },
       },
       {
         flag: '--expires',
@@ -109,12 +126,13 @@ export const BIND_WORDS = {
       { flag: '--off', kind: 'switch', key: 'off', port: { keys: ['subjects'] } },
     ],
     unknown: (arg) => `nemia bind takes one role and one user, not ${arg}: ${BIND_SHAPE}.`,
+    oneWay: BIND_REACH,
     missing: `nemia bind takes the role, then the user: ${BIND_SHAPE}.`,
   },
-  check: (args) => (typeof args.factory === 'string' ? endRefusal(args) : `nemia bind names the factory with --factory: ${BIND_SHAPE}.`),
+  check: (args) => (typeof args.factory === 'string' || args.allFactories === true ? endRefusal(args) : BIND_REACH),
   writes: true,
   class: 'ask',
-  only: { side: 'cli', why: "the api serves it as the RoleBinding's `put` of `objects`' Api" },
+  only: { side: 'cli', why: "the api serves it as the `put` of the RoleBinding, or of the ClusterRoleBinding, of `objects`' Api" },
 } as const satisfies CommandWords;
 
 /** What `nemia auth can-i` takes. */

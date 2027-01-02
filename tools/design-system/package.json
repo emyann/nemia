@@ -2,7 +2,7 @@
   "name": "design-system",
   "version": "1.0.0",
   "private": true,
-  "description": "Builds the board's Design System artifact (window.Nemia on React 18, its stylesheet, tokens, faces, types and one preview card per story file and kit component) into a folder. Never shipped.",
+  "description": "Builds the board's Design System artifact (window.Nemia on React 18, its stylesheet, tokens, faces, types and one preview card per story file of the look and kit component) into a folder. Never shipped.",
   "license": "MIT",
   "type": "module",
   "scripts": {

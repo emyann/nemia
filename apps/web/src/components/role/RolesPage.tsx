@@ -125,16 +125,18 @@ function useRolesRead(factory: string | undefined) {
 }
 
 /**
- * What the page offers the viewer in `factory`, asked of the api in one review once the roles and bindings are read, and nothing before it
- * answers: the roles they may bind, whether they may create one, and whether they may hand on what a binding grants. The answers before
- * stand while a write's new ones are read, so an action never goes and comes back.
+ * What the page offers the viewer in `factory`, or for the whole store, asked of the api in one review once the roles and bindings are
+ * read, and nothing before it answers: the roles they may bind, whether they may create one, and whether they may hand on what a binding
+ * grants. The answers before stand while a write's new ones are read, so an action never goes and comes back.
  */
-function useOffers(factory: string, read: ReturnType<typeof useRolesRead>, bindings: readonly HeldBinding[]) {
+function useOffers(factory: string | null, read: ReturnType<typeof useRolesRead>, bindings: readonly HeldBinding[]) {
   const ready = !read.roles.waiting && !read.bindings.waiting && !read.roles.error && !read.bindings.error;
   const roles = ready ? rolesToBind(factory, read.roles.items) : [];
   const granted = ({ kind, name }: HeldBinding['roleRef']) =>
     read.roles.items.find((role) => role.kind === kind && role.name === name && (role.namespace ?? factory) === factory);
-  const createAsk = { verb: 'update', resource: 'roles', namespace: factory } satisfies ResourceAttributes;
+  const createAsk = (
+    factory === null ? { verb: 'update', resource: 'clusterroles' } : { verb: 'update', resource: 'roles', namespace: factory }
+  ) satisfies ResourceAttributes;
   const bindAsks = (role: HeldRole) => handOnAsksOf(factory, role.name, role);
   const holdAsks = (binding: HeldBinding) => handOnAsksOf(factory, binding.name, granted(binding.roleRef));
   const may = useQuery({
@@ -150,13 +152,13 @@ function useOffers(factory: string, read: ReturnType<typeof useRolesRead>, bindi
   };
 }
 
-/** The factory's bindings and the floating action that adds to them, each with what the viewer may do. */
-function FactoryAccess({
+/** The bindings of the factory, or of the store, and the floating action that adds to them, each with what the viewer may do. */
+function Access({
   factory,
   read,
   bindings,
 }: {
-  factory: string;
+  factory: string | null;
   read: ReturnType<typeof useRolesRead>;
   bindings: readonly HeldBinding[];
 }) {
@@ -174,8 +176,8 @@ function FactoryAccess({
  * Who may do what, and what was tried that nobody granted, at the store's level (`factory` none): the ClusterRoles and
  * ClusterRoleBindings and every call no role granted; at a factory's level: its Roles and RoleBindings beside the ClusterRoles its
  * bindings name, and the calls that reached it. Each rule shows the command word that serves it; each call no role
- * granted is offered as a rule to add (`UngrantedCalls`), a write of the person's own, since no agent may write one. A factory's page also
- * binds a role, takes one back and creates one, each for a viewer who may (`FactoryAccess`).
+ * granted is offered as a rule to add (`UngrantedCalls`), a write of the person's own, since no agent may write one. At both
+ * levels the page also binds a role, takes one back and creates one, each for a viewer who may (`Access`).
  */
 export function RolesPage({ factory }: { factory?: string }) {
   const read = useRolesRead(factory);
@@ -202,11 +204,7 @@ export function RolesPage({ factory }: { factory?: string }) {
         waiting={read.bindings.waiting}
         label="Reading bindings…"
       >
-        {factory === undefined ? (
-          <RoleBindings bindings={listed.bindings} />
-        ) : (
-          <FactoryAccess factory={factory} read={read} bindings={listed.bindings} />
-        )}
+        <Access factory={factory ?? null} read={read} bindings={listed.bindings} />
       </Section>
       <Section
         name="ungranted"

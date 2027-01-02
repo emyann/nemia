@@ -1118,6 +1118,8 @@ export const clusterRoleBindings = {
     everyPage((asked) =>
       call((c) => c.clusterrolebindings.listAll({ query: asked }).pipe(Effect.flatMap(listed)), read(ClusterRoleBindingList)),
     ),
+  /** The ClusterRoleBinding `name`. */
+  get: (name: string) => call((c) => c.clusterrolebindings.get({ params: { name } }), read(ClusterRoleBinding)),
   /** The ClusterRoleBinding `name` written whole as `spec`: answers it as it then reads. */
   put: (name: string, spec: ClusterRoleBindingSpec) =>
     call((c) => c.clusterrolebindings.put({ params: { name }, query: {}, payload: spec }), write(ClusterRoleBinding, ROLE_WRITTEN)),

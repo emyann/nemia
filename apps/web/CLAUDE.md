@@ -203,6 +203,10 @@ caller hands them (`look/Chart.tsx`, the one file of `src` that imports Recharts
 chart; `RuleBar` and `RangeBar` place a figure by `shareOf` and `spanOf`, in whole thousandths of the axis, and `Sparkline` a day by
 `sparkPoint`, all of `lib/chart.ts`, proved by `contracts/chart-scale.contract.ts` for whole figures alone, in a unit of the caller's
 own, cents or milliseconds);
+`SpaceMap` for what something holds as blocks sized by what they weigh, solid, hatched or a yellow outline by what becomes of each (`kept`,
+`leaves`, `yours`), which is a list of bars in a box under its `@xl` and folds that list under the map from there, and `SpaceLegend` for the three
+looks' words (`packages/ui/DESIGN.md`, *A map of space*; `spaceMap`, `lib/spaceMap.ts`, its edges proved by `contracts/space-map.contract.ts` and
+the whole map held by `test/space-map.test.ts`);
 `RankTag` for a value of a scale of two to four levels, a cut tag on the ladder of four rungs, `Level` for one of a longer or varying
 scale, flat pips before its word (`rungOf` and `levelOf`, `packages/ui/src/facts/rank.ts`, which holds the fixed scales and their direction, proved by
 `packages/ui/contracts/rank.contract.ts`; `packages/ui/DESIGN.md`, *A rank*; an effort or a permission mode is drawn by `agent/RankWord.tsx`, which reads its
@@ -354,7 +358,8 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   (`packages/ui/stories/held.ts`), which lets go of it once the story is over.
 - A story that reads the api, through MSW handlers or with none, is tagged `network` (Storybook's `tags`, at its meta or on itself), and
   one that opens a layer over the whole window at rest `overlay`: the design system's producer (`tools/design-system/README.md`)
-  draws neither in a card, refuses a story with handlers and no tag, and its CI job names a story that waits on the api untagged.
+  draws a card for the stories of the look and the shared parts alone, neither tag in one: there it refuses a story with handlers and no
+  tag, and its CI job names a story that waits on the api untagged.
   The stories' stage (`.storybook/stage.tsx`: the ground, the router, the query client) is the producer's `NemiaRoot` too.
 - `test/stories.test.ts` holds the stories (`test/stories.ts`, the rules): a title opens with `Look/`, `Frame/`, `Store/`,
   `Factory/`, `Run/` or `Pages/`, by where the part sits, with no exception; and, each against the baseline, whose
@@ -486,6 +491,9 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   A picture a branch of the run changed opens there too, at `?view=.changed/<branch>:<path>`, its files that branch's `pictures` of the run's
   record (`branchPictures`, `lib/branchPictures.ts`), which `BranchPictures` draws under Changed on the run's page. Where a file opens, over the page or in a new tab, is
   `useViewer` (`lib/useViewer.ts`), and the button is `OpenWide` (`packages/ui/src/parts/OpenWide.tsx`), for a step's files, a gate's and a branch's alike.
+- What the store takes is the Storage page's (`/storage`, `components/storage/`), off the one read `storageQuery`: its blocks, its words and its
+  line of days are `lib/storage.ts` (the line proved by `contracts/retention-line.contract.ts`). Each fate is the read's, and no row has a press.
+  Whether a factory it names still exists is read from what the sidebar already asked (`factoriesQuery`, never enabled there).
 - The files of every run are the Files page's (`/files`, `components/files/`), off the api's list of products alone: what its filters ask,
   what a row lets a person do and what the totals say are `lib/files.ts` (proved by `contracts/file-acts.contract.ts`), and a removal tells every cache
   through `fileRemoved` (`lib/fileRemoved.ts`). A file opens in the viewer's sheet at `?view=.product/<name>`, drawn by `ListedFile`,
@@ -626,7 +634,7 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   (`lib/chatOutbox.ts`).
 - The frame is a row over the machine bar (`components/frame/MachineBar.tsx`, `--frame-foot` tall: the gauges, the version, the
   pause): the one sidebar (`components/frame/Sidebar.tsx`: her face, Home and Waiting, every factory under a + that opens the
-  New factory page, `/new-factory`, the open factory's places, Library, Files and Stats, the account), the page's column, then the one side sheet; the shell is as tall as the window (`h-svh`) and the
+  New factory page, `/new-factory`, the open factory's places, Library, Files, Storage and Stats, the account), the page's column, then the one side sheet; the shell is as tall as the window (`h-svh`) and the
   page's column (`main[data-frame-page]`) is its one scroller, between a head and the bar that never scroll, so the window has no scroll
   lane for a menu's lock to take and nothing moves when one opens; a full-window height subtracts `--frame-top` and `--frame-foot`
   (`staleFrameHeights`, `lib/footer.ts`). A page takes the grid (`FrameGrid`, `--frame-gutter`, `--frame-measure`, edges `FRAME_EDGE`) by

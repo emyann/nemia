@@ -11,7 +11,7 @@ const under = (to: string) => (path: string) => path === to || path.startsWith(`
  * A line of the store's level in the sidebar, by its key; `account` is the account block, which the Settings tabs sit under, and `nemia`
  * her role line, which opens her page, and `newFactory` the + beside the factories, which opens the form that creates one.
  */
-type StorePlace = 'home' | 'waiting' | 'library' | 'files' | 'stats' | 'account' | 'nemia' | 'newFactory';
+type StorePlace = 'home' | 'waiting' | 'library' | 'files' | 'storage' | 'stats' | 'account' | 'nemia' | 'newFactory';
 
 /** A place of a factory, by its key: its lists, then its settings, which the sidebar draws as a control and not a line. */
 export type FactoryPlace =
@@ -89,6 +89,7 @@ const STORE_SEATS: readonly { lights: (path: string) => boolean; place: StorePla
     name: 'Library',
   },
   { lights: under('/files'), place: 'files', name: 'Files' },
+  { lights: under('/storage'), place: 'storage', name: 'Storage' },
   { lights: under('/stats'), place: 'stats', name: 'Stats' },
   { lights: (path) => SETTINGS.tabs.some((tab) => under(tab.to)(path)), place: 'account', name: 'Settings' },
   { lights: under('/nemia'), place: 'nemia', name: 'Nemia' },
@@ -185,7 +186,7 @@ type StoreLine = {
   readonly glyph: GlyphName;
 };
 
-/** The store's lines of the sidebar: Home and Waiting above the factories, Library, Files and Stats at its foot. */
+/** The store's lines of the sidebar: Home and Waiting above the factories, Library, Files, Storage and Stats at its foot. */
 export const STORE_LINES: { readonly top: readonly StoreLine[]; readonly foot: readonly StoreLine[] } = {
   top: [
     { id: 'home', label: 'Home', href: '/', glyph: 'home' },
@@ -194,6 +195,7 @@ export const STORE_LINES: { readonly top: readonly StoreLine[]; readonly foot: r
   foot: [
     { id: 'library', label: 'Library', href: '/templates', glyph: 'library' },
     { id: 'files', label: 'Files', href: '/files', glyph: 'folder' },
+    { id: 'storage', label: 'Storage', href: '/storage', glyph: 'storage' },
     { id: 'stats', label: 'Stats', href: '/stats', glyph: 'stats' },
   ],
 };

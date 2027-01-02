@@ -2970,7 +2970,7 @@ nemia factory upgrade <factory> --detach <name> --dry-run
   template, a builtin or a folder's too, that brings a role that sets the factory's Secrets, or a binding of one. A takeover (`nemia factory adopt`), always by its plan, lists
   what its template installs too, and with such a role is refused an agent's session the same way. Where it also runs something new from a
   catalog nobody vouched for, or the upgrade or first add-ons do, or where any of them brings a role that sets the factory's Secrets, only a person files it: `personAskedOf` puts `personOnly` on the plan and
-  `upgradeFiler` refuses an agent's session `PersonOnly` at the write (`contracts/person-files.contract.ts`). A factory reads the pinned commit again with
+  `upgradeFiler` refuses an agent's session `PersonOnly` at the write, and a user who does not hold `unvouched-code` `Ungranted` (`contracts/person-files.contract.ts`). A factory reads the pinned commit again with
   no network, and fetches it again by its name where the store's copy is gone. `nemia factory upgrade --to <v>`, with no `--template`,
   follows the repository: the held catalog of that repository that lists the template, whatever it is called now, gives the commit it last
   read (`catalogFollowing`; `nemia catalogs update` reads it again); `--template <name>@<catalog>` names the catalog instead. A template at the
@@ -3679,6 +3679,13 @@ what a gate needs — a closeout to read, and a run that files nothing until it 
   `nemia route` starts and skips nothing past such a gate, and a run that has started keeps its role through `nemia refresh`. A workflow written into a factory
   is refused where its gate names a role no role answers for; one that resolves an upgrade's conflicts is judged by the roles of the tree
   the upgrade composes, so an add-on's node and its role come together. A gate added by `--gate` or by a card names none.
+- **Four acts `admin` does not give.** The same permission, by the name of a built-in ClusterRole, keeps four acts with the owner until it hands
+  them on (`src/role/kept.verb.ts`): `own-proposals`, a user approving a proposal it filed; `wider-access`, a user approving one that widens
+  access; `unvouched-code`, a user filing what only a person files, or labelling a catalog `official` or `trusted`; `factory-instruction`, any caller
+  changing a factory's instruction. `nemia bind own-proposals <user> --factory <factory>` hands one on in a factory, with `--expires` and
+  `--off` as above; a catalog's label, which every factory reads, asks a ClusterRoleBinding. Each refusal is `Forbidden`, a cause `Ungranted` naming
+  the role, and the line that hands it on. Confirming a rule for auto that approves proposals asks for the roles it hands on (`ruleAsks`),
+  since an agent's approval asks none. An approval is judged again as the proposal is written. `docs/architecture.md` says what they do not hold.
 - **Where a gate is set.** On a step, `gate: true`, for every run of its workflow, or `gate: { role: <name> }`, which only a holder of
   that role answers (below); `gate: false` and any other word are refused, with the fix. At start, `wf start --gate <step>`, once per step, for this run. On an inbox card, `gate: <step>`, one step, for
   the run the card starts, beside any `--gate` its start gives. The last two freeze into `gates` on the run's record, as the
@@ -4783,7 +4790,8 @@ keeps it in the store, and `--clear-place` drops the key, back to `NEMIA.md`. Ea
 it, keeping every other key, and never moves the words: the store's text stays, unread, while a folder's file is read.
 **`nemia factory words <name> --instruction <path>`** (`--instruction -` for stdin) writes the words the store keeps, replacing a link there rather
 than writing through it, and `--clear-instruction` removes them; both are refused while the instruction is read from the factory's folder
-(`Conflict`, naming the file to edit instead), and blank words are refused (`Invalid`). **`nemia delete factories/<name>`** removes the store's folder
+(`Conflict`, naming the file to edit instead), and blank words are refused (`Invalid`). Every one of these writes, and an upgrade or a takeover that
+changes the tree's `NEMIA.md`, asks for `factory-instruction` (`Forbidden`, `Ungranted`); the rules ask for no more than they did. **`nemia delete factories/<name>`** removes the store's folder
 for the factory last, its rules with it (*Deleting a factory*). The default factory has no file, so it keeps no instruction and no rules: the
 command refuses it.
 
@@ -4804,9 +4812,10 @@ a workflow from loading are refused, but a held setting nothing declares can be 
 /api/factories/<name>`) judges by the same function each setting it adds, changes or leaves out, and none it leaves as it is. For a
 proposal, the steps, agents, programs and hires are filled with the old settings and the new to say what
 the change lets through or runs anew. Any agent of a factory proposes in its own (`mayPropose`); a user
-approves outright, its own proposals among them, where its roles grant it the approval (`create` on `proposals/approve`) and every change the proposal makes and it
+approves outright, where its roles grant it the approval (`create` on `proposals/approve`) and every change the proposal makes and it
 holds every rule of each Role and RoleBinding the proposal writes (`escalationOf`, refused `escalates`), as Kubernetes holds
-that no one grants what they do not hold; or, at `auto` alone, an agent on the same terms, and under a rule for auto the person confirmed (`approve-proposal`, `nemia policy confirm`, refused where it reaches past the agent's roles:
+that no one grants what they do not hold, and its own proposal only while it holds `own-proposals`, one that widens access `wider-access`, one
+that carries the factory's instruction, or a setting its template writes it from, `factory-instruction` (refused `Ungranted`; *A gate that names a role*); or, at `auto` alone, an agent on the same terms, and under a rule for auto the person confirmed (`approve-proposal`, `nemia policy confirm`, refused where it reaches past the agent's roles:
 `proposalRuleReach`), never its own agent's proposal (`proposalApproval`). An approved proposal applies at approval, or at its run's
 successful end (`applyAt: run-end`), checked again as it applies (`proposalApply`): an object moved makes it stale, a lapsed approval sends
 it back to the person, a run called off drops it, and a failed run, which can be retried, leaves it approved. An apply claims the proposal (`applying`, naming its process as `applyingBy`)

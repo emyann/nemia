@@ -35,7 +35,7 @@ import { CATALOGS_ADD, CATALOGS_UPDATE, catalogRemove } from '../../skills/catal
 import { handled } from '../../../test/typed.ts';
 import type { Args } from '../../command/command.ts';
 import { FACTORY_UPGRADE } from './upgrade.verb.ts';
-import { withUpgradeCaller } from './filer.verb.ts';
+import { withRequestCaller } from '../../token/request-caller.verb.ts';
 
 const ROOT = scratch('wf-add-ons-');
 const ENV: Env = { ...process.env, WF_ROOT: ROOT };
@@ -930,7 +930,7 @@ function personOnly(err: Error & { _tag?: string; details?: { causes?: { reason?
 /** The upgrade `args` as a store-wide agent's session files it. */
 const asAgent = (args: Args) =>
   handled(
-    { handler: (given: Args) => withUpgradeCaller({ kind: 'agent', agent: 'worker', factory: null })(FACTORY_UPGRADE.handler(given)) },
+    { handler: (given: Args) => withRequestCaller({ kind: 'agent', agent: 'worker', factory: null })(FACTORY_UPGRADE.handler(given)) },
     args,
     { e: engineOf(stood().layer), place: stand().place, env: ENV },
   );

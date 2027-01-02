@@ -21,10 +21,11 @@ import { teamCopy } from '../../../test/team.ts';
 import { templated as programsAt } from '../../../test/templated.ts';
 import { handled } from '../../../test/typed.ts';
 import type { Args } from '../../command/command.ts';
+import type { ProposalCaller } from '../../caller/index.ts';
 import type { Served } from '../../command/entry.verb.ts';
 import { FACTORY_ADD } from '../factory.verb.ts';
 import { FACTORY_UPGRADE } from './upgrade.verb.ts';
-import { withUpgradeCaller } from './filer.verb.ts';
+import { withRequestCaller } from '../../token/request-caller.verb.ts';
 import type { Env } from '../../config/config.store.ts';
 import { engineOf } from '../../runtime-client.ts';
 import { treeDir } from '../applied/applied.store.ts';
@@ -87,13 +88,28 @@ const personOnly = (err: Error & { _tag?: string; details?: { causes?: { reason?
   return true;
 };
 
-/** The program `args` give `entry`, run as a store-wide agent's session calls it, over the stage's engine and place. */
-const asAgent = <D extends object>(entry: Pick<Served<D>, 'handler'>, args: Args) =>
-  handled({ handler: (given: Args) => withUpgradeCaller({ kind: 'agent', agent: 'worker', factory: null })(entry.handler(given)) }, args, {
+/** What a refusal to a user who does not hold the role of an act says: the class, its cause and the field, never its sentence. */
+const ungranted = (field: string) => (err: Error & { _tag?: string; details?: { causes?: { reason?: string; field?: string }[] } }) => {
+  const [cause] = err.details?.causes ?? [];
+  assert.deepEqual([err._tag, cause?.reason, cause?.field], ['Forbidden', 'Ungranted', field], err.message);
+  return true;
+};
+
+/** The program `args` give `entry`, run as the api runs it for `caller`, over the stage's engine and place. */
+const runAs = <D extends object>(caller: ProposalCaller, entry: Pick<Served<D>, 'handler'>, args: Args) =>
+  handled({ handler: (given: Args) => withRequestCaller(caller)(entry.handler(given)) }, args, {
     e: engineOf(stood().layer),
     place: stand().place,
     env: ENV,
   });
+
+/** `runAs` a store-wide agent's session. */
+const asAgent = <D extends object>(entry: Pick<Served<D>, 'handler'>, args: Args) =>
+  runAs({ kind: 'agent', agent: 'worker', factory: null }, entry, args);
+
+/** `runAs` a user other than the owner, who holds none of the roles admin does not give. */
+const asUser = <D extends object>(entry: Pick<Served<D>, 'handler'>, args: Args) =>
+  runAs({ kind: 'user', name: 'kim', token: null }, entry, args);
 
 const REVIEW = 'workflows/dev/review.md';
 
@@ -185,7 +201,7 @@ describe('a template a catalog lists', () => {
 });
 
 describe('a template a catalog lists, from a catalog nobody vouched for', () => {
-  test('is made and upgraded by a person alone where it runs code, until the person trusts the catalog', async () => {
+  test('is made and upgraded by a person alone who holds unvouched-code, where it runs code, until they trust the catalog', async () => {
     vi.spyOn(console, 'log');
     const volume = scratch('wf-template-catalog-volume-');
     fs.renameSync(teamCopy(), path.join(volume, 'workflows'));
@@ -208,10 +224,11 @@ describe('a template a catalog lists, from a catalog nobody vouched for', () => 
     const preview = (await factory(...add, '--dry-run')) as Add;
     assert.equal(preview.personOnly, true);
     await assert.rejects(asAgent(FACTORY_ADD, { ...asked, plan: preview.digest }), personOnly);
+    await assert.rejects(asUser(FACTORY_ADD, { ...asked, plan: preview.digest }), ungranted('spec.template'));
     assert.throws(
       () => readFactoryAt(ROOT, 'person'),
       (err: Error & { _tag?: string }) => err._tag === 'NotFound',
-      'an agent files nothing',
+      'neither files anything',
     );
     await factory(...add, '--plan', preview.digest);
     assert.equal((await pass('person')).conditions[0]?.status, 'True');
@@ -224,10 +241,14 @@ describe('a template a catalog lists, from a catalog nobody vouched for', () => 
     const plan = (await factory('upgrade', 'person', '--to', '0.2.0', '--dry-run')) as Upgrade;
     assert.equal(plan.personOnly, true);
     await assert.rejects(asAgent(FACTORY_UPGRADE, { factory: 'person', to: '0.2.0', plan: plan.next.digest }), personOnly);
-    assert.equal(templated('person').template.version, '0.1.0', 'an agent upgrades nothing');
+    await assert.rejects(asUser(FACTORY_UPGRADE, { factory: 'person', to: '0.2.0', plan: plan.next.digest }), ungranted('spec.template'));
+    assert.equal(templated('person').template.version, '0.1.0', 'neither upgrades anything');
     await factory('upgrade', 'person', '--to', '0.2.0', '--plan', plan.next.digest);
     assert.equal((await pass('person')).version, '0.2.0');
 
+    for (const trust of ['trusted', 'official'])
+      await assert.rejects(asUser(CATALOGS_TRUST, { name: 'unvouched', trust }), ungranted('spec.trust'));
+    await asUser(CATALOGS_TRUST, { name: 'unvouched', trust: 'unreviewed' });
     await handled(CATALOGS_TRUST, { name: 'unvouched', trust: 'trusted' }, over);
     released(inShelf, '0.3.0');
     setKey(inShelf, REVIEW, 'check', 'npm run three');

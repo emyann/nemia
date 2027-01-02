@@ -579,20 +579,27 @@ describe('the bytes of uploads no row names', () => {
     assert.ok(fs.lstatSync(path.join(s.home, 'files', 'acme', uploadId(1))).isSymbolicLink());
   });
 
-  test('are met by the walk that reads each name once, and are sized as other than any part', async () => {
+  test('are met by the walk that reads each name once, and are sized as the uploads, apart from the rest', async () => {
     const s = await settled();
     sentAt(s, `acme/${uploadId(1)}`, -2);
     sentAt(s, `acme/${uploadId(2)}.part`, -2);
     const roots = storeRoots(s.home);
     const { names, bytes } = await run(walk(roots.flatMap((root) => (root.own === undefined ? [root.path] : []))));
     const walked = roots.filter((root) => root.own === undefined);
-    const others = roots.reduce((sum, root) => sum + (root.part === 'other' ? (root.own ?? bytes[walked.indexOf(root)] ?? 0) : 0), 0);
+    const sized = (kind: string) =>
+      roots
+        .filter((root) => root.part === 'other' && root.kind === kind)
+        .reduce((n, root) => n + (root.own ?? bytes[walked.indexOf(root)] ?? 0), 0);
     const swept = await sweepOn(s, 0);
     assert.equal(swept.names, names);
     assert.deepEqual(
       swept.reading.entries.filter(({ part }) => part === 'other'),
-      [{ part: 'other', kind: 'other', bytes: others, unread: 0 }],
+      [
+        { part: 'other', kind: 'uploads', bytes: sized('uploads'), unread: 0 },
+        { part: 'other', kind: 'other', bytes: sized('other'), unread: 0 },
+      ],
     );
+    assert.ok(sized('uploads') > 0);
   });
 });
 

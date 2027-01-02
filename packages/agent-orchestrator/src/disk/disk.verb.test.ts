@@ -197,19 +197,40 @@ const filed = async (ids: readonly string[], checks: readonly string[] = []) => 
   }
 };
 
-test("a factory's harness folder is left out of the walk, which the runtime counts as `sessions`, and the rest of its folder is in it", () => {
-  const home = scratch('wf-disk-harness-');
-  fs.mkdirSync(path.join(home, 'factories', 'acme', 'harness', 'claude'), { recursive: true });
-  fs.writeFileSync(path.join(home, 'factories', 'acme', 'harness', 'claude', '.claude.json'), '{}');
-  fs.writeFileSync(path.join(home, 'factories', 'acme', 'level.json'), '{}');
-  fs.writeFileSync(path.join(home, 'factories', 'plain.json'), '{}');
-  const walked = storeRoots(home).map((root) => path.relative(home, root.path));
-  assert.ok(walked.includes(path.join('factories', 'acme', 'level.json')));
-  assert.ok(walked.includes(path.join('factories', 'plain.json')));
+test("a factory's harness folder is counted once: the sessions' records the runtime names, and what is left of it", async () => {
+  planted();
+  file('factories/nemia/harness/claude/projects/p/s1.jsonl', 64);
+  file('factories/nemia/harness/claude/settings.json', 8);
+  file('factories/nemia/RULES.md', 4);
+  file('factories/plain.json', 4);
+  const shared = file('factories/nemia/tree/a.md', 32);
+  fs.linkSync(shared, path.join(ROOT, 'inbox', 'a.md'));
+  await filed(['t-a1']);
+  const record = alone('factories/nemia/harness/claude/projects/p/s1.jsonl');
+  const session = { name: 't-a1', sessionId: 's1', bytes: record } as const;
+  const asked = () => over(registryOf(), diskOnce(TASKED, freshDiskMemory()));
+  engine().failKept(1);
+  const unasked = (await asked()).value.reading.entries;
   assert.deepEqual(
-    walked.filter((at) => at.includes('harness')),
-    [],
+    kindsOf(unasked, 'sessions', 'nemia'),
+    { harness: held('factories/nemia/harness') },
+    'whole where the runtime did not answer',
   );
+  engine().keeps('t-a1', {
+    records: record + 5000,
+    sessions: [
+      { ...session, place: 'Handed' },
+      { ...session, place: 'UsersOwn', bytes: 5000 },
+    ],
+  });
+  const { entries } = (await asked()).value.reading;
+  assert.deepEqual(kindsOf(entries, 'sessions', 'nemia'), {
+    'harness-records': record,
+    harness: held('factories/nemia/harness') - record,
+    'home-records': 5000,
+  });
+  const inStore: number = entries.filter((entry) => entry.kind !== 'home-records').reduce((sum, entry) => sum + (entry.bytes ?? 0), 0);
+  assert.equal(inStore, held() - alone('inbox/a.md'), 'what is in the store adds up to one walk of it, a file with two names counted once');
 });
 
 describe('a disk sweep: a store of known sizes across factories read by part, kind and factory, then runs and records removed, and what the runtime keeps planted on its stand-in', () => {
@@ -318,8 +339,9 @@ describe('a disk sweep: a store of known sizes across factories read by part, ki
       assert.deepEqual(
         { ...runs, pictures: undefined, inputs: undefined },
         {
-          'runs-other': alone('runs/a') + held('runs/a/work') + held('runs/a/agents'),
+          'runs-other': alone('runs/a') + held('runs/a/agents'),
           pictures: undefined,
+          work: held('runs/a/work'),
           handed: handed + held('runs/a/artifacts/implement/test-costs-x.json'),
           inputs: undefined,
           records: held('runs/a.json'),
@@ -482,15 +504,15 @@ describe('a disk sweep: a store of known sizes across factories read by part, ki
     const registry = registryOf();
     const memory = freshDiskMemory();
     await over(registry, diskOnce(TASKED, memory));
-    assert.equal((await gauges(registry, 'disk.bytes'))['factory=nemia kind=harness-records part=sessions'], 4096);
+    assert.equal((await gauges(registry, 'disk.bytes'))['factory=nemia kind=home-records part=sessions'], 4096);
     engine().keeps('t-a1', {});
     const second = (await over(registry, diskOnce(TASKED, memory))).value.reading;
     assert.equal(entryOf(second.entries, 'sessions', 'nemia'), undefined);
-    assert.equal((await gauges(registry, 'disk.bytes'))['factory=nemia kind=harness-records part=sessions'], 0);
+    assert.equal((await gauges(registry, 'disk.bytes'))['factory=nemia kind=home-records part=sessions'], 0);
     const fresh = registryOf();
     await over(fresh, diskOnce(TASKED, memory));
     assert.equal(
-      'factory=nemia kind=harness-records part=sessions' in (await gauges(fresh, 'disk.bytes')),
+      'factory=nemia kind=home-records part=sessions' in (await gauges(fresh, 'disk.bytes')),
       false,
       'the third sweep does not say it again',
     );
@@ -558,9 +580,9 @@ describe('a disk sweep: a store of known sizes across factories read by part, ki
           { part: 'engine', kind: 'check-output', factory: 'pipao', bytes: 200, unread: 0 },
           { part: 'engine', kind: 'journals', factory: 'pipao', bytes: 300, unread: 0 },
           { part: 'engine', kind: 'session-files', factory: DEFAULT_NAMESPACE, bytes: 64, unread: 0 },
-          { part: 'sessions', kind: 'harness-records', bytes: 7000, unread: 0 },
-          { part: 'sessions', kind: 'harness-records', factory: 'nemia', bytes: 60_000, unread: 0 },
-          { part: 'sessions', kind: 'harness-records', factory: DEFAULT_NAMESPACE, bytes: 128, unread: 0 },
+          { part: 'sessions', kind: 'home-records', bytes: 7000, unread: 0 },
+          { part: 'sessions', kind: 'home-records', factory: 'nemia', bytes: 60_000, unread: 0 },
+          { part: 'sessions', kind: 'home-records', factory: DEFAULT_NAMESPACE, bytes: 128, unread: 0 },
         ],
       );
       assert.equal(
@@ -574,9 +596,9 @@ describe('a disk sweep: a store of known sizes across factories read by part, ki
         [
           { s: 'disk.bytes', l: { part: 'engine', kind: 'check-output', factory: 'pipao' }, v: 200 },
           { s: 'disk.bytes', l: { part: 'engine', kind: 'journals', factory: 'pipao' }, v: 300 },
-          { s: 'disk.bytes', l: { part: 'sessions', kind: 'harness-records' }, v: 7000 },
-          { s: 'disk.bytes', l: { part: 'sessions', kind: 'harness-records', factory: 'nemia' }, v: 60_000 },
-          { s: 'disk.bytes', l: { part: 'sessions', kind: 'harness-records', factory: DEFAULT_NAMESPACE }, v: 128 },
+          { s: 'disk.bytes', l: { part: 'sessions', kind: 'home-records' }, v: 7000 },
+          { s: 'disk.bytes', l: { part: 'sessions', kind: 'home-records', factory: 'nemia' }, v: 60_000 },
+          { s: 'disk.bytes', l: { part: 'sessions', kind: 'home-records', factory: DEFAULT_NAMESPACE }, v: 128 },
         ],
       );
       const bytes = await gauges(registry, 'disk.bytes');
@@ -584,7 +606,7 @@ describe('a disk sweep: a store of known sizes across factories read by part, ki
         [
           bytes['factory=nemia kind=check-output part=engine'],
           bytes['factory=nemia kind=session-output part=engine'],
-          bytes['factory=nemia kind=harness-records part=sessions'],
+          bytes['factory=nemia kind=home-records part=sessions'],
           bytes['kind=engine-other part=engine'],
         ],
         [3000, 700, 60_000, whole - named],

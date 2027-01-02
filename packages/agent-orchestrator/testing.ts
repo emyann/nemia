@@ -112,6 +112,7 @@ export { RunId } from './src/record/record.model.ts';
 export { chatDropped, chatMended, chatPlanted, chatUnreadable, type PlantedChat } from './test/chat-planted.ts';
 export { passesPlanted, scheduleTryPlanted, standingPlanted } from './test/daemon-state-planted.ts';
 export { diskOnce, freshDiskMemory, leftListed } from './test/left-listed.ts';
+export { recordRecentPass } from './src/meter/passes.store.ts';
 
 /**
  * A program over the Factory door run at once at the store `home` (`StoreRoot`), a refusal thrown as itself: how a test reads and writes

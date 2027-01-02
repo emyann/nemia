@@ -6,7 +6,7 @@
 import type { CommandWords } from './command.ts';
 import { answerSpec } from './commands-flags.ts';
 
-/** `nemia server`: the server's version, upgrades, store and milestones, each part asked by `--include`. */
+/** `nemia server`: the server's version, upgrades, store, milestones and storage, each part asked by `--include`. */
 export const SERVER_WORDS = {
   name: 'server',
   served: [{ endpoint: 'server.server' }],
@@ -16,8 +16,9 @@ export const SERVER_WORDS = {
     'newest it knows of (version),',
     "the release going back goes to and its last upgrade (upgrades), the store's",
     'folders of definitions and the lines that file a factory and turn Nemia on',
-    '(store), and how far the store is towards its first run that succeeded',
-    '(milestones). --include <parts>: only those, comma-separated, all four',
+    '(store), how far the store is towards its first run that succeeded',
+    '(milestones), and what the store takes on the disk, each part with what',
+    'becomes of it (storage). --include <parts>: only those, comma-separated, all five',
     "where none; as YAML, --json: as JSON. nemia version is this machine's",
   ],
   spec: answerSpec(
@@ -30,7 +31,7 @@ export const SERVER_WORDS = {
         kind: 'text',
         key: 'include',
         takes:
-          '--include takes the parts to read, comma-separated: version, upgrades, store, milestones: nemia server --include version,store',
+          '--include takes the parts to read, comma-separated: version, upgrades, store, milestones, storage: nemia server --include version,store',
         twice: 'nemia server takes --include once: list the parts comma-separated.',
       },
     ],

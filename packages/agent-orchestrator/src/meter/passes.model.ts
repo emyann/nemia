@@ -1,6 +1,6 @@
 /** A pass as its row of `passes` holds it (`RecentPassSchema`), read back by the store (`passes.store.ts`). Pure. */
 import { Schema } from 'effect';
-import { ALL_KINDS, DISK_PARTS } from '../disk/disk.ts';
+import { ALL_KINDS, DISK_PARTS } from 'objects';
 import { PHASES, type Phase } from './meter.ts';
 
 /** A count as the meter writes one: a number, never below zero. */
@@ -37,6 +37,17 @@ export const RecentPassSchema = Schema.StructWithRest(
             bytes: Schema.optionalKey(Count),
             unread: Count,
           }),
+        ),
+        items: Schema.optionalKey(
+          Schema.Array(
+            Schema.Struct({
+              kind: Schema.Literals(ALL_KINDS),
+              name: Schema.String,
+              bytes: Schema.optionalKey(Count),
+              unread: Count,
+              stands: Schema.optionalKey(Schema.Literals(['Current', 'Newest', 'Older', 'Unpointed'])),
+            }),
+          ),
         ),
       }),
     ),

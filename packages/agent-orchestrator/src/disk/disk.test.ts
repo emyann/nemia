@@ -6,24 +6,23 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
+import { ALL_KINDS, DISK_KINDS, DISK_PARTS, type DiskKind } from 'objects';
 import {
-  ALL_KINDS,
-  DISK_KINDS,
-  DISK_PARTS,
   DISK_RUNS_NAMED,
   entryKey,
   entryOf,
   kindAt,
   kindIn,
   largestOf,
+  otherKind,
   partOf,
   readingOf,
   runOf,
+  UNKNOWN_NAMED,
   unreadByPart,
   vanished,
   withKept,
   type DiskEntry,
-  type DiskKind,
   type DiskRoot,
   type TaskKept,
   type Walked,
@@ -57,6 +56,16 @@ describe('`partOf`, `kindAt`, `kindIn` and `runOf`: the part, the kind and the r
     assert.deepEqual([partOf('frozen'), kindAt('frozen')], ['frozen', 'frozen'], 'the content runs share is a part of its own');
     assert.equal(partOf('sessions'), 'other', 'the sessions are no folder of the store: a name so called is any other name');
   });
+  test('a name of other is of the kind it is known by, unknown where Nemia does not know it, and other for the rest', () => {
+    assert.deepEqual(
+      ['clones', 'repositories', 'tools', 'imported', 'files', 'caches', 'db', 'factories', 'inbox'].map((name) => otherKind(name, true)),
+      ['clones', 'clones', 'tools', 'imported', 'uploads', 'caches', 'database', 'factories', 'other'],
+    );
+    assert.deepEqual(
+      ['backups', 'constructor'].map((name) => otherKind(name, false)),
+      ['unknown', 'unknown'],
+    );
+  });
   test('every kind is inside one part, and a root is of a kind of its own part', () => {
     assert.equal(new Set(ALL_KINDS).size, ALL_KINDS.length, 'no kind in two parts');
     assert.deepEqual(Object.keys(DISK_KINDS), [...DISK_PARTS]);
@@ -87,10 +96,13 @@ describe('`partOf`, `kindAt`, `kindIn` and `runOf`: the part, the kind and the r
         ['agents', 'ada', 'skills', 'look', 'SKILL.md'],
         ['agents', 'ada', 'logo.png'],
         ['inputs', 'mock.png'],
-        ['work', 'artifacts', 'x.png'],
+        ['work', 'make', 'artifacts', 'x.png'],
+        ['work', 'inputs', 'a.md'],
+        ['cache', 'npm', 'x'],
         ['brief-copy.txt'],
       ].map((names) => under(names)),
-      ['pictures', 'pictures', 'handed', 'handed', 'runs-other', 'runs-other', 'inputs', 'pictures', 'runs-other'],
+      ['pictures', 'pictures', 'handed', 'handed', 'runs-other', 'runs-other', 'inputs', 'work', 'work', 'work', 'runs-other'],
+      'what a step named artifacts in its work folder is its work still',
     );
     assert.deepEqual(
       [['artifact', 'x.png'], ['artifacts.png'], ['shot.png'], ['constructor', 'x.png']].map((names) => under(names)),
@@ -161,6 +173,7 @@ describe("`readingOf` and `unreadByPart`: a walk's answers summed by part, facto
         { part: 'series', kind: 'series', bytes: 20, unread: 0 },
         { part: 'other', kind: 'other', bytes: 10, unread: 0 },
       ],
+      items: [],
     });
     const sum = reading.entries.reduce((n, entry) => n + (entry.bytes ?? 0), 0);
     assert.equal(sum, 4 + 8 + 100 + 2 + 30 + 5 + 1000 + 700 + 20 + 6, 'every root is in one entry');
@@ -192,6 +205,39 @@ describe("`readingOf` and `unreadByPart`: a walk's answers summed by part, facto
       const held: number = entries.filter((entry) => entry.factory === factory).reduce((n, entry) => n + (entry.bytes ?? 0), 0);
       assert.equal(held, walked.bytes[factory === 'nemia' ? 0 : 1], `the kinds of ${factory}'s runs add up to them`);
     }
+  });
+  test('a release and a name Nemia does not know are said apart too, every release and the largest of the unknown, and a root that says its factory is its', () => {
+    const many = UNKNOWN_NAMED + 1;
+    const roots: DiskRoot[] = [
+      { part: 'other', kind: 'release', item: { name: 'v2', stands: 'Current' }, path: '/s/releases/v2' },
+      { part: 'other', kind: 'old-release', item: { name: 'v1', stands: 'Newest' }, path: '/s/releases/v1' },
+      { part: 'sessions', kind: 'harness', factory: 'nemia', path: '/s/factories/nemia/harness' },
+      ...Array.from({ length: many }, (_, k) => ({ part: 'other', kind: 'unknown', item: { name: `u${k}` }, path: `/s/u${k}` }) as const),
+    ];
+    const walked = whole([50, 40, 9, ...Array.from({ length: many }, (_, k) => k + 1)]);
+    const { entries, items } = readingOf(
+      roots,
+      { ...walked, read: walked.read.map((_, k) => k !== 1), unread: walked.unread.map((_, k) => (k === 1 ? 1 : 0)) },
+      RUNS,
+      SPACE,
+      AT,
+    );
+    assert.deepEqual(items?.slice(0, 3), [
+      { kind: 'release', name: 'v2', stands: 'Current', bytes: 50, unread: 0 },
+      { kind: 'old-release', name: 'v1', stands: 'Newest', unread: 1 },
+      { kind: 'unknown', name: `u${many - 1}`, bytes: many, unread: 0 },
+    ]);
+    assert.equal(items?.filter((item) => item.kind === 'unknown').length, UNKNOWN_NAMED);
+    assert.equal(
+      items?.some((item) => item.name === 'u0'),
+      false,
+      'the smallest is in its entry alone',
+    );
+    assert.deepEqual(
+      entries.find((entry) => entry.kind === 'unknown'),
+      { part: 'other', kind: 'unknown', bytes: (many * (many + 1)) / 2, unread: 0 },
+    );
+    assert.deepEqual(entries[0], { part: 'sessions', kind: 'harness', factory: 'nemia', bytes: 9, unread: 0 });
   });
   test('REFUSED: an entry none of whose roots read has no bytes, never zero, and its unread names are said by part', () => {
     const walked = {
@@ -289,10 +335,10 @@ const sumOf = (entries: readonly DiskEntry[], part: DiskEntry['part']) =>
 describe("`withKept`: what the runtime keeps by task laid over a walk's entries", () => {
   test('what the runtime keeps by task is the engine by kind and factory, engine-other alone the whole less those, and the sessions by factory and alone', () => {
     const kept: TaskKept[] = [
-      { taskId: 't-n1', engine: { journals: 10, bodies: 20, 'session-output': 60, 'session-files': 10 }, sessions: 40, unread: 0 },
+      { taskId: 't-n1', engine: { journals: 10, bodies: 20, 'session-output': 60, 'session-files': 10 }, home: 40, unread: 0 },
       { taskId: 't-p1', engine: { journals: 10, 'check-output': 20 }, unread: 2 },
-      { taskId: 't-n2', engine: { journals: 10, 'check-output': 40, 'session-files': 0 }, sessions: 5, unread: 0 },
-      { taskId: 'gone', engine: { journals: 20 }, sessions: 9, unread: 1 },
+      { taskId: 't-n2', engine: { journals: 10, 'check-output': 40, 'session-files': 0 }, home: 5, unread: 0 },
+      { taskId: 'gone', engine: { journals: 20 }, home: 9, unread: 1 },
     ];
     const entries = withKept(walkedWith(1000), kept, factoryOfTask);
     assert.deepEqual(entries, [
@@ -308,8 +354,8 @@ describe("`withKept`: what the runtime keeps by task laid over a walk's entries"
       { part: 'engine', kind: 'check-output', factory: 'pipao', bytes: 20, unread: 0 },
       { part: 'engine', kind: 'session-files', factory: 'pipao', unread: 2 },
       { part: 'engine', kind: 'journals', factory: 'pipao', bytes: 10, unread: 0 },
-      { part: 'sessions', kind: 'harness-records', bytes: 9, unread: 0 },
-      { part: 'sessions', kind: 'harness-records', factory: 'nemia', bytes: 45, unread: 0 },
+      { part: 'sessions', kind: 'home-records', bytes: 9, unread: 0 },
+      { part: 'sessions', kind: 'home-records', factory: 'nemia', bytes: 45, unread: 0 },
       { part: 'other', kind: 'other', bytes: 3, unread: 0 },
     ]);
     assert.equal(sumOf(entries, 'engine'), 1000, 'the kinds of the engine add up to the walked whole');
@@ -331,12 +377,36 @@ describe("`withKept`: what the runtime keeps by task laid over a walk's entries"
       ],
     );
     assert.deepEqual(withKept(walkedWith(1000), [], factoryOfTask), walkedWith(1000), 'and a runtime with no task changes nothing');
-    const drawn = withKept(walkedWith(1000), [{ taskId: 't-n1', engine: { journals: 0 }, sessions: 0, unread: 0 }], factoryOfTask);
+    const drawn = withKept(walkedWith(1000), [{ taskId: 't-n1', engine: { journals: 0 }, home: 0, unread: 0 }], factoryOfTask);
     assert.deepEqual(
       drawn.filter((entry) => entry.part === 'sessions' || entry.kind === 'journals'),
-      [{ part: 'sessions', kind: 'harness-records', factory: 'nemia', bytes: 0, unread: 0 }],
+      [{ part: 'sessions', kind: 'home-records', factory: 'nemia', bytes: 0, unread: 0 }],
       'a kind that holds nothing adds no entry, and a record kept at zero bytes is said',
     );
+  });
+  test('records in the store come off the harness folder of their factory, then off engine-other, so each byte is in one entry', () => {
+    const entries: DiskEntry[] = [...walkedWith(1000), { part: 'sessions', kind: 'harness', factory: 'nemia', bytes: 100, unread: 0 }];
+    const kept: TaskKept[] = [
+      { taskId: 't-n1', engine: { journals: 10 }, handed: 70, unread: 0 },
+      { taskId: 't-n2', engine: {}, handed: 50, home: 500, unread: 0 },
+      { taskId: 't-p1', engine: {}, handed: 30, unread: 0 },
+    ];
+    const factoryOf = (taskId: string) => (taskId === 't-p1' ? 'acme' : factoryOfTask(taskId));
+    const sessions = (of: readonly DiskEntry[]) =>
+      of.filter((entry) => entry.part === 'sessions').map((entry) => [entry.kind, entry.factory, entry.bytes]);
+    const laid = withKept(entries, kept, factoryOf);
+    assert.deepEqual(sessions(laid), [
+      ['harness-records', 'nemia', 120],
+      ['harness', 'nemia', 0],
+      ['home-records', 'nemia', 500],
+      ['harness-records', 'acme', 30],
+    ]);
+    const inStore = sumOf(laid, 'engine') + sumOf(laid, 'sessions') - 500;
+    assert.equal(inStore, 1000 + 100, 'what the walk read, once');
+    assert.deepEqual(sessions(withKept(entries, undefined, factoryOfTask)), [
+      ['harness-records', undefined, undefined],
+      ['harness', 'nemia', 100],
+    ]);
   });
   test('bytes named by tasks above the walked whole leave engine-other at zero, never below', () => {
     const entries = withKept(walkedWith(100), [{ taskId: 't-n1', engine: { 'session-output': 160 }, unread: 0 }], factoryOfTask);

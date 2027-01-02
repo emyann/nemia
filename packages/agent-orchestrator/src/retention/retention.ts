@@ -7,6 +7,7 @@
  */
 import type { ReleaseRetention } from '../../contracts/retention.contract.ts';
 import type { Installed, Retention } from '../../contracts/retention.contract.ts';
+import type { ReleaseStandsOf } from '../../contracts/release-stands.contract.ts';
 
 export type { Installed, Retention } from '../../contracts/retention.contract.ts';
 
@@ -31,6 +32,20 @@ export const retention: ReleaseRetention = (installed, inUse) => {
   const current = inUse.current;
   const remove = installed.filter((r, i) => i >= RELEASES_KEPT && r.tag !== current && !inUse.pinned.includes(r.tag)).map((r) => r.tag);
   return { remove, held: null };
+};
+
+/**
+ * Where an installed release stands for that rule, whatever runs now (`contracts/release-stands.contract.ts`): what `retention` removes
+ * with nothing pinned goes as soon as nothing runs on it.
+ * @param installed The installed releases, newest first.
+ * @param current The release the store's pointer names, null where it names none.
+ * @param tag The installed release asked of.
+ */
+export const releaseStands: ReleaseStandsOf = (installed, current, tag) => {
+  if (tag === current) return 'Current';
+  const { remove, held } = retention(installed, { current, pinned: [], unrecorded: 0 });
+  if (held === 'no pointer') return 'Unpointed';
+  return remove.includes(tag) ? 'Older' : 'Newest';
 };
 
 /**

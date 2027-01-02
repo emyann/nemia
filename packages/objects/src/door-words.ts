@@ -352,6 +352,17 @@ export {
   type LifecycleVersion,
 } from './words-lifecycle.ts';
 export { VIEW_PARTS, VIEW_SOURCES, type ViewPart, type ViewSource } from './words-view.ts';
+export {
+  ALL_KINDS,
+  DISK_KINDS,
+  DISK_PARTS,
+  STORAGE_FATES,
+  STORAGE_UNTIL,
+  type DiskKind,
+  type DiskPart,
+  type StorageFate,
+  type StorageUntil,
+} from './words-storage.ts';
 export { OOM_KILLED_BY } from './words.ts';
 export type { OomKilledBy } from './words.ts';
 export {

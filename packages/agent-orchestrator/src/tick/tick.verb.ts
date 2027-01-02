@@ -26,7 +26,7 @@ import { RECENT_KEPT, recentOf, sessionsOf, type PassCost, type Reading, type Re
 import { keepSeries } from '../series/series.store.ts';
 import type { Advanced } from './advance.verb.ts';
 import type { ForgettingLine } from '../forget/forgetting/forgetting.verb.ts';
-import type { DiskReading } from '../disk/disk.ts';
+import type { DiskReading } from '../disk/index.ts';
 import { costOf, ioOf, meteredEngine, recordPassMetrics, recordStepMetrics, talliedIn } from '../meter/meter.verb.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { evictedBy } from '../rest/index.ts';

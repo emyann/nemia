@@ -4,7 +4,7 @@
  * harness's observes as the runtime reported them. `nemia up` says one line of it an interval (`summaryLine`), and `nemia up --stats` and
  * `nemia tick --stats` the last pass whole (`breakdownLines`).
  */
-import type { DiskReading } from '../disk/disk.ts';
+import type { DiskReading } from '../disk/index.ts';
 
 /**
  * The phases of a pass. `records`: the run records, with the cancellation, pruning and hold beside each. `asks`: a person's asks,

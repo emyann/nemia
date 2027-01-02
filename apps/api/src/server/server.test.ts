@@ -128,7 +128,7 @@ describe("GET /api/pause?include=timeout and PUT /api/pause/timeout read and set
 
 describe('the fuller reads of the server answer each part asked, and refuse a part they do not have as a 400 naming it', () => {
   for (const [path, parts] of [
-    ['/api/server', ['version', 'upgrades', 'store', 'milestones']],
+    ['/api/server', ['version', 'upgrades', 'store', 'milestones', 'storage']],
     ['/api/daemon', ['daemon', 'ceilings', 'passes']],
     ['/api/pause', ['paused', 'timeout', 'now']],
   ] as const) {

@@ -29,12 +29,15 @@ import { Conflict, Invalid } from '../refusal/refusal.ts';
 import { FactoryDoor, filedFactory, refuseName } from '../factory/door/factories.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { nemiaWrites } from '../audit/ledger.store.ts';
-import type { Factory, FactoryTemplate } from '../factory/factory.ts';
+import { workedOn, type Factory, type FactoryTemplate } from '../factory/factory.ts';
 import { homeJudged, renderedAt } from '../factory/applied/rendered.verb.ts';
 import { problemsSaid, type Unrendered } from '../factory/applied/index.ts';
 import { builtinSettings } from '../factory/settings/declared.verb.ts';
-import { treeDir } from '../factory/applied/applied.store.ts';
+import { treeDir, type Entry } from '../factory/applied/applied.store.ts';
 import { filedByAPerson } from '../factory/upgrade/filer.verb.ts';
+import { instructionTaken } from '../factory/upgrade/index.ts';
+import { keptJudged } from '../role/kept.verb.ts';
+import { FactoryName } from '../factory/factory.model.ts';
 import { takeoverSaid } from '../factory/upgrade/plan-said.verb.ts';
 import { sourceGiven } from '../template/door/templates.ts';
 import {
@@ -179,9 +182,26 @@ const adoptPreview = Effect.fn('adoptPreview')(function* (args: Args) {
 type Adopted = { name: string; file: string; template: FactoryTemplate; tree: string };
 
 /**
+ * Refuses the takeover of `factory` by the render `entries` where it leaves it another instruction than it reads now and the caller does
+ * not hold `factory-instruction` there.
+ */
+const instructionJudged = Effect.fn('instructionJudged')(function* (factory: Factory, entries: readonly Entry[], notDone: string) {
+  const kept = factory.instruction !== undefined || workedOn(factory).length > 0;
+  const now = kept ? yield* (yield* FactoryDoor).instruction.read(FactoryName.read(factory.name)) : { words: null, error: null };
+  if (now.error === null && !instructionTaken(now.words, entries)) return;
+  yield* keptJudged('factory-instruction', factory.name, {
+    object: { kind: 'Factory', name: factory.name },
+    field: 'spec.instruction',
+    does: "a takeover that changes the factory's instruction",
+    notDone,
+  });
+});
+
+/**
  * The takeover `args` ask, written: refused as `takeoverAsked` refuses; then an agent's session where only a person takes it over
  * (`filedByAPerson`); then no `--plan` (`Invalid`) and a `--plan` that is not the
- * digest of the plan now (`Conflict`), the way out of each its preview; then what `adoptRefusal` refuses (`Conflict`). Then the render
+ * digest of the plan now (`Conflict`), the way out of each its preview; then what `adoptRefusal` refuses (`Conflict`), and a change of its
+ * instruction by who may not make it (`instructionJudged`). Then the render
  * staged as the base and the tree, and the factory's file given the template (`adopted`), through the Factory door.
  */
 const adoptedNow = Effect.fn('adoptedNow')(function* (args: Args) {
@@ -190,7 +210,7 @@ const adoptedNow = Effect.fn('adoptedNow')(function* (args: Args) {
   const notDone = 'Nothing was taken over.';
   const { factory, source, render, call } = yield* takeoverAsked(args, verb, notDone);
   const said = yield* tried(() => takeoverSaid(factory, render));
-  yield* filedByAPerson(said.personOnly === true, factory.name, notDone);
+  yield* filedByAPerson(said.personOnly === true, factory.name, factory.name, notDone);
   const remedies = previewFixes({ factory: factory.name, call });
   const plan = textOf(args, 'plan');
   if (plan === undefined)
@@ -222,6 +242,7 @@ const adoptedNow = Effect.fn('adoptedNow')(function* (args: Args) {
         message: `${verb}: ${refused.message} ${notDone}`,
       }),
     );
+  yield* instructionJudged(factory, render.entries, notDone);
   yield* nemiaWrites(
     home,
     factory.name,

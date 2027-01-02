@@ -814,7 +814,14 @@ then says a user for each, the old `operator` one signing in the user `operator`
    operator --expires 30d`. Hand it to the operator, which presents it as `Authorization: Bearer <token>`.
 3. **Bind the user the roles the operator needs, and no more:** `nemia apply -f` a RoleBinding (or a ClusterRoleBinding) whose subject is
    `{ kind: User, name: operator }`, as `user-operator-edit` binds `edit` for a store-wide one. `nemia auth whoami` and a read the operator
-   makes then answer; a write its binding does not grant is refused `ungranted`.
+   makes then answer; a write its binding does not grant is refused `ungranted`. Four acts no binding of `admin` gives, each handed on by
+   `nemia bind <role> operator --factory <factory>`, with `--expires 8h` for a while: `own-proposals`, approving what the operator proposed;
+   `wider-access`, approving a proposal that widens access; `unvouched-code`, filing an upgrade that runs code nobody vouched for (a catalog's
+   label asks a ClusterRoleBinding); `factory-instruction`, changing a factory's instruction. A refusal that names one goes to the owner with
+   the command it carries. They do not hold a direct write that widens access, a second user who approves the first's proposal, a shell as
+   the daemon's system user, the rules file, an instruction changed by a commit in the factory's repository, or a factory deleted and
+   imported again under its name. A rule for auto confirmed before stays in force: `nemia policy <agent>` lists them, and
+   `nemia policy rm <agent> <id>` drops one. From now on, confirming a rule that approves proposals asks for the roles it hands on.
 4. **Retire the stopgap:** `nemia token rm operator`. Its requests are refused `UnknownToken` from then on, which the operator reads as
    its sign that it holds the new token.
 

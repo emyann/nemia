@@ -1,7 +1,7 @@
 /** A factory's volumes, and the code of its repositories, as a group of the `Api` (`api.ts`). */
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from 'effect/http-api';
-import { dryRunQuery, listQuery, objectErrors, ReadFailed } from './api-errors.ts';
+import { dryRunQuery, Forbidden, listQuery, objectErrors, ReadFailed } from './api-errors.ts';
 import { cardParams, namespaceParams } from './api-params.ts';
 import { RepositoryCommits, RepositoryFile, RepositoryFiles, RepositoryLines, RepositoryMatches } from './repository.ts';
 import { Table } from './table.ts';
@@ -93,18 +93,18 @@ export class VolumesGroup extends HttpApiGroup.make('volumes').add(
     },
     payload: VolumeApply,
     success: VolumeObject,
-    error: objectErrors,
+    error: [...objectErrors, Forbidden],
   }).annotate(
     OpenApi.Description,
-    'Writes a volume of a factory: one it does not have is mounted, its path a folder of this machine by its whole path or a git URL it clones, and a writable one is trusted unless ?noTrust=true; one it has is given the mark and switches the body gives, and a path other than the one it mounts is Invalid. Answers the Volume as it reads after, with the file written. With ?dryRun=All every check runs and nothing is cloned, written or trusted: the answer is the Volume as it would read, or the same refusal; whether a git URL clones is not checked.',
+    'Writes a volume of a factory: one it does not have is mounted, its path a folder of this machine by its whole path or a git URL it clones, and a writable one is trusted unless ?noTrust=true; one it has is given the mark and switches the body gives, and a path other than the one it mounts is Invalid. A write that changes which repository the factory reads its instruction in, its first, is refused to a caller who does not hold factory-instruction (Forbidden, reason Ungranted). Answers the Volume as it reads after, with the file written. With ?dryRun=All every check runs and nothing is cloned, written or trusted: the answer is the Volume as it would read, or the same refusal; whether a git URL clones is not checked.',
   ),
   HttpApiEndpoint.delete('delete', '/api/namespaces/:namespace/volumes/:name', {
     params: cardParams,
     success: VolumeObject,
-    error: objectErrors,
+    error: [...objectErrors, Forbidden],
   }).annotate(
     OpenApi.Description,
-    'Takes a volume off a factory, by its stored name. Answers the Volume as it was, with the file written.',
+    'Takes a volume off a factory, by its stored name; the repository its instruction is read in, only for a caller who holds factory-instruction (Forbidden, reason Ungranted). Answers the Volume as it was, with the file written.',
   ),
   HttpApiEndpoint.get('files', '/api/namespaces/:namespace/volumes/:name/files', {
     params: cardParams,

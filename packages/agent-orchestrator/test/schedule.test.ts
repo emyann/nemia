@@ -15,7 +15,17 @@
  * `ROOT`, given as `ENV`; `WF_MAX_RUNS` is read off it on every pass. `WF_VERIFY_REST=1` judges in full every run a pass answers
  * from its memo, and a difference throws.
  */
-import { clearFactories, emptyRuns, factoryText, listRuns, plantFactory, runRecord, runsNow, plantCard } from '../testing.ts';
+import {
+  clearFactories,
+  emptyRuns,
+  factoryText,
+  lastPassPlanted,
+  listRuns,
+  plantFactory,
+  runRecord,
+  runsNow,
+  plantCard,
+} from '../testing.ts';
 import { beforeAll, describe, test, vi } from 'vitest';
 import type { Finishes } from 'test-kit/checkpoints';
 import { teardowns } from 'test-kit/checkpoints';
@@ -98,9 +108,10 @@ const aTeamRepo = () => {
  * repository of its own, attaching the team's `dev`, and the clock at `now`. The cap as given: `undefined` unsets it.
  */
 const aStore = (t: Finishes, now: string, cap?: string) => {
-  for (const dir of ['runs', 'inbox', 'queue', 'nemia', 'cordon', 'tick.json']) {
+  for (const dir of ['runs', 'inbox', 'queue', 'nemia', 'cordon']) {
     fs.rmSync(path.join(ROOT, dir), { recursive: true, force: true });
   }
+  lastPassPlanted(ROOT);
   clearFactories(ROOT);
   emptyRuns(ROOT);
   Effect.runSync(Effect.flatMap(storeKeyspace(ROOT), (ks) => ks.within((tx) => tx.rows.run('DELETE FROM schedule_tries'))));

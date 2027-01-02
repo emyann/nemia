@@ -243,7 +243,7 @@ test("the help of the commands this CLI still serves — the machine's and those
       '                               it has been silent for 10 intervals, at least 15 minutes; it writes',
       '                               WF_ROOT/daemon.json — who holds it, pid, start, last pass, and a beat',
       '                               each interval;',
-      '                               once a minute, a line of what its passes cost (tick-stats.json); the',
+      '                               once a minute, a line of what its passes cost; the',
       "                               store's pause once it is put, again each time it says another thing",
       '                               (Pausing: N finishing, then Paused), and once it is resumed.',
       '                               nemia up --stats: what the last pass cost, phase by phase — read, not',

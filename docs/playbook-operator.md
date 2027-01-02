@@ -366,6 +366,12 @@ Each of these answers takes `--own` or `--word-of owner` (*The role*); `nemia sa
      - **To roll back,** put back a copy of `db/state.db` taken before and the files of `imported/state/` at the store's root, then
        `nemia upgrade <an older tag>`. What was written in the chat since the upgrade is lost, by you and to you: copy what you want
        to keep from the board first. After the seven days the files are gone, and an older release starts with an empty chat.
+  14. **Once, for the release that keeps what the last pass cost and ran with in the database.** Say these in its release notes.
+     - `tick-stats.json` and `tick.json` become rows as the store is first opened, and are moved to `imported/state/`, which the feed names
+       with `imported/` and the daemon removes seven days later. One that does not read stays where it is, and the feed names it once:
+       remove it once you have looked at it.
+     - **To roll back,** put back a copy of `db/state.db` taken before, then `nemia upgrade <an older tag>`: its first pass writes both
+       files again.
 - **Cut a product release** (`tools/release/README.md`). These are GitHub releases `v<x.y.z>`, apart from the local `nemia-*` tags
   above, which stay local and are never read as releases; nor is `v1-final` or a `legacy/*` tag. Each
   release publishes `@nemia/sdk` to npm at its version, once a person has published it the first time (*The package on npm* there).

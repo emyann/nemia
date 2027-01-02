@@ -77,7 +77,7 @@ test('the one line is the opening clause of the help, whole and readable as mark
     [['start a run from a brief', '--workflows <name>: the workflow'], 'Start a run from a brief.'],
     [['pair this machine with the server at <url>, as a context'], 'Pair this machine with the server at \\<url\\>, as a context.'],
     [['open one object', 'in your editor (nemia edit --help)'], 'Open one object in your editor.'],
-    [['read tick-stats.json. Then stop'], 'Read tick-stats.json.'],
+    [['read daemon.json. Then stop'], 'Read daemon.json.'],
     [['the lines of a file, at the base branch, --ref or --run; more'], 'The lines of a file, at the base branch, `--ref` or `--run`.'],
   ];
   for (const [help, line] of rows) assert.equal(lineOf(planted(help)), line);

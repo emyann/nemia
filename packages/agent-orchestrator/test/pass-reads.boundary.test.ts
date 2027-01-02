@@ -584,16 +584,27 @@ row(
     await onePass(b);
     const before = Effect.runSync(readStanding(ROOT));
     const db = new DatabaseSync(keyspaceFile(ROOT));
-    const names = ['standing.json', 'tick-recent.json', 'programs.json', 'schedules', 'nemia/chat'].map((name) => path.join(ROOT, name));
+    const kept = [
+      'standing.json',
+      'tick-recent.json',
+      'tick.json',
+      '.tick.json',
+      'tick-stats.json',
+      '.tick-stats.json',
+      'programs.json',
+      'schedules',
+    ];
+    const names = [...kept, 'nemia/chat'].map((name) => path.join(ROOT, name));
     const touched: string[] = [];
-    const spies = (['readFileSync', 'writeFileSync', 'openSync', 'existsSync', 'statSync', 'lstatSync', 'readdirSync'] as const).map(
-      (name) => vi.spyOn(fs, name),
-    );
+    const spies = (
+      ['readFileSync', 'writeFileSync', 'openSync', 'renameSync', 'existsSync', 'statSync', 'lstatSync', 'readdirSync'] as const
+    ).map((name) => vi.spyOn(fs, name));
     try {
       db.exec("CREATE TRIGGER held BEFORE INSERT ON standing_places BEGIN SELECT RAISE(ABORT, 'a row was written'); END");
       await onePass(b);
+      assert.ok((await runWith(b.e, tickRun({ workingSet: freshWorkingSet() }))).cost, 'and a pass that keeps what it cost');
       for (const spy of spies)
-        for (const [at] of spy.mock.calls) if (typeof at === 'string' && names.some((name) => at.startsWith(name))) touched.push(at);
+        for (const at of spy.mock.calls.flat()) if (typeof at === 'string' && names.some((name) => at.startsWith(name))) touched.push(at);
     } finally {
       for (const spy of spies) spy.mockRestore();
       db.exec('DROP TRIGGER IF EXISTS held');

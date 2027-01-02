@@ -5,7 +5,7 @@
  * A file of its own, since `tick` reads every run of its store: its own at `ROOT`, given as `ENV`. `WF_VERIFY_REST=1` verifies the
  * informer's answers and the open flags against the records, and a difference throws (`verifyRest` in tick.verb.ts).
  */
-import { emptyRuns, listRuns, passesPlanted, runText } from '../../testing.ts';
+import { emptyRuns, lastPassPlanted, listRuns, passesPlanted, runText } from '../../testing.ts';
 import { recordIn } from '../record/record.store.ts';
 import { runKey } from '../runs/run-keys.ts';
 import { describe, test, vi, type TestContext } from 'vitest';
@@ -29,7 +29,6 @@ import { Invalid } from '../refusal/refusal.ts';
 
 const ROOT = scratch('wf-meter-');
 const RUNS = path.join(ROOT, 'runs');
-const STATS = path.join(ROOT, 'tick-stats.json');
 
 const ENV: Env = {
   ...process.env,
@@ -133,9 +132,11 @@ const fake = ({
   return Object.assign(e, { admitted });
 };
 
+const lastCost = () => Effect.runSync(lastPassCost(ROOT));
+
 const emptyStore = () => {
-  for (const f of [RUNS, path.join(ROOT, 'feed.jsonl'), path.join(ROOT, 'tick.json'), STATS])
-    fs.rmSync(f, { recursive: true, force: true });
+  for (const f of [RUNS, path.join(ROOT, 'feed.jsonl')]) fs.rmSync(f, { recursive: true, force: true });
+  lastPassPlanted(ROOT);
   emptyRuns(ROOT);
   fs.mkdirSync(RUNS, { recursive: true });
 };
@@ -315,24 +316,17 @@ counts('an engine that keeps no totals is still metered, with no harness named',
   assert.ok(cost.phases.runtime.calls >= 1, "the runtime's pass is still a call");
 });
 
-writes("the last pass's cost is written to the store and read back; a file that does not read as one reads as none", async () => {
+writes("the last pass's cost is written to the store and read back", async () => {
   emptyStore();
-  assert.equal(lastPassCost(ROOT), undefined, 'no pass, no cost');
+  assert.equal(lastCost(), undefined, 'no pass, no cost');
   await started(1);
   const { cost } = await runWith(fake(), tickRun());
-  const read = lastPassCost(ROOT);
+  const read = lastCost();
   assert.ok(read && cost);
   assert.equal(read.at, cost.at);
   assert.equal(read.ms, cost.ms);
   assert.equal(read.records, cost.records);
-  assert.ok(read.overheadMs <= cost.overheadMs, "the file cannot hold its own write; the pass's answer does");
-  assert.equal(
-    fs.readdirSync(ROOT).filter((f) => f.includes('tick-stats') && f !== 'tick-stats.json').length,
-    0,
-    'no temporary file is left',
-  );
-  fs.writeFileSync(STATS, '{"at":"2026-09-25T10:00:00.000Z","ms":');
-  assert.equal(lastPassCost(ROOT), undefined);
+  assert.ok(read.overheadMs <= cost.overheadMs, "the row cannot hold its own write; the pass's answer does");
 });
 
 writes(
@@ -342,9 +336,9 @@ writes(
     await started(1);
     const unobserved = ['harness `claude`: claude agents: timed out'];
     await runWith(fake({ unobserved }), tickRun());
-    assert.deepEqual(lastPassCost(ROOT)?.unobserved, unobserved);
+    assert.deepEqual(lastCost()?.unobserved, unobserved);
     await runWith(fake(), tickRun());
-    const read = lastPassCost(ROOT);
+    const read = lastCost();
     assert.ok(read);
     assert.equal(Object.hasOwn(read, 'unobserved'), false);
   },

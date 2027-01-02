@@ -14,7 +14,7 @@ import { assess } from '../tick/assess.ts';
 import { runsKept } from '../runs/runs.store.ts';
 import { unloadedFolder } from '../steps/steps.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
-import { lastCeilings } from '../daemon/daemon.store.ts';
+import { lastCeilings } from '../daemon/ceilings.store.ts';
 import type { Settings } from '../config/config.store.ts';
 import { parentsRead, passParents, type AtRest, type Parents } from '../views/views.verb.ts';
 import { type PassStanding } from '../standing/standing.verb.ts';
@@ -115,7 +115,7 @@ export const slotsOf = Effect.fn('slotsOf')(function* (
 ) {
   const home = yield* StoreRoot;
   const runs = given ?? (yield* storeRuns());
-  const cap = lastCeilings(home)?.runs ?? config.maxRuns;
+  const cap = (yield* lastCeilings(home))?.runs ?? config.maxRuns;
   if (cap <= 0) return { cap: 0, inFlight: null, held: new Map() } satisfies Slots;
   const read = yield* asked('list', e.list(runs.flatMap(runTasks)));
   const listed = new Map(read.views.map((view) => [view.id, view]));
@@ -141,7 +141,7 @@ export const storeRuns = () => runsKept({ inPlay: true }, (run) => [run]);
  */
 export const runSlots = Effect.fn('runSlots')(function* (e: Engine, runs: readonly Run[], config: Settings, parents: Parents) {
   const home = yield* StoreRoot;
-  const cap = lastCeilings(home)?.runs ?? config.maxRuns;
+  const cap = (yield* lastCeilings(home))?.runs ?? config.maxRuns;
   if (cap <= 0 || !runs.some((r) => !hasStarted(r) && !r.cancelledAt)) return new Map<string, RunSlot>();
   return (yield* slotsOf(e, runs, config, parents)).held;
 });

@@ -1,6 +1,6 @@
 /**
- * The store's files about the tick itself: `tick.json`, the ceilings the last pass ran with; `tick-stats.json`, what the last pass cost;
- * and `daemon.json`, who ticks the store — read, judged by `daemon.ts`'s pure half against the process table, and written.
+ * The ceilings a daemon runs with, read from its settings; and `daemon.json`, who ticks the store — read, judged by `daemon.ts`'s pure
+ * half against the process table, and written. It stays a file, since it is read before the database is opened.
  *
  * Beneath the verbs, beside `record.store.ts`: it imports neither the engine nor a verb, and `runner.ts` re-exports what the
  * package exports of it.
@@ -11,7 +11,6 @@ import path from 'node:path';
 import { Option, Result, Schema } from 'effect';
 import type { Settings } from '../config/config.store.ts';
 import { reservedFor } from '../service/index.ts';
-import { PHASES, type PassCost, type Phase } from '../meter/index.ts';
 import {
   DAEMON_FILE,
   daemonStanding as standingOf,
@@ -31,10 +30,6 @@ import { alive } from '../process/alive.store.ts';
 
 /** The text as JSON, or undefined where it is not: a file half written, or another program's. */
 const jsonOr = (text: string) => Option.getOrUndefined(Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(text));
-
-/** A count as the meter writes one: a number, never below zero. */
-const Count = Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0));
-const Rest = [Schema.Record(Schema.String, Schema.Unknown)] as const;
 
 /**
  * The daemon's two ceilings, read from the settings it is given (`StoreConfig`), and the memory limit beside them. `sessions`
@@ -68,125 +63,6 @@ export const ceilings = (config: Settings, totalBytes: () => number = os.totalme
     reserved: config.memoryReserved ?? `${reservedFor(Math.floor(totalBytes() / 2 ** 20))}Mi`,
   };
 };
-
-/**
- * What the last pass ran with: `$WF_ROOT/tick.json`, the tick's to write — the ceilings of the process that ran it, `nemia up`'s or
- * `nemia tick`'s. `nemia get runs` and `nemia decide` run in a shell of their own, whose environment is not the daemon's:
- * `WF_MAX_CONCURRENT=4 WF_MAX_RUNS=2 nemia up` sets the cap on the daemon alone, and read from the shell, a run the daemon holds read as
- * plain `waiting`.
- */
-const tickFile = (home: string) => path.join(home, 'tick.json');
-
-/** `tick.json` as the tick writes it: the sessions a pool admits, and the runs in flight at once, a whole number (0 for no cap). */
-const isCeilings = Schema.is(Schema.Struct({ sessions: Schema.Finite, runs: Schema.Natural }));
-
-/**
- * The ceilings the last pass ran with (`tickFile`), or undefined before any pass has written them, or when the file does not read as them.
- * @param home The store's directory (`WF_ROOT`).
- */
-export function lastCeilings(home: string) {
-  let text: string;
-  try {
-    text = fs.readFileSync(tickFile(home), 'utf8');
-  } catch {
-    return undefined;
-  }
-  const c = jsonOr(text);
-  return isCeilings(c) ? { sessions: c.sessions, runs: c.runs } : undefined;
-}
-
-/**
- * The ceilings a pass runs with, written down for `nemia get runs` and `nemia decide` — only when they differ from what is there, and
- * through a hidden file renamed over it, so a reader never reads half of it. A store that cannot be written loses only this: a reader
- * falls back to its own environment, and the pass goes on.
- * @param home The store's directory (`WF_ROOT`).
- * @param c The ceilings the pass runs with: the sessions a pool admits, and the runs in flight at once (0 for no cap).
- */
-export function recordCeilings(home: string, c: { sessions: number; runs: number }) {
-  const last = lastCeilings(home);
-  if (last && last.sessions === c.sessions && last.runs === c.runs) return;
-  try {
-    fs.mkdirSync(home, { recursive: true });
-    writeWhole(tickFile(home), JSON.stringify({ sessions: c.sessions, runs: c.runs }, null, 2));
-  } catch {}
-}
-
-/**
- * What the last pass cost, phase by phase: `$WF_ROOT/tick-stats.json`, written by the pass that measured it, `nemia up`'s or `nemia
- * tick`'s, and read by `nemia up --stats` and the api. One pass's numbers, replaced by the next's: nothing reads it to decide.
- * @param home The store's directory (`WF_ROOT`).
- */
-const statsFile = (home: string) => path.join(home, 'tick-stats.json');
-
-const PhaseCostSchema = Schema.StructWithRest(Schema.Struct({ ms: Count, calls: Count, bytes: Count, reads: Count, spawned: Count }), Rest);
-const HarnessCostSchema = Schema.StructWithRest(
-  Schema.Struct({ calls: Count, ms: Count, listed: Count, spawned: Count, unread: Schema.optionalKey(Count) }),
-  Rest,
-);
-
-/**
- * A pass's cost as `recordPassCost` writes it (`PassCost`), every phase there, and what it saw (`Seen`) where an older tick
- * that kept none did not write it. A key it does not name is kept, as a newer `nemia` may write one.
- */
-const isPassCost = Schema.is(
-  Schema.StructWithRest(
-    Schema.Struct({
-      at: Schema.String,
-      ms: Count,
-      phases: Schema.Struct(Object.fromEntries(PHASES.map((p) => [p, PhaseCostSchema])) as Record<Phase, typeof PhaseCostSchema>),
-      harnesses: Schema.Record(Schema.String, HarnessCostSchema),
-      records: Count,
-      bytes: Count,
-      spawned: Count,
-      overheadMs: Count,
-      runs: Schema.optionalKey(Count),
-      tasks: Schema.optionalKey(Count),
-      queued: Schema.optionalKey(Count),
-      admitted: Schema.optionalKey(Count),
-      unobserved: Schema.optionalKey(Schema.Array(Schema.String)),
-    }),
-    Rest,
-  ),
-);
-
-/**
- * A pass's cost as it reads off disk, or undefined when it does not read as one: a file from another version, or half of one.
- * @param text The file's text.
- */
-export const parsePassCost = (text: string) => {
-  const c = jsonOr(text);
-  return isPassCost(c) ? c : undefined;
-};
-
-/**
- * The last pass's cost (`statsFile`), or undefined before any pass has written one, or when the file does not read as one.
- * @param home The store's directory (`WF_ROOT`).
- */
-export function lastPassCost(home: string) {
-  let text: string;
-  try {
-    text = fs.readFileSync(statsFile(home), 'utf8');
-  } catch {
-    return undefined;
-  }
-  return parsePassCost(text);
-}
-
-/**
- * A pass's cost written down, through a hidden file renamed over the last, so a reader never reads half of it. A store that cannot be
- * written loses only this, which the next pass writes again, and the pass goes on. Answers with the time the write took, which is
- * measuring's too.
- * @param home The store's directory (`WF_ROOT`).
- * @param cost The pass's cost, phase by phase.
- */
-export function recordPassCost(home: string, cost: PassCost) {
-  const t0 = performance.now();
-  try {
-    fs.mkdirSync(home, { recursive: true });
-    writeWhole(statsFile(home), JSON.stringify(cost, null, 2));
-  } catch {}
-  return performance.now() - t0;
-}
 
 /**
  * `$WF_ROOT/daemon.json`: the store taken by one daemon, the api or a `nemia up`, written by it alone (`daemon.ts`).

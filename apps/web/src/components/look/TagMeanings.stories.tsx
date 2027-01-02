@@ -20,7 +20,7 @@ const SIZES = ['h-5 px-1.5', undefined, 'h-8 px-3'] as const;
  * and no border. The kit's own colours are in the kit's stories.
  */
 const meta: Meta<typeof Tag> = {
-  title: 'Look/Tag',
+  title: 'Look/TagMeanings',
   component: Tag,
   args: { variant: 'tonal' },
   render: ({ variant }) => (

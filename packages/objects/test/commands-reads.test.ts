@@ -178,6 +178,7 @@ describe('watch: a cursor and every flag read; REFUSED: a cursor that is empty, 
       'waits',
       'source',
       'lifecycle',
+      'decided',
       'and any label a person put',
     ]);
   });

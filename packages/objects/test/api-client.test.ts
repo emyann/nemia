@@ -96,8 +96,7 @@ const BODILESS_WRITES = Object.values(Api.groups)
     return !['GET', 'HEAD'].includes(keys.method) && keys.payloadKeys.length === 0 && !keys.form;
   });
 
-test("the bodiless writes hold nemia proposals approve, which the client sends, and her chat's stop, which the board sends", () => {
-  assert.ok(BODILESS_WRITES.includes('proposals.approve'));
+test("the bodiless writes hold her chat's stop, which the board sends", () => {
   assert.ok(BODILESS_WRITES.includes('nemia.chatStop'));
 });
 
@@ -190,7 +189,7 @@ const TIMER_SLACK_MS = 5;
 
 test('REFUSED: a call the api takes and never answers gives up at its bound, a write as a read, as a timeout', async () => {
   answer = 'none';
-  for (const name of ['discovery.resources', 'proposals.approve']) {
+  for (const name of ['discovery.resources', 'nemia.chatStop']) {
     const started = performance.now();
     const failed = failureOf(await called(name, { boundMs: SHORT_MS }));
     assert.ok(timedOut(failed), `${name} failed with ${String(failed)}`);

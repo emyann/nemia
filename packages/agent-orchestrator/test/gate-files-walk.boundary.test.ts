@@ -29,6 +29,7 @@ import { decisionRead } from '../src/decide/decision.verb.ts';
 import { roundOf } from '../src/run.ts';
 import { actorOf, OWNER } from '../src/caller/index.ts';
 import { RunDoor } from '../src/runs/runs.store.ts';
+import { RunId } from '../src/record/record.model.ts';
 import { filesAnsweredServed } from '../src/gate-files/gate-files.ts';
 import { GATE_FILE } from '../src/gate-files/gate-file.verb.ts';
 import { stepTries } from '../src/object/run.verb.ts';
@@ -425,8 +426,18 @@ test('a branch that changes no file the gate names meets no stop', async () => {
 test('one file accepted and one declined: the no goes to the step that made it with the words, then to the review, then the gate lists the reworked file alone, and no round is spent', async () => {
   const run = await reviewed({ 'docs/a.md': 'a2\n', 'docs/b.md': 'b2\n' });
   const round = roundOf(run.record(), 'review');
-  const answer = await run.approve({ acceptFile: ['docs/a.md'], declineFile: ['docs/b.md=say it plainly'] });
+  const decided = { how: 'relayed', of: 'ann' } as const;
+  const answer = await run.approve({ acceptFile: ['docs/a.md'], declineFile: ['docs/b.md=say it plainly'], decided });
   assert.deepEqual(answer.sentBack, { step: 'implement', try: 2 });
+  const { rounds } = await runWith(
+    run.e,
+    Effect.flatMap(RunDoor, (door) => door.asks.read(RunId.read(run.id))),
+  );
+  assert.deepEqual(
+    rounds.map((ask) => ask.decided),
+    [decided],
+    'the send-back, read from the store, says whose decision it was',
+  );
   await assert.rejects(run.approve(), 'nothing is approved while the work is on its way back');
   await run.tick();
   const { taskId } = run.work();

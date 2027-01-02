@@ -963,6 +963,7 @@ export const EVENT_REASONS = [
   'ToolDenied',
   'ToolUnchecked',
   'Approved',
+  'Answered',
   'CancelAsked',
   'HoldPut',
   'HoldLifted',
@@ -1014,6 +1015,11 @@ export const EVENT_REASONS = [
 
 /** One of `EVENT_REASONS`. */
 export type EventReason = (typeof EVENT_REASONS)[number];
+
+/**
+ * Whose decision an answer was, as the one who answers says: `own`, theirs, or `relayed`, a user's word passed on. A statement, not proof.
+ */
+export const DECIDED_HOW = ['own', 'relayed'] as const;
 
 /** What an Event is about: a run, one of its steps, a daemon that took the store, the store itself, a factory, or a proposal. */
 export const INVOLVED_KINDS = ['Run', 'Step', 'Daemon', 'Store', 'Factory', 'Proposal'] as const;

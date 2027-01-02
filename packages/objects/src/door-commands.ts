@@ -113,6 +113,7 @@ export { GET_WORDS } from './commands-general-get.ts';
 export { CLIENT_WORDS, type ClientCommand, CONFIG_WORDS, EDIT_WORDS } from './commands-client.ts';
 export { FACTORY_HOME_WORDS } from './commands-factories-home.ts';
 export { FACTORY_MOVE_WORDS } from './commands-factories-move.ts';
+export { decidedTyped } from './commands-decided.ts';
 export { NO_TRUST, PRINTS } from './commands-flags.ts';
 export {
   ACT_WORDS,

@@ -5,7 +5,7 @@
  * record it wrote before the wait point, under the same key.
  */
 import { Context, Effect } from 'effect';
-import type { Actor } from 'objects';
+import type { Actor, Decided } from 'objects';
 import type { FileAt } from '../../contracts/gate-files.contract.ts';
 import type { FilesAnswer } from '../../contracts/files-answered.contract.ts';
 import type { GateWait, HoldWait, ReleaseWait } from '../../contracts/wait-point.contract.ts';
@@ -16,7 +16,7 @@ import { RunDoor, type RunDoorShape } from '../runs/runs.store.ts';
 
 /**
  * What completes a gate, as the approval's file says it: when a person approved, the words they gave, their answers and note as data, the
- * caps they set with what recent runs had measured of those steps, and who they are.
+ * caps they set with what recent runs had measured of those steps, who they are, and whose decision it was where they say.
  */
 export type GateResult = {
   at: string;
@@ -30,6 +30,7 @@ export type GateResult = {
   files?: readonly FileAt[];
   filesAnswer?: FilesAnswer;
   actor?: Actor;
+  decided?: Decided;
 };
 
 /** What completes a hold: the moment of the hold lifted (one put again since stays), and who lifted it where known. */

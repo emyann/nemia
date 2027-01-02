@@ -30,7 +30,7 @@ import { Context, Effect, Layer } from 'effect';
 import { fromThrow, rootedDoor } from '../door/door.store.ts';
 import { isRemoteHarness } from '../harness/harness.ts';
 import { SESSION_SECRET } from '../filed/filed.ts';
-import { OWNER_USER, type StatusDetails } from 'objects';
+import { OWNER_USER, type StatusDetails, USER_NAME } from 'objects';
 import { SESSION_PAGE_SQL, SESSION_TASK_SQL, SESSION_TOKEN_SQL, STANDING_TOKEN_SQL } from '../keyspace/access-tables.store.ts';
 import { storeKeyspace, storeKeyspaceHeld, type KeyRefused, type KeyTxn, type Keyspace } from '../keyspace/keyspace.store.ts';
 import type { Run } from '../record/record.ts';
@@ -76,10 +76,6 @@ export const standingOf = (record: StandingTokenFiled) => ({
   user: record.user,
   expiresAt: record.expiresAt === undefined ? null : Date.parse(record.expiresAt),
 });
-
-/** A name a standing token or a user takes: a letter or a digit, then letters, digits, `.`, `_` or `-`, 63 at most; no `:`, so no user
- * takes `system:`. */
-const PERSON_TOKEN_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/;
 
 /** A new token, 32 random bytes in base64url: written nowhere but where the caller hands it. */
 const freshToken = () => crypto.randomBytes(32).toString('base64url');
@@ -134,16 +130,16 @@ export const sessionSecrets = (home: string) =>
 
 /** The refusals of a standing token's name or its user's, or none. */
 function personRefusal(name: string, user: string) {
-  if (!PERSON_TOKEN_NAME.test(name))
+  if (!USER_NAME.test(name))
     return new Invalid({
       details: {
         kind: 'User',
-        ...(PERSON_TOKEN_NAME.test(user) ? { name: user } : {}),
+        ...(USER_NAME.test(user) ? { name: user } : {}),
         causes: [{ reason: 'FieldValueInvalid', field: 'name' }],
       },
       message: `nemia token add takes a name of letters, digits, \`.\`, \`_\` or \`-\`, starting with a letter or a digit, 63 at most, and \`${name}\` is not one: name it for where it is used, as nemia token add laptop --user owner.`,
     });
-  if (!PERSON_TOKEN_NAME.test(user))
+  if (!USER_NAME.test(user))
     return new Invalid({
       details: { kind: 'User', causes: [{ reason: 'FieldValueInvalid', field: 'user' }] },
       message: `nemia token add --user takes the user's name, of letters, digits, \`.\`, \`_\` or \`-\` (a user takes no \`:\`), and \`${user}\` is not one: nemia token add <name> --user <user>, as nemia token add ops --user operator.`,

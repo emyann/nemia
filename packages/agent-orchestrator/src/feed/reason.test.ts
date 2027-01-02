@@ -142,12 +142,14 @@ const RUN_LINES: readonly Case[] = [
 ];
 
 /**
- * The six words the owner named at this slice's design gate, spelled here by hand and not read off `LINE_WORDS`: this file is what holds
- * the code to the words, so a word reworded in the table and not here is a case that fails, which is the point. Each of the two runtime
- * faults is a word of the workflow layer's own — `nothing started`, not `unstartable`; `session lost`, not `lost`.
+ * The six words the owner named at this slice's design gate, and `answered` beside them, spelled here by hand and not read off
+ * `LINE_WORDS`: this file is what holds the code to the words, so a word reworded in the table and not here is a case that fails, which
+ * is the point. Each of the two runtime faults is a word of the workflow layer's own — `nothing started`, not `unstartable`; `session
+ * lost`, not `lost`.
  */
 const ACT_WORDS: readonly Case[] = [
   { kind: 'Step', word: 'approved', note: 'try 2 · at 2026-10-16T04:00:00.000Z', reason: 'Approved' },
+  { kind: 'Step', word: 'answered', note: 'try 2 · at 2026-10-16T04:00:00.000Z', reason: 'Answered' },
   { kind: 'Run', word: 'cancel asked', note: 'at 2026-10-16T04:00:00.000Z', reason: 'CancelAsked' },
   { kind: 'Run', word: 'hold put', note: 'since 2026-10-16T04:00:00.000Z', reason: 'HoldPut' },
   { kind: 'Run', word: 'hold lifted', note: 'since 2026-10-16T04:00:00.000Z', reason: 'HoldLifted' },
@@ -331,10 +333,10 @@ describe('reasonOf names a reason for every word the package writes, only of a k
     const entries = REASON_CODES.flatMap((reason) => kindsOf(reason).map((kind) => `${reason}/${kind}`));
     assert.equal(
       entries.length,
-      91,
-      "the table the owner named has 91 entries: the lifecycle events add ten, a proposal's lines add six (AwaitingApproval, Approved, Declined, Applied, NotApplied, ApprovalLapsed), a join's stopped part adds two (AwaitingPart, of the run and of the step), a run's assignee adds three (AssigneePut, AssigneeGivenBack, AssigneeLapsed), a factory's library adds two of them, a card its triggers clash on two more (TriggersClash, ClashSettled), and a card's stalled wait two more (CardWaitStalled, CardWaitFreed), and a call no role granted two (Ungranted, of a step and of the store), her session's definition two (NemiaOutdated, NemiaCurrent), the keeper's failing beats one (NemiaUnkept), a finished run's folders two (FoldersDue, FoldersGone), a call nobody judged one (ToolUnchecked), a step the run goes on without one (Omitted), and the files no run names two (StrayFilesFound, StrayFilesRemoved)",
+      92,
+      "the table the owner named has 92 entries: an answer that sends work on with words adds one (Answered), the lifecycle events add ten, a proposal's lines add six (AwaitingApproval, Approved, Declined, Applied, NotApplied, ApprovalLapsed), a join's stopped part adds two (AwaitingPart, of the run and of the step), a run's assignee adds three (AssigneePut, AssigneeGivenBack, AssigneeLapsed), a factory's library adds two of them, a card its triggers clash on two more (TriggersClash, ClashSettled), and a card's stalled wait two more (CardWaitStalled, CardWaitFreed), and a call no role granted two (Ungranted, of a step and of the store), her session's definition two (NemiaOutdated, NemiaCurrent), the keeper's failing beats one (NemiaUnkept), a finished run's folders two (FoldersDue, FoldersGone), a call nobody judged one (ToolUnchecked), a step the run goes on without one (Omitted), and the files no run names two (StrayFilesFound, StrayFilesRemoved)",
     );
-    assert.equal(REASON_CODES.length, 75, 'of 75 distinct codes');
+    assert.equal(REASON_CODES.length, 76, 'of 76 distinct codes');
     assert.deepEqual(
       entries.filter((entry) => !reached.has(entry)),
       [],
@@ -444,7 +446,7 @@ describe('typeOf, messageOf and sourceOf: how serious a line is, what a person r
   test("a person's act is the person's deed and a runtime fault the runtime's — never the tick's", () => {
     assert.deepEqual(
       ACT_WORDS.map((c) => sourceOf(c.reason)),
-      ['person', 'person', 'person', 'person', 'runtime', 'runtime'],
+      ['person', 'person', 'person', 'person', 'person', 'runtime', 'runtime'],
       "the owner's four verbs are a person's deed and the two faults the runtime's",
     );
     assert.deepEqual(

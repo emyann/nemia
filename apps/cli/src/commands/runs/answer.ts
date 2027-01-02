@@ -7,6 +7,8 @@
 import {
   APPROVE_WORDS,
   type Args,
+  decidedTyped,
+  decidedWords,
   declineTyped,
   dollarsOf,
   RETRY_WORDS,
@@ -64,7 +66,7 @@ const unansweredLines = (titles: readonly string[] | undefined) =>
  * whether answers were given.
  */
 export const retryLines = (
-  { try: tryNo, file, stopFirst, step: looping, round: n, budget, takenBack, stray, unanswered }: RunAsked,
+  { try: tryNo, file, stopFirst, step: looping, round: n, budget, decided, takenBack, stray, unanswered }: RunAsked,
   typed: {
     runId: string;
     step: string;
@@ -96,11 +98,13 @@ export const retryLines = (
     return [
       `${typed.runId}  sent back: the next tick files try ${tryNo ?? ''} of ${looping}${words}, then ${typed.step} again`,
       ...unansweredLines(unanswered),
+      decidedLine(decided),
       `   ${file}`,
     ];
   return [
     `${typed.runId}  asked: try ${tryNo ?? ''} of ${typed.step} (${how})${words} — ${then}`,
     ...unansweredLines(unanswered),
+    ...(typed.message !== undefined || typed.answered ? [decidedLine(decided)] : []),
     `   ${file}`,
   ];
 };
@@ -108,6 +112,15 @@ export const retryLines = (
 /** That a retry carries answers, or words of the person's, said after what it filed. */
 const retryWords = ({ answered, message }: { answered: boolean; message?: string }) =>
   answered ? ', with your answers' : message !== undefined ? ', with your answer' : '';
+
+/** Whose decision the answer was, where a flag says it, as the api takes it. */
+const decidedGiven = (args: Args) => {
+  const decided = decidedTyped(args);
+  return decided === undefined ? {} : { decided };
+};
+
+/** Whose decision an answer was, as it was kept, on its own line: `not said` where no flag said it. */
+const decidedLine = (decided: RunApproved['decided']) => `   whose decision: ${decidedWords(decided)}`;
 
 /** What a retry asks beside its way, each where it was typed. */
 const askedOf = ({
@@ -153,6 +166,7 @@ export async function retry(args: Args) {
     : {
         mode: way,
         ...askedOf({ model, round, message, budget, check }),
+        ...decidedGiven(args),
         ...(round ? {} : await answersOf(command, runId, step, typedAnswers)),
       };
   const answer = await asked(command, (c) => c.runs.retry({ params: { namespace, name: runId, step }, payload }));
@@ -252,7 +266,7 @@ const thenWords = ({ step, next, hold }: RunApproved) =>
  * @param answered Whether answers were given with the approval.
  */
 export const approveLines = (approved: RunApproved, runId: string, answered: boolean) => {
-  const { step, try: tryNo, message, file, loop, takenBack, stray, hold, sentBack, unanswered } = approved;
+  const { step, try: tryNo, message, file, loop, takenBack, stray, hold, sentBack, unanswered, decided } = approved;
   if (takenBack && stray)
     return [
       `${runId}  taken back: a record at the approval of try ${tryNo} of ${step} that read as no approval, set aside as it was — ${loop ? `${step}'s loop waits on you again` : `${step} waits at its gate again`}: nemia approve ${runId} ${step}`,
@@ -272,6 +286,7 @@ export const approveLines = (approved: RunApproved, runId: string, answered: boo
     return [
       `${runId}  sent back: the next tick files try ${sentBack.try} of ${sentBack.step} with your words, then ${step} again`,
       ...unansweredLines(unanswered),
+      decidedLine(decided),
       `   ${file}`,
     ];
   if (takenBack)
@@ -283,6 +298,7 @@ export const approveLines = (approved: RunApproved, runId: string, answered: boo
     return [
       `${runId}  accepted: try ${tryNo} of ${step} as it stands, its findings open — ${thenWords(approved)}`,
       ...unansweredLines(unanswered),
+      decidedLine(decided),
       `   ${file}`,
     ];
   const words = answered ? ', with your answers' : message !== null ? ', with your words' : '';
@@ -292,14 +308,15 @@ export const approveLines = (approved: RunApproved, runId: string, answered: boo
       ? [`   held until ${runList(awaitedNames(hold.runs, hold.cards))} succeeds — nemia hold ${runId} --off goes on without it`]
       : []),
     ...givenLines(approved),
+    decidedLine(decided),
     `   ${file}`,
   ];
 };
 
 /**
  * `nemia approve <runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amount>]... [--accept <node>/<name>]...
- * [--decline <node>/<name>]... [--accept-file <path>]... [--decline-file <path>=<words>]... [--message "<words>"]`,
- * or `nemia approve <runId> <step> --off`, an approval taken back.
+ * [--decline <node>/<name>]... [--accept-file <path>]... [--decline-file <path>=<words>]... [--message "<words>"]
+ * [--own | --word-of <user>]`, or `nemia approve <runId> <step> --off`, an approval taken back.
  * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
  */
 export async function approve(args: Args) {
@@ -320,6 +337,7 @@ export async function approve(args: Args) {
   const payload = {
     ...(switchArg(args, 'off') ? { off: true } : {}),
     ...(message !== undefined ? { message } : {}),
+    ...decidedGiven(args),
     ...(typedBudgets.length ? { budgets: budgetsOf(typedBudgets, runId, step) } : {}),
     ...(typedAccepts.length ? { accepted: changesNamed('accept', typedAccepts, runId, step) } : {}),
     ...(typedDeclines.length ? { declined: changesNamed('decline', typedDeclines, runId, step) } : {}),

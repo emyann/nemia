@@ -100,6 +100,13 @@ describe('parseLabelEdits: key=value sets, key- removes, and anything else, or o
     });
 });
 
+describe('a label named decided, set before that key was reserved', () => {
+  test('a new one is refused, and one on file is read as it stands', () => {
+    assert.ok(labelRefusal('decided', 'own') !== undefined);
+    assert.equal(standingLabelRefusal('decided', 'own'), undefined);
+  });
+});
+
 describe('a label named lifecycle, set before that key was reserved', () => {
   test('is refused anew, read as it stands, and may be taken off', () => {
     assert.ok(labelRefusal('lifecycle', 'beta') !== undefined);

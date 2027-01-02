@@ -3,6 +3,7 @@
  * answers to a step's questions (`Answers`) and a take-back's mark (`TakenBack`). Schemas alone.
  */
 import { Schema } from 'effect';
+import { Decided } from './decided.ts';
 import { Actor } from './token.ts';
 import { GATE_FILE_ANSWERS } from './words.ts';
 
@@ -71,7 +72,7 @@ const ChangesNamed = Schema.Array(
 
 /**
  * An approval of a step at its gate, as `nemia approve` makes one: the words with it, the answers to its questions, the caps it sets, the
- * changes it declines. Or,
+ * changes it declines, and whose decision it was, as the person says (`decided`). Or,
  * with `off: true` and none of those, the approval of a step that stands approved while nothing it approved has been filed, taken back
  * (`nemia approve <run> <step> --off`).
  */
@@ -130,6 +131,7 @@ export const RunApprove = Schema.Struct({
         'The answers of a gate that lists files, one a file. None is a yes to all it asks about; only declines is a yes to the rest; with one accept, every file asked about is answered. A file it only shows as not accepted (unasked) may be declined and never accepted, until the step after the gate is done. Any decline sends the work back, and nothing is approved.',
     }),
   ),
+  decided: Schema.optionalKey(Decided),
 }).annotate({ identifier: 'RunApprove' });
 export type RunApprove = typeof RunApprove.Type;
 
@@ -150,6 +152,7 @@ export const RunApproved = Schema.Struct({
       "The approval's name in its run, runs/<id>/asks/<name>; of one taken back, its name among the run's spent asks, runs/<id>/asks/done/<name>.",
   }),
   actor: Schema.optionalKey(Actor),
+  decided: Schema.optionalKey(Decided),
   sentBack: Schema.optionalKey(
     Schema.Struct({
       step: Schema.String.annotate({ description: 'The step that works again.' }),

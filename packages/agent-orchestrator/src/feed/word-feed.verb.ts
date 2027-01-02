@@ -10,8 +10,8 @@
  */
 import { waitShownOf } from 'objects';
 import { listing } from '../list/list.ts';
-import { approvalsOf } from '../wait-point/wait-point.ts';
 import { holdOf } from '../wait-point/wait-point.ts';
+import { answerActs } from './answer-acts.ts';
 import { feedPhase, feedWords, LINE_WORDS, type FeedCloseout, type FeedDenial, type Once } from './index.ts';
 import { closeoutOf, closeoutTold, saidCount, waitingOf } from '../views/views.verb.ts';
 import { engineWord, killedMemoryOf, parkedOf, startErrorOf } from '../views/views-words.ts';
@@ -96,7 +96,7 @@ export function wordFeed(
         };
       },
       denials: denialsOf(run, r),
-      acts: [...actsOf(run), ...behindOf(behind)],
+      acts: [...actsOf(run, r), ...behindOf(behind)],
       faults: faultsOf(run, r),
       closeouts: closeoutsOf(run, r),
       ...(holdOf(run) ? { held: holdOf(run)?.at } : {}),
@@ -110,10 +110,11 @@ export function wordFeed(
 }
 
 /**
- * Every act a person took on `run`, as the pass reads it off the record: each approval at a gate (`nemia approve`), keyed by the step and
- * the try it opens, and the call-off (`nemia cancel`), keyed by the moment it was asked. Each carries the person's own moment in its note,
- * which is what tells one occurrence from another — the line's own `at` is the pass's, as a denial's is — and who acted (`actor`) where
- * the record says: the approval's, the call-off's `cancelledBy`.
+ * Every act a person took on `run`, as the pass reads it off the record: each answer they gave a step (`answerActs`: a yes at a gate, work
+ * sent back with words), keyed by the step and the try it answers, and the call-off (`nemia cancel`), keyed by the moment it was asked.
+ * Each carries the person's own moment in its note, which is what tells one occurrence from another — the line's own `at` is the pass's,
+ * as a denial's is — and who acted (`actor`) where the record says: the answer's, with whose decision they say it was (`decided`), the
+ * call-off's `cancelledBy`.
  *
  * Each fact is already on the record as the pass read it, composed on read from the person's own file and never written into the record
  * (`runRecord`): so the pass says a run's acts, and no verb of a run writes a line. The hold is not here — it is answered by its put and
@@ -122,15 +123,9 @@ export function wordFeed(
  * It is the whole of what a person has done, not what is new: the feed's own lines say which have been written already (`oncePast`), so
  * the pass carries nothing between passes and a restarted daemon writes an act neither again nor never.
  */
-function actsOf(run: Run) {
+function actsOf(run: Run, r: RunRead) {
   return [
-    ...approvalsOf(run).map((a) => ({
-      step: a.step,
-      word: LINE_WORDS.Approved,
-      note: `try ${a.try} · at ${a.at}`,
-      try: a.try,
-      ...(a.actor ? { actor: a.actor } : {}),
-    })),
+    ...answerActs(run, r),
     ...(run.cancelledAt !== undefined
       ? [
           {

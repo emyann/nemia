@@ -18,6 +18,7 @@ import { Conflict, Invalid, NotFound } from '../../refusal/refusal.ts';
 import { isDirectory } from '../../record/record.store.ts';
 import { factoryVolumes, folderName, volumeEntry, workedOn, type Factory, type Volume } from '../factory.ts';
 import { originSetsAt } from '../applied/declared.verb.ts';
+import { settingsInstruct } from '../settings/judged.verb.ts';
 import { dependencyPathsRefusal, factoryVolumesNamed, volumeOf, volumeRefusal, volumeSwitched, withVolume } from './volume.ts';
 import { cloned } from '../clones/clones.verb.ts';
 import { PlaceService } from '../../place/place.store.ts';
@@ -92,11 +93,9 @@ const originSets = Effect.fn('originSets')(function* (factory: Factory, volume: 
   return yield* originSetsAt(factory.template, [volume]);
 });
 
-/** `settings` with each boolean `--set` word of `sets` written over them. */
-const withSets = (settings: Factory['settings'], sets: readonly string[]) => ({
-  ...settings,
-  ...Object.fromEntries(sets.map((set) => [set.slice(0, set.indexOf('=')), set.slice(set.indexOf('=') + 1) === 'true'])),
-});
+/** The boolean each `--set` word of `sets` gives its setting. */
+const settingsOf = (sets: readonly string[]) =>
+  Object.fromEntries(sets.map((set) => [set.slice(0, set.indexOf('=')), set.slice(set.indexOf('=') + 1) === 'true']));
 
 /**
  * Each writable one of `volumes` that the place answers is in no git repository, refused `Invalid` naming the read-only spelling that
@@ -180,6 +179,20 @@ const instructionJudged = (factory: Factory, volumes: Factory['volumes'], name: 
       });
 
 /**
+ * The settings `followed` a first writable volume gives `factory` (`originSets`) refused to who does not hold `factory-instruction` where
+ * they change its instruction, which its template writes from one (`settingsInstruct`), as a write of the setting itself is.
+ */
+const followedJudged = Effect.fnUntraced(function* (factory: Factory, followed: ReturnType<typeof settingsOf>, name: string) {
+  if (!Object.keys(followed).length || !(yield* settingsInstruct(yield* StoreRoot, factory, followed))) return;
+  yield* keptJudged('factory-instruction', factory.name, {
+    object: { kind: 'Volume', name },
+    field: 'spec.path',
+    does: `giving a factory its first writable volume, which sets ${Object.keys(followed).join(', ')} and so changes its instruction,`,
+    notDone: 'Nothing was changed.',
+  });
+});
+
+/**
  * `nemia apply -f volume.yaml -n <factory>`: a folder, or a git URL cloned under the store, given to the factory, read-only
  * (`:ro`) or writable (`:rw`), a
  * second of one path replacing the first in its place; a writable one is then trusted unless `noTrust`. Refused before anything is
@@ -190,7 +203,8 @@ const instructionJudged = (factory: Factory, volumes: Factory['volumes'], name: 
  * (`factories.preview`): every refusal comes before the clone, the write and the trust, so none is taken back. With `dryRun` (`All`, run
  * in `inDryRun`) the clone and the trust are skipped too, and the file is held, not written; a clone the place does not make is then not
  * seen. A templated factory's first writable volume also sets the
- * template's booleans that follow a host (`originSets`), filed as its settings at the same version, which the controller renders.
+ * template's booleans that follow a host (`originSets`), filed as its settings at the same version, which the controller renders; where
+ * they change its instruction, it asks for `factory-instruction` (`followedJudged`, `Forbidden`).
  */
 export const FACTORY_VOLUME_ADD: Handled<Added> = {
   handler: (args, kept) => {
@@ -254,8 +268,10 @@ export const FACTORY_VOLUME_ADD: Handled<Added> = {
       if (named !== undefined) return yield* Effect.fail(named);
       yield* instructionJudged(factory, volumes, given, 'Nothing was changed.');
       const sets = yield* originSets(factory, volume);
+      const followed = settingsOf(sets);
+      yield* followedJudged(factory, followed, given);
       if (volume.origin === undefined) yield* writableRooted([volume], 'Nothing was changed.');
-      const settings = factory.template === undefined || !sets.length ? {} : { settings: withSets(factory.settings, sets) };
+      const settings = sets.length ? { settings: { ...factory.settings, ...followed } } : {};
       const next = { ...factory, volumes, ...settings };
       yield* door.factories.preview(next);
       const dry = args.dryRun === DRY_RUN_ALL;

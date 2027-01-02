@@ -212,17 +212,17 @@ describe('REFUSED 403 Ungranted to a user bound to admin, until the owner hands 
   });
 });
 
-test('REFUSED 403 Ungranted: a whole write of the factory that changes a setting its instruction is written from, until the role is handed over', async () => {
+/** A template of one workflow `dev` that declares `settings` and whose `NEMIA.md` is `instruction`: its folder. */
+function templateOf(settings: object, instruction: string) {
   const source = path.join(scratch('limits-template-'), 'limits');
   fs.mkdirSync(source);
-  const words = { type: 'string', description: 'Who it asks.', default: 'me' };
   fs.writeFileSync(
     path.join(source, 'nemia.yaml'),
     JSON.stringify({
       apiVersion: 'nemia.dev/v1alpha1',
       kind: 'FactoryTemplate',
       metadata: { name: 'limits', description: 'A team.' },
-      spec: { version: '0.1.0', hires: { 'dev/plan': 'planner' }, settings: { asks: words } },
+      spec: { version: '0.1.0', hires: { 'dev/plan': 'planner' }, settings },
     }),
   );
   const agent = { metadata: { name: 'planner' }, spec: { role: 'Planner', description: 'Plans.', harness: 'claude' } };
@@ -235,7 +235,13 @@ test('REFUSED 403 Ungranted: a whole write of the factory that changes a setting
     fs.mkdirSync(path.dirname(path.join(source, file)), { recursive: true });
     fs.writeFileSync(path.join(source, file), text);
   }
-  fs.writeFileSync(path.join(source, 'NEMIA.md'), 'Ask ${{ settings.asks }} first.\n');
+  fs.writeFileSync(path.join(source, 'NEMIA.md'), instruction);
+  return source;
+}
+
+test('REFUSED 403 Ungranted: a whole write of the factory that changes a setting its instruction is written from, until the role is handed over', async () => {
+  const words = { type: 'string', description: 'Who it asks.', default: 'me' };
+  const source = templateOf({ asks: words }, 'Ask ${{ settings.asks }} first.\n');
   plantFactory(root, 'limits-set', JSON.stringify({ volumes: [], template: { source, version: '0.1.0', params: {} } }));
   const put = async (asks: string) => {
     const { spec } = (await (await send('GET', '/api/factories/limits-set', PERSON_TOKEN)).json()) as { spec: object };
@@ -245,6 +251,37 @@ test('REFUSED 403 Ungranted: a whole write of the factory that changes a setting
   await handed('limits-set', 'factory-instruction');
   const answered = await put('nobody');
   assert.equal(answered.status, 200, await answered.clone().text());
+});
+
+test('REFUSED 403 Ungranted: a first writable volume whose host sets a setting the instruction is written from, while one that leaves it as it reads is mounted', async () => {
+  const follows = { type: 'boolean', description: 'Whether it lands on GitHub.', default: false, whenOrigin: 'github.com' };
+  const source = templateOf({ github: follows }, 'On GitHub: ${{ settings.github }}.\n');
+  plantFactory(root, 'limits-host', JSON.stringify({ volumes: [], template: { source, version: '0.1.0', params: {} } }));
+  const at = (name: string) => `/api/namespaces/limits-host/volumes/${name}`;
+  const cloned = (query = '') =>
+    send('PUT', `${at('app')}${query}`, OPERATOR, {
+      metadata: { name: 'app' },
+      spec: { path: 'https://github.com/acme/app.git', readOnly: false },
+    });
+  const refused = lacks('limits-host', 'factory-instruction', 'spec.path');
+  assert.deepEqual(await refusalOf(await cloned()), refused);
+  assert.deepEqual(await refusalOf(await cloned('?dryRun=All')), refused);
+  const served = async () =>
+    ((await (await send('GET', '/api/factories/limits-host', PERSON_TOKEN)).json()) as { spec: { settings?: object } }).spec.settings;
+  assert.deepEqual((await served()) ?? {}, {});
+  await handed('limits-host', 'factory-instruction');
+  const answered = await cloned('?dryRun=All');
+  assert.equal(answered.status, 200, await answered.clone().text());
+  await handed('limits-host', 'factory-instruction', false);
+  const local = path.join(scratch('limits-local-'), 'limits-local');
+  fs.mkdirSync(local);
+  stand().world.repository(local, {});
+  const mounted = await send('PUT', at('limits-local'), OPERATOR, {
+    metadata: { name: 'limits-local' },
+    spec: { path: local, readOnly: false },
+  });
+  assert.equal(mounted.status, 200, await mounted.clone().text());
+  assert.deepEqual(await served(), { github: false });
 });
 
 test('REFUSED 403 Ungranted: the first repository of a factory made by hand, which its instruction is read in, taken off or made read-only, while a second is taken off', async () => {

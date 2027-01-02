@@ -279,8 +279,8 @@ const EVENT_COLUMNS: readonly TableColumnDefinition[] = [
   column('Reason', 'The reason a machine selects on.', 0),
   column('Object', 'What it is about, kind/name.', 0),
   column('Message', 'The first line of what happened.', 0),
-  column('By', 'Who acted, where the line says.', 1),
-  column('Decided', 'Whose decision an answer was, as who answered says: a statement, not proof.', 1),
+  column('By', 'Who acted, where the line says.', 0),
+  column('Decided', 'Whose decision an answer was, as who answered says: a statement, not proof.', 0),
   column('Source', 'Whose deed it is.', 1),
   column('Name', "The event's name.", 1),
 ];

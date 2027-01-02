@@ -47,9 +47,9 @@ neither: with neither, the answer reads `not said`. It is a statement by whoever
 To list the decisions, without opening a run:
 
 ```sh
-nemia get events -n <factory> -l decided=own -o wide       # decided by whoever answered
-nemia get events -n <factory> -l decided=relayed -o wide   # passed on for someone else
-nemia get events -n <factory> -l 'reason in (Approved,Answered,Declined),decided notin (own,relayed)' -o wide   # not said
+nemia get events -n <factory> -l decided=own       # decided by whoever answered
+nemia get events -n <factory> -l decided=relayed   # passed on for someone else
+nemia get events -n <factory> -l 'reason in (Approved,Answered,Declined),decided notin (own,relayed)'   # not said
 ```
 
 ## Add one to a run

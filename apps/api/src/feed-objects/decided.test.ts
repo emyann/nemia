@@ -72,13 +72,13 @@ const listed = async (selector: string) => {
   return [...items].sort((a, b) => a.involved.name.localeCompare(b.involved.name)).map((e) => [e.involved.name, e.reason, e.decided]);
 };
 
-/** The By and Decided cells of the lines `selector` takes, as a Table says them. */
+/** The By and Decided cells of the lines `selector` takes, as a Table says them without `-o wide`. */
 const cells = async (selector: string) => {
   const res = await app().request(`${ANSWERS}${encodeURIComponent(selector)}`, {
     headers: { accept: 'application/json;as=Table;g=meta.k8s.io;v=v1' },
   });
   const table = (await res.json()) as Table;
-  const at = ['By', 'Decided'].map((name) => table.columnDefinitions.findIndex((c) => c.name === name));
+  const at = ['By', 'Decided'].map((name) => table.columnDefinitions.findIndex((c) => c.name === name && c.priority === 0));
   return table.rows.map((row) => at.map((i) => row.cells[i]));
 };
 

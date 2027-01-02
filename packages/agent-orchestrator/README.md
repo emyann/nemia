@@ -234,8 +234,8 @@ is that caller's own statement, and no proof. Nothing fills it in: an answer wit
 `Answered` or `Declined`, carries it, so the decisions are listed without reading a message:
 
 ```bash
-nemia get events -n nemia -l decided=own -o wide                                                # taken by who answered
-nemia get events -n nemia -l decided=relayed -o wide                                            # a user's word, passed on
+nemia get events -n nemia -l decided=own                                                        # taken by who answered
+nemia get events -n nemia -l decided=relayed                                                    # a user's word, passed on
 nemia get events -n nemia -l 'reason in (Approved,Answered,Declined),decided notin (own,relayed)' # not said
 ```
 

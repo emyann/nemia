@@ -51,7 +51,7 @@ export type StepKind = 'work' | 'gate' | 'done' | 'come' | 'failed';
 /** The hue of the head's frame: the look's `FrameHue`, said here where no component is loaded. */
 type HeadHue = 'alive' | 'yours' | 'none';
 
-/** The tag a kind is drawn with: the kit's `Tag` in a role, or the look's `MeaningTag` in `alive`, which the theme has no role for. */
+/** The tag a kind is drawn with: the kit's `Tag` in a role, or in `alive`, the look's own colour of it. */
 type HeadTag = { word: string; color: 'alive' | 'primary' | 'neutral' | 'error'; variant: 'tonal' | 'filled' | 'outlined' };
 
 /** The time box: what it measures, its figure, a note beside it, and the ink of its figure. */

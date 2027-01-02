@@ -7,7 +7,6 @@ import type { Hue } from 'ui/facts/meaning';
 import { unlinked } from '@/lib/waitLine';
 import type { WaitLine, WaitTone } from '../../../contracts/wait-line.contract.ts';
 import { CopyText } from 'ui/parts';
-import { MeaningTag } from './MeaningTag';
 import { TEXT_LINK } from 'ui/parts';
 
 /** The hue of each tone a written condition's tag takes: undecided and met at rest, since nothing of ours runs for either, and refused. */
@@ -27,15 +26,9 @@ export function ConditionTag({ line }: { line: WaitLine }) {
       {line.tag}
     </Tag>
   ) : (
-    <MeaningTag
-      data-condition-tag={line.tag}
-      data-tone={line.tone}
-      hue={HUES[line.tone]}
-      title={line.tag}
-      className="min-w-0 shrink *:truncate"
-    >
+    <Tag data-condition-tag={line.tag} data-tone={line.tone} color={HUES[line.tone]} title={line.tag} className="min-w-0 shrink *:truncate">
       {line.tag}
-    </MeaningTag>
+    </Tag>
   );
 }
 

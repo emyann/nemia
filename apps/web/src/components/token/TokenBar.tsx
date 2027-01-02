@@ -6,8 +6,8 @@
  */
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Body, Button, Label } from 'ui/ds';
-import { CutPress, MeaningTag } from '@/components/look';
+import { Body, Button, Label, Tag } from 'ui/ds';
+import { CutPress } from '@/components/look';
 import { Reading, ReadingLines, Refusal, Instant } from 'ui/parts';
 import { retireToken, tokensQuery, type Token } from '@/lib/api/tokens';
 import { rolesWord } from '@/lib/tokens';
@@ -89,9 +89,9 @@ function Shown({ token }: { token: Token }) {
             <span className="inline-flex flex-wrap items-center gap-2">
               <Instant at={token.expiresAt} about="Expires" />
               {token.expired && (
-                <MeaningTag hue="failure" data-token-expired>
+                <Tag color="failure" data-token-expired>
                   expired
-                </MeaningTag>
+                </Tag>
               )}
             </span>
           )}

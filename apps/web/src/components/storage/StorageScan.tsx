@@ -11,9 +11,12 @@ import { CutPress, PendingButton } from '@/components/look';
 import { scanQuery, startScan, stopScan } from '@/lib/api/storage';
 import { WriteRefusal } from '@/lib/api/read';
 import { spelledDuration } from '@/lib/duration';
-import { type NotCounted, readWords, scanShown, unreadWords } from '@/lib/storageScan';
+import { isScanning, type NotCounted, readWords, scanShown, unreadWords } from '@/lib/storageScan';
 import { Body, Label, Title } from 'ui/ds';
 import { FileName, Instant, Moving, MovingGroup, Pending, Refusal } from 'ui/parts';
+
+/** How long between two reads of a scan that runs, and of one that does not, since no event says that one was started elsewhere. */
+const READ_MS = { running: 1_000, still: 60_000 } as const;
 
 /** What the page draws and offers of a scan. */
 type Shown = ReturnType<typeof scanShown>;
@@ -27,7 +30,10 @@ const isOver = (error: Error) => error instanceof WriteRefusal && error.reason =
  */
 export function useScan() {
   const client = useQueryClient();
-  const { data, error } = useQuery(scanQuery);
+  const { data, error } = useQuery({
+    ...scanQuery,
+    refetchInterval: ({ state }) => (isScanning(state.data?.phase) ? READ_MS.running : READ_MS.still),
+  });
   const [answered, setAnswered] = useState<StorageScan>();
   const settle = () => client.cancelQueries({ queryKey: scanQuery.queryKey });
   const ask = useMutation({

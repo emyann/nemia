@@ -5,7 +5,6 @@
  */
 import { queryOptions } from '@tanstack/react-query';
 import { ServerRead, StorageScan } from 'objects';
-import { isScanning } from '../storageScan.ts';
 import { askOnMount } from './mounted.ts';
 import { call, partOf, read, write } from './objects.ts';
 
@@ -19,13 +18,12 @@ export const storageQuery = queryOptions({
 });
 
 /**
- * Where the scan of what is beside the store stands, and what the last whole one found: read on each visit, every second while one runs,
- * and every minute besides, since no event says that one was started elsewhere.
+ * Where the scan of what is beside the store stands, and what the last whole one found: read on each visit, and
+ * again at the pace of what draws it (`useScan`).
  */
 export const scanQuery = queryOptions({
   queryKey: ['storage', 'scan'],
   queryFn: () => call((c) => c.server.server({ query: { include: 'scan' } }), read(ServerRead)).then((r) => partOf(r.scan, 'scan')),
-  refetchInterval: (query) => (isScanning(query.state.data?.phase) ? 1_000 : 60_000),
   refetchOnMount: askOnMount,
 });
 

@@ -46,12 +46,12 @@ type Said = {
 const codeText = ({ reason, on, via }: Said) =>
   reason === undefined || reason === 'Unknown' ? null : JSON.stringify([reason, on ?? null, via ?? null]);
 
-/** `said` as `lineOwed` compares it. A run's code is left out: its word says more than its reason does, as `(pruned)`. */
-const comparedOf = (said: Said, kind: 'Run' | 'Step') => ({
+/** `said` as `lineOwed` compares it. */
+const comparedOf = (said: Said) => ({
   word: said.word,
   note: said.note ?? null,
   blockers: blockersText(said.blockers),
-  code: kind === 'Step' ? codeText(said) : null,
+  code: codeText(said),
 });
 
 /**
@@ -59,7 +59,6 @@ const comparedOf = (said: Said, kind: 'Run' | 'Step') => ({
  * @param last What the feed keeps of it, or undefined where it has said nothing.
  * @param now What the pass judged of it.
  * @param atRest Whether the pass found the run at rest.
- * @param kind Whether it is said of a run or of a step.
  */
-export const owed = (last: Said | undefined, now: Said, atRest: boolean, kind: 'Run' | 'Step') =>
-  lineOwed(last === undefined ? null : comparedOf(last, kind), comparedOf(now, kind), atRest);
+export const owed = (last: Said | undefined, now: Said, atRest: boolean) =>
+  lineOwed(last === undefined ? null : comparedOf(last), comparedOf(now), atRest);

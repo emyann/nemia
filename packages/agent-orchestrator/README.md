@@ -2597,10 +2597,14 @@ condition took or, at its gate, proposes, with who answered it (`by`: table, scr
 condition that took another route and which. No reader takes it from the step's sentence.
 
 Any kind may answer `unsure` with its reason instead: the condition reads `blocked`, and a person names the route. A table or a script
-condition names no `agent:`. A step after a condition takes its workspace as if it followed the condition's first parent; load refuses `workspace:`, `check:`, `retries:` and `resume:` on it. A script runs where a command node there
+condition names no `agent:`. Load refuses `workspace:`, `check:`, `retries:` and `resume:` on a condition.
+
+A table or a judge condition cuts no worktree and commits nothing, and a step after one takes its workspace as if it followed the
+condition's first parent by name. A step after a script condition takes its workspace from where the script ran: as if it followed the step
+whose workspace that was, or the condition itself where the script was cut a workspace of its own. A script runs where a command node there
 would (`commandHome`, *A command node*, below), its first parent by name asked first, and never in a person's clone. Where no step before
-it stood in a workspace of the run's, it is cut one as a first command is: its record keeps it, what the script leaves there is handed off
-under the condition's name, and the step it starts continues there. `nemia retry` runs the script again, in the same place.
+it stood in a workspace of the run's, it is cut one as a first command is: its record keeps it, and what the script leaves there is handed
+off under the condition's name. `nemia retry` runs the script again, in the same place.
 
 A route names the nodes it starts, so a node needs no key to say which route it runs on: the condition adds itself to the `after:` of
 each node its routes name. `end` is the reserved target: the run ends on that route, which succeeds, and no node is named `end`. Load

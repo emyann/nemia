@@ -129,6 +129,21 @@ test('a step after a condition is cut from the condition’s first parent, and a
   assert.notEqual(workspacePlan(shaped.steps, shaped.step).kind, 'merge');
 });
 
+test('a step after a script condition behind a join is cut from all the work before the split, not only where the script ran', () => {
+  const ship: StepSpec = { ...step('ship', ['plan', 'web']), kind: 'workflow', workflow: 'deliver' };
+  const gather: StepSpec = { ...step('gather', ['ship']), kind: 'join' };
+  const pick: StepSpec = {
+    ...step('pick', ['gather']),
+    kind: 'condition',
+    route: { kind: 'script', script: 'pick.ts' },
+    routes: { go: ['notes'] },
+  };
+  const notes = step('notes', ['pick']);
+  const stood = (name: string) => ({ taskId: `t-${name}`, workspace: `/wt/${name}`, branch: `wf/r-1/${name}` });
+  const ran = { steps: { plan: stood('plan'), web: stood('web'), pick: { taskId: 't-pick' } } };
+  assert.deepEqual(ranShape(ran, [step('plan'), step('web'), ship, gather, pick, notes], notes).step.after, ['plan', 'web']);
+});
+
 test('a step filed without one before it is cut from the others alone, and forks from the last one left', () => {
   const steps: StepSpec[] = [step('a'), step('b'), step('c'), { ...step('d', ['a', 'b', 'c']), triggerRule: 'all_done_min_one_success' }];
   const filed = run({ a: 't-a', b: 't-b', c: 't-c', d: null });

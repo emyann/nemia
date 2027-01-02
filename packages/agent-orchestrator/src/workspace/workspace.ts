@@ -589,10 +589,11 @@ const cutItsOwn = (run: Pick<Run, 'steps'>, s: StepSpec) => s.route?.kind === 's
 
 /**
  * The workflow as its workspaces are cut: each condition (`routes:`) left out and a step after one waiting on the condition's first parent
- * instead, its own workspace being that parent's, but a script condition cut a workspace of its own (`cutItsOwn`), which is a line of work
- * like any step; a step after a join on all the work before its split; and `step` waiting only
- * on the parents that ran — filed, or a condition's first parent that was — so a skipped one, never filed, is no line of work to merge, nor
- * one the step was filed without (`StepRecord.without`), whose work it does not take. A
+ * instead, its own workspace being that parent's. After a script condition it waits on the step whose workspace the script ran in
+ * (`homeOf`), which is another where the first parent stood in none, and on the condition itself where its script was cut a workspace of its
+ * own (`cutItsOwn`), which is a line of work like any step. A step after a join waits on all the work before its split; and `step` waits only on
+ * the parents that ran — filed, or the step a condition stands for that was — so a skipped one, never filed, is no line of work to merge,
+ * nor one the step was filed without (`StepRecord.without`), whose work it does not take. A
  * follower that can never work beside `step` (`routedApart`: both run on routes of one condition, sharing none, or one of them has no
  * workspace) is left out too: `step` is then its parent's only follower and continues its worktree and branch. A workflow of steps with no
  * condition is the workflow. Where `step` follows a command alone, or a wait node behind one, `shared` says whether a step that may run
@@ -611,7 +612,9 @@ export function ranShape(run: Pick<Run, 'steps' | 'place'>, steps: readonly Step
     const joined = s !== undefined && ofAJoin(steps, s);
     if (s === undefined || seen.has(name) || (ofTheWork(s) && !joined)) return [name];
     const before = [...s.after].sort();
-    return (joined ? before : before.slice(0, 1)).flatMap((a) => through(a, new Set([...seen, name])));
+    const followed = (joined ? before : before.slice(0, 1)).flatMap((a) => through(a, new Set([...seen, name])));
+    const ranIn = s.route?.kind === 'script' ? homeOf(run, steps, s)?.step : undefined;
+    return ranIn === undefined || followed.includes(ranIn) ? followed : [ranIn];
   };
   const parents = (s: StepSpec) => [...new Set(s.after.flatMap((a) => through(a)))];
   const routedOf = (s: StepSpec) => {

@@ -5,7 +5,7 @@
  * the command that does. Read from its props alone. Nothing moves as a condition is written.
  */
 import { ConditionSubject, ConditionTag } from '@/components/look';
-import { CopyId, Instant } from 'ui/parts';
+import { CopyText, Instant } from 'ui/parts';
 import { Body } from 'ui/ds';
 import type { ConditionShown } from '@/lib/nodeFacts';
 import { unlinked } from '@/lib/waitLine';
@@ -56,7 +56,7 @@ function Row({ line, byHand, writtenAt, fixes }: ConditionShown) {
             <Body size="small" component="p" title={byHand.message} className="m-0 wrap-anywhere">
               {byHandWords(byHand)}
             </Body>
-            <CopyId id={byHand.command} of="command" wrap />
+            <CopyText text={byHand.command} of="command" wrap />
           </div>
         )}
       </div>

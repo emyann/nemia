@@ -201,7 +201,7 @@ async function closeUps(browser: Browser, theme: 'light' | 'dark') {
     await enlarged(page, TITLE_GROUND, 6, `parts-title-focused-${theme}.png`);
     await atRest(page);
   });
-  await onStory(browser, 'look-copyid--short', theme, async (page) => {
+  await onStory(browser, 'look-copytext--short', theme, async (page) => {
     await enlarged(page, ID_GROUND, 6, `parts-id-rest-${theme}.png`);
     // oxlint-disable-next-line landmines-testing/no-test-doubles -- the story's page has no clipboard permission
     await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => {} }, configurable: true }));

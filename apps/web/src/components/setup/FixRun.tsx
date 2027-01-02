@@ -1,11 +1,10 @@
 import { CircleAlert, CircleCheck, type LucideIcon } from 'lucide-react';
 import { JOB_PHASE_MEANS, type FixPhase } from 'objects';
 import { CutFrame, type FrameHue } from '@/components/look';
-import { Pending } from 'ui/parts';
+import { CopyText, Pending } from 'ui/parts';
 import { cn } from 'ui/ds/utils';
 import { container, ringed } from 'ui/facts/meaning';
 import { codeIn, linkedParts } from '@/lib/setup';
-import { CopyText } from './CopyText';
 
 /**
  * How each phase of a fix is drawn: a word and a glyph (none while it is at work, which `Pending` draws), read without its colour, its
@@ -57,7 +56,7 @@ export function FixRun({
         {shown !== undefined && (
           <div data-fix-code={shown} className="flex flex-col gap-1">
             <span className="text-label-medium text-on-surface-variant">Code</span>
-            <CopyText text={shown} label={`the code ${shown}`} large />
+            <CopyText text={shown} of="code" boxed="code" />
           </div>
         )}
         <pre

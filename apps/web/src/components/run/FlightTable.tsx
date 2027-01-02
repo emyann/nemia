@@ -10,7 +10,7 @@ import { useFrameSize } from '@/lib/useFrameSize';
 import { cn } from 'ui/ds/utils';
 import { previewBar } from '../step/StepPreview';
 import { RunActions } from './RunActions';
-import { CopyId, HeldTooltip } from 'ui/parts';
+import { CopyText, HeldTooltip } from 'ui/parts';
 import { CutFrame, FRAMED_ROW, FRAMED_TABLE, noteColumnWidth, nowColumnWidth, Run, TableAtCut, TextLink } from '../look';
 
 /** A column's heading, in the look's small caps. */
@@ -51,7 +51,7 @@ function UnjudgedRow({ run, stacked }: { run: UnjudgedRun; stacked: boolean }) {
             <HeldTooltip repeats>{run.id}</HeldTooltip>
           </TooltipTrigger>
           <Body size="small" component="span" colorRole="on-surface-variant" className="flex items-center gap-3.5 font-medium">
-            <CopyId id={run.id} short />
+            <CopyText text={run.id} short />
             <span data-factory={namespaceOf(run.factory)}>{namespaceOf(run.factory)}</span>
           </Body>
         </span>

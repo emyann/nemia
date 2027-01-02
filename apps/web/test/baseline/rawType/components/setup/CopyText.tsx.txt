@@ -1,2 +1,0 @@
-apps/web/src/components/setup/CopyText.tsx#text-body-large
-apps/web/src/components/setup/CopyText.tsx#text-body-small

@@ -71,7 +71,7 @@ export function WhoseDecision({
       )}
       {isOffered && typed !== null && (
         <Moving key="name" moved="row" className="min-w-0 basis-full">
-          <div className="flex max-w-80 items-end gap-1">
+          <div className="flex max-w-80 items-end gap-1 pr-1">
             <CutTextField
               label="Their user name"
               value={typed}

@@ -67,6 +67,30 @@ test("a try's answer says who answered it, in its part's Said for the try shown,
   assert.deepEqual(actorsIn(saidOf(1)), [], 'try 1 shown: answered by no one said');
 });
 
+/** Whose decision each answer of `html` is said to be. */
+const decisionsIn = (html: string) => [...html.matchAll(/data-decided="(\w+)"/g)].map((m) => m[1]) satisfies string[];
+
+test("an approval and a try's answer each hand on their own statement of whose decision it was, and an older record reads unsaid", () => {
+  const relayed = { how: 'relayed', of: 'ann' } as const;
+  const approved = (decided: object) =>
+    renderToStaticMarkup(
+      createElement(Approved, { run: 'r-1', step: 'plan', approval: { try: 1, at, message: null, actor: ACTORS[0], ...decided } }),
+    );
+  assert.deepEqual(decisionsIn(approved({ decided: relayed })), ['relayed']);
+  assert.deepEqual(decisionsIn(approved({})), ['unsaid']);
+  const tries = threeTries.map((t) => ({
+    ...t,
+    answer: t.try === 3 ? null : 'Fix the test.',
+    ...(t.try === 2 ? { answeredBy: ACTORS[3], decided: relayed } : {}),
+    ...(t.try === 1 ? { answeredBy: ACTORS[0] } : {}),
+  }));
+  const step = { ...runWith(null).steps[0], tries };
+  const said = { kind: 'closeout', outcome: 'done', summary: 's', account: null, needs: null } as const;
+  const saidOf = (shown: number) => renderToStaticMarkup(createElement(PartSaid, { step: { ...step, shown }, said }));
+  assert.deepEqual(decisionsIn(saidOf(2)), ['relayed']);
+  assert.deepEqual(decisionsIn(saidOf(1)), ['unsaid']);
+});
+
 test('a hold says who put it, where its file says', async () => {
   const wait = {
     runs: [{ run: 'a-1', missing: false }],

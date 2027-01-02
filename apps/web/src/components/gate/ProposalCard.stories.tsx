@@ -206,17 +206,20 @@ export const Reading: Story = {
   play: saysReading('Reading the proposal…'),
 };
 
-/** Whether `body` is a JSON object that holds nothing. */
-const holdsNothing = (body: unknown) => typeof body === 'object' && body !== null && Object.keys(body).length === 0;
+/** Whether `body` is the person's own decision, and holds nothing more. */
+const ownAlone = (body: unknown) => JSON.stringify(body) === JSON.stringify({ decided: { how: 'own' } });
 
-/** Waiting, then declined with no words: the api is sent none, the part reads declined, and the frame's snackbar names the proposal. */
+/**
+ * Waiting, then declined with no words: the api is sent the person's own decision alone, the part reads declined, and the frame's snackbar
+ * names the proposal.
+ */
 export const DeclinePressed: Story = {
   tags: ['network'],
   args: { name: 'nemia-p2d4x' },
   parameters: {
     msw: [
       http.post('/api/namespaces/:namespace/proposals/:name/decline', async ({ params, request }) =>
-        holdsNothing(await request.json())
+        ownAlone(await request.json())
           ? HttpResponse.json(proposal(String(params.name), 'declined'))
           : HttpResponse.json({ error: 'words were sent' }, { status: 400 }),
       ),

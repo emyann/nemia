@@ -132,7 +132,7 @@ export const DeclineWithWords: Story = {
     await userEvent.type(within(form).getByRole('textbox'), '  Twice is enough. ');
     await userEvent.click(within(form).getByRole('button', { name: 'Decline' }));
     await waitFor(() => expect(form).not.toBeInTheDocument());
-    await expect(sent).toEqual([{ message: 'Twice is enough.' }]);
+    await expect(sent).toEqual([{ decided: { how: 'own' }, message: 'Twice is enough.' }]);
     await waitFor(() => expect(canvasElement.querySelector('[data-proposal-phase="declined"]')).not.toBeNull());
     await expect(canvasElement.querySelector('[data-proposal-message]')).toHaveTextContent('Twice is enough.');
     await expect(await snackbarShown(document.body)).toHaveTextContent(NAME);
@@ -167,10 +167,11 @@ export const DeclineRefused: Story = {
 
 /** The words of who declined it stand in place of the machinery's sentence, their lines kept. */
 export const DeclinedWithWords: Story = {
-  args: { proposal: declined(NAME, WORDS) },
+  args: { proposal: declined(NAME, WORDS, { how: 'relayed', of: 'ann' }) },
   play: async ({ canvasElement }) => {
     const said = canvasElement.querySelector<HTMLElement>('[data-proposal-message]')!;
     await expect(said.textContent).toBe(WORDS);
+    await expect(canvasElement.querySelector('[data-decided="relayed"]')).toHaveTextContent("on ann's word");
     await expect(said.scrollWidth).toBeLessThanOrEqual(said.clientWidth);
   },
 };

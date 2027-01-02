@@ -365,6 +365,20 @@ describe('who acted reads off each file a person writes where it says, and a fil
       actor: person,
     });
   });
+  test('a kept answer of files reads with a field it does not name, as an older release reads `decided`, and with none where none was said', () => {
+    const given = { try: 1, at: AT, base: 'b1', head: 'h1', items: [] };
+    const newer = { ...given, fromANewerRelease: { how: 'relayed', of: 'ann' } };
+    const read = (name: string, filesAnswer: object) => {
+      const record = aRecord(name);
+      put(name, { ...record, steps: { ...record.steps, implement: { ...record.steps.implement, filesAnswered: [filesAnswer] } } });
+      return runRecord(ROOT, name).steps.implement?.filesAnswered?.[0];
+    };
+    const without = read('r-answer-older', given);
+    assert.ok(without, 'a record written before decisions were kept');
+    assert.equal(without.decided, undefined);
+    assert.equal(read('r-answer-newer', newer)?.at, AT);
+    assert.deepEqual(read('r-answer-said', { ...given, decided: { how: 'relayed', of: 'ann' } })?.decided, { how: 'relayed', of: 'ann' });
+  });
   test('an actor that does not read as one is left out, and the ask it rides on still reads', () => {
     assert.deepEqual(approvalIn(ask('by-a3', { at: AT, actor: { kind: 'robot' } }), 'plan', 1), { step: 'plan', try: 1, at: AT });
     assert.deepEqual(askIn(ask('by-r2', { mode: 'fresh', at: AT, actor: 'ann' }), 'plan', 2), {

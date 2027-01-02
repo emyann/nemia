@@ -24,8 +24,16 @@ type Shown = ReturnType<typeof scanShown>;
 /** Whether a stop was refused because the scan had ended by itself: no failure, its result is there to read. */
 const isOver = (error: Error) => error instanceof WriteRefusal && error.reason === 'NotFound';
 
+/** Whether a scan stands where it stood: the same one, in the same phase. */
+const isStill = (was: StorageScan | undefined, now: StorageScan | undefined) =>
+  was?.phase === now?.phase && was?.startedAt === now?.startedAt;
+
+/** A press of the scan's, and where the scan stood as it was made. */
+type Asked = { readonly press: Shown['press']; readonly of: StorageScan | undefined };
+
 /**
- * The scan as the api serves it, and the press that starts or stops it. The answer of a press is the scan as it then stands, so it is put
+ * The scan as the api serves it, and the press that starts or stops it. A refusal is of its own press, and goes once the scan has moved
+ * on from where it was refused. The answer of a press is the scan as it then stands, so it is put
  * in place of the read, whose asks still out, begun before the press was heard, are let go.
  */
 export function useScan() {
@@ -37,7 +45,7 @@ export function useScan() {
   const [answered, setAnswered] = useState<StorageScan>();
   const settle = () => client.cancelQueries({ queryKey: scanQuery.queryKey });
   const ask = useMutation({
-    mutationFn: (press: Shown['press']) => (press === 'Stop' ? stopScan() : startScan()),
+    mutationFn: ({ press }: Asked) => (press === 'Stop' ? stopScan() : startScan()),
     onMutate: settle,
     onSuccess: async (scan) => {
       await settle();
@@ -50,10 +58,11 @@ export function useScan() {
     scan: data,
     error,
     /** Whether the page's own press brought the scan where it stands. */
-    isPressed: data !== undefined && answered?.phase === data.phase && answered.startedAt === data.startedAt,
+    isPressed: data !== undefined && isStill(answered, data),
     isAsking: ask.isPending,
-    refused: ask.error !== null && !isOver(ask.error) ? ask.error : null,
-    press: ask.mutate,
+    refused:
+      ask.error !== null && !isOver(ask.error) && isStill(ask.variables.of, data) ? { press: ask.variables.press, error: ask.error } : null,
+    press: (press: Shown['press']) => ask.mutate({ press, of: data }),
   };
 }
 
@@ -92,7 +101,6 @@ export function useFocusOnPress(press: Shown['press'] | undefined) {
 
 /** The press there is: the first scan filled, another one and the stop outlined; and why the api refused it, under it. */
 function ScanPress({ scanner: { press, isAsking, refused }, shown }: { scanner: Scanner; shown: Shown }) {
-  const isStop = shown.press === 'Stop';
   return (
     <>
       {shown.press === 'Scan' ? (
@@ -101,12 +109,12 @@ function ScanPress({ scanner: { press, isAsking, refused }, shown }: { scanner: 
         </CutPress>
       ) : (
         <PendingButton variant="outlined" size="small" data-scan-press={shown.press} pending={isAsking} onPress={() => press(shown.press)}>
-          {isStop ? 'Stop' : 'Scan again'}
+          {shown.press === 'Stop' ? 'Stop' : 'Scan again'}
         </PendingButton>
       )}
       {refused && (
         <div role="alert" className="min-w-0 basis-full">
-          <Refusal error={refused} not={isStop ? 'Not stopped' : 'Not started'} />
+          <Refusal error={refused.error} not={refused.press === 'Stop' ? 'Not stopped' : 'Not started'} />
         </div>
       )}
     </>
@@ -223,7 +231,7 @@ export const ScanBlock = ({ scanner, shown }: { scanner: Read; shown: Shown }) =
  */
 export const NothingBeside = ({ last }: { last: ScanResult }) => (
   <Body size="large" component="p" className="m-0">
-    {last.folders.length === 0 ? 'Nothing is beside the store.' : 'Nothing beside the store has a size.'}
+    {last.folders.length === 0 ? 'Nothing is beside the store.' : 'Nothing beside the store is counted.'}
   </Body>
 );
 

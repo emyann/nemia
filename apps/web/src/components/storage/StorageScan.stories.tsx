@@ -9,7 +9,6 @@ import {
   NO_DAYS,
   NOTHING_BESIDE,
   RESCANNING,
-  SCAN_FAILED,
   SCANNED,
   SCANNING,
   STOPPED,
@@ -161,14 +160,35 @@ export const FirstScanFailed: Story = {
   },
 };
 
-/** A scan that failed after a whole one, at 360 pixels: the line says so and why, then when the last whole one ran. */
-export const ScanFailed: Story = {
-  args: { width: 360 },
-  parameters: { msw: { handlers: storageAnswered(NO_DAYS, SCAN_FAILED) } },
+/** Where the scan whose stop is refused stands: the story ends it once the refusal is said. */
+const stand = { now: RESCANNING };
+
+/** A stop the api refused, of a scan that then ends by itself: the refusal is of the stop, and goes with the scan it was asked of. */
+export const StopRefused: Story = {
+  args: { width: 900 },
+  beforeEach: () => {
+    stand.now = RESCANNING;
+  },
+  parameters: {
+    msw: {
+      handlers: [
+        http.get('/api/server', () => HttpResponse.json({ scan: stand.now })),
+        http.delete('/api/server/scan', () =>
+          HttpResponse.json(
+            { kind: 'Status', apiVersion: 'nemia/v1', status: 'Failure', reason: 'InternalError', message: 'The stop broke.', code: 500 },
+            { status: 500 },
+          ),
+        ),
+      ],
+    },
+  },
   play: async ({ canvasElement }) => {
-    await expect(await press(canvasElement, 'Scan again')).toBeVisible();
-    await expect(within(canvasElement).getByText('Scan failed: The daemon ended while it ran.')).toBeVisible();
-    await expect(canvasElement.querySelector('[data-scan-line]')).toHaveTextContent('took 2 min 14 s');
+    await userEvent.click(await press(canvasElement, 'Stop'));
+    await expect(await within(canvasElement).findByRole('alert')).toHaveTextContent('Not stopped. The api refused it:The stop broke.');
+    stand.now = { ...RESCANNING, phase: 'Succeeded' };
+    await waitFor(() => expect(within(canvasElement).getByRole('button', { name: 'Scan again' })).toBeVisible(), { timeout: 5_000 });
+    await expect(within(canvasElement).queryByRole('alert')).toBeNull();
+    atRest();
   },
 };
 

@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { SCAN_UNSIZED, type ScanResult, STORAGE_FATES, type StorageRow } from 'objects';
 import { describe, test } from 'vitest';
-import { bytesIn } from '../src/lib/storage.ts';
+import { bytesIn, mapBlocks } from '../src/lib/storage.ts';
 import { notCounted, readWords, scanBlocks } from '../src/lib/storageScan.ts';
 
 type Folder = ScanResult['folders'][number];
@@ -60,7 +60,25 @@ describe('scanBlocks', () => {
   });
 });
 
+test('two kept volumes of one name too small for the map are each said with their factories, their place and their size', () => {
+  const small = (factory: string, unread: number) =>
+    shared(false, { path: `/srv/${factory}`, mounts: [{ factory, volume: 'notes', readOnly: false }], unread });
+  const [, summed] = mapBlocks(scanBlocks([shared(false, { bytes: 4096 * 1000 }), small('mill', 0), small('harbour', 1)]));
+  assert.deepEqual(
+    [summed?.line, summed?.more],
+    ['2 parts', 'notes 4 KB, Volume of mill, /srv/mill · notes 4 KB, Volume of harbour, /srv/harbour, 1 name not read'],
+  );
+});
+
 describe('notCounted', () => {
+  test('a kept folder that takes no space is there, since no map or list holds it; one for the person is in its list', () => {
+    const items = notCounted([], result([shared(false, { bytes: 0 }), shared(true, { bytes: 0, fate: 'Yours' }), shared(false)]));
+    assert.deepEqual(
+      items.map(({ name, why }) => [name, why]),
+      [['Attic', 'Takes no space · Volume of mill, harbour · /srv/attic']],
+    );
+  });
+
   test('each folder with no size is there with its own why, and in no sum', () => {
     const folders = SCAN_UNSIZED.map((unsized) => shared(true, { path: `/srv/${unsized}`, bytes: null, unsized }));
     assert.equal(bytesIn(scanBlocks(folders)), 0);

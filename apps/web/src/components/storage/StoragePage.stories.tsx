@@ -11,6 +11,7 @@ import {
   NO_DAYS,
   NOT_MEASURED,
   ONE_FACTORY,
+  SCAN_FAILED,
   SCANNED,
   SCANNING,
   storageAnswered,
@@ -196,5 +197,19 @@ export const Scanned: Story = {
   },
 };
 
-/** The same at 360 pixels: the bars of what is beside the store under the store's own. */
-export const ScannedNarrow: Story = { ...Scanned, args: { width: 360 } };
+/** A scan that failed after a whole one, at 360 pixels: its line says so and why, and all the last whole one found stays. */
+export const ScanFailed: Story = {
+  args: { width: 360 },
+  parameters: { msw: { handlers: storageAnswered(ONE_FACTORY, SCAN_FAILED) } },
+  play: async ({ canvasElement }) => {
+    const page = await drawn(canvasElement);
+    await expect(page.getByText('Scan failed: The daemon ended while it ran.')).toBeVisible();
+    await expect(canvasElement.querySelector('[data-scan-line]')).toHaveTextContent('took 2 min 14 s');
+    await expect(page.getByRole('button', { name: 'Scan again' })).toBeVisible();
+    await expect(figure(canvasElement, 'Nemia')).toHaveTextContent('in the store, 25 GB beside it');
+    await expect(figure(canvasElement, 'Yours to decide')).toHaveTextContent('2 things in the store, 1 beside it');
+    await expect(canvasElement.querySelector('[data-space-side="beside"]')).toHaveTextContent('packages');
+    await expect(canvasElement.querySelector('[data-storage-row="Store copy"]')).toBeVisible();
+    await expect(canvasElement.querySelector('[data-storage-uncounted]')).toHaveTextContent('Your home folder');
+  },
+};

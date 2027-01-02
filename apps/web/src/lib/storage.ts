@@ -205,9 +205,13 @@ type MapBlock = {
 /** The share of the map under which a block is too small to be read: a two-hundredth. */
 const SMALL = 1 / 200;
 
-/** The small parts of one fate as one block, its count beside its name; those kept, which no list of the page names, each with its size. */
+/** A small part in the words of the block that sums it: its name and size, and, where it has notes, what it is and each of them. */
+const partWords = ({ name, holds, notes, bytes }: StorageBlock) =>
+  [`${name} ${roundSize(bytes ?? 0)}`, ...(notes === undefined ? [] : [holds, ...notes])].filter((part) => part !== undefined).join(', ');
+
+/** The small parts of one fate as one block, its count beside its name; those kept, which no list of the page names, each in its words. */
 const smallParts = (fate: StorageFate, blocks: readonly StorageBlock[]) => {
-  const names = blocks.map((block) => `${block.name} ${roundSize(block.bytes ?? 0)}`).join(', ');
+  const names = blocks.map(partWords).join(blocks.some(({ notes }) => notes !== undefined) ? ' · ' : ', ');
   const bytes = bytesIn(blocks);
   return {
     id: `small ${fate}`,

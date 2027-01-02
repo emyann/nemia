@@ -92,12 +92,18 @@ const WHY: Readonly<Record<ScanUnsized, string>> = {
   Unread: 'Not read',
 };
 
-/** One thing that is in no sum, and why. */
+/** Why a folder is on no map and in no list: it has no size, or what it holds takes nothing; undefined where it is on one. */
+const leftOut = ({ bytes, unsized, fate }: ScanFolder) => {
+  if (bytes === null) return WHY[unsized ?? 'Unread'];
+  return bytes === 0 && fate === 'Kept' ? 'Takes no space' : undefined;
+};
+
+/** One thing that adds to no sum, and why. */
 export type NotCounted = { readonly id: string; readonly name: string; readonly why: string };
 
 /**
- * What is in no sum of the page, each with why: what Nemia keeps in the store that did not read, which no list names, the folders beside it
- * with no size, and the factories whose volumes are not known.
+ * What adds to no sum of the page, each with why: what Nemia keeps in the store that did not read, which no list names, the folders
+ * beside it with no size or that take no space, and the factories whose volumes are not known.
  * @param parts The rows of the store's read.
  * @param last What the last whole scan found, null before any.
  */
@@ -108,12 +114,12 @@ export const notCounted = (parts: readonly StorageRow[], last: ScanResult | null
       name,
       why: WHY.Unread,
     })),
-    ...(last?.folders ?? [])
-      .filter((folder) => folder.bytes === null)
-      .map((folder) => ({
-        id: folder.path,
-        name: namedOf(folder).name,
-        why: [WHY[folder.unsized ?? 'Unread'], namedOf(folder).holds, folder.path].filter((part) => part !== undefined).join(' · '),
-      })),
+    ...(last?.folders ?? []).flatMap((folder) => {
+      const why = leftOut(folder);
+      const { name, holds } = { holds: undefined, ...namedOf(folder) };
+      return why === undefined
+        ? []
+        : [{ id: folder.path, name, why: [why, holds, folder.path].filter((part) => part !== undefined).join(' · ') }];
+    }),
     ...(last?.factoriesUnread ?? []).map((factory) => ({ id: `factory ${factory}`, name: factory, why: 'Its record did not read' })),
   ] satisfies NotCounted[] as NotCounted[];

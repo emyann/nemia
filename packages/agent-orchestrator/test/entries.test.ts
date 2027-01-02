@@ -545,6 +545,7 @@ const PINNED: Record<string, string[]> = {
     'startTurn',
     'turnOf',
     'milestonesNow',
+    'storageNow',
     'foldersNamed',
     'repositoryMade',
     'repositoryNew',

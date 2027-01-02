@@ -1,10 +1,12 @@
 /**
  * What a run and a factory hold on the disk, off the rows the store keeps (`Storage`): the files their steps left, the folders their work
  * left behind, and what a person handed them, each apart. And what a folder step left in its work folder when it signed off (`WorkLeft`),
- * with the one line that warns of it (`workLeftWords`).
+ * with the one line that warns of it (`workLeftWords`). And what the whole store takes, each part with what becomes of it, off the last
+ * sweep of the disk (`StoreStorage`).
  */
 import { Schema } from 'effect';
 import { Retention } from './retention.ts';
+import { ALL_KINDS, DISK_PARTS, STORAGE_FATES, STORAGE_UNTIL } from './words-storage.ts';
 
 /** Folders and what they hold: how many, their bytes, and how many have no size yet. */
 const FoldersHeld = Schema.Struct({
@@ -62,6 +64,98 @@ export const WorkLeft = Schema.Struct({
   ),
 }).annotate({ identifier: 'WorkLeft' });
 export type WorkLeft = typeof WorkLeft.Type;
+
+/** The days of one clock of a factory, null for never, absent where the clock has no say over the part. */
+const ClockDays = (which: string) =>
+  Schema.optionalKey(Schema.NullOr(Schema.Finite).annotate({ description: `The days ${which}, null where it never goes.` }));
+
+/** One part of the store: what it holds, and what becomes of it. */
+const StorageRow = Schema.Struct({
+  part: Schema.Literals(DISK_PARTS).annotate({ description: 'The part of the store.' }),
+  kind: Schema.Literals(ALL_KINDS).annotate({
+    description:
+      'What it is, inside the part. harness is what the folder of a factory’s harness holds beside the records of its sessions, and unknown a name of the store Nemia does not know.',
+  }),
+  factory: Schema.optionalKey(Schema.String.annotate({ description: 'The factory it belongs to; absent where it belongs to none.' })),
+  name: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        'The release, or the name Nemia does not know, from the store’s root; absent on any other part, and on what the names not listed hold together.',
+    }),
+  ),
+  bytes: Schema.NullOr(Schema.Finite).annotate({
+    description:
+      'What it takes on the disk, in bytes, as the blocks the file system gives it. A file with two names in the store counts once; one that has a name outside the store too counts in no part. null where it did not read.',
+  }),
+  unread: Schema.Finite.annotate({ description: 'How many names in it did not read, and are in no byte.' }),
+  fate: Schema.Literals(STORAGE_FATES).annotate({
+    description:
+      'What becomes of it: Kept, in use and removed by nothing; Leaves, removed by Nemia by itself; Yours, removed by nothing unless a person does.',
+  }),
+  until: Schema.optionalKey(
+    Schema.Literals(STORAGE_UNTIL).annotate({
+      description:
+        'What a part that leaves waits for: Days, those of its factory after its run’s last activity; Idle, its run at rest a while; Newer, a newer release installed; Unused, nothing running on it; Notice, the date said on the feed.',
+    }),
+  ),
+  days: Schema.optionalKey(
+    Schema.Struct({
+      succeeded: ClockDays('kept after a run that succeeded'),
+      failed: ClockDays('kept after a run that failed or was cancelled'),
+      transcripts: ClockDays('a transcript is kept'),
+    }).annotate({
+      description:
+        'The days its factory keeps it, by how its run ended. Where one is null and the other is not, a part of it stays for ever and the rest leaves. Absent where no day decides.',
+    }),
+  ),
+  at: Schema.optionalKey(
+    Schema.String.annotate({
+      description: 'When its notice ends, as an ISO 8601 time; absent where it waits for no date, or none was said yet.',
+    }),
+  ),
+  deletedWith: Schema.optionalKey(
+    Schema.Literal('Run').annotate({
+      description: 'Run where it stays until a person deletes the run it belongs to; absent on any other part.',
+    }),
+  ),
+});
+/** See `StorageRow`. */
+export type StorageRow = typeof StorageRow.Type;
+
+/** What the whole store takes on the disk, part by part, as the last sweep of the disk read it. */
+export const StoreStorage = Schema.Struct({
+  at: Schema.NullOr(Schema.String).annotate({
+    description: 'When it was measured, as an ISO 8601 time; null where nothing was measured yet, and then every other figure is null too.',
+  }),
+  free: Schema.NullOr(Schema.Finite).annotate({ description: 'The bytes free on the file system that holds the store.' }),
+  size: Schema.NullOr(Schema.Finite).annotate({ description: 'The size of that file system, in bytes.' }),
+  bytes: Schema.NullOr(Schema.Finite).annotate({ description: 'What the store takes in all: the bytes of the parts that read, summed.' }),
+  unread: Schema.NullOr(Schema.Finite).annotate({ description: 'How many names of the store did not read, and are in no byte.' }),
+  parts: Schema.Array(StorageRow).annotate({
+    description: 'Each part of the store, with what becomes of it. Empty before the first measure.',
+  }),
+  strays: Schema.Struct({
+    leave: Schema.Struct({
+      count: Schema.Finite.annotate({ description: 'How many leave by themselves.' }),
+      bytes: Schema.Finite.annotate({ description: 'Their bytes, summed.' }),
+      at: Schema.optionalKey(
+        Schema.String.annotate({ description: 'When the first of them goes, as an ISO 8601 time; absent with none.' }),
+      ),
+    }).annotate({ description: 'Those Nemia removes by itself, 7 days after the feed said them.' }),
+    wait: Schema.Struct({
+      count: Schema.Finite.annotate({ description: 'How many wait.' }),
+      bytes: Schema.Finite.annotate({ description: 'Their bytes, summed.' }),
+    }).annotate({ description: 'Those that stay until a person decides.' }),
+  }).annotate({
+    description: 'The files and folders no run, card or proposal names, which the sweep found. Their bytes are in the parts already.',
+  }),
+}).annotate({
+  identifier: 'StoreStorage',
+  description:
+    'What the store takes on the disk, part by part, as the daemon last measured it. The records of sessions in the harness folder of the machine’s own user are outside the store and left out.',
+});
+/** See `StoreStorage`. */
+export type StoreStorage = typeof StoreStorage.Type;
 
 /**
  * Bytes as a person reads them.

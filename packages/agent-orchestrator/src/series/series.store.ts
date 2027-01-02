@@ -11,7 +11,7 @@ import { Option, Schema } from 'effect';
 import type { Settings } from '../config/config.store.ts';
 import { countRead } from '../meter/tally.store.ts';
 import { FORMER_PHASE_WORDS, FORMER_PHASES, isPhase, PHASES, RECENT_KEPT, type RecentPass } from '../meter/index.ts';
-import { ALL_KINDS, DISK_PARTS } from '../disk/disk.ts';
+import { ALL_KINDS, DISK_PARTS } from 'objects';
 import { Invalid } from '../refusal/refusal.ts';
 import {
   dayOf,

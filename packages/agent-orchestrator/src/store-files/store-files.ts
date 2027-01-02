@@ -157,3 +157,17 @@ export const STORE_FILES: Readonly<Record<string, FileStays>> = {
     why: 'Old files earlier releases moved aside, already in rows. The feed names it once, and it is removed seven days later',
   },
 };
+
+/** The first name of each path of `STORE_FILES`, a harness's own name standing in one as `<harness>`. */
+const FIRST_NAMES = [...new Set(Object.keys(STORE_FILES).flatMap((at) => at.split('/')[0] ?? []))];
+
+/**
+ * Whether Nemia knows a name of the store's root: the first of a path of `STORE_FILES`, or the hidden file or folder a write of one makes
+ * beside it before it is renamed.
+ * @param name The name, directly under the store's root.
+ * @param harnesses The names of the harnesses, each of which may have a token file.
+ */
+export const storeNameKnown = (name: string, harnesses: readonly string[]) =>
+  FIRST_NAMES.flatMap((first) =>
+    first.includes('<harness>') ? harnesses.map((harness) => first.replace('<harness>', harness)) : [first],
+  ).some((first) => name === first || name.startsWith(`.${first}.`) || name.startsWith(`.${first}-`));

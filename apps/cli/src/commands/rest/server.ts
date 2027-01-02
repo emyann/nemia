@@ -7,7 +7,7 @@ import { answered } from '../answer.ts';
 import { textArg } from '../requests.ts';
 
 /**
- * `nemia server [--include <parts>]`'s runner: the server's version, upgrades, store and milestones, the parts named or all four.
+ * `nemia server [--include <parts>]`'s runner: the server's version, upgrades, store, milestones and storage, the parts named or all five.
  * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
  */
 export const server = (args: Args) => {

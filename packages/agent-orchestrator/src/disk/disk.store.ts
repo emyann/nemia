@@ -5,18 +5,23 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { FACTORIES_FOLDER } from '../factory/harness-folder/harness-folder.ts';
+import { HARNESSES } from '../harness/harness.ts';
+import { currentRelease, installedReleases, releasesDir } from '../release/release.store.ts';
+import { newestFirst, releaseStands } from '../retention/retention.ts';
+import { storeNameKnown } from '../store-files/index.ts';
 import { uploadsDir } from '../store-files/paths.store.ts';
-import { kindAt, partOf, PER_RUN, UPLOADS_SPOT, type DiskPart, type DiskRoot } from './disk.ts';
+import type { DiskKind, DiskPart } from 'objects';
+import { kindAt, otherKind, partOf, PER_RUN, UPLOADS_SPOT, type DiskRoot } from './disk.ts';
 
 /** The bytes a block of `lstat` counts, whatever the file system's own block is. */
 const BLOCK = 512;
 
 /**
- * A folder counted for itself alone, as a root of `part` of its kind (`kindAt`): its own blocks, the names under it left to roots of
- * their own.
+ * A folder counted for itself alone, as a root of `part` of the kind `kind` (`kindAt` where none is given): its own blocks, the names
+ * under it left to roots of their own.
  */
-const alone = (part: DiskPart, at: string) =>
-  ({ part, kind: kindAt(part), path: at, own: fs.lstatSync(at).blocks * BLOCK }) satisfies DiskRoot;
+const alone = (part: DiskPart, at: string, kind: DiskKind = kindAt(part)) =>
+  ({ part, kind, path: at, own: fs.lstatSync(at).blocks * BLOCK }) satisfies DiskRoot;
 
 /**
  * The roots of a part kept by run, whose folder is `at`: the folder alone, and each name under it a root of its own, by its name and
@@ -35,34 +40,88 @@ function runRoots(part: DiskPart, at: string) {
 }
 
 /**
- * The roots of the factories' folder `at`, `other`: the folder alone, each name under it whole but a factory's own folder, which is
- * counted alone with each name under it but its `harness` folder, whose records the runtime counts as `sessions` (`withKept`).
+ * The roots of the factories' folder `at`, `other` of kind `factories`: the folder alone, each name under it whole but a factory's own
+ * folder, which is counted alone with each name under it, its `harness` folder a root of `sessions` that says its factory.
  */
 function factoriesRoots(at: string) {
+  const kind = otherKind(FACTORIES_FOLDER, true);
   try {
     return [
-      alone('other', at),
+      alone('other', at, kind),
       ...fs.readdirSync(at).flatMap((name) => {
         const inner = path.join(at, name);
-        if (!fs.statSync(inner).isDirectory()) return [{ part: 'other', kind: kindAt('other'), path: inner } satisfies DiskRoot];
+        if (!fs.statSync(inner).isDirectory()) return [{ part: 'other', kind, path: inner } satisfies DiskRoot];
         return [
-          alone('other', inner),
+          alone('other', inner, kind),
           ...fs
             .readdirSync(inner)
-            .filter((entry) => entry !== 'harness')
-            .map((entry) => ({ part: 'other', kind: kindAt('other'), path: path.join(inner, entry) }) satisfies DiskRoot),
+            .map((entry) =>
+              entry === 'harness'
+                ? ({ part: 'sessions', kind: 'harness', factory: name, path: path.join(inner, entry) } satisfies DiskRoot)
+                : ({ part: 'other', kind, path: path.join(inner, entry) } satisfies DiskRoot),
+            ),
         ];
       }),
+    ] satisfies DiskRoot[];
+  } catch {
+    return [{ part: 'other', kind, path: at }] satisfies DiskRoot[];
+  }
+}
+
+/** The root of a name under `releases/` that is no installed release: a folder that is not hidden is a name Nemia does not know. */
+const besideReleases = (at: string, name: string) => {
+  const inner = path.join(at, name);
+  const isStranger = !name.startsWith('.') && fs.lstatSync(inner, { throwIfNoEntry: false })?.isDirectory() === true;
+  return (
+    isStranger
+      ? { part: 'other', kind: 'unknown', item: { name: `releases/${name}` }, path: inner }
+      : { part: 'other', kind: 'other', path: inner }
+  ) satisfies DiskRoot;
+};
+
+/**
+ * The roots of the releases' folder of the store `home`: the folder alone; each installed release whole, newest first, by its tag and where
+ * it stands for the sweep that removes releases (`releaseStands`), the one in use of a kind of its own; and every other name.
+ */
+function releasesRoots(home: string) {
+  const at = releasesDir(home);
+  try {
+    const names = fs.readdirSync(at);
+    const installed = newestFirst(installedReleases(home));
+    const inUse = currentRelease(home);
+    const current = inUse === null ? null : path.basename(inUse.dir);
+    const tags = new Set(installed.map((release) => release.tag));
+    return [
+      alone('other', at),
+      ...installed.map(({ tag }) => {
+        const stands = releaseStands(installed, current, tag);
+        const kind = stands === 'Current' ? 'release' : 'old-release';
+        return { part: 'other', kind, item: { name: tag, stands }, path: path.join(at, tag) } satisfies DiskRoot;
+      }),
+      ...names.filter((name) => !tags.has(name)).map((name) => besideReleases(at, name)),
     ] satisfies DiskRoot[];
   } catch {
     return [{ part: 'other', kind: kindAt('other'), path: at }] satisfies DiskRoot[];
   }
 }
 
+/** The root of a name of the store's root in `other`, which the reading names where Nemia does not know it. */
+const otherRoot = (home: string, name: string) => {
+  const at = path.join(home, name);
+  const kind = otherKind(name, storeNameKnown(name, HARNESSES));
+  return {
+    part: 'other',
+    kind,
+    path: at,
+    ...(at === uploadsDir(home) ? { spot: UPLOADS_SPOT } : {}),
+    ...(kind === 'unknown' ? { item: { name } } : {}),
+  } satisfies DiskRoot;
+};
+
 /**
  * Everything the store's root holds, as the roots of one walk, which together count each name of the store once: the root alone, as
- * `other`; each name under it whole, by its part (`partOf`); and for a part kept by run (`PER_RUN`), its folder alone and each name
- * under it.
+ * `other`; each name under it whole, by its part (`partOf`) and, in `other`, its kind (`otherKind`); for a part kept by run (`PER_RUN`),
+ * its folder alone and each name under it; and the factories' folder and the releases' by what is in them.
  *
  * @returns The roots, the store's own first.
  * @throws When the store's root does not list: there is nothing to size, and a reading of nothing would say the store is empty.
@@ -72,11 +131,12 @@ export function storeRoots(home: string) {
   const names = fs.readdirSync(home);
   return [
     alone('other', home),
-    ...names.flatMap((name) => {
+    ...names.flatMap<DiskRoot>((name) => {
       const part = partOf(name);
       const at = path.join(home, name);
       if (name === FACTORIES_FOLDER) return factoriesRoots(at);
-      if (at === uploadsDir(home)) return [{ part, kind: kindAt(part), spot: UPLOADS_SPOT, path: at } satisfies DiskRoot];
+      if (at === releasesDir(home)) return releasesRoots(home);
+      if (part === 'other') return [otherRoot(home, name)];
       return (PER_RUN.includes(part) ? runRoots(part, at) : [{ part, kind: kindAt(part), path: at }]) satisfies DiskRoot[];
     }),
   ] satisfies DiskRoot[] as DiskRoot[];

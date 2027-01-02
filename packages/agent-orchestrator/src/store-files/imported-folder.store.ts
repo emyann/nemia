@@ -37,8 +37,8 @@ import { STRAY_KEPT } from './strays.ts';
  */
 export const importedSeen = (home: string) => {
   const at = importedRoot(home);
-  const there = fs.lstatSync(at, { throwIfNoEntry: false })?.isDirectory() === true;
-  return { there, kept: there && fs.existsSync(path.join(at, KEEP)) };
+  const there = fileReads.lstatSync(at, { throwIfNoEntry: false })?.isDirectory() === true;
+  return { there, kept: there && fileReads.existsSync(path.join(at, KEEP)) };
 };
 
 /** Gives write back to `dir` and every folder under it, no link followed, so what they hold can be removed. */
@@ -114,6 +114,18 @@ export const importedJudged = Effect.fn('importedJudged')(function* (home: strin
       }),
     )
     .pipe(Effect.catchTag('KeyRefused', (err) => Effect.die(err)));
+});
+
+/**
+ * What the next sweep does with the folder and when the feed said it, null where it has not; undefined where the folder is not there. It
+ * lists nothing.
+ * @param home The store's root folder.
+ */
+export const importedNext = Effect.fn('importedNext')(function* (home: string) {
+  const seen = importedSeen(home);
+  if (!seen.there) return undefined;
+  const announced = yield* announcedAt(home);
+  return { next: importedFate(seen, announced, yield* Clock.currentTimeMillis, STRAY_KEPT), saidMs: announced?.at ?? null };
 });
 
 /** The key of the mark that names the old files the upgrade left where they are (`state-files.store.ts`). */

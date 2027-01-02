@@ -56,9 +56,10 @@ export const DISK_REST_EVERY = 60 * 60 * 1000;
  * The metrics of the store's disk, in the registry of whoever runs the sweep: the bytes a kind of a part holds (`disk.bytes`, by `part`
  * and `kind`, `DISK_KINDS`, and by `factory` where the part is kept by run or by task: `worktrees`, `runs`, `engine` and `sessions`),
  * the names that did not read and are in no byte (`disk.unread`, by `part`), and the bytes free on the file system that holds the
- * store and its size (`disk.free`, `disk.size`). `sessions` is the harness's own records of the sessions, kept where the harness keeps
- * them: outside the store, perhaps on another file system than the two describe, or, for a named factory's sessions, in the factory's
- * harness folder inside it (`factories/<factory>/harness`), which the walk leaves to `sessions` so no byte is counted twice.
+ * store and its size (`disk.free`, `disk.size`). `sessions` is what the harnesses keep: the records of sessions in the store
+ * (`harness-records`) and the rest of each factory's harness folder (`harness`, `factories/<factory>/harness`), which the walk reads and
+ * the records are taken off, so no byte is counted twice; and the records in the harness folder of the machine's user (`home-records`),
+ * outside the store, perhaps on another file system than the two describe.
  */
 export const DISK_METRICS = {
   bytes: Metric.gauge('disk.bytes', { description: 'the bytes a kind of a part of the store holds on disk, as the last sweep read them' }),
@@ -153,9 +154,20 @@ const named = (run: DiskRun, at: string) =>
 /** The kind a task's output is: a check's where the task was filed on the checks' harness (`HARNESSES.check`), else a session's. */
 const outputKind = (harness: string | undefined) => (harness === HARNESSES.check.name ? 'check-output' : 'session-output');
 
+/** The bytes of a task's records in the store (`handed`) and outside it (`home`), each absent where it has none there. */
+const recordsApart = ({ records, sessions = [] }: KeptReport['tasks'][number]) => {
+  if (records === undefined) return {};
+  const inStore = sessions.filter((session) => session.place === 'Handed');
+  const handed = inStore.reduce((sum, session) => sum + session.bytes, 0);
+  return {
+    ...(inStore.length > 0 ? { handed } : {}),
+    ...(inStore.length < sessions.length || sessions.length === 0 ? { home: records - handed } : {}),
+  };
+};
+
 /**
  * What the runtime answered of each task, as the pure half takes it: its journal, bodies, output (`outputKind`) and files as the
- * kinds of `engine`, its records as `sessions`.
+ * kinds of `engine`, and its records by whose folder they are in: one handed to a harness, in the store, or another, outside it.
  */
 const keptOf = (report: KeptReport) =>
   report.tasks.map((task) => ({
@@ -166,7 +178,7 @@ const keptOf = (report: KeptReport) =>
       [outputKind(task.harness)]: task.output,
       'session-files': task.files,
     },
-    ...(task.records === undefined ? {} : { sessions: task.records }),
+    ...recordsApart(task),
     unread: task.unread?.length ?? 0,
   }));
 
@@ -408,8 +420,9 @@ const importedSettled = Effect.fn('importedSettled')(function* (bytes: number) {
  *   play alone: a run is at rest where its row says finished or closed, or where the pass found it so. The answers say it for a run the
  *   rows do not have;
  * - the runtime is asked what it keeps by task (`keptAsked`), each task its run's factory's, or the default factory's: the
- *   engine's folder is said by factory, what belongs to no run answered left in the part alone, and the records its sessions left
- *   outside the store are the part `sessions` (`withKept`); a runtime that keeps no record of a session answers none, and none is said;
+ *   engine's folder is said by factory, what belongs to no run answered left in the part alone, and the records of its sessions are of
+ *   the part `sessions`, those in the store taken off the folder that holds them (`withKept`); a runtime that keeps no record of a session
+ *   answers none, and none is said;
  * - the store's root is listed (`storeRoots`, or `given` where a caller listed it), each name under a part kept by run a root of its own;
  * - the roots to walk are those of no run, of a run at work, or whose run's stamp moved since the root was walked or
  *   whose tally is `DISK_REST_EVERY` old (`diskWalked`); a root of a run at rest that has not moved is answered from the tally its last

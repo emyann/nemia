@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { Body, Tag } from 'ui/ds';
-import { CutField, PendingButton, TextLink } from '@/components/look';
+import { Body, Button, Tag } from 'ui/ds';
+import { CutField, TextLink } from '@/components/look';
 import { CutTag } from 'ui/parts';
 import { CLOSED_LABEL_KEYS, type Labels as LabelMap } from '@/lib/api/labels';
 
@@ -59,16 +59,16 @@ export function Labels({ labels, edit }: { labels: Readonly<LabelMap>; edit: (ed
           <li key={key} className="inline-flex items-center gap-1">
             <LabelTag name={key} value={value} />
             {CLOSED_LABEL_KEYS.includes(key) ? null : (
-              <PendingButton
+              <Button
                 size="xsmall"
                 variant="outlined"
                 aria-label={`Remove ${key}`}
-                pending={out?.by === 'remove' && out.key === key}
+                isLoading={out?.by === 'remove' && out.key === key}
                 isDisabled={out !== null}
                 onPress={() => send.mutate({ by: 'remove', key })}
               >
                 Remove
-              </PendingButton>
+              </Button>
             )}
           </li>
         ))}
@@ -83,9 +83,9 @@ export function Labels({ labels, edit }: { labels: Readonly<LabelMap>; edit: (ed
       >
         <CutField
           end={
-            <PendingButton type="submit" size="xsmall" variant="tonal" pending={out?.by === 'add'} isDisabled={out !== null}>
+            <Button type="submit" size="xsmall" variant="tonal" isLoading={out?.by === 'add'} isDisabled={out !== null}>
               Add
-            </PendingButton>
+            </Button>
           }
         >
           <Body size="medium" component="span" className="contents">

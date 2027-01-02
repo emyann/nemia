@@ -7,9 +7,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { listensWords, type Program } from 'objects';
-import { PendingButton, ReadTrouble } from '@/components/look';
+import { ReadTrouble } from '@/components/look';
 import { Reading, ReadingLines, Refusal } from 'ui/parts';
-import { Body, Card, CardContent, Tag, Title } from 'ui/ds';
+import { Body, Button, Card, CardContent, Tag, Title } from 'ui/ds';
 import { factoryProgramsQuery, restartAsked, restartProgram } from '@/lib/api/programs';
 import { mayKey, mayQuery } from '@/lib/api/roles';
 import { secretsGiven } from '@/lib/secretsGiven';
@@ -46,15 +46,15 @@ export function RestartProgram({ factory, program }: { factory: string; program:
   if (!stands && !restart.isPending && !restart.isSuccess) return null;
   return (
     <div className="flex min-w-0 flex-col items-start gap-2">
-      <PendingButton
+      <Button
         variant="outlined"
         size="xsmall"
         aria-label={`Restart ${name}`}
-        pending={restart.isPending || (restart.isSuccess && !stands)}
+        isLoading={restart.isPending || (restart.isSuccess && !stands)}
         onPress={() => restart.mutate()}
       >
         Restart
-      </PendingButton>
+      </Button>
       {restart.error && <Refusal error={restart.error} not="Not restarted" />}
     </div>
   );

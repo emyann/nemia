@@ -6,9 +6,8 @@
  */
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { PendingButton } from '@/components/look';
 import { AmountField } from 'ui/parts';
-import { Body } from 'ui/ds';
+import { Body, Button } from 'ui/ds';
 import { clearCostLine, factoriesQuery, setCostLine } from '@/lib/api/factories';
 import { budgetWord } from 'ui/facts/money';
 
@@ -111,18 +110,18 @@ function CostLineForm({
         className="max-w-36 min-w-0 grow basis-28"
         inputClassName="font-mono"
       />
-      <PendingButton type="submit" variant="outlined" pending={pending && asking === 'save'} isDisabled={pending || !savable}>
+      <Button type="submit" variant="outlined" isLoading={pending && asking === 'save'} isDisabled={pending || !savable}>
         {pending && asking === 'save' ? 'Saving…' : 'Save'}
-      </PendingButton>
+      </Button>
       {usd !== null && (
-        <PendingButton
+        <Button
           variant="outlined"
-          pending={pending && asking === 'clear'}
+          isLoading={pending && asking === 'clear'}
           isDisabled={pending}
           onPress={() => onChange({ kind: 'clear' })}
         >
           {pending && asking === 'clear' ? 'Clearing…' : 'Clear'}
-        </PendingButton>
+        </Button>
       )}
     </form>
   );

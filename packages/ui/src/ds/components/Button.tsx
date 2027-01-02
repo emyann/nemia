@@ -14,10 +14,10 @@ import {
 import { bounceMotion, pressArea, pressMotion } from "../motion";
 import { configOf, extendRecipe, type RecipeExtension, sayOnce, sayUnknownNames } from "../recipe";
 import { useRecipe } from "../recipes-provider";
-import { announce, focusRing, tv } from "../utils";
-import { type IconComponent, SpinnerIcon } from "../icons";
+import { focusRing, tv } from "../utils";
+import { type IconComponent } from "../icons";
 import { type ButtonSize, useButtonGroup } from "./ButtonGroup";
-import { useChosenLoadingIndicator } from "./loading-indicator-recipe";
+import { LoadingGlyph, useLoadingPress } from "./loading-button";
 
 /**
  * Material's corners of a FAB (`md.comp.fab.*.container.shape`), one class a
@@ -484,19 +484,24 @@ type BaseButtonProps = {
   /** Leading icon component, e.g. any lucide-react icon. With no children
    *  the button draws the icon alone, and takes an `aria-label`. */
   icon?: IconComponent;
-  /** The action this button started is running: a spinner takes the icon's
-   *  place, and the button takes no press and is no longer a submit button
-   *  until it is false again. It stays in the tab order and keeps its look.
+  /** The action this button started is running: a round arc, or the glyph the
+   *  project chose, takes the icon's place, and the button refuses every
+   *  press until it is false again: the pointer, the keyboard, a click from
+   *  code, and what a trigger around it (a menu, a select, a file trigger)
+   *  would open. Tab and Escape still work. It keeps its look, its place in
+   *  the tab order and the focus, and `isDisabled` is ignored meanwhile. A
+   *  submit button stays one and sends nothing, by Enter in a field either.
+   *  Its form can still be sent another way, by a second submit button or by
+   *  `form.requestSubmit()`: guard `onSubmit` where it has one.
    *  That holds for a button; a link (`href`) and a toggle (`isToggle`)
-   *  draw the spinner and still act. A form with one text field is still
-   *  submitted by Enter in that field: guard `onSubmit` there.
-   *  The spinner is a round arc, or the shapes the project chose for its
-   *  loading indicator (`extendLoadingIndicatorRecipe`). */
+   *  draw the glyph and still act. The glyph and its words are chosen once,
+   *  with `extendLoadingButtonRecipe`. */
   isLoading?: boolean;
   /** What a screen reader hears when the button starts loading while it
-   *  holds the focus: "Loading" by default. Say what is happening
-   *  ("Saving") and in the page's language. What comes of it is the page's
-   *  to say, in a snackbar or a `role="status"` line. */
+   *  holds the focus: the project's words (`extendLoadingButtonRecipe`), or
+   *  "Loading". Say what is happening ("Saving") and in the page's language.
+   *  What comes of it is the page's to say, in a snackbar or a
+   *  `role="status"` line. */
   loadingLabel?: string;
   /**
    * `round` (default) or `square`, Material's two shapes, or one the project
@@ -620,10 +625,11 @@ type ButtonComponent = {
  * router's own link takes its place (`ButtonLinkProps`). What only a button
  * takes (`type`, the `form*` props, `isPending`) stays off the link.
  *
- * Loading (`isLoading`), it draws a round arc in the icon's place, or, where
- * `RecipesProvider` or `LoadingIndicatorRecipeContext` gives a loading
- * indicator recipe, that project's shapes, at the icon's size and in the
- * content's colour. No `LoadingIndicator` is placed in it by hand.
+ * Loading (`isLoading`), it refuses every press and draws the wait in the
+ * icon's place, at the icon's size and in the content's colour: the glyph the
+ * project gave its loading buttons (`extendLoadingButtonRecipe`), else the
+ * shapes it gave its loading indicator (`extendLoadingIndicatorRecipe`), else
+ * a round arc. No `LoadingIndicator` is placed in it by hand.
  *
  * In a `ButtonGroup` it takes the group's size where it sets none, and the
  * group's corners and pressed width.
@@ -716,7 +722,6 @@ function ButtonContent({
 }: ContentProps) {
   const recipe = useButtonRecipe();
   const { stateLayer, content, icon, label } = recipe(styleProps);
-  const chosen = useChosenLoadingIndicator();
   const iconSize = isExtendedFab ? 24 : isFab ? fabIconSizes[size as FabSize] : iconSizes[size];
   const hasLabel = isExtendedFab || (!isFab && children !== undefined);
   return (
@@ -724,20 +729,7 @@ function ButtonContent({
       <div data-slot="state-layer" className={stateLayer()} />
       <div className={content()}>
         {isLoading ? (
-          // Named for the motion rule: one of the four parts that may repeat.
-          <span data-slot="button-spinner" className="inline-flex shrink-0">
-            {chosen ? (
-              // The project's shapes turn by themselves.
-              chosen.draw({ size: iconSize, className: icon({ className: classNames?.icon }) })
-            ) : (
-              <SpinnerIcon
-                className={icon({
-                  className: `animate-spin motion-reduce:animate-none ${classNames?.icon ?? ""}`,
-                })}
-                size={iconSize}
-              />
-            )}
-          </span>
+          <LoadingGlyph size={iconSize} className={icon({ className: classNames?.icon })} />
         ) : (
           Icon && (
             <span data-slot="button-icon" className={icon({ className: `inline-flex ${classNames?.icon ?? ""}` })}>
@@ -791,7 +783,7 @@ const StandardButton = React.forwardRef<HTMLButtonElement, StandardButtonProps>(
       classNames,
       children,
       isLoading,
-      loadingLabel = "Loading",
+      loadingLabel,
       variant: variantProp,
       size: sizeProp,
       shape: shapeProp,
@@ -805,16 +797,19 @@ const StandardButton = React.forwardRef<HTMLButtonElement, StandardButtonProps>(
       ...buttonProps
     } = props;
 
-    // The spinner says nothing: say that the action runs, when it starts
-    // under the focus (the press that started it left the focus here).
+    // Held here too, and by one callback: a new one at each render would
+    // take the element from the caller's and give it back.
     const own = React.useRef<HTMLButtonElement | null>(null);
-    const wasLoading = React.useRef(false);
-    React.useEffect(() => {
-      if (isLoading && !wasLoading.current && own.current?.contains(document.activeElement)) {
-        announce(loadingLabel);
-      }
-      wasLoading.current = !!isLoading;
-    }, [isLoading, loadingLabel]);
+    const hold = React.useCallback(
+      (node: HTMLButtonElement | null) => {
+        own.current = node;
+        if (typeof ref === "function") return ref(node);
+        if (ref) ref.current = node;
+      },
+      [ref],
+    );
+    // A link refuses nothing, and is given no handler to lose.
+    const waiting = useLoadingPress(own, !!isLoading && href === undefined, loadingLabel);
 
     const recipe = useButtonRecipe();
     // No axis is defaulted here: what a button leaves out is the recipe's.
@@ -903,24 +898,9 @@ const StandardButton = React.forwardRef<HTMLButtonElement, StandardButtonProps>(
       <AriaButton
         {...dataProps}
         {...buttonProps}
-        // Loading: the button keeps its place in the tab order and its look,
-        // and takes no press and submits no form. (React Aria's `isPending`
-        // does the same and leaves an unnamed announcer in the page.)
-        {...(isLoading
-          ? {
-              onPress: undefined,
-              onPressStart: undefined,
-              onPressEnd: undefined,
-              type: "button" as const,
-              "aria-disabled": true,
-            }
-          : {})}
+        {...waiting}
         className={baseStyles}
-        ref={(node) => {
-          own.current = node;
-          if (typeof ref === "function") ref(node);
-          else if (ref) ref.current = node;
-        }}
+        ref={hold}
       >
         {content}
       </AriaButton>

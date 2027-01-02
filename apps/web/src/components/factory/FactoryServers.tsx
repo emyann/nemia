@@ -11,7 +11,7 @@
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { CutFrame, PendingButton, PendingLine, Plate, ReadTrouble } from '@/components/look';
+import { CutFrame, PendingLine, Plate, ReadTrouble } from '@/components/look';
 import { ServerForm } from './ServerForm';
 import { ServerRuns, ServerStanding, ServerStart } from './ServerRuns';
 import { SideScroll } from 'ui/parts';
@@ -69,9 +69,9 @@ export function ServerRow({
           <span className="text-body-small text-on-surface-variant">{server.tools === 1 ? '1 tool' : `${server.tools} tools`}</span>
         )}
         <span className="ml-auto">
-          <PendingButton pending={removing} variant="outlined" size="xsmall" isDisabled={pending} onPress={() => onRemove(server.name)}>
+          <Button isLoading={removing} variant="outlined" size="xsmall" isDisabled={pending} onPress={() => onRemove(server.name)}>
             Remove
-          </PendingButton>
+          </Button>
         </span>
       </div>
       <ServerRuns server={server} />
@@ -188,15 +188,15 @@ export function FactoryServers({ name }: { name: string }) {
       <div className="flex flex-wrap items-center gap-3">
         <Plate count={data?.servers.length} title="MCP servers" hue="alive" quiet={servers.length === 0} />
         <span className="ml-auto" title="Checking starts a short harness session.">
-          <PendingButton
+          <Button
             variant="outlined"
             size="xsmall"
-            pending={check.isPending}
+            isLoading={check.isPending}
             isDisabled={isFetching || change.isPending}
             onPress={() => check.mutate()}
           >
             Check again
-          </PendingButton>
+          </Button>
         </span>
       </div>
       <p data-servers-told className="text-body-medium text-on-surface-variant">

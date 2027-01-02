@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FactoryDeletion, filesWords, productsFateOf } from 'objects';
-import { PendingButton, PendingLine, TextLink } from '@/components/look';
+import { PendingLine, TextLink } from '@/components/look';
 import { Refusal } from 'ui/parts';
 import { Body, Button, Card, CardContent, Checkbox, GrowSurface, GrowTrigger, Title } from 'ui/ds';
 import { deleteFactory, factoryDeletionQuery, factoryStorageQuery, type Factory } from '@/lib/api/factories';
@@ -94,15 +94,15 @@ function Question({ name, onCancel }: { name: string; onCancel: () => void }) {
         <Button variant="outlined" onPress={onCancel} isDisabled={ask.isPending}>
           Cancel
         </Button>
-        <PendingButton
-          pending={ask.isPending}
+        <Button
+          isLoading={ask.isPending}
           variant="tonal"
           color="error"
           isDisabled={runs.length > 0 && !cancel}
           onPress={() => ask.mutate()}
         >
           Delete
-        </PendingButton>
+        </Button>
       </div>
     </div>
   );

@@ -29,7 +29,8 @@ type ActionConfig = {
    *  of it does. */
   type?: "button" | "submit";
   form?: string;
-  /** What a screen reader hears when the action starts loading. */
+  /** What a screen reader hears when the action starts loading: the
+   *  project's words (`extendLoadingButtonRecipe`), or "Loading". */
   loadingLabel?: string;
 };
 
@@ -165,7 +166,7 @@ function drawnActions(actions: JSX.Element | Actions) {
       <Button
         variant="text"
         color={cancel.color}
-        onPress={cancel.isLoading ? undefined : cancel.onPress}
+        onPress={cancel.onPress}
         isLoading={cancel.isLoading}
         loadingLabel={cancel.loadingLabel}
         isDisabled={cancel.isDisabled || confirm.isLoading}
@@ -176,7 +177,7 @@ function drawnActions(actions: JSX.Element | Actions) {
       </Button>
       <Button
         color={confirm.color}
-        onPress={confirm.isLoading ? undefined : confirm.onPress}
+        onPress={confirm.onPress}
         isLoading={confirm.isLoading}
         loadingLabel={confirm.loadingLabel}
         isDisabled={confirm.isDisabled || cancel.isLoading}

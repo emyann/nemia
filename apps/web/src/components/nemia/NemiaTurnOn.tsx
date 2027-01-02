@@ -1,7 +1,6 @@
-import { PendingButton } from '@/components/look';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Body, Checkbox, Select, SelectItem, Title } from 'ui/ds';
+import { Body, Button, Checkbox, Select, SelectItem, Title } from 'ui/ds';
 import type { TurnOnBinding, TurnOnRole } from '../../../contracts/nemia-turn-on.contract.ts';
 import { bindNemia } from '../../lib/api/nemia.ts';
 import { factoryNamesQuery } from '../../lib/api/factories';
@@ -75,16 +74,16 @@ export function NemiaTurnOn() {
         </Body>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <PendingButton
+        <Button
           variant="outlined"
           size="xsmall"
           data-nemia-turn-on
-          pending={turnOn.isPending}
+          isLoading={turnOn.isPending}
           isDisabled={plan.kind === 'none-chosen'}
           onPress={() => plan.kind === 'write' && turnOn.mutate(plan.bindings)}
         >
           Turn on
-        </PendingButton>
+        </Button>
         {plan.kind === 'none-chosen' && (
           <Body size="small" component="span" colorRole="on-surface-variant" data-nemia-choose>
             Choose a factory first.

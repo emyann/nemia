@@ -7,8 +7,8 @@ import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import type { CatalogTrust, SkillInstallPlan } from 'objects';
 import type { CatalogChoice } from '../../../contracts/library-skill.contract';
 import { CopyText, RadioTile, RadioTileGroup, Refusal } from 'ui/parts';
-import { CutSelect, CutTextField, FormFields, PendingButton, PendingLine, TextLink, TrustTag } from '@/components/look';
-import { Body, Label } from 'ui/ds';
+import { CutSelect, CutTextField, FormFields, PendingLine, TextLink, TrustTag } from '@/components/look';
+import { Body, Button, Label } from 'ui/ds';
 import type { InstallSource } from '@/lib/api/skills';
 import { definitionLink } from '@/lib/factoryAddress';
 import { catalogSkillOfferOf } from '@/lib/skills';
@@ -160,9 +160,9 @@ export function UrlSource({
         <CutTextField label="Skill (optional)" value={skill} onChange={onSkill} data-skill-source-name />
       </FormFields>
       <div>
-        <PendingButton variant="outlined" data-skill-source-look pending={pending} isDisabled={source.trim() === ''} onPress={onLook}>
+        <Button variant="outlined" data-skill-source-look isLoading={pending} isDisabled={source.trim() === ''} onPress={onLook}>
           {pending ? 'Looking up…' : 'Look it up'}
-        </PendingButton>
+        </Button>
       </div>
     </div>
   );

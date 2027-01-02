@@ -41,7 +41,7 @@ const heldBy = (pid: number) => {
 /** The api over the store at `root`, its daemon ticking: how it is called, and its process. */
 const serving = async (root: string) => {
   const orch = await import('agent-orchestrator');
-  const env = { ...childEnvOf(root, [...orch.SESSION_VARIABLES, ...orch.SERVING_VARIABLES]), PORT: '0', HKB_REPO: root };
+  const env = { ...childEnvOf(root, orch.SESSION_VARIABLES), PORT: '0', HKB_REPO: root };
   const token = await seatedOn(path.join(root, 'wf'));
   const child = spawn(process.execPath, ['src/main.ts'], { cwd: API, env, stdio: ['ignore', 'pipe', 'pipe'] });
   let said = '';

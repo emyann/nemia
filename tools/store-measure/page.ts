@@ -175,16 +175,13 @@ export function built(dist: string, flags: readonly string[] = []) {
  */
 async function apiStarted(root: string, board: string) {
   const orch = await import('agent-orchestrator');
-  const env = childEnvOf(root, [...orch.SESSION_VARIABLES, ...orch.SERVING_VARIABLES]);
+  const env = childEnvOf(root, orch.SESSION_VARIABLES);
   const bin = path.join(root, 'bin');
   Object.assign(env, {
     STORE_MEASURE_ROOT: root,
     PORT: '0',
     NEMIA_BOARD_DIR: board,
     OTEL_EXPORTER_OTLP_ENDPOINT: '',
-    NEMIA_BIND: '',
-    WF_EXPOSED: '',
-    WF_SERVED_NAMES: '',
     PATH: (env.PATH ?? '')
       .split(path.delimiter)
       .filter((dir) => dir === bin || !fs.existsSync(path.join(dir, 'claude')))

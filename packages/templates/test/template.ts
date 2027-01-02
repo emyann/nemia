@@ -24,7 +24,6 @@ import {
   PlaceService,
   runWith,
   type Served,
-  SERVING_VARIABLES,
   SESSION_VARIABLES,
   storeConfigLayer,
 } from 'agent-orchestrator';
@@ -55,8 +54,7 @@ const BIN = fileURLToPath(import.meta.resolve('agent-orchestrator/bin'));
 
 /**
  * An environment on its own scratch store and home, with nothing of the test runner's: no telemetry, and none of the daemon's
- * per-session variables (`SESSION_VARIABLES`, the orchestrator's one list), which CI never sets and a step's session does, nor its
- * serving ones (`SERVING_VARIABLES`).
+ * per-session variables (`SESSION_VARIABLES`, the orchestrator's one list), which CI never sets and a step's session does.
  */
 export function storeEnv(root: string) {
   const env: NodeJS.ProcessEnv = {
@@ -68,7 +66,7 @@ export function storeEnv(root: string) {
     WF_MAX_CONCURRENT: '2',
     WF_MAX_RUNS: '2',
   };
-  for (const name of [...SESSION_VARIABLES, ...SERVING_VARIABLES, 'OTEL_EXPORTER_OTLP_ENDPOINT']) delete env[name];
+  for (const name of [...SESSION_VARIABLES, 'OTEL_EXPORTER_OTLP_ENDPOINT']) delete env[name];
   fs.mkdirSync(env.HOME!, { recursive: true });
   return env satisfies NodeJS.ProcessEnv;
 }

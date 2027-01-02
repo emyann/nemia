@@ -30,7 +30,7 @@ const running: Running = {
   builtAt: '2026-11-12T00:00:00.000Z',
   from: 'archive',
 };
-const { HKB_REPO: _noRepoOfItsOwn, WF_EXPOSED: _notExposed, ...env } = process.env;
+const { HKB_REPO: _noRepoOfItsOwn, ...env } = process.env;
 const { app } = appOf(Layer.merge(liveOf(env), ApiConfig.layer(env, running)));
 
 /** The one repository of the factory `mill`, with a workflow `dev` a card in it names. */

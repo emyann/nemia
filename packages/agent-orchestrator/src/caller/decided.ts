@@ -36,7 +36,7 @@ export const decidedInvalid = (
  * Who gave an answer, and whose decision it was where they said, as an answer's record holds both: each key only where it has a value.
  * @param said The caller as the record names them, and their statement; either undefined where it is not known.
  */
-export const givenBy = ({ actor, decided }: { readonly actor?: Actor | undefined; readonly decided?: Decided | undefined }) => ({
-  ...(actor === undefined ? {} : { actor }),
-  ...(decided === undefined ? {} : { decided }),
+export const givenBy = (said: { readonly actor?: Actor | undefined; readonly decided?: Decided | undefined }) => ({
+  ...(said.actor === undefined ? {} : { actor: said.actor }),
+  ...(said.decided === undefined ? {} : { decided: said.decided }),
 });

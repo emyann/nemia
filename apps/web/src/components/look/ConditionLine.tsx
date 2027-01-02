@@ -6,7 +6,7 @@ import { firstSentence } from '@/lib/failedCheck';
 import type { Hue } from 'ui/facts/meaning';
 import { unlinked } from '@/lib/waitLine';
 import type { WaitLine, WaitTone } from '../../../contracts/wait-line.contract.ts';
-import { CopyId } from 'ui/parts';
+import { CopyText } from 'ui/parts';
 import { MeaningTag } from './MeaningTag';
 import { TEXT_LINK } from 'ui/parts';
 
@@ -161,7 +161,7 @@ export function ConditionLine({
       )}
       {offer && (
         <div data-condition-by-hand={offer.reason} className="min-w-0 pt-1 pr-2">
-          <CopyId id={offer.command} of="command" wrap />
+          <CopyText text={offer.command} of="command" wrap />
         </div>
       )}
     </div>

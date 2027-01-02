@@ -4,7 +4,7 @@ import { Cell, Column, Row, Table, TableBody, TableHeader } from 'ui/ds';
 import { durationWords } from '@/lib/duration';
 import { waitSentence } from '@/lib/runWords';
 import { ENDED } from '@/lib/words';
-import { CopyId } from 'ui/parts';
+import { CopyText } from 'ui/parts';
 import { CutFrame, FRAMED_ROW, FRAMED_TABLE, TableAtCut } from './CutFrame';
 import { GraphMark } from './GraphMark';
 import { AT_WORK, GATE, graphRun, ON_OTHER, REFUSED } from './stories.fixture';
@@ -140,7 +140,7 @@ function Framed({ name, rows, width }: { name: string; rows: readonly string[]; 
                   <Row key={id} id={id} className={FRAMED_ROW}>
                     <Cell>{id}</Cell>
                     <Cell>
-                      <CopyId id={id} short />
+                      <CopyText text={id} short />
                     </Cell>
                   </Row>
                 ))}

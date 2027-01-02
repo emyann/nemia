@@ -2,11 +2,11 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
 import { Title } from '../ds/index.ts';
 import { atRest, tipOf } from '../../stories/play.ts';
-import { CopyId } from './CopyId.tsx';
+import { CopyText } from './CopyText.tsx';
 import { ON_CARD } from '../../stories/grounds.ts';
 
-/** A run's id with the control that copies it: short, its last four characters, whole, and whole under a title. */
-const meta: Meta = { title: 'Look/CopyId' };
+/** A text with the control that copies it: an id short, whole, under a title or wrapped, and a command or a code in its box. */
+const meta: Meta = { title: 'Look/CopyText' };
 export default meta;
 
 /**
@@ -20,7 +20,7 @@ async function idsHold(canvas: HTMLElement, boxes: readonly string[]) {
     return `${id.textContent}: ${style.borderTopWidth}, ${style.paddingLeft} ${style.paddingRight}, ${id.getBoundingClientRect().height}px tall`;
   });
   await expect(found).toEqual(boxes);
-  const drawn = [...canvas.querySelectorAll('[data-copy-id]')].map((copy) => {
+  const drawn = [...canvas.querySelectorAll('[data-copy-text]')].map((copy) => {
     const [glyph, id] = ['[data-copy-glyph]', '[data-run-id]'].map((part) => copy.querySelector(part)!.getBoundingClientRect());
     return `glyph ${glyph.width} by ${glyph.height}, ${Math.round(glyph.left - id.right)} from the id, on a line ${copy.getBoundingClientRect().height} tall`;
   });
@@ -50,8 +50,8 @@ const KEPT_INK = '[data-copied] [data-run-id] { color: var(--md-sys-color-on-sur
  * opens; and its ink takes the hue of a session at work for the moment after a copy, on a clipboard that takes anything, and its own
  * back at rest: an ink kept as it was is seen.
  */
-export const Short: StoryObj<typeof CopyId> = {
-  args: { id: 'the-tool-errors-panels-2e13', short: true },
+export const Short: StoryObj<typeof CopyText> = {
+  args: { text: 'the-tool-errors-panels-2e13', short: true },
   play: async ({ canvasElement, userEvent }) => {
     await idsHold(canvasElement, ['2e13: 0px, 0px 0px, 18px tall']);
     const id = canvasElement.querySelector('[data-run-id]')!;
@@ -76,25 +76,25 @@ export const Short: StoryObj<typeof CopyId> = {
   },
   render: (args) => (
     <div data-id-ground style={ON_CARD}>
-      <CopyId {...args} />
+      <CopyText {...args} />
     </div>
   ),
 };
 
 /** The whole id, in no box. */
-export const Whole: StoryObj<typeof CopyId> = {
-  args: { id: 'lay-the-diamond-top-e2e4' },
+export const Whole: StoryObj<typeof CopyText> = {
+  args: { text: 'lay-the-diamond-top-e2e4' },
   play: ({ canvasElement }) => idsHold(canvasElement, ['lay-the-diamond-top-e2e4: 0px, 0px 0px, 18px tall']),
   render: (args) => (
     <div data-id-ground style={ON_CARD}>
-      <CopyId {...args} />
+      <CopyText {...args} />
     </div>
   ),
 };
 
 /** The whole id under a run's title, four pixels from it, as a card lays it out: the line it stands on is as tall as the id. */
-export const UnderTitle: StoryObj<typeof CopyId> = {
-  args: { id: 'lay-the-diamond-top-e2e4' },
+export const UnderTitle: StoryObj<typeof CopyText> = {
+  args: { text: 'lay-the-diamond-top-e2e4' },
   play: async ({ canvasElement }) => {
     await idsHold(canvasElement, ['lay-the-diamond-top-e2e4: 0px, 0px 0px, 18px tall']);
     const [title, copy] = [...canvasElement.querySelector('[data-under-title]')!.children].map((child) => child.getBoundingClientRect());
@@ -106,15 +106,15 @@ export const UnderTitle: StoryObj<typeof CopyId> = {
         <Title component="span" size="medium">
           Lay the diamond top
         </Title>
-        <CopyId {...args} />
+        <CopyText {...args} />
       </div>
     </div>
   ),
 };
 
 /** Two whole ids of different lengths given one room, as the rows of a table hold them: their controls stand at one edge. */
-export const Lined: StoryObj<typeof CopyId> = {
-  args: { id: 'lay-the-diamond-top-e2e4', room: 33 },
+export const Lined: StoryObj<typeof CopyText> = {
+  args: { text: 'lay-the-diamond-top-e2e4', room: 33 },
   play: ({ canvasElement }) =>
     idsHold(canvasElement, [
       'lay-the-diamond-top-e2e4: 0px, 0px 0px, 18px tall',
@@ -123,19 +123,19 @@ export const Lined: StoryObj<typeof CopyId> = {
   render: (args) => (
     <div data-id-ground style={ON_CARD}>
       <div data-lined style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 16 }}>
-        <CopyId {...args} />
-        <CopyId {...args} id="the-board-s-frame-on-the-kit-04ys" />
+        <CopyText {...args} />
+        <CopyText {...args} text="the-board-s-frame-on-the-kit-04ys" />
       </div>
     </div>
   ),
 };
 
 /** A card's name, copied the same way: the control says it copies a card name, never a run id. */
-export const OfACard: StoryObj<typeof CopyId> = {
-  args: { id: 'decode-the-reads', of: 'card' },
+export const OfACard: StoryObj<typeof CopyText> = {
+  args: { text: 'decode-the-reads', of: 'card' },
   render: (args) => (
     <div style={ON_CARD}>
-      <CopyId {...args} />
+      <CopyText {...args} />
     </div>
   ),
   play: async ({ canvasElement }) => {
@@ -144,11 +144,11 @@ export const OfACard: StoryObj<typeof CopyId> = {
 };
 
 /** A command longer than its room, with `wrap`: it breaks between its words, never at a hyphen inside a flag or a value. */
-export const CommandWraps: StoryObj<{ id: string }> = {
-  args: { id: 'shop upgrade the-corner --add-on card-payments --to 18.0.0' },
+export const CommandWraps: StoryObj<{ text: string }> = {
+  args: { text: 'shop upgrade the-corner --add-on card-payments --to 18.0.0' },
   render: (args) => (
     <div data-box style={{ width: '14rem' }}>
-      <CopyId id={args.id} of="command" wrap />
+      <CopyText text={args.text} of="command" wrap />
     </div>
   ),
   play: async ({ canvasElement }) => {
@@ -162,11 +162,11 @@ export const CommandWraps: StoryObj<{ id: string }> = {
 };
 
 /** A card name longer than its room, with `wrap`: the id breaks across lines and the control stays inside the box beside it. */
-export const Wraps: StoryObj<{ id: string }> = {
-  args: { id: 'tools-touched-runs-at-most-h-a599' },
+export const Wraps: StoryObj<{ text: string }> = {
+  args: { text: 'tools-touched-runs-at-most-h-a599' },
   render: (args) => (
     <div data-box style={{ width: '12rem' }}>
-      <CopyId id={args.id} of="card" wrap />
+      <CopyText text={args.text} of="card" wrap />
     </div>
   ),
   play: async ({ canvasElement }) => {
@@ -178,3 +178,43 @@ export const Wraps: StoryObj<{ id: string }> = {
     await expect(id.getBoundingClientRect().height).toBeGreaterThan(parseFloat(getComputedStyle(id).lineHeight) * 1.5);
   },
 };
+
+/** A command of several lines: its first is longer than a phone, one is indented, and its last must stand alone. */
+const LINES = [
+  "sudo tee /etc/tool.d/profile <<'EOF' && sudo tool-loader --replace /etc/tool.d/profile",
+  'profile tool {',
+  '  allow,',
+  '}',
+  'EOF',
+].join('\n');
+
+/** A boxed text in a room `width` pixels wide: its words as they are copied, and it and its control inside the room. */
+const boxed = (kind: 'box' | 'code' | 'line', text: string, width: number) =>
+  ({
+    render: () => (
+      <div data-box style={{ width }}>
+        <CopyText text={text} of={kind === 'code' ? 'code' : 'command'} boxed={kind} />
+      </div>
+    ),
+    play: async ({ canvasElement }) => {
+      const box = canvasElement.querySelector('[data-box]')!;
+      await expect(box.querySelector('code')!.innerText).toBe(text);
+      const edge = box.getBoundingClientRect().right;
+      for (const one of box.querySelectorAll('code, button')) await expect(one.getBoundingClientRect().right).toBeLessThanOrEqual(edge);
+    },
+  }) satisfies StoryObj;
+
+/** A command of several lines in a box, each drawn on its own, as they are pasted. */
+export const Lines = boxed('box', LINES, 760);
+
+/** The same at a phone's width: a long line wraps in the box. */
+export const LinesNarrow = boxed('box', LINES, 328);
+
+/** A code to read off the screen and type elsewhere: larger, its characters apart. */
+export const Code = boxed('code', 'WXYZ-1234', 328);
+
+/** A command on one line that fills its room, the control at its edge. */
+export const Line = boxed('line', 'shop open the-corner', 760);
+
+/** The same longer than a phone: the line scrolls in its box. */
+export const LineNarrow = boxed('line', 'shop upgrade the-corner --add-on card-payments --to 18.0.0', 328);

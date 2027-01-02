@@ -98,7 +98,7 @@ export const Wide: StoryObj = {
     });
     const article = canvasElement.querySelector('article[data-run]')!;
     const link = article.querySelector('h3 a')!;
-    const button = article.querySelector('[data-copy-id] button')!.getBoundingClientRect();
+    const button = article.querySelector('[data-copy-text] button')!.getBoundingClientRect();
     const x = button.left + button.width / 2;
     const row = [...link.getClientRects()][0];
     const at = document.elementFromPoint(x, row.top + 1);

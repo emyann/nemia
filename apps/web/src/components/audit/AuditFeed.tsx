@@ -23,7 +23,7 @@ import {
 import { actorWords, auditAt, isOutsideEdit } from 'objects';
 import { Body, Disclosure, DisclosurePanel, DisclosureTrigger, Label, Skeleton } from 'ui/ds';
 import { cn } from 'ui/ds/utils';
-import { CopyId, DiffCount, DiffLines, Moving, MovingGroup, Reading } from 'ui/parts';
+import { CopyText, DiffCount, DiffLines, Moving, MovingGroup, Reading } from 'ui/parts';
 import { CutFrame, MeaningTag, PendingButton, TextLink } from '@/components/look';
 import type { AuditEntry, AuditEvent, OutsideEdit } from '@/lib/api/audit';
 import { writtenHref } from '@/lib/audit';
@@ -155,7 +155,7 @@ function AuditRow({ event }: { event: AuditEvent }) {
           <Label size="medium" component="span" className="text-on-surface-variant">
             To undo, run
           </Label>
-          <CopyId id={event.takeBack.command} of="command" wrap />
+          <CopyText text={event.takeBack.command} of="command" wrap />
         </div>
       )}
     </Moving>

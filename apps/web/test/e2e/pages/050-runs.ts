@@ -295,7 +295,7 @@ async function cardSays(page: Page, run: WaitingRun) {
       `the card of ${run.id} says what is asked of you`,
     );
   await expectTexts(card.getByRole('heading', { level: 3 }).locator(`a${open}`), [titleOf(run)], "the run's title, a link to its page");
-  await expectTexts(card.locator(`[data-copy-id="${run.id}"] [data-run-id]`), [run.id.slice(-4)], "its id's end");
+  await expectTexts(card.locator(`[data-copy-text="${run.id}"] [data-run-id]`), [run.id.slice(-4)], "its id's end");
   if ((await tipsOf(card.locator('[data-run-id]'), "the card's id")).join() !== run.id)
     throw new Refused(`the card of ${run.id} says its whole id in the kit's tooltip`);
   await expectCount(card.locator('[data-run-steps] [data-step]'), run.steps.length, 'its own steps as its graph');
@@ -393,9 +393,9 @@ const copyOf = (holder: Locator) =>
 async function copyDrawn(page: Page, open: OpenRuns, finished: FinishedPage) {
   const card = cardOf(page, open.waiting[0].id);
   const holders: Array<[Locator, string, (typeof TABS)[number]]> = [
-    [card.locator('[data-copy-id]'), 'a card', 'in-flight'],
-    [section(page, 'in-flight').locator('tr[data-run] [data-copy-id]').first(), 'a row in flight', 'in-flight'],
-    [section(page, 'finished').locator(`tr[data-run="${finished.runs[0].id}"] [data-copy-id]`), 'a finished row', 'finished'],
+    [card.locator('[data-copy-text]'), 'a card', 'in-flight'],
+    [section(page, 'in-flight').locator('tr[data-run] [data-copy-text]').first(), 'a row in flight', 'in-flight'],
+    [section(page, 'finished').locator(`tr[data-run="${finished.runs[0].id}"] [data-copy-text]`), 'a finished row', 'finished'],
   ];
   for (const [holder, where, tab] of holders) {
     await openRunsTab(page, tab);
@@ -403,7 +403,7 @@ async function copyDrawn(page: Page, open: OpenRuns, finished: FinishedPage) {
     if (drawn.glyph.some((side) => Math.abs(side - GLYPH) >= LAYOUT_STEP) || drawn.gap !== 7)
       throw new Refused(`the copy control of ${where} draws its glyph ${GLYPH} pixels across, 7 from the id — ${JSON.stringify(drawn)}`);
   }
-  const over = await card.locator('[data-copy-id]').evaluate((copy) => {
+  const over = await card.locator('[data-copy-text]').evaluate((copy) => {
     const title = copy.closest('article')!.querySelector('h3')!.getBoundingClientRect();
     return Math.round(title.top - copy.getBoundingClientRect().bottom);
   });
@@ -428,7 +428,7 @@ async function titleKeepsItsBox(page: Page, open: OpenRuns) {
     const was = text.nodeValue;
     text.nodeValue = over;
     try {
-      const button = article.querySelector('[data-copy-id] button')!.getBoundingClientRect();
+      const button = article.querySelector('[data-copy-text] button')!.getBoundingClientRect();
       const [x, cy] = [button.left + button.width / 2, button.top + button.height / 2];
       const rows = [...link.getClientRects()];
       const row = rows[0];
@@ -485,12 +485,12 @@ async function byKeyboard(page: Page, run: WaitingRun) {
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   const asked: string[] = [];
   const hear = (request: { url(): string }) => void (request.url().includes(`/api/runs/${run.id}`) && asked.push(request.url()));
-  await card.locator('[data-copy-id] button').focus();
+  await card.locator('[data-copy-text] button').focus();
   await page.keyboard.press('Enter');
-  await expectVisible(card.locator('[data-copy-id][data-copied]'), 'Enter on the copy control copies, and the control says so');
+  await expectVisible(card.locator('[data-copy-text][data-copied]'), 'Enter on the copy control copies, and the control says so');
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   if (copied !== run.id) throw new Refused(`the copy control copies the run's whole id, ${run.id} — the clipboard holds "${copied}"`);
-  await expectTexts(card.locator('[data-copy-id] [role="status"]'), ['Copied'], 'and says it to a screen reader');
+  await expectTexts(card.locator('[data-copy-text] [role="status"]'), ['Copied'], 'and says it to a screen reader');
   await card.getByRole('heading', { level: 3 }).locator('a').focus();
   for (let pressed = 0; pressed < 6 && !(await card.locator('button[data-step-bar]:focus').count()); pressed += 1)
     await page.keyboard.press('Tab');
@@ -549,9 +549,9 @@ async function tableByKeyboard(page: Page, finished: FinishedPage) {
       throw new Refused(`the arrow keys reach ${what} of the first finished row — they do not`);
   };
   await reach(row.locator(`a[href="/runs/${run.id}"]`), "the title's link");
-  await reach(row.locator('[data-copy-id] button'), 'the copy control');
+  await reach(row.locator('[data-copy-text] button'), 'the copy control');
   await page.keyboard.press('Enter');
-  await expectVisible(row.locator('[data-copy-id][data-copied]'), 'Enter on the copy control of a finished row copies its id');
+  await expectVisible(row.locator('[data-copy-text][data-copied]'), 'Enter on the copy control of a finished row copies its id');
   const edges = await page
     .locator('section[data-section="finished"] [data-run-id]')
     .evaluateAll((all) => all.map((id) => `${id.closest('[data-copied]') ? 'copied' : 'rest'} ${getComputedStyle(id).color}`));
@@ -593,10 +593,10 @@ const missed = (control: Locator, across: number, up: number, down: number) =>
  */
 async function finger(page: Page, open: OpenRuns, finished: FinishedPage) {
   const controls: Array<[Locator, number, number, string, (typeof TABS)[number]]> = [
-    [cardOf(page, open.waiting[0].id).locator('[data-copy-id] button'), 23, 11, 'a card', 'in-flight'],
-    [section(page, 'in-flight').locator('tr[data-run] [data-copy-id] button').first(), 23, 15, 'a row in flight', 'in-flight'],
+    [cardOf(page, open.waiting[0].id).locator('[data-copy-text] button'), 23, 11, 'a card', 'in-flight'],
+    [section(page, 'in-flight').locator('tr[data-run] [data-copy-text] button').first(), 23, 15, 'a row in flight', 'in-flight'],
     [
-      section(page, 'finished').locator(`tr[data-run="${finished.runs[1].id}"] [data-copy-id] button`),
+      section(page, 'finished').locator(`tr[data-run="${finished.runs[1].id}"] [data-copy-text] button`),
       23,
       15,
       'a finished row',
@@ -618,7 +618,7 @@ async function finger(page: Page, open: OpenRuns, finished: FinishedPage) {
         `the copy control of ${where} answers a finger 48 across, from ${up + 1} above its centre to ${down + 1} below — not at ${off.join(' and ')} of its centre`,
       );
   }
-  const clip = await page.addStyleTag({ content: '[data-copy-id] { overflow: hidden }' });
+  const clip = await page.addStyleTag({ content: '[data-copy-text] { overflow: hidden }' });
   const off = await missed(controls[2][0], 23, 23, 15);
   await clip.evaluate((style) => (style as HTMLStyleElement).remove());
   if (!off.length) throw new Refused('the probe refuses a copy control whose target is clipped — it found nothing cut');
@@ -879,7 +879,7 @@ async function rowsSay(page: Page, open: OpenRuns, finished: FinishedPage, given
   const flying = open.inFlight.filter(judged)[0];
   const row = section(page, 'in-flight').locator(`tr[data-run="${flying.id}"]`);
   await expectTexts(row.locator(`a[href="/runs/${flying.id}"]`), [titleOf(flying)], 'a row in flight says its title, a link to the run');
-  await expectTexts(row.locator(`[data-copy-id="${flying.id}"] [data-run-id]`), [flying.id.slice(-4)], "its id's end");
+  await expectTexts(row.locator(`[data-copy-text="${flying.id}"] [data-run-id]`), [flying.id.slice(-4)], "its id's end");
   if ((await tipsOf(row.locator('[data-run-id]'), "the row's id")).join() !== flying.id)
     throw new Refused(`the row of ${flying.id} says its whole id in the kit's tooltip`);
   await expectCount(row.locator('[data-run-steps] [data-step]'), flying.steps.length, 'its own steps as a rail');
@@ -1190,7 +1190,7 @@ const flightLines = (page: Page) =>
     .locator('tr[data-run]:has([data-factory])')
     .evaluateAll((rows) =>
       rows.map((row) => {
-        const [control, factory] = [row.querySelector('[data-copy-id] button')!, row.querySelector('[data-factory]')!];
+        const [control, factory] = [row.querySelector('[data-copy-text] button')!, row.querySelector('[data-factory]')!];
         const [button, named, cell] = [control, factory, factory.closest('td')!].map((part) => part.getBoundingClientRect());
         const y = named.top + named.height / 2;
         return {

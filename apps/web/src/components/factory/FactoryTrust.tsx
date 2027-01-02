@@ -5,8 +5,9 @@
  * draw its two presses under the caution, Trust and Not now, `trusting` while the trust is being given.
  */
 import { ShieldAlert } from 'lucide-react';
-import { CutPress, CopyButton } from '@/components/look';
+import { CutPress } from '@/components/look';
 import { Button } from 'ui/ds';
+import { CopyPress } from 'ui/parts';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import type { Factory } from '@/lib/api/factories';
 import { edged, ink } from 'ui/facts/meaning';
@@ -46,7 +47,7 @@ export function FactoryTrust({
               Trust {untrusted.length === 1 ? 'it' : 'them'}:{' '}
               <code className="font-mono text-body-small [overflow-wrap:anywhere] text-on-surface">{factory.commands.trust}</code>
             </span>
-            <CopyButton text={factory.commands.trust} />
+            <CopyPress text={factory.commands.trust} of="command" />
           </p>
         )}
         {(onTrust !== undefined || onLater !== undefined) && (

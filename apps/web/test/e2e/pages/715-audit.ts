@@ -54,7 +54,7 @@ export default {
         "the try's object links to the step's page",
       );
       await expectCount(
-        retry.locator(`[data-audit-take-back] [data-copy-id="nemia retry ${FAKE.id} ${FAKE.blocked} --off"]`),
+        retry.locator(`[data-audit-take-back] [data-copy-text="nemia retry ${FAKE.id} ${FAKE.blocked} --off"]`),
         1,
         "the try's take-back is a command to copy",
       );

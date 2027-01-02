@@ -8,8 +8,8 @@ import { PolicyRules } from './PolicyRules';
 import { BridgeWords } from '../step/StepFacts';
 import { TrustLine } from './NemiaTrust';
 import { NemiaTurnOn } from './NemiaTurnOn';
-import { CutTag, Reading, ReadingLines } from 'ui/parts';
-import { MeaningTag, TextLink, CopyButton, ReadTrouble } from '@/components/look';
+import { CopyPress, CutTag, Reading, ReadingLines } from 'ui/parts';
+import { MeaningTag, TextLink, ReadTrouble } from '@/components/look';
 
 /**
  * Nemia's own page, the store's own agent: while no binding names her, Turn Nemia on (the factories she works in and her role there); then
@@ -167,7 +167,7 @@ function ReachPart({ reach, bridge }: { reach: readonly string[]; bridge: Bridge
             {command}
           </code>
         </Body>
-        <CopyButton text={command} />
+        <CopyPress text={command} of="command" />
       </div>
       {rest.map((line) => (
         <Body size="small" colorRole="on-surface-variant" key={line}>

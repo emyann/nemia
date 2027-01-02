@@ -146,7 +146,8 @@ promise with the same prop: `PendingSwitch` (the kit's `Switch`, a plate that sa
 status line, `at="late"` for a read, held back, and `at="now"` for what a press asked; `Picture` for an image, whose place is held until it
 loads or fails, said with a `label` and silent without; `CutComboBox` and `CutSearch` take `reading` while what they suggest is for an
 earlier text;
-`ScanLines` for the ground of a page (`CutFrame`'s `lines` draws them on a plate); `Pager`, `TextLink` and `CopyId`; `HeldTooltip` in place of the kit's `Tooltip` inside a
+`ScanLines` for the ground of a page (`CutFrame`'s `lines` draws them on a plate); `Pager` and `TextLink`; `CopyPress` of `ui/parts`, the one control that copies, and
+`CopyText` beside it for a text drawn with that control, an id, a command or a code; `HeldTooltip` in place of the kit's `Tooltip` inside a
 `TooltipTrigger` whose trigger is no kit control, drawn only where its trigger stands, once it has stood still two frames (a scroll that
 follows the focus would close it) and, with `repeats`, only while the text it says again is cut;
 `ChoiceGroup` and `Choice` for a quick choice of one among a few peers, a filter, a view, a sort or a range (the kit's connected
@@ -251,7 +252,7 @@ files an upgrade's plan is no `Form`, since its refusal is a `RefusalBox`: its f
 field, a line or a growing `area`, with its hint. React Aria hands a form's props to any form under it, through a dialog too, so a
 dialog with a form of its own is opened from outside a `Form`, and its `refusal` never holds a `RefusalBox` (below);
 `AmountField` for an amount typed (dollars, a count, a number), `ListFilter` for the filter over a whole list, with `NothingMatches` for
-what it says when it keeps none, `CopyButton` for the press that copies a line, and `OpenWide` for the one that opens a file in the
+what it says when it keeps none, and `OpenWide` for the press that opens a file in the
 viewer. Each is shown in its stories beside it
 (`<Part>.stories.tsx`): `npm run storybook`, from `apps/web`, serves them to a person on port 6007, and a step looks at them
 through `storybook dev` on a port of its own (*Build and e2e*). A new part of the look gets its stories in the same change, and its name
@@ -577,7 +578,7 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   geometry (`cutShape`, `cutRing`, `cutPoints`, `cutEdge` and `cutHold`) is taken from `./cut` by a part of the look alone, and no
   file outside the look writes a cut, a clip path or a polygon (`test/look.test.ts`): it takes the part that draws one. A part that
   draws an edge draws it as a shape along the whole cut, and one that holds a control at its corner keeps it inside its diagonals.
-  The copy control is `packages/ui/src/parts/CopyId.tsx`.
+  The copy control is `packages/ui/src/parts/CopyPress.tsx`.
 - The look's own parts are `src/components/look`, taken through its door (`index.ts`) by every file outside it; each has its stories
   beside it (`<Part>.stories.tsx`), one a state. A breakdown is drawn once, by `look/Breakdown.tsx`: `BreakdownRows` for its rows and
   its foot, `BreakdownPreview` for the kit's rich tooltip over a focusable trigger the caller gives — the look's `StatTile` hangs its
@@ -899,8 +900,8 @@ e2e page*.
   own room (`expectRoom` in `apps/web/test/e2e/pages/052-runs-pages.ts`).
 - The kit's `xsmall` icon button answers 8 pixels beyond its box, and of two targets that overlap the later in the document wins: in a
   40-pixel row a copy control answers from 24 above its centre to 16 below (`finger` in `apps/web/test/e2e/pages/050-runs.ts`).
-- The copy control's glyph is the look's own, 12 pixels whatever size the kit hands it, and its button is pulled in around it
-  (`packages/ui/src/parts/CopyId.tsx`): its target reaches what stands 4 pixels over it, so a card's title is raised (`relative z-10`) to keep its box,
+- Beside an id, the copy control's glyph is the look's own, 12 pixels whatever size the kit hands it, and its button is pulled in around it
+  (`packages/ui/src/parts/CopyPress.tsx`): its target reaches what stands 4 pixels over it, so a card's title is raised (`relative z-10`) to keep its box,
   and a row in flight keeps 16 pixels between its title and its id.
 - The window never scrolls: an e2e scrolls and measures `main[data-frame-page]` (`scrollFrame`, `frameScrolled`, `widthPast` of
   `test/e2e/board.ts`), never `window.scrollY` or `documentElement.scrollWidth`; `widthPast` reads two frames on,

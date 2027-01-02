@@ -4,7 +4,7 @@ import { Paperclip } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
 import { Body, Cell, Column, Label, Link, Row, Table, TableBody, TableHeader } from 'ui/ds';
 import { cn } from 'ui/ds/utils';
-import { CopyId, CutTag, Moving, MovingGroup, Instant } from 'ui/parts';
+import { CopyText, CutTag, Moving, MovingGroup, Instant } from 'ui/parts';
 import { CutFrame, FRAMED_ROW, FRAMED_TABLE, MeaningTag, TableAtCut } from '@/components/look';
 import { factoriesQuery } from '@/lib/api/factories';
 import { workflowNameOf } from '@/lib/api/workflows';
@@ -190,7 +190,7 @@ export function InboxCard({
         <Body size="medium" component="p" data-title className="font-medium break-words">
           <CardLink entry={entry} className="underline decoration-outline underline-offset-4 hover:decoration-current" />
         </Body>
-        <CopyId id={entry.name} short={compact} of="card" wrap={!compact} />
+        <CopyText text={entry.name} short={compact} of="card" wrap={!compact} />
         {!compact && <LabelValues labels={entry.labels} />}
         {!compact && <LabelsMissingTag entry={entry} />}
         <Facts entry={entry} compact={compact} />
@@ -249,7 +249,7 @@ function InboxRow({ entry }: { entry: InboxEntry }) {
               className="block w-fit max-w-full truncate underline decoration-outline underline-offset-4 hover:decoration-current"
             />
           </Body>
-          <CopyId id={entry.name} of="card" wrap />
+          <CopyText text={entry.name} of="card" wrap />
           <Body
             size="small"
             colorRole="on-surface-variant"

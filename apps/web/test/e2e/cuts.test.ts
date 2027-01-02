@@ -571,10 +571,10 @@ test('a disabled press is drawn in a ground of its own, apart from the card and 
 });
 
 test('ids of different lengths given one room hold their copy controls at one edge', WAITED, async () => {
-  const page = await open('look-copyid--lined');
+  const page = await open('look-copytext--lined');
   try {
     const lefts = await page
-      .locator('[data-lined] [data-copy-id]')
+      .locator('[data-lined] [data-copy-text]')
       .evaluateAll((all) => all.map((copy) => Math.round(copy.querySelector('button')!.getBoundingClientRect().left)));
     assert.equal(lefts.length, 2, 'the story draws two ids');
     assert.equal(lefts[0], lefts[1], `the two controls stand at one left edge: ${lefts.join(' and ')}`);

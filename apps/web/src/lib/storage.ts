@@ -65,8 +65,12 @@ const HOLDS: Readonly<Record<string, string>> = {
 export type StorageBlock = {
   readonly id: string;
   readonly name: string;
+  /** Whether its name is one a person gave, which keeps its own case. */
+  readonly given?: boolean;
   /** What it holds, or which release it is; absent where its name says it. */
   readonly holds?: string;
+  /** What else is to say of it, a line each. */
+  readonly notes?: readonly string[];
   readonly fate: StorageFate;
   /** What it takes; null where nothing of it read. */
   readonly bytes: number | null;
@@ -139,6 +143,7 @@ const blockOf = (id: string, rows: readonly [StorageRow, ...StorageRow[]]) => {
   return {
     id,
     name: isUnknown ? item : name,
+    ...(isUnknown ? { given: true } : {}),
     ...(holds === undefined ? {} : { holds }),
     fate: first.fate,
     bytes: bytesOf(rows),
@@ -188,8 +193,10 @@ export const roundSize = (bytes: number) => {
 type MapBlock = {
   readonly id: string;
   readonly name: string;
+  readonly given?: boolean;
   readonly line?: string;
   readonly more?: string;
+  readonly notes?: readonly string[];
   readonly size: string;
   readonly weight: number;
   readonly fate: StorageFate;
@@ -214,9 +221,9 @@ const smallParts = (fate: StorageFate, blocks: readonly StorageBlock[]) => {
 };
 
 /**
- * The blocks as the map draws them: those too small to be read summed by fate, so what is drawn adds up to what the store takes. One
+ * The blocks as the map draws them: those too small to be read summed by fate, so what is drawn adds up to what they hold. One
  * that did not read, or holds nothing, is not drawn.
- * @param blocks The store's blocks.
+ * @param blocks The blocks of one map: the store's, or those beside it.
  */
 export const mapBlocks = (blocks: readonly StorageBlock[]) => {
   const drawn = blocks.filter((block) => (block.bytes ?? 0) > 0);
@@ -229,11 +236,13 @@ export const mapBlocks = (blocks: readonly StorageBlock[]) => {
   return [
     ...drawn
       .filter((block) => !inSum.has(block.id))
-      .map(({ id, name, holds, when, bytes, fate }) => ({
+      .map(({ id, name, given, holds, when, notes, bytes, fate }) => ({
         id,
         name,
+        ...(given === undefined ? {} : { given }),
         ...(holds === undefined ? {} : { line: holds }),
         ...(when === undefined ? {} : { more: when }),
+        ...(notes === undefined ? {} : { notes }),
         size: roundSize(bytes ?? 0),
         weight: Math.ceil((bytes ?? 0) / 1024),
         fate,

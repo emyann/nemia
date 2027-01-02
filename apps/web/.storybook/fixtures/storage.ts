@@ -1,5 +1,8 @@
-/** What the store takes, as `GET /api/server?include=storage` answers it, for the Storage page's stories and its tests. */
-import type { StorageRow, StoreStorage } from 'objects';
+/**
+ * What the store takes, as `GET /api/server?include=storage` answers it, and the scan of what is beside it, as `?include=scan` does, for
+ * the Storage page's stories.
+ */
+import type { ScanResult, StorageRow, StorageScan, StoreStorage } from 'objects';
 import { http, HttpResponse } from 'msw';
 
 /** Gigabytes as bytes. */
@@ -78,12 +81,100 @@ export const NO_DAYS = reading([
 /** Nothing measured yet. */
 export const NOT_MEASURED: StoreStorage = { at: null, free: null, size: null, bytes: null, unread: null, parts: [], strays: null };
 
+/** A folder of a scan, whole. */
+type Folder = ScanResult['folders'][number];
+
+/** A folder a scan was asked. */
+const folder = (of: Pick<Folder, 'kind' | 'path'> & Partial<Folder>) =>
+  ({ mounts: [], bytes: 0, names: 1_200, unread: 0, elsewhere: 0, fate: 'Kept', ...of }) satisfies Folder as Folder;
+
+/** A volume `name` at `path`, which each of `factories` mounts. */
+const volume = (name: string, path: string, factories: readonly string[], readOnly: boolean, of: Partial<Folder> = {}) =>
+  folder({ kind: 'Volume', path, mounts: factories.map((factory) => ({ factory, volume: name, readOnly })), ...of });
+
+/** A whole result of `folders`, its sums theirs. */
+const found = (folders: readonly Folder[], of: Partial<ScanResult> = {}) => ({
+  startedAt: '2027-01-01T21:12:00.000Z',
+  elapsedMs: 134_000,
+  names: 412_300,
+  bytes: folders.reduce((sum, one) => sum + (one.bytes ?? 0), 0),
+  unread: folders.reduce((sum, one) => sum + one.unread, 0),
+  factoriesUnread: [],
+  folders,
+  ...of,
+}) satisfies ScanResult;
+
+/** What a scan found, near the figures of the picture: one thing for the person, and a folder with no size. */
+const FOUND = found([
+  volume('Store copy', '/srv/store-copy', ['mill', 'harbour'], true, { bytes: gb(12), fate: 'Yours', judgedAt: 'Root' }),
+  volume('packages', '/srv/cache/packages', ['mill'], false, { bytes: gb(6.4), elsewhere: 2, unread: 3 }),
+  folder({ kind: 'Runtime', path: '/var/lib/engine', bytes: gb(4.3) }),
+  folder({ kind: 'Client', path: '/home/mira/.cache/nemia', bytes: gb(2.7) }),
+  volume('notes', '/home/mira', ['harbour'], true, { bytes: null, unsized: 'Home', names: 0 }),
+]);
+
+/** No scan was ever started. */
+export const NEVER_SCANNED: StorageScan = { phase: 'None', startedAt: null, elapsedMs: null, names: null, folders: null, last: null };
+
+/** The first scan at work. */
+export const SCANNING: StorageScan = {
+  phase: 'Running',
+  startedAt: '2027-01-01T21:12:00.000Z',
+  elapsedMs: 62_000,
+  names: 184_000,
+  folders: { read: 2, total: 5 },
+  last: null,
+};
+
+/** A scan that read all it was asked. */
+export const SCANNED: StorageScan = {
+  ...SCANNING,
+  phase: 'Succeeded',
+  elapsedMs: FOUND.elapsedMs,
+  names: FOUND.names,
+  folders: { read: 5, total: 5 },
+  last: FOUND,
+};
+
+/** The first scan, stopped. */
+export const STOPPED: StorageScan = { ...SCANNING, phase: 'Stopped' };
+
+/** The first scan, which could not go on. */
+export const FIRST_FAILED: StorageScan = { ...SCANNING, phase: 'Failed', message: 'The daemon ended while it ran.' };
+
+/** Another scan at work, over what the last whole one found. */
+export const RESCANNING: StorageScan = { ...SCANNING, startedAt: '2027-01-02T08:30:00.000Z', last: FOUND };
+
+/** Another scan, which could not go on. */
+export const SCAN_FAILED: StorageScan = { ...RESCANNING, phase: 'Failed', message: 'The daemon ended while it ran.' };
+
+/** A scan of a server with nothing of Nemia's outside its store. */
+export const NOTHING_BESIDE: StorageScan = { ...SCANNED, last: found([], { elapsedMs: 300, names: 0 }) };
+
+/** The api's refusal of a stop where no scan runs. */
+const NONE_RUNS = { kind: 'Status', apiVersion: 'nemia/v1', status: 'Failure', reason: 'NotFound', message: 'No scan runs.', code: 404 };
+
 /**
- * Answers the page's one read, and refuses any other part of the server.
+ * Answers the page's two reads, the store's and the scan's, and the scan's start and stop, and refuses any other part of the server.
  * @param storage What the store takes.
+ * @param scan Where the scan stands as the story opens; none was ever started where it is left out.
+ * @param over What the scan had come to by itself when a stop is asked, which the api then refuses; left out, the stop stops it.
  */
-export const storageAnswered = (storage: StoreStorage) =>
-  http.get('/api/server', ({ request }) => {
-    const include = new URL(request.url).searchParams.get('include');
-    return include === 'storage' ? HttpResponse.json({ storage }) : HttpResponse.json({ asked: include }, { status: 500 });
-  });
+export const storageAnswered = (storage: StoreStorage, scan: StorageScan = NEVER_SCANNED, over?: StorageScan) => {
+  let now = scan;
+  return [
+    http.get('/api/server', ({ request }) => {
+      const include = new URL(request.url).searchParams.get('include');
+      if (include === 'storage') return HttpResponse.json({ storage });
+      return include === 'scan' ? HttpResponse.json({ scan: now }) : HttpResponse.json({ asked: include }, { status: 500 });
+    }),
+    http.post('/api/server/scan', () => {
+      now = { ...SCANNING, startedAt: '2027-01-02T08:30:00.000Z', elapsedMs: 0, names: 0, folders: { read: 0, total: 0 }, last: now.last };
+      return HttpResponse.json(now);
+    }),
+    http.delete('/api/server/scan', () => {
+      now = over ?? { ...now, phase: 'Stopped' };
+      return over === undefined ? HttpResponse.json(now) : HttpResponse.json(NONE_RUNS, { status: 404 });
+    }),
+  ];
+};

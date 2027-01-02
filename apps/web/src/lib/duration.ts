@@ -1,4 +1,7 @@
-/** How long something took, in words: the board's one writer of a duration, every page's. Pure. */
+/**
+ * How long something took, in words: the board's one writer of a duration, every page's, short (`durationWords`) or, in a sentence, with
+ * its units spelled (`spelledDuration`). Pure.
+ */
 
 /** How fine a duration is said: to the second for a try, a turn or a run's clock, to the minute where a row or a wait has less room. */
 type DurationGrain = 'second' | 'minute';
@@ -20,3 +23,16 @@ export function durationWords(ms: number, grain: DurationGrain) {
   if (h < 24) return `${h}h ${pad(m % 60)}m`;
   return `${Math.floor(h / 24)}d ${h % 24}h`;
 }
+
+/**
+ * A duration in a sentence, to the second and in its two largest units: `45 s`, `2 min 14 s`, `1 h 3 min`; a unit that holds none is left
+ * out. One below zero is read as none.
+ * @param ms The duration, in ms.
+ */
+export const spelledDuration = (ms: number) => {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const m = Math.floor(s / 60);
+  if (m === 0) return `${s} s`;
+  const [large, small] = m < 60 ? [`${m} min`, s % 60 && `${s % 60} s`] : [`${Math.floor(m / 60)} h`, m % 60 && `${m % 60} min`];
+  return small ? `${large} ${small}` : large;
+};

@@ -1,10 +1,12 @@
 /**
- * The Storage page: what is free, what Nemia holds, what leaves on its own and what is the person's to decide; the store as a map by kind;
- * the two lists that say when things leave and what only a person removes; and how long finished runs are kept, with the way to change it.
- * It asks the api for one read (`storageQuery`). Nothing moves but the folds and the Change menu: a new reading is drawn in place.
+ * The Storage page: what is free, what Nemia holds, what leaves on its own and what is the person's to decide; the store as a map by kind,
+ * and beside it, on the same scale, what the last scan found outside the store, or the block that starts one; the two lists that say when
+ * things leave and what only a person removes; and how long finished runs are kept, with the way to change it. It asks the api for two
+ * reads (`storageQuery`, `scanQuery`). Nothing moves but the folds, the Change menu and what a press of the scan's changes
+ * (`StorageScan`): a new reading is drawn in place.
  */
 import { useQuery } from '@tanstack/react-query';
-import type { StorageFate, StoreStorage } from 'objects';
+import type { ScanResult, StorageFate, StoreStorage } from 'objects';
 import type { ReactNode } from 'react';
 import { CutFrame, Fold, ReadTrouble, SpaceLegend, SpaceMap, type SpaceTone } from '@/components/look';
 import { placeHref } from '@/components/nav/nav';
@@ -22,9 +24,11 @@ import {
   storageBlocks,
   type StorageBlock,
 } from '@/lib/storage';
+import { notCounted, scanBlocks, scanShown } from '@/lib/storageScan';
 import { Body, Button, Headline, Label, Menu, Skeleton, Title } from 'ui/ds';
 import { cn } from 'ui/ds/utils';
 import { FileName, Instant, Reading, Refusal } from 'ui/parts';
+import { NotCountedList, ScanBlock, ScanLine, useFocusOnPress, useScan } from './StorageScan';
 
 /** How the map draws each fate. */
 const TONE: Record<StorageFate, SpaceTone> = { Kept: 'kept', Leaves: 'leaves', Yours: 'yours' };
@@ -57,19 +61,41 @@ const sizeOr = (bytes: number | null) => (bytes === null ? 'Not read' : roundSiz
 /** The blocks of one fate. */
 const fated = (blocks: readonly StorageBlock[], fate: StorageFate) => blocks.filter((block) => block.fate === fate);
 
+/** What Nemia takes and what that covers: the store alone, or the store and what the last scan found beside it. */
+const nemiaOf = (store: number | null, last: ScanResult | null) =>
+  last === null || store === null
+    ? { size: sizeOr(store), beside: 'the store alone' }
+    : { size: roundSize(store + last.bytes), beside: `${roundSize(store)} in the store, ${roundSize(last.bytes)} beside it` };
+
+/** How many things are the person's to decide, in the store and, after a scan, beside it. */
+const yoursWords = (store: readonly StorageBlock[], beside: readonly StorageBlock[], last: ScanResult | null) => {
+  const inStore = `${store.length} thing${store.length === 1 ? '' : 's'} in the store`;
+  return last === null ? inStore : `${inStore}, ${beside.length} beside it`;
+};
+
 /** The four figures, two by two, four in a row once there is room. */
-function Figures({ storage, blocks }: { storage: StoreStorage; blocks: readonly StorageBlock[] }) {
-  const yours = fated(blocks, 'Yours');
+function Figures({
+  storage,
+  blocks,
+  beside,
+  last,
+}: {
+  storage: StoreStorage;
+  blocks: readonly StorageBlock[];
+  beside: readonly StorageBlock[];
+  last: ScanResult | null;
+}) {
+  const [inStore, outside] = [fated(blocks, 'Yours'), fated(beside, 'Yours')];
   return (
     <div className="grid grid-cols-2 gap-3 @3xl/page:grid-cols-4 @3xl/page:gap-4">
       <Figure name="Free" size={sizeOr(storage.free)} beside={storage.size === null ? 'on this disk' : `of ${roundSize(storage.size)}`} />
-      <Figure name="Nemia" size={sizeOr(storage.bytes)} beside="the store alone" />
-      <Figure name="Leaves on its own" size={roundSize(bytesIn(fated(blocks, 'Leaves')))} beside="as runs end and age" />
+      <Figure name="Nemia" {...nemiaOf(storage.bytes, last)} />
+      <Figure name="Leaves on its own" size={roundSize(bytesIn(fated(blocks, 'Leaves')))} beside="from the store, as runs age" />
       <Figure
         name="Yours to decide"
-        size={roundSize(bytesIn(yours))}
-        beside={`${yours.length} thing${yours.length === 1 ? '' : 's'}`}
-        yours={yours.length > 0}
+        size={roundSize(bytesIn([...inStore, ...outside]))}
+        beside={yoursWords(inStore, outside, last)}
+        yours={inStore.length + outside.length > 0}
       />
     </div>
   );
@@ -77,7 +103,7 @@ function Figures({ storage, blocks }: { storage: StoreStorage; blocks: readonly 
 
 /** A heading with what it comes to at the end of its line. */
 const TotalHead = ({ name, total, yours = false }: { name: string; total: string; yours?: boolean }) => (
-  <div className="flex items-baseline justify-between gap-3">
+  <div className="flex flex-wrap items-baseline justify-between gap-x-3">
     <Label size="large" component="h2" className={cn('m-0 uppercase', yours && 'text-yours')}>
       {name}
     </Label>
@@ -87,21 +113,28 @@ const TotalHead = ({ name, total, yours = false }: { name: string; total: string
   </div>
 );
 
-/** One row of a list: a block's name, what it holds and when it leaves, and its size. */
-const Row = ({ block: { name, holds, when, bytes } }: { block: StorageBlock }) => (
+/** One row of a list: a block's name, what it holds, what else is to say of it and when it leaves, and its size. */
+const Row = ({ block: { name, holds, notes = [], when, bytes } }: { block: StorageBlock }) => (
   <li data-storage-row={name} className="flex items-center justify-between gap-3 border-b border-outline-variant py-2.5">
     <div className="flex min-w-0 flex-col">
       <Title size="small" component="span" className="min-w-0">
         <FileName name={name} />
       </Title>
       <Body size="medium" component="span" colorRole="on-surface-variant" className="wrap-anywhere">
-        {[holds, when].filter((part) => part !== undefined).join(' · ')}
+        {[holds, ...notes, when].filter((part) => part !== undefined).join(' · ')}
       </Body>
     </div>
     <Body size="medium" component="span" className="shrink-0 font-mono">
       {sizeOr(bytes)}
     </Body>
   </li>
+);
+
+/** A quiet line. */
+const Quiet = ({ children }: { children: ReactNode }) => (
+  <Body size="medium" component="p" colorRole="on-surface-variant" className="m-0 min-w-0 wrap-anywhere">
+    {children}
+  </Body>
 );
 
 /** Some rows of a list. */
@@ -113,12 +146,28 @@ const Rows = ({ blocks }: { blocks: readonly StorageBlock[] }) => (
   </ul>
 );
 
-/** A list of what has one fate, the largest first, with its total; the rows past `most` folded into one that opens them in place. */
-function FateList({ name, blocks, most, yours }: { name: string; blocks: readonly StorageBlock[]; most?: number; yours?: boolean }) {
+/**
+ * A list of what has one fate, the largest first, with its total and what it `covers`; the rows past `most` folded into one that opens them
+ * in place.
+ */
+function FateList({
+  name,
+  covers,
+  blocks,
+  most,
+  yours,
+}: {
+  name: string;
+  covers: string;
+  blocks: readonly StorageBlock[];
+  most?: number;
+  yours?: boolean;
+}) {
   const rest = blocks.slice(most ?? blocks.length);
   return (
     <section data-storage-list={name} className="flex min-w-0 flex-col gap-1">
       <TotalHead name={name} total={roundSize(bytesIn(blocks))} yours={yours === true && blocks.length > 0} />
+      <Quiet>{covers}</Quiet>
       {blocks.length === 0 ? (
         <Body size="medium" component="p" colorRole="on-surface-variant" className="m-0">
           Nothing
@@ -162,13 +211,6 @@ function Change({ factories }: { factories: readonly FactoryDays[] }) {
   );
 }
 
-/** A quiet line of the retention. */
-const Kept = ({ children }: { children: ReactNode }) => (
-  <Body size="medium" component="p" colorRole="on-surface-variant" className="m-0 min-w-0 wrap-anywhere">
-    {children}
-  </Body>
-);
-
 /** What the line says of the days the factories keep, or undefined where none says any. */
 const keptWords = (factories: readonly FactoryDays[]) => {
   const line = retentionLine(factories.map(({ days }) => days));
@@ -190,48 +232,137 @@ function Retention({ parts }: { parts: StoreStorage['parts'] }) {
     <section data-storage-retention aria-label="How long runs are kept" className="flex flex-col gap-2">
       {words !== undefined && (
         <div className="flex items-center justify-between gap-3">
-          <Kept>{words}</Kept>
+          <Quiet>{words}</Quiet>
           <Change factories={live} />
         </div>
       )}
       {deleted.map(({ factory, days }) => (
-        <Kept key={factory}>{`${factory}: ${daysWords(days)} · deleted factory`}</Kept>
+        <Quiet key={factory}>{`${factory}: ${daysWords(days)} · deleted factory`}</Quiet>
       ))}
-      {said.length === 0 && <Kept>Nothing leaves by age on this server</Kept>}
+      {said.length === 0 && <Quiet>Nothing leaves by age on this server</Quiet>}
     </section>
   );
 }
 
 /** When the reading was taken, and how many names it could not read. */
 const Measured = ({ at, unread }: { at: string; unread: number | null }) => (
-  <Body size="medium" component="p" colorRole="on-surface-variant" className="m-0 @3xl/page:self-end">
+  <Body size="medium" component="p" colorRole="on-surface-variant" className="m-0">
     Measured <Instant at={at} />
     {unread ? ` · ${unread} name${unread === 1 ? '' : 's'} not read` : ''}
   </Body>
 );
 
-/** A reading, drawn whole. The map's grid has one column, which what stands beside the store joins as a second. */
-function Shown({ storage, at }: { storage: StoreStorage; at: string }) {
+/** A side's blocks as the map draws them. */
+const toneBlocks = (blocks: readonly StorageBlock[]) => mapBlocks(blocks).map(({ fate, ...block }) => ({ ...block, tone: TONE[fate] }));
+
+/** A line in the place of a map there is none of. */
+const NoMap = ({ children }: { children: ReactNode }) => (
+  <Body size="large" component="p" className="m-0">
+    {children}
+  </Body>
+);
+
+/** The store's side: its map, or that nothing has measured it. */
+const storeSide = (storage: StoreStorage, blocks: readonly StorageBlock[]) =>
+  storage.at === null
+    ? { id: 'store', head: <TotalHead name="The store" total="Not measured" />, instead: <NoMap>Not measured yet.</NoMap> }
+    : {
+        id: 'store',
+        head: <TotalHead name="The store" total={sizeOr(storage.bytes)} />,
+        label: 'Store by kind',
+        blocks: toneBlocks(blocks),
+      };
+
+/** What a scan is read and asked by. */
+type Scanner = ReturnType<typeof useScan>;
+
+/** What the page draws of the scan, once it has been read. */
+const shownOf = ({ scan }: Scanner) => (scan === undefined ? undefined : scanShown(scan.phase, scan.last !== null));
+
+/** The side beside the store: what the last whole scan found, the block that starts one, or where the read of it stands. */
+const besideSide = (scanner: Scanner, blocks: readonly StorageBlock[]) => {
+  const { scan, error } = scanner;
+  const shown = shownOf(scanner);
+  const side = { id: 'beside' };
+  if (scan === undefined || shown === undefined)
+    return {
+      ...side,
+      head: <TotalHead name="Beside it" total={error === null ? '' : 'Not read'} />,
+      instead: error === null ? <Skeleton className="h-60" /> : <Refusal error={error} not="Not read" />,
+    };
+  if (scan.last === null)
+    return {
+      ...side,
+      head: <TotalHead name="Beside it" total="Not scanned" />,
+      instead: <ScanBlock scanner={{ ...scanner, scan }} shown={shown} />,
+    };
+  const head = <TotalHead name="Beside it" total={roundSize(scan.last.bytes)} />;
+  if (bytesIn(blocks) > 0) return { ...side, head, label: 'Beside the store', blocks: toneBlocks(blocks) };
+  const isEmpty = scan.last.folders.length === 0;
+  return { ...side, head, instead: <NoMap>{isEmpty ? 'Nothing is beside the store.' : 'Nothing beside the store has a size.'}</NoMap> };
+};
+
+/** When the store was measured, and the last scan's line beside it, once there is a result. */
+function Heads({ storage, scanner }: { storage: StoreStorage; scanner: Scanner }) {
+  const { scan } = scanner;
+  const shown = shownOf(scanner);
+  const last = scan?.last ?? null;
+  if (storage.at === null && last === null) return null;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+      {storage.at !== null && <Measured at={storage.at} unread={storage.unread} />}
+      {scan !== undefined && shown !== undefined && last !== null && <ScanLine scanner={{ ...scanner, scan }} shown={shown} last={last} />}
+    </div>
+  );
+}
+
+/** The blocks with the largest first, of the store and beside it alike. */
+const together = (blocks: readonly StorageBlock[], beside: readonly StorageBlock[]) =>
+  [...blocks, ...beside].sort((a, b) => (b.bytes ?? -1) - (a.bytes ?? -1));
+
+/** What is the person's to decide and what leaves, each list with what it covers, and how long runs are kept. */
+const Lists = ({
+  storage,
+  blocks,
+  beside,
+  last,
+}: {
+  storage: StoreStorage;
+  blocks: readonly StorageBlock[];
+  beside: readonly StorageBlock[];
+  last: ScanResult | null;
+}) => (
+  <div className="flex min-w-0 flex-col gap-6">
+    <FateList
+      name="Yours to decide"
+      covers={last === null ? 'The store alone' : 'The store and beside it'}
+      blocks={fated(together(blocks, beside), 'Yours')}
+      most={ROWS}
+      yours
+    />
+    <FateList name="Leaves on its own" covers="The store alone" blocks={fated(blocks, 'Leaves')} />
+    <Retention parts={storage.parts} />
+  </div>
+);
+
+/** A reading, with the scan beside it; before the store is measured, the maps alone, with no figure and no list. */
+function Shown({ storage, scanner }: { storage: StoreStorage; scanner: Scanner }) {
+  const last = scanner.scan?.last ?? null;
   const blocks = storageBlocks(storage.parts);
+  const beside = scanBlocks(last?.folders ?? []);
+  const isMeasured = storage.at !== null;
+  const held = { storage, blocks, beside, last };
   return (
     <>
-      <Measured at={at} unread={storage.unread} />
-      <Figures storage={storage} blocks={blocks} />
-      <div className="grid gap-x-8 gap-y-8 @5xl/page:grid-cols-[minmax(0,1fr)_22rem]">
+      <Heads storage={storage} scanner={scanner} />
+      {isMeasured && <Figures {...held} />}
+      <div className={cn('grid gap-x-8 gap-y-8', isMeasured && '@5xl/page:grid-cols-[minmax(0,1fr)_22rem]')}>
         <div className="flex min-w-0 flex-col gap-4">
-          <SpaceLegend />
-          <div className="grid min-w-0 gap-3">
-            <div className="flex min-w-0 flex-col gap-2">
-              <TotalHead name="The store" total={sizeOr(storage.bytes)} />
-              <SpaceMap label="Store by kind" blocks={mapBlocks(blocks).map(({ fate, ...block }) => ({ ...block, tone: TONE[fate] }))} />
-            </div>
-          </div>
+          <SpaceLegend {...(scanner.scan?.last === null ? { dashed: 'Not scanned' } : {})} />
+          <SpaceMap sides={[storeSide(storage, blocks), besideSide(scanner, beside)]} />
+          <NotCountedList items={notCounted(storage.parts, last)} />
         </div>
-        <div className="flex min-w-0 flex-col gap-6">
-          <FateList name="Yours to decide" blocks={fated(blocks, 'Yours')} most={ROWS} yours />
-          <FateList name="Leaves on its own" blocks={fated(blocks, 'Leaves')} />
-          <Retention parts={storage.parts} />
-        </div>
+        {isMeasured && <Lists {...held} />}
       </div>
     </>
   );
@@ -252,19 +383,17 @@ const StorageReading = () => (
 /** The Storage page. */
 export function StoragePage() {
   const { data, error, isError } = useQuery(storageQuery);
+  const scanner = useScan();
+  const page = useFocusOnPress(data === undefined ? undefined : shownOf(scanner)?.press);
   const answer = data === undefined ? null : { content: data.at !== null, current: true };
   const shown = readShown({ asked: true, failed: isError && data === undefined, answer });
   return (
-    <article data-storage-page={shown} className="flex min-w-0 flex-col gap-6">
+    <article {...page} data-storage-page={shown} className="flex min-w-0 flex-col gap-6">
       {shown === 'trouble' && error && <Refusal error={error} not="Not read" />}
       {shown === 'reading' && <StorageReading />}
-      {shown === 'nothing' && (
-        <Body size="large" component="p" className="m-0">
-          Not measured yet.
-        </Body>
-      )}
-      {data !== undefined && data.at !== null && <Shown storage={data} at={data.at} />}
+      {data !== undefined && <Shown storage={data} scanner={scanner} />}
       {isError && data !== undefined && <ReadTrouble what="the storage again" error={error} />}
+      {scanner.error !== null && scanner.scan !== undefined && <ReadTrouble what="the scan again" error={scanner.error} />}
     </article>
   );
 }

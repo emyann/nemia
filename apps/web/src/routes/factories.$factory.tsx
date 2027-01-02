@@ -18,9 +18,9 @@ export const Route = createFileRoute('/factories/$factory')({
     if (factories.some((f) => f.name === params.factory))
       throw redirect({ href: `${placeHref('runs', params.factory)}${defaultStringifySearch(location.search)}`, replace: true });
   },
-  staticData: { frame: 'bleed' },
+  staticData: { frame: 'reading' },
   component: FactoryPage,
-  errorComponent: ({ error }) => <ReadTrouble what="the factories" error={error} className="p-4" />,
+  errorComponent: ({ error }) => <ReadTrouble what="the factories" error={error} />,
 });
 
 /**
@@ -40,35 +40,33 @@ const RouterLinkButton = routeLink(Button);
 function NoSuchFactory({ name }: { name: string }) {
   const { data: store } = useQuery(storeQuery);
   return (
-    <div className="flex h-[calc(100svh-var(--frame-top)-var(--frame-lines)-var(--frame-foot))] items-center justify-center p-6">
-      <Card variant="outlined" className="w-full max-w-sm" classNames={{ content: 'gap-4' }} data-no-factory={name}>
-        <CardContent
-          headline={
-            <Title size="medium" component="h2">
-              Unknown factory
-            </Title>
-          }
-          supportingText={
-            <>
-              Make {name}{' '}
-              {store ? (
-                <>
-                  with <code>{store.fileFactory}</code>
-                </>
-              ) : (
-                'from the command line'
-              )}
-              .
-            </>
-          }
-          actions={
-            <RouterLinkButton to="/" variant="outlined" size="xsmall">
-              Home
-            </RouterLinkButton>
-          }
-          classNames={{ header: 'mb-0', actions: 'mt-0 justify-start' }}
-        />
-      </Card>
-    </div>
+    <Card variant="outlined" className="w-full max-w-sm" classNames={{ content: 'gap-4' }} data-no-factory={name}>
+      <CardContent
+        headline={
+          <Title size="medium" component="h2">
+            Unknown factory
+          </Title>
+        }
+        supportingText={
+          <>
+            Make {name}{' '}
+            {store ? (
+              <>
+                with <code>{store.fileFactory}</code>
+              </>
+            ) : (
+              'from the command line'
+            )}
+            .
+          </>
+        }
+        actions={
+          <RouterLinkButton to="/" variant="outlined" size="xsmall">
+            Home
+          </RouterLinkButton>
+        }
+        classNames={{ header: 'mb-0', actions: 'mt-0 justify-start' }}
+      />
+    </Card>
   );
 }

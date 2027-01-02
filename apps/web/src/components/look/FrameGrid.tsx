@@ -2,17 +2,17 @@ import type { ReactNode } from 'react';
 import { FRAME_AREA, FRAME_EDGE } from '@/lib/classes';
 
 /**
- * How much of the frame's grid a page takes: `wide` the whole of it, `reading` its measure, `--frame-measure`, centred in it,
- * and `bleed` the whole column with no grid, for a page that fills the window by height or wears a ground across it.
+ * How wide a page's content may grow, never where it starts, which is the frame's left edge for each: `wide` the whole of the frame's
+ * grid, `reading` its measure, `--frame-measure`, and `bleed` the whole column with no grid, for a page that fills the window by
+ * height or wears a ground across it.
  */
 export type PageSpan = 'wide' | 'reading' | 'bleed';
 
 /**
  * The frame's one grid: the edges (`FRAME_EDGE`), the gutter (`--frame-gutter`, 1rem, 1.5rem from a 3xl column) and four, eight then twelve
  * columns by the page's column (the frame's named container), never by the window. The grid is the frame's one content area
- * (`FRAME_AREA`): fluid
- * between the edges up to `--frame-max`, centred in the column past it. What it holds takes the `span` it is given (`reading` centres
- * its measure, `--frame-measure`, in it).
+ * (`FRAME_AREA`): fluid up to `--frame-max`, from the left edge. What it holds takes the `span` it is given, from the same edge
+ * (`reading` runs to `--frame-measure` at most).
  *
  * @param props.span - how much of the grid the page takes.
  * @param props.fills - whether what it holds takes the height left in a column that is a flex column.
@@ -38,7 +38,7 @@ export function FrameGrid({
       >
         <div
           data-frame-span={span}
-          className={`col-span-full min-w-0 ${fills ? 'flex flex-col ' : ''}${span === 'reading' ? 'mx-auto w-full max-w-(--frame-measure) ' : ''}${className ?? ''}`.trimEnd()}
+          className={`col-span-full min-w-0 ${fills ? 'flex flex-col ' : ''}${span === 'reading' ? 'w-full max-w-(--frame-measure) ' : ''}${className ?? ''}`.trimEnd()}
         >
           {children}
         </div>

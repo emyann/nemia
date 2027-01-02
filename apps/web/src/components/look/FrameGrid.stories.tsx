@@ -24,7 +24,7 @@ type Story = StoryObj<typeof FrameGrid>;
 /** The whole grid. */
 export const Wide: Story = {};
 
-/** A page that is read: its measure, centred in the grid. */
+/** A page that is read: its measure, from the grid's left edge. */
 export const ReadingMeasure: Story = { args: { span: 'reading' } };
 
 /** At 360 px: the page takes the column between its edges. */

@@ -23,11 +23,14 @@ export const FLOOR_BOX = 'overflow-hidden border border-outline-variant';
 /** The floor of a run's page, one of the pages read most: ruled above and below and boxed by nothing, so a node on it is a first box. */
 export const FLOOR_RULED = 'overflow-hidden border-y border-outline-variant';
 
-/** The frame's left and right edge, the same on every page: the grid's own and the strip of tabs'. */
+/**
+ * The frame's left and right edge, the same on every page: the grid's own and the strip of tabs'; the head's row wears it by its own
+ * container.
+ */
 export const FRAME_EDGE = 'px-3 @lg/page:px-6';
 
 /**
- * The frame's one content area: fluid between the edges up to `--frame-max`, centred in the page's column past it. The grid,
- * the head's row and the tabs strip take it.
+ * The frame's one content area: fluid up to `--frame-max`, and starting at the frame's left edge however wide the page's column is. The
+ * grid, the head's row and the tabs strip take it.
  */
-export const FRAME_AREA = 'mx-auto w-full max-w-(--frame-max)';
+export const FRAME_AREA = 'w-full max-w-(--frame-max)';

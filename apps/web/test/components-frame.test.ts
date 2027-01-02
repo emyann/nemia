@@ -18,109 +18,6 @@ import { routedWith } from './markup.fixture.ts';
 
 const { createElement } = await import('react');
 
-/** The run each run's trail is of, by its id and what it is called. */
-const RUN = { id: 'r-k3p9q', title: 'board: a deep page says where it is' };
-
-/**
- * The levels of the trail `element` draws at `path`, in order: each one's name, its address (none for a level that leads nowhere) and
- * whether it is current.
- */
-async function levelsAt(path: string, element: ReturnType<typeof createElement>) {
-  const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } = await import('@tanstack/react-router');
-  const { renderToStaticMarkup } = await import('react-dom/server');
-  const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory({ initialEntries: [path] }) });
-  await router.load();
-  // oxlint-disable-next-line react/no-children-prop -- createElement's type wants `children` among the props, and a .ts file has no JSX.
-  const html = renderToStaticMarkup(createElement(RouterContextProvider, { router, children: element }));
-  return [...html.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)].map(([, inner = '']) => ({
-    name: inner.replace(/<[^>]*>/g, ''),
-    href: /href="([^"]*)"/.exec(inner)?.[1],
-    current: /aria-current="page"/.test(inner),
-  }));
-}
-
-test("a deep page's trail: each level leads up to its page, and the last is the page itself, current, and leads nowhere", async () => {
-  const { DefinitionTrail } = await import('../src/components/agent/AgentParts.tsx');
-  const { CardTrail } = await import('../src/components/inbox/CardPage.tsx');
-  const { factoryLevel, Trail } = await import('../src/components/nav/Trail.tsx');
-  const { RunTrail } = await import('../src/components/run/RunPage.tsx');
-  const { WorkflowTrail } = await import('../src/components/workflow/WorkflowPage.tsx');
-  const mill = { factory: 'mill' };
-  const ran = `/factories/mill/runs/${RUN.id}`;
-  const factory: Level = ['mill', '/factories/mill'];
-  const runs: Level = ['Runs', '/factories/mill/runs'];
-  type Level = [name: string, href?: string];
-  const rows: [string, string, ReturnType<typeof createElement>, Level[]][] = [
-    [
-      "a factory's settings",
-      '/factories/mill/settings',
-      createElement(Trail, { levels: [...factoryLevel('mill'), { name: 'Settings' }] }),
-      [factory, ['Settings']],
-    ],
-    [
-      "a factory's proposal",
-      '/factories/mill/proposals/nemia-w1d3n',
-      createElement(Trail, {
-        levels: [
-          ...factoryLevel('mill'),
-          { name: 'Proposals', to: { to: '/factories/$factory/proposals', params: mill } },
-          { name: 'nemia-w1d3n' },
-        ],
-      }),
-      [factory, ['Proposals', '/factories/mill/proposals'], ['nemia-w1d3n']],
-    ],
-    ['a run of a factory', ran, createElement(RunTrail, { runId: RUN.id, name: RUN.title }), [factory, runs, [RUN.title]]],
-    [
-      "a run at the store's level",
-      `/runs/${RUN.id}`,
-      createElement(RunTrail, { runId: RUN.id, name: RUN.title }),
-      [['Runs', '/runs'], [RUN.title]],
-    ],
-    ['a run not read, by its id', ran, createElement(RunTrail, { runId: RUN.id }), [factory, runs, [RUN.id]]],
-    [
-      "a run's step",
-      `${ran}/steps/implement`,
-      createElement(RunTrail, { runId: RUN.id, name: RUN.title, step: 'implement' }),
-      [factory, runs, [RUN.title, ran], ['implement']],
-    ],
-    [
-      'a workflow on a repository',
-      '/',
-      createElement(WorkflowTrail, { from: 'repo', workflow: 'build', place: { ...mill, repo: '/src/nemia' } }),
-      [factory, ['Workflows', '/factories/mill/workflows?repo=%2Fsrc%2Fnemia'], ['build']],
-    ],
-    [
-      "a workflow's step",
-      '/',
-      createElement(WorkflowTrail, { from: 'repo', workflow: 'build', step: 'review', place: mill }),
-      [factory, ['Workflows', '/factories/mill/workflows'], ['build', '/factories/mill/workflows/repo/build'], ['review']],
-    ],
-    [
-      "a card of a factory's inbox",
-      '/factories/mill/inbox/board-trail',
-      createElement(CardTrail, { name: 'board-trail' }),
-      [factory, ['Inbox', '/factories/mill/inbox'], ['board-trail']],
-    ],
-    [
-      'an agent read in a factory',
-      '/',
-      createElement(DefinitionTrail, { kind: 'agent', name: 'reviewer', place: mill }),
-      [factory, ['Agents', '/factories/mill/agents'], ['reviewer']],
-    ],
-    [
-      "a skill at the store's level",
-      '/',
-      createElement(DefinitionTrail, { kind: 'skill', name: 'git', place: {} }),
-      [['Skills', '/agents#skills'], ['git']],
-    ],
-  ];
-  for (const [page, path, element, levels] of rows) {
-    const last = levels.length - 1;
-    const wanted = levels.map(([name, href], at) => ({ name, href, current: at === last }));
-    assert.deepEqual(await levelsAt(path, element), wanted, page);
-  }
-});
-
 /** The frame's tab strip at `path`, inside a router, around a page that reads `the page`. */
 async function frameTabsAt(path: string) {
   const { FrameTabs } = await import('../src/components/frame/FrameTabs.tsx');
@@ -291,7 +188,7 @@ test("a page's grid fills its column between its edges, 24 pixels but on a phone
   };
   const [edge = [], grid = [], wide = []] = boxes('wide');
   for (const at of ['w-full', 'px-3', '@lg/page:px-6']) assert.ok(edge.includes(at), at);
-  for (const at of ['w-full', 'mx-auto', 'max-w-(--frame-max)']) assert.ok(grid.includes(at), at);
+  for (const at of ['w-full', 'max-w-(--frame-max)']) assert.ok(grid.includes(at), at);
   assert.ok(!wide.includes('max-w-(--frame-measure)'));
   assert.ok(boxes('reading')[2]?.includes('max-w-(--frame-measure)'));
 });

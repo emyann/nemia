@@ -8,7 +8,19 @@
  *
  * The store is the test's own, at `ROOT`, given as `ENV`.
  */
-import { cardText, emptyCards, emptyRuns, listRuns, plantRun, runRecord, runText, cardTryDoc, rowNames, plantCard } from '../testing.ts';
+import {
+  cardText,
+  emptyCards,
+  emptyRuns,
+  lastPassPlanted,
+  listRuns,
+  plantRun,
+  runRecord,
+  runText,
+  cardTryDoc,
+  rowNames,
+  plantCard,
+} from '../testing.ts';
 import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -136,7 +148,8 @@ const board = () => {
  * A store with no runs, no cards, no tries of the queue and no ceilings of a last pass in it, and the cap as given: `undefined` unsets it.
  */
 const emptyStore = (cap: string | undefined) => {
-  for (const dir of [RUNS, INBOX, path.join(ROOT, 'queue'), path.join(ROOT, 'tick.json')]) fs.rmSync(dir, { recursive: true, force: true });
+  for (const dir of [RUNS, INBOX, path.join(ROOT, 'queue')]) fs.rmSync(dir, { recursive: true, force: true });
+  lastPassPlanted(ROOT);
   emptyRuns(ROOT);
   emptyCards(ROOT);
   fs.mkdirSync(RUNS, { recursive: true });

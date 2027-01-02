@@ -13,7 +13,6 @@ import type { QueueStarted } from '../inbox/index.ts';
 import { DRAIN_OF, pauseModeOf } from '../pause-machine/pause-machine.ts';
 import { readPause } from '../pause/pause.store.ts';
 import type { PauseStanding } from '../pause/pause.ts';
-import { recordPassCost } from '../daemon/daemon.store.ts';
 import { recentPasses, recordRecentPass } from '../meter/passes.store.ts';
 import { type Settings, setting, StoreConfig } from '../config/config.store.ts';
 import type { FeedNemia, FeedReadiness } from '../feed/index.ts';
@@ -51,8 +50,8 @@ export type Pass = {
    */
   feedError?: string;
   /**
-   * What the pass cost, phase by phase (`PassCost`), as written to the store for `nemia up --stats` and the api (`recordPassCost`) — its
-   * `overheadMs` here with that write in it, which the file cannot hold of itself.
+   * What the pass cost, phase by phase (`PassCost`), as written to the store for `nemia up --stats` and the api (`recordRecentPass`) — its
+   * `overheadMs` here with that write in it, which the row cannot hold of itself.
    */
   cost?: PassCost;
   /**
@@ -132,13 +131,14 @@ const seriesKept = (home: string, ring: readonly RecentPass[], config: Settings)
 };
 
 /**
- * A pass kept among the recent (`recordRecentPass`), with the time it took, which is measuring's, and the recent passes with it, oldest
- * first: read off the store by the first pass over the working set, and held in it from then on, since the pass is their one writer.
+ * A pass kept among the recent with what it cost (`recordRecentPass`), with the time it took, which is measuring's, and the recent
+ * passes with it, oldest first: read off the store by the first pass over the working set, and held in it from then on, since the pass is
+ * their one writer.
  */
-const passKept = Effect.fnUntraced(function* (home: string, ws: WorkingSet, pass: RecentPass) {
+const passKept = Effect.fnUntraced(function* (home: string, ws: WorkingSet, pass: RecentPass, cost: PassCost) {
   const t0 = performance.now();
   const before = ws.passes ?? (yield* recentPasses(home));
-  yield* recordRecentPass(home, pass);
+  yield* recordRecentPass(home, pass, { cost });
   const kept = [...before, pass].slice(-RECENT_KEPT);
   ws.passes = kept;
   return { ms: performance.now() - t0, kept };
@@ -228,7 +228,7 @@ export const tickRun = Effect.fn('tick')(function* (options: TickOptions = {}) {
  * One step: the runtime's own tick (where `plan.engine`), which admits what waits per pool under the ceiling `engine()` gave it
  * (`WF_MAX_CONCURRENT`), the filed `priority` first, and starts it on its next step; then the runs of `plan.ids`, with those the engine's
  * feed names, each reconciled (`reconciled`); then the step across runs (`storeStep`), where `plan.store` or a reconcile asked for it.
- * Metered as it goes (`meteredPass`), and its cost written down (`recordPassCost`), kept among the recent passes (`recordRecentPass`)
+ * Metered as it goes (`meteredPass`), and its cost written down and kept among the recent passes (`recordRecentPass`)
  * with the quota `quota` reads, the disk's reading `disk` hands and the checks the step filed, rolled from there into the series
  * (`keepSeries`), put into the step's metrics (`recordPassMetrics`) and returned. A step run inside another's meter is counted as part of
  * that one and carries no cost of its own.
@@ -265,8 +265,9 @@ export const tickStep = Effect.fn('tickStep')(function* (options: TickOptions, p
     overheadMs: measured.overheadMs + (performance.now() - t0),
     ...(value.pass.unobserved ? { unobserved: value.pass.unobserved } : {}),
   };
-  const ring = yield* passKept(home, ws, recentOf(cost, { quota: options.quota?.(), checks: tallies.checks, disk: options.disk?.() }));
-  const written = yield* tried(() => recordPassCost(home, cost) + ring.ms + seriesKept(home, ring.kept, config));
+  const recent = recentOf(cost, { quota: options.quota?.(), checks: tallies.checks, disk: options.disk?.() });
+  const ring = yield* passKept(home, ws, recent, cost);
+  const written = ring.ms + (yield* tried(() => seriesKept(home, ring.kept, config)));
   yield* recordPassMetrics(cost);
   const tallied: Stepped = { ...value, pass: { ...value.pass, cost: { ...cost, overheadMs: cost.overheadMs + written } } };
   return tallied;

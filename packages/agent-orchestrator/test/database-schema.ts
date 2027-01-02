@@ -74,6 +74,8 @@ export const TABLE_ABOUT: Record<string, string> = {
     'Where the branches of each repository stood when the tick last asked, one row for each repository and base branch, or why they were not read.',
   standing_read: 'When the tick last read where the branches stand, one row at most.',
   passes: 'What the last 150 passes of the tick cost and saw, one row for each.',
+  pass_cost: 'What the last pass of the tick cost, phase by phase and harness by harness, one row at most.',
+  pass_ceilings: 'How many sessions and how many runs at once the last pass of the tick ran with, one row at most.',
   schedule_tries: 'The last try to start each scheduled workflow of a factory, one row for each, with the fire it was for.',
   program_tasks: 'The tasks the programs of factories run as, one row for each, with the factories it serves.',
   chat_lines:

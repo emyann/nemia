@@ -18,7 +18,8 @@
  * `record.store.ts` (a run's id, its files' names, a step's check stderr and inputs), `store-files/paths.store.ts` (a step's files folder),
  * `files.store.ts` (the inbox's folder,
  * `inboxDir`), the Run door (`RunDoor`, `runs.store.ts`), which a run's record and a person's files beside it are
- * read and written through, `daemon.store.ts` (`tick.json` and who ticks the store), `feed.store.ts` (the feed's table),
+ * read and written through, `daemon.store.ts` (who ticks the store), `ceilings.store.ts` (the ceilings the last pass ran with),
+ * `feed.store.ts` (the feed's table),
  * `worktree.store.ts`
  * (git, a step's worktree, its `node_modules`, the hand-off commit), `branches.store.ts` (what git says of a run's result branches),
  * `store-files/step-files.store.ts` (the files a step hands over), `folder.store.ts` and `write.store.ts` (a workflow folder read and
@@ -308,8 +309,6 @@ export {
   daemonStanding,
   heldServes,
   identify,
-  lastCeilings,
-  lastPassCost,
   parseDaemonFile,
   passed,
   procStartOf,
@@ -319,6 +318,8 @@ export {
   takeStore,
 } from './daemon/daemon.store.ts';
 export type { TakenStore } from './daemon/daemon.store.ts';
+export { lastCeilings } from './daemon/ceilings.store.ts';
+export { lastPassCost } from './meter/passes.store.ts';
 export { holdUrl, runMain, up } from './daemon/up.verb.ts';
 export { withProposalsPass } from './apply/pass.verb.ts';
 export { withResolutionProposer } from './factory/upgrade/proposed.verb.ts';

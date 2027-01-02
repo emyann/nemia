@@ -3,13 +3,17 @@
  * most `RECENT_KEPT` of them and, older than those, the last that holds a reading of the disk; read by `nemia daemon --include passes` and
  * the api (`recentPasses`), and for that reading (`lastDiskReading`). Kept so that a restarted daemon and the command line read what the
  * daemon's passes cost and what the store takes; nothing reads them to decide, and a write moves no revision.
+ *
+ * Beside them, in the one row of `pass_cost`, what the last pass cost whole (`lastPassCost`): each phase's calls, bytes and processes and
+ * each harness's observes, which a row of `passes` leaves out. It is written over by each pass, in the transaction that keeps the pass.
  */
-import { Effect, Schema } from 'effect';
+import { Effect, Option, Schema } from 'effect';
 import { storeKeyspace, storeKeyspaceHeld } from '../keyspace/keyspace.store.ts';
-import { RECENT_KEPT, type RecentPass } from './meter.ts';
-import { RecentPassSchema } from './passes.model.ts';
+import { RECENT_KEPT, type PassCost, type RecentPass } from './meter.ts';
+import { PassCostSchema, RecentPassSchema } from './passes.model.ts';
 
 const isRecentPass = Schema.is(RecentPassSchema);
+const isPassCost = Schema.is(PassCostSchema);
 const jsonIn = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 
 /** The pass a row's text holds, none where it does not read as one. */
@@ -55,24 +59,39 @@ export const lastDiskReading = Effect.fn('lastDiskReading')(function* (home: str
 });
 
 /**
- * A pass kept after those there, and the oldest removed past `keep` but the last that holds a reading of the disk, in one transaction. A
- * store that cannot be written loses this pass alone, which the log says: what a pass cost is never worth the pass.
+ * What the last pass cost, phase by phase, as `nemia up --stats` and the api say it: undefined before any pass kept one, or where the row
+ * does not read as one.
+ * @param home The store's root folder.
+ */
+export const lastPassCost = Effect.fn('lastPassCost')(function* (home: string) {
+  const keyspace = yield* storeKeyspaceHeld(home);
+  const rows = keyspace === undefined ? [] : yield* keyspace.rows.all<{ doc: string }>('SELECT doc FROM pass_cost');
+  const cost = Option.getOrUndefined(jsonIn(rows[0]?.doc));
+  return isPassCost(cost) ? cost : undefined;
+});
+
+/**
+ * A pass kept after those there, and the oldest removed past `keep` but the last that holds a reading of the disk, with what it cost
+ * written over the last pass's, in one transaction. A store that cannot be written loses this pass alone, which the log says: what a pass
+ * cost is never worth the pass.
  * @param home The store's root folder.
  * @param pass The pass, as `recentOf` keeps it.
- * @param keep The most passes kept; `RECENT_KEPT` by default.
+ * @param also What the pass cost whole, which `lastPassCost` then reads, the last one's left where absent; and the most passes kept,
+ * `RECENT_KEPT` by default.
  */
 export const recordRecentPass = Effect.fn('recordRecentPass')(
-  function* (home: string, pass: RecentPass, keep = RECENT_KEPT) {
+  function* (home: string, pass: RecentPass, { cost, keep = RECENT_KEPT }: { cost?: PassCost; keep?: number } = {}) {
     const keyspace = yield* storeKeyspace(home);
     yield* keyspace.within((tx) =>
-      Effect.andThen(
-        tx.rows.run('INSERT INTO passes (at, doc) VALUES (?, ?)', [pass.at, JSON.stringify(pass)]),
-        tx.rows.run(
+      Effect.gen(function* () {
+        yield* tx.rows.run('INSERT INTO passes (at, doc) VALUES (?, ?)', [pass.at, JSON.stringify(pass)]);
+        yield* tx.rows.run(
           `DELETE FROM passes WHERE id <= (SELECT id FROM passes ORDER BY id DESC LIMIT 1 OFFSET ?)
            AND id IS NOT (SELECT id FROM passes WHERE ${WITH_READING} ORDER BY id DESC LIMIT 1)`,
           [keep],
-        ),
-      ),
+        );
+        if (cost !== undefined) yield* tx.rows.run('INSERT OR REPLACE INTO pass_cost (id, doc) VALUES (1, ?)', [JSON.stringify(cost)]);
+      }),
     );
   },
   Effect.catchDefect((err) => Effect.logWarning(`The pass was not kept among the recent ones: ${String(err)}`)),

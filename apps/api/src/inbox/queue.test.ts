@@ -43,6 +43,7 @@ import {
   emptyCards,
   emptyRuns,
   keepSteps,
+  lastPassPlanted,
   plantCard,
   plantMarker,
   plantRun,
@@ -84,7 +85,7 @@ const JSON_TYPE = { 'content-type': 'application/json' };
 /** Every card, try, record, journal and the tick's ceilings gone, so each test starts from an empty store. */
 const clear = () => {
   for (const dir of ['inbox', 'queue', 'runs', 'engine']) fs.rmSync(path.join(root, dir), { recursive: true, force: true });
-  for (const file of ['tick.json', 'tick-stats.json']) fs.rmSync(path.join(root, file), { force: true });
+  lastPassPlanted(root);
   emptyRuns(root);
   emptyCards(root);
 };
@@ -459,7 +460,7 @@ function writeRun(id: string, minute: number, fields: { after?: string[]; taskId
 }
 
 /** The daemon's last pass's ceilings, as the tick writes them. */
-const tickWrote = (c: { sessions: number; runs: number }) => fs.writeFileSync(path.join(root, 'tick.json'), JSON.stringify(c, null, 2));
+const tickWrote = (ceilings: { sessions: number; runs: number }) => lastPassPlanted(root, { ceilings });
 
 const ceilings = async () => {
   const res = await app.request('/api/daemon?include=ceilings');
@@ -483,7 +484,7 @@ function seedRuns() {
   writeRun('e-called-off', 0, { cancelled: true });
 }
 
-/** What a pass cost, as the tick writes it (`recordPassCost`): each phase, the harnesses observed, and the totals. */
+/** What a pass cost, as the tick keeps it (`recordRecentPass`): each phase, the harnesses observed, and the totals. */
 const PASS = {
   at: '2026-09-25T10:00:00.000Z',
   ms: 212,
@@ -564,7 +565,7 @@ describe("a person reads the ceilings: no cap, then the cap of the daemon's last
       tickWrote({ sessions: 2, runs: 3 });
       assert.equal((await ceilings()).cap, 3, 'the last pass cap, not the shell of the api');
 
-      fs.rmSync(path.join(root, 'tick.json'));
+      lastPassPlanted(root);
       const own = await ceilings();
       assert.deepEqual(
         [own.last, own.cap, own.inFlight, own.held.map((h) => h.run)],
@@ -581,21 +582,18 @@ describe("a person reads the ceilings: no cap, then the cap of the daemon's last
     },
   );
   s.test(
-    'what the last pass cost, beside the ceilings, cap or none, as the tick wrote it; null for a file that does not read as one',
+    'what the last pass cost, beside the ceilings, cap or none, as the tick wrote it; null for a row that does not read as one',
     async () => {
       clear();
-      const stats = path.join(root, 'tick-stats.json');
-      fs.writeFileSync(stats, JSON.stringify(PASS));
+      lastPassPlanted(root, { cost: PASS });
       assert.deepEqual((await ceilings()).pass, PASS, 'with no cap');
-      tickWrote({ sessions: 2, runs: 2 });
+      lastPassPlanted(root, { cost: PASS, ceilings: { sessions: 2, runs: 2 } });
       const capped = await ceilings();
       assert.equal(capped.cap, 2);
       assert.deepEqual(capped.pass, PASS, 'and with one');
 
-      fs.writeFileSync(stats, JSON.stringify(PASS).slice(0, 80));
-      assert.equal((await ceilings()).pass, null, 'half a file is no pass');
-      fs.writeFileSync(stats, JSON.stringify({ ...PASS, phases: { ...PASS.phases, place: undefined } }));
-      assert.equal((await ceilings()).pass, null, 'nor one missing a phase');
+      lastPassPlanted(root, { cost: { ...PASS, phases: { ...PASS.phases, place: undefined } } });
+      assert.equal((await ceilings()).pass, null, 'one missing a phase is no pass');
     },
   );
 });

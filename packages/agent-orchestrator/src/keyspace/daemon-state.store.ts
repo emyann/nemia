@@ -13,17 +13,8 @@ import { ScheduleTrySchema } from '../factory/schedule/schedule-try.model.ts';
 import { RecentPassSchema } from '../meter/passes.model.ts';
 import { KeptProgramSchema, type KeptProgram } from '../program/record.model.ts';
 import { StoodReadSchema, stoodRow } from '../standing/standing.model.ts';
-import type { StateFileLeft } from '../store-files/imported.model.ts';
 import { StoreOpened } from './headers-moved.store.ts';
-import { IMPORTED_STATE, importEnded, movedAside, namesIn, oldText, removedEmpty, UNREAD, unreadOf } from './state-files.store.ts';
-
-/** What a file came to: its rows written, and why it is not to be moved aside, where it did not read whole. */
-type Taken = { readonly rows: Effect.Effect<unknown, unknown>; readonly left: string | undefined };
-
-/** What takes the text of one old file. */
-type Take = (sql: SqlClient.SqlClient, text: string) => Taken;
-
-const NONE: Taken = { rows: Effect.void, left: UNREAD };
+import { filesTaken, IMPORTED_STATE, importEnded, namesIn, NONE_TAKEN, removedEmpty, unreadOf, type Take } from './state-files.store.ts';
 
 const jsonIn = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 const listIn = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Array(Schema.Unknown)));
@@ -33,7 +24,7 @@ const standingIn = Schema.decodeUnknownOption(
 
 const standingTaken: Take = (sql, text) => {
   const file = Option.getOrUndefined(standingIn(text));
-  if (file === undefined) return NONE;
+  if (file === undefined) return NONE_TAKEN;
   const places = file.places.flatMap((place) => Option.toArray(Schema.decodeUnknownOption(StoodReadSchema)(place))).map(stoodRow);
   return {
     rows: Effect.andThen(
@@ -49,7 +40,7 @@ const standingTaken: Take = (sql, text) => {
 
 const passesTaken: Take = (sql, text) => {
   const all = Option.getOrUndefined(listIn(text));
-  if (all === undefined) return NONE;
+  if (all === undefined) return NONE_TAKEN;
   const passes = all.filter(Schema.is(RecentPassSchema));
   return {
     rows: Effect.forEach(passes, (pass) => sql`INSERT INTO passes (at, doc) VALUES (${pass.at}, ${JSON.stringify(pass)})`),
@@ -66,7 +57,7 @@ const bareTask = Effect.fnUntraced(function* (sql: SqlClient.SqlClient, id: stri
 
 const programsTaken: Take = (sql, text) => {
   const all = Option.getOrUndefined(listIn(text));
-  if (all === undefined) return NONE;
+  if (all === undefined) return NONE_TAKEN;
   const tasks = all.flatMap<Effect.Effect<KeptProgram, unknown>>((one) =>
     typeof one === 'string'
       ? [bareTask(sql, one)]
@@ -81,7 +72,7 @@ const tryTaken = (factory: string, workflow: string) => {
   const take: Take = (sql, text) => {
     const tried = Option.flatMap(jsonIn(text), Schema.decodeUnknownOption(ScheduleTrySchema));
     return Option.isNone(tried)
-      ? NONE
+      ? NONE_TAKEN
       : {
           rows: sql`INSERT INTO schedule_tries (factory, workflow, doc) VALUES (${factory}, ${workflow}, ${JSON.stringify(tried.value)})`,
           left: undefined,
@@ -107,23 +98,9 @@ const filesOf = (home: string) => {
   return files;
 };
 
-/** One old file made rows, then moved aside where it read whole: why it stays, or undefined where it does not. */
-const taken = Effect.fnUntraced(function* (home: string, rel: string, take: Take) {
-  const sql = yield* SqlClient.SqlClient;
-  const read = oldText(home, rel);
-  if (read === undefined) return undefined;
-  const { rows, left } = read.text === undefined ? { rows: Effect.void, left: read.left } : take(sql, read.text);
-  yield* rows;
-  return left ?? movedAside(home, rel);
-});
-
 /** The old files of the store `home` made rows, those left where they are marked for the feed and said in the log. */
 const imported = Effect.fnUntraced(function* (home: string) {
-  const left: StateFileLeft[] = [];
-  for (const [at, take] of filesOf(home)) {
-    const why = yield* taken(home, at, take);
-    if (why !== undefined) left.push({ at, why });
-  }
+  const left = yield* filesTaken(home, filesOf(home));
   for (const factory of namesIn(path.join(home, 'schedules'))) removedEmpty(path.join(home, 'schedules', factory));
   removedEmpty(path.join(home, 'schedules'));
   yield* importEnded(home, left);

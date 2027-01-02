@@ -35,6 +35,8 @@ const OWNERS: Readonly<Record<string, readonly string[]>> = {
   standing_places: ['standing'],
   standing_read: ['standing'],
   passes: ['meter'],
+  pass_cost: ['meter'],
+  pass_ceilings: ['daemon'],
   schedule_tries: ['factory'],
   program_tasks: ['program'],
 };

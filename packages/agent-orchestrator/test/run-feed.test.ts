@@ -14,7 +14,7 @@
  * counts only its own runs' lines. The store is the file's own, at `ROOT`, given as `ENV`; `WF_VERIFY_REST=1` verifies the informer's
  * answers and the open flags against the records.
  */
-import { dropMarker, dropRun, emptyRuns, plantMarker, rewriteRun, runRecord, runsNow } from '../testing.ts';
+import { dropMarker, dropRun, emptyRuns, lastPassPlanted, plantMarker, rewriteRun, runRecord, runsNow } from '../testing.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -107,7 +107,8 @@ const ended = (id: string, reasons: readonly string[]) => {
 
 /** A store with no runs and no feed. */
 const emptyStore = () => {
-  for (const dir of [RUNS, path.join(ROOT, 'tick.json')]) fs.rmSync(dir, { recursive: true, force: true });
+  fs.rmSync(RUNS, { recursive: true, force: true });
+  lastPassPlanted(ROOT);
   emptyRuns(ROOT);
   emptyFeed(ROOT);
   fs.mkdirSync(RUNS, { recursive: true });

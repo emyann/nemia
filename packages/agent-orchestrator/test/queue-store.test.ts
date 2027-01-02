@@ -29,7 +29,7 @@ import {
   rowNames,
   plantRow,
 } from '../testing.ts';
-import { clearFactories } from '../testing.ts';
+import { clearFactories, lastPassPlanted } from '../testing.ts';
 import { settingsOf } from '../src/config/config.store.ts';
 import { beforeAll, describe, test, vi, type TestContext } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
@@ -67,6 +67,7 @@ import {
   addToInbox as addToInboxVerb,
   readInbox as readInboxVerb,
 } from '../src/runner.ts';
+import { lastCeilings } from '../src/daemon/ceilings.store.ts';
 import { refusalWords } from '../src/fixes/fixes.ts';
 import { addFactoryAt, attachWorkflowAt } from '../testing.ts';
 import { listedRow, stepRow, told } from './typed.ts';
@@ -175,7 +176,8 @@ const refusedAs =
  * A store with no runs, no cards, no tries of the queue and no ceilings of a last pass in it, and the cap as given: `undefined` unsets it.
  */
 const emptyStore = (cap: string | undefined) => {
-  for (const dir of [RUNS, INBOX, path.join(ROOT, 'queue'), path.join(ROOT, 'tick.json')]) fs.rmSync(dir, { recursive: true, force: true });
+  for (const dir of [RUNS, INBOX, path.join(ROOT, 'queue')]) fs.rmSync(dir, { recursive: true, force: true });
+  lastPassPlanted(ROOT);
   emptyRuns(ROOT);
   emptyCards(ROOT);
   fs.mkdirSync(RUNS, { recursive: true });
@@ -507,9 +509,9 @@ describe('a cap of two runs: the rest wait for a slot, as `nemia tick`, `nemia g
   s.test(
     "with no cap — WF_MAX_RUNS unset, or 0 — a pass files every run and writes nothing of a slot; before any pass, a shell's own cap, and none the daemon does not run with",
     async () => {
-      const recorded = () => JSON.parse(fs.readFileSync(path.join(ROOT, 'tick.json'), 'utf8')) as { sessions: number; runs: number };
+      const recorded = () => Effect.runSync(lastCeilings(ROOT));
       const listedHeld = async () => slotHeld(await listedBy());
-      fs.rmSync(path.join(ROOT, 'tick.json'));
+      lastPassPlanted(ROOT);
       ENV.WF_MAX_RUNS = undefined;
       assert.deepEqual(await listedHeld(), [], "before any pass has written its ceilings, the shell's own: with none, nothing is held");
       ENV.WF_MAX_RUNS = 'two';
@@ -523,7 +525,7 @@ describe('a cap of two runs: the rest wait for a slot, as `nemia tick`, `nemia g
         ENV.WF_MAX_RUNS = cap;
         const runs = [await started('fresh one', at(8)), await started('fresh two', at(9))];
         const { runs: pass } = await runWith(b.e, tickRun());
-        assert.equal(recorded().runs, 0, `${cap}: the pass writes down that it runs with no cap`);
+        assert.equal(recorded()?.runs, 0, `${cap}: the pass writes down that it runs with no cap`);
         for (const r of runs) assert.ok(b.filings.includes(task(r)), `${cap}: ${r.id} filed`);
         assert.deepEqual(
           pass.filter((a) => a.held),

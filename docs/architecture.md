@@ -994,7 +994,9 @@ passes, each schedule's last try and the programs' tasks, and makes rows once of
 (`src/keyspace/daemon-state.store.ts`): it refuses nothing. A file that reads whole is moved to `imported/state/`, and one that does not
 stays, which the disk sweep says on the feed once. The migration `0039_chat` does the same for Nemia's chat
 (`src/keyspace/chat-tables.store.ts`): a file of marks that does not read whole owes nothing again, what no mark names being taken as
-carried (`contracts/marks-assumed.contract.ts`). An open after it reads no folder for a
+carried (`contracts/marks-assumed.contract.ts`). The migration `0040_last_pass` does it for what the last pass cost and the ceilings it ran
+with (`src/keyspace/last-pass.store.ts`). What is read before the database opens stays a file: who holds the store (`daemon.json`) and the
+oldest release that can read it (`store.json`). An open after it reads no folder for a
 record. What the import had moved aside, `<root>/imported/`, is said on the feed once by the disk sweep, with its size and
 its date, and removed seven days later unless a person keeps it (`importedFate`, `src/store-files/imported.ts`, proved by
 `contracts/imported-folder.contract.ts`). The keyspace is its owner's alone: `db/` is 0700 and `state.db` 0600. A

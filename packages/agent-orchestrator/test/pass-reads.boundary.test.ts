@@ -14,15 +14,27 @@
  * The store is the file's own, at `ROOT`, given as `ENV`. `WF_VERIFY_REST=1` verifies the informer's answers and the open flags against
  * the records; each pass here is handed a fresh memo, so none is.
  */
-import { acceptAsk, approvalAsk, askNames, plantAsk, plantMarker, readAsks, retryAsk, roundAsk, runRecord, runsNow } from '../testing.ts';
+import {
+  acceptAsk,
+  approvalAsk,
+  askNames,
+  plantAsk,
+  plantMarker,
+  readAsks,
+  retryAsk,
+  roundAsk,
+  runRecord,
+  runsNow,
+  standingPlanted,
+} from '../testing.ts';
 import { settingsOf, type Env } from '../src/config/config.store.ts';
-import { describe, test, type TestContext } from 'vitest';
+import { describe, test, type TestContext, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { execFileSync } from 'node:child_process';
 import { Effect } from 'effect';
-import { refusedFor } from './assessed.ts';
 import type { TaskPhase } from '../src/run.ts';
 import { promised } from './promised.ts';
 import { scratch } from 'test-kit/scratch';
@@ -53,7 +65,8 @@ import { metered } from '../src/meter/tally.store.ts';
 import { freshAtRest, passParents, type AtRest } from '../src/views/views.verb.ts';
 import { releasedThrough } from '../src/inbox/card-look.verb.ts';
 import { freshWorkingSet } from '../src/tick/working-set.verb.ts';
-import { readStanding, standingFile } from '../src/standing/standing.store.ts';
+import { keyspaceFile } from '../src/keyspace/keyspace.store.ts';
+import { readStanding } from '../src/standing/standing.store.ts';
 import { runsListed } from '../src/list/list.verb.ts';
 import { onYouWords, shownNote, shownStatus, standingLine } from '../src/list/list.ts';
 import { toDecideWords } from '../src/ending/ending.ts';
@@ -346,14 +359,14 @@ row(
     assert.equal(
       Object.values(tallies!.kinds).reduce((n, k) => n + k.spawned, 0),
       0,
-      'read off standing.json',
+      'read off the store',
     );
   },
 );
 
 row(
   GIT,
-  'nemia get runs reads where branches stand off standing.json and starts no process; with none, it says not read, never a verdict',
+  'nemia get runs reads where branches stand off the store and starts no process; with none, it says not read, never a verdict',
   async () => {
     const { b } = await theStore();
     await onePass(b);
@@ -362,7 +375,7 @@ row(
       return { value, spawned: Object.values(tallies!.kinds).reduce((n, k) => n + k.spawned, 0) };
     };
     assert.equal((await spawned()).spawned, 0, 'read off the snapshot');
-    fs.rmSync(standingFile(ROOT));
+    standingPlanted(ROOT);
     const { value, spawned: none } = await spawned();
     assert.equal(none, 0, 'no snapshot, and still no process');
     assert.deepEqual(value.standing, { none: true }, 'where the branches stand is not read');
@@ -511,7 +524,7 @@ row(
     const { b, repo } = await theStore();
     const { tallies: before } = await onePass(b);
     assert.deepEqual(
-      readStanding(ROOT)?.places.map((p) => [p.repo, p.base]),
+      Effect.runSync(readStanding(ROOT))?.places.map((p) => [p.repo, p.base]),
       [[path.resolve(repo), 'main']],
     );
     git(repo, 'switch', '-q', '-c', 'other');
@@ -522,7 +535,7 @@ row(
     }
     const { tallies: after } = await onePass(b);
     assert.deepEqual(
-      readStanding(ROOT)
+      Effect.runSync(readStanding(ROOT))
         ?.places.map((p) => p.base)
         .sort(),
       ['main', 'other'],
@@ -547,7 +560,7 @@ row(
       'nothing of it filed while its parent has not succeeded, its standing unread or not',
     );
     assert.deepEqual(held.runs.find((r) => r.run.id === child.id)?.waiting, [{ run: parent.id }]);
-    const places = readStanding(ROOT)?.places ?? [];
+    const places = Effect.runSync(readStanding(ROOT))?.places ?? [];
     assert.ok(places.length > 0 && places.every((p) => 'unread' in p), JSON.stringify(places));
     await runWith(b.e, release(parent.id));
     await runWith(b.e, tickRun({ workingSet: freshWorkingSet() }));
@@ -560,21 +573,34 @@ row(
   },
 );
 
-row(STANDING, 'REFUSED: a standing.json that is not the one the tick writes is refused, naming the file and what to do', async () => {
-  await onePass((await theStore()).b);
-  const { standingFile } = await import('../src/standing/standing.store.ts');
-  const was = fs.readFileSync(standingFile(ROOT), 'utf8');
-  const refused = refusedFor('Invalid', 'FieldValueInvalid', { field: 'standing.json' });
-  try {
-    fs.writeFileSync(standingFile(ROOT), JSON.stringify({ ...JSON.parse(was), v: 2 }));
-    assert.throws(() => readStanding(ROOT), refused);
-    fs.writeFileSync(standingFile(ROOT), was.slice(0, -1));
-    assert.throws(() => readStanding(ROOT), refused);
-  } finally {
-    fs.writeFileSync(standingFile(ROOT), was);
-  }
-  assert.equal(readStanding(ROOT)?.v, 1);
-});
+row(
+  STANDING,
+  'a pass whose branches did not move writes no row of where they stand, and a pass touches no file of what it keeps',
+  async () => {
+    const { b } = await theStore();
+    await onePass(b);
+    const before = Effect.runSync(readStanding(ROOT));
+    const db = new DatabaseSync(keyspaceFile(ROOT));
+    const names = ['standing.json', 'tick-recent.json', 'programs.json', 'schedules'].map((name) => path.join(ROOT, name));
+    const touched: string[] = [];
+    const spies = (['readFileSync', 'writeFileSync', 'openSync', 'existsSync', 'statSync', 'lstatSync', 'readdirSync'] as const).map(
+      (name) => vi.spyOn(fs, name),
+    );
+    try {
+      db.exec("CREATE TRIGGER held BEFORE INSERT ON standing_places BEGIN SELECT RAISE(ABORT, 'a row was written'); END");
+      await onePass(b);
+      for (const spy of spies)
+        for (const [at] of spy.mock.calls) if (typeof at === 'string' && names.some((name) => at.startsWith(name))) touched.push(at);
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+      db.exec('DROP TRIGGER IF EXISTS held');
+      db.close();
+    }
+    const after = Effect.runSync(readStanding(ROOT));
+    assert.deepEqual([touched, after?.places], [[], before?.places]);
+    assert.ok((after?.at ?? '') > (before?.at ?? ''), 'and when they were read moved on');
+  },
+);
 
 row(
   STANDING,
@@ -656,7 +682,7 @@ test(
     assert.ok(clock.woken.includes(15_000), 'at 15 s the deadline fires');
     await until(t, () => ended || clock.adjust(20).then(() => ended), 'the pass ends once its git is stopped', { everyMs: 5 });
     await pass;
-    const places = readStanding(ROOT)?.places ?? [];
+    const places = Effect.runSync(readStanding(ROOT))?.places ?? [];
     assert.ok(places.length > 0, 'the pass read a repository');
     for (const p of places)
       assert.match('unread' in p ? p.unread : 'answered', /^the place was not heard: it gave no answer within 15 s, its deadline/);
@@ -682,7 +708,7 @@ test("a pass where no branch moved asks no distance from a run's base: a kept me
     };
     const kept = freshWorkingSet();
     const cold = await columns(kept);
-    const read = readStanding(ROOT)?.places.map((p) => ({ ...p, at: undefined }));
+    const read = Effect.runSync(readStanding(ROOT))?.places;
     assert.ok(cold.length > 0 && cold.every((n) => n > 1), `base's column and one for each base of the runs: ${cold}`);
     assert.ok(Math.max(...cold) > 2, `the runs on main were cut at more than one base: ${cold}`);
     assert.deepEqual(
@@ -690,11 +716,7 @@ test("a pass where no branch moved asks no distance from a run's base: a kept me
       cold.map(() => 1),
       "nothing moved: base's column alone, for each standing",
     );
-    assert.deepEqual(
-      readStanding(ROOT)?.places.map((p) => ({ ...p, at: undefined })),
-      read,
-      'and the same reading',
-    );
+    assert.deepEqual(Effect.runSync(readStanding(ROOT))?.places, read, 'and the same reading');
     assert.deepEqual(await columns(freshWorkingSet()), cold, 'a restart asks each base once');
   } finally {
     process.env.PATH = was;

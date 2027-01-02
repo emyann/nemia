@@ -84,7 +84,7 @@ const stage = staged({ runWith, main: told, engineOf, env: ENV });
 const SIGNED = { outcome: 'done', summary: 'did it', artifacts: [], needs: null };
 const world = () => stage.place().world;
 const holdText = (id: string) => markerText(ROOT, id, 'hold');
-/** A pass's read of where every run's branches stand, written to `standing.json` as the tick writes it: what `nemia get runs` reads. */
+/** A pass's read of where every run's branches stand, written to the store as the tick writes it: what `nemia get runs` reads. */
 const aPass = (e: Engine) => stage.runWith(e, passStanding(listRuns(ROOT)));
 /** One pass of the tick over `run`, as read now or as given. */
 const tick = (b: Board, run: Run | string) => stage.runWith(b.e, advanceRun(typeof run === 'string' ? runRecord(ROOT, run) : run));

@@ -13,6 +13,7 @@ import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { aStore, ID, keyspaceFile, openedAt, runOf, stepAt, type Store } from '../../test/products-stage.ts';
 import type { Measured } from './folders.store.ts';
+import { NO_DAEMON_STATE } from '../../test/daemon-state-before.ts';
 
 const run = Effect.runPromise;
 
@@ -125,7 +126,7 @@ describe('which folders of a run have a row', () => {
     });
     const db = new DatabaseSync(file);
     try {
-      db.exec(`DROP TABLE factory_deletions; DROP INDEX product_folders_gone_index; DROP INDEX product_folders_former_index;
+      db.exec(`${NO_DAEMON_STATE} DROP TABLE factory_deletions; DROP INDEX product_folders_gone_index; DROP INDEX product_folders_former_index;
         ALTER TABLE product_folders DROP COLUMN run_gone; ALTER TABLE product_folders DROP COLUMN former_factory;
         DROP TABLE strays; DROP TABLE retention; ALTER TABLE runs DROP COLUMN letGo; ALTER TABLE runs DROP COLUMN folders_not_before; DROP TABLE run_folders; DROP TABLE rebuild_owed; DELETE FROM effect_sql_migrations WHERE migration_id > 29`);
     } finally {

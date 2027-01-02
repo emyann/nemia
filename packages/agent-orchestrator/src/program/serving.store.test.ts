@@ -7,6 +7,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { StatementSync } from 'node:sqlite';
 import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import { Effect } from 'effect';
@@ -18,7 +19,6 @@ import { engineOf, EngineService } from '../runtime-client.ts';
 import type { FactoryListing } from '../factory/factory.ts';
 import { TokenDoor, tokenDoorAt } from '../token/token.store.ts';
 import { declaredPrograms, programsBeat, standingOf } from './program.verb.ts';
-import { fileReadsMemo, lookOpened, readingIn } from '../file-reads/file-reads.store.ts';
 import { programsKept } from './record.store.ts';
 import { sharedCarried, sharedDir } from './serving.store.ts';
 import { programStateDir } from './state.store.ts';
@@ -69,7 +69,7 @@ const world = () => {
     const { generation, factories } = told(task);
     says(task, { observedGeneration: generation, factories: factories.map((one) => one.name) });
   };
-  const servedBy = (factory: string) => programsKept(root).find((one) => one.factories.includes(factory))?.id;
+  const servedBy = (factory: string) => Effect.runSync(programsKept(root)).find((one) => one.factories.includes(factory))?.id;
   const standing = async (...factories: readonly FactoryListing[]) => {
     const read = await Effect.runPromise(standingOf(e, root, declaredPrograms(factories, root)));
     return new Map([...read].map(([factory, [one]]) => [factory, one]));
@@ -162,15 +162,14 @@ test('a factory whose state folder cannot be made is left out alone, at the firs
   assert.deepEqual([names(id), stand.specs.length, stand.stopped], [['press', 'yard'], 1, []]);
 });
 
-test('one request reads the record of the programs once, however many programs it answers', async () => {
-  const { root, listed, beat } = world();
-  await beat(listed('mill'), listed('press'));
-  const read = vi.spyOn(fs, 'readFileSync');
-  readingIn(lookOpened({ memo: fileReadsMemo(), look: undefined }), () => {
-    for (const _ of [1, 2, 3]) assert.equal(programsKept(root).length, 1);
-  });
-  const reads = read.mock.calls.filter(([file]) => file === path.join(root, 'programs.json')).length;
-  read.mockRestore();
+test('a listing reads the record of the programs once, however many programs it answers', async () => {
+  const { listed, beat, standing } = world();
+  const all = [listed('mill'), listed('press'), listed('yard')];
+  await beat(...all);
+  const asked = vi.spyOn(StatementSync.prototype, 'all');
+  assert.equal((await standing(...all)).size, 3);
+  const reads = asked.mock.contexts.filter((statement) => (statement as StatementSync).sourceSQL.includes('program_tasks')).length;
+  asked.mockRestore();
   assert.equal(reads, 1);
 });
 

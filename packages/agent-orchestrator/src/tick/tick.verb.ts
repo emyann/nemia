@@ -13,7 +13,8 @@ import type { QueueStarted } from '../inbox/index.ts';
 import { DRAIN_OF, pauseModeOf } from '../pause-machine/pause-machine.ts';
 import { readPause } from '../pause/pause.store.ts';
 import type { PauseStanding } from '../pause/pause.ts';
-import { recordPassCost, recordRecentPass } from '../daemon/daemon.store.ts';
+import { recordPassCost } from '../daemon/daemon.store.ts';
+import { recentPasses, recordRecentPass } from '../meter/passes.store.ts';
 import { type Settings, setting, StoreConfig } from '../config/config.store.ts';
 import type { FeedNemia, FeedReadiness } from '../feed/index.ts';
 import { StoreRoot } from '../config/root.store.ts';
@@ -21,7 +22,7 @@ import { Informer, informerFilling, passStarted } from '../rest/informer.verb.ts
 import { reportedEngine } from '../views/views.verb.ts';
 import type { ScheduleStarted } from '../factory/schedule/schedule.ts';
 import { meteredPass, noteSeen } from '../meter/tally.store.ts';
-import { RECENT_KEPT, sessionsOf, type PassCost, type Reading, type RecentPass } from '../meter/index.ts';
+import { RECENT_KEPT, recentOf, sessionsOf, type PassCost, type Reading, type RecentPass } from '../meter/index.ts';
 import { keepSeries } from '../series/series.store.ts';
 import type { Advanced } from './advance.verb.ts';
 import type { ForgettingLine } from '../forget/forgetting/forgetting.verb.ts';
@@ -129,6 +130,19 @@ const seriesKept = (home: string, ring: readonly RecentPass[], config: Settings)
   }
   return performance.now() - t0;
 };
+
+/**
+ * A pass kept among the recent (`recordRecentPass`), with the time it took, which is measuring's, and the recent passes with it, oldest
+ * first: read off the store by the first pass over the working set, and held in it from then on, since the pass is their one writer.
+ */
+const passKept = Effect.fnUntraced(function* (home: string, ws: WorkingSet, pass: RecentPass) {
+  const t0 = performance.now();
+  const before = ws.passes ?? (yield* recentPasses(home));
+  yield* recordRecentPass(home, pass);
+  const kept = [...before, pass].slice(-RECENT_KEPT);
+  ws.passes = kept;
+  return { ms: performance.now() - t0, kept };
+});
 
 /** The machine's load over the last minute, per core it has. */
 const loadNow = () => {
@@ -251,10 +265,8 @@ export const tickStep = Effect.fn('tickStep')(function* (options: TickOptions, p
     overheadMs: measured.overheadMs + (performance.now() - t0),
     ...(value.pass.unobserved ? { unobserved: value.pass.unobserved } : {}),
   };
-  const written = yield* tried(() => {
-    const recent = recordRecentPass(home, cost, RECENT_KEPT, { quota: options.quota?.(), checks: tallies.checks, disk: options.disk?.() });
-    return recordPassCost(home, cost) + recent.ms + seriesKept(home, recent.kept, config);
-  });
+  const ring = yield* passKept(home, ws, recentOf(cost, { quota: options.quota?.(), checks: tallies.checks, disk: options.disk?.() }));
+  const written = yield* tried(() => recordPassCost(home, cost) + ring.ms + seriesKept(home, ring.kept, config));
   yield* recordPassMetrics(cost);
   const tallied: Stepped = { ...value, pass: { ...value.pass, cost: { ...cost, overheadMs: cost.overheadMs + written } } };
   return tallied;

@@ -1,17 +1,19 @@
 /**
- * The passes read (`passes.verb.ts`): the recent passes the tick kept in `$WF_ROOT/tick-recent.json`, read whole or the last `--last`,
+ * The passes read (`passes.verb.ts`): the recent passes the tick kept, read whole or the last `--last`,
  * and a `last` that is not a whole number from 1 refused; the lines the client prints of them are `apps/cli`'s `rest-lines.test.ts`'s. A
- * store of its own, at `ROOT`. No pass is run here: the passes are written as the tick writes them (`recordRecentPass`).
+ * store of its own, at `ROOT`. No pass is run here: the passes are written as the tick writes them (`passesPlanted`).
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
+import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
-import { recentFile, recordRecentPass } from '../daemon/daemon.store.ts';
+import { passesPlanted } from '../../testing.ts';
 import { PHASES, passCost, passesRead, recentOf } from './meter.ts';
 import { passesOf } from './passes.verb.ts';
 
 const ROOT = scratch('wf-passes-');
+
+const readOf = (args: { last?: string }) => Effect.runSync(passesOf(ROOT, args));
 
 /** A pass of `ms`, at the `k`th second, that saw `runs` runs. */
 const cost = (k: number, ms: number, runs: number) =>
@@ -37,16 +39,17 @@ const row = (name: string, claim: () => Promise<void>) => ROWS.push([name, claim
 const COSTS = [cost(1, 12, 5), cost(2, 300, 6), cost(3, 40, 7)];
 
 row('with no pass kept the read answers none and no summary, which the client says as no pass kept yet', async () => {
-  fs.rmSync(recentFile(ROOT), { force: true });
-  assert.deepEqual(passesOf(ROOT, {}), passesRead([]));
+  assert.deepEqual(readOf({}), passesRead([]));
 });
 
 row('the read answers the passes oldest first, as the api serves them; `last` n reads the last n of them', async () => {
-  fs.rmSync(recentFile(ROOT), { force: true });
-  for (const c of COSTS) recordRecentPass(ROOT, c);
-  const all = JSON.parse(JSON.stringify(passesOf(ROOT, {})));
+  passesPlanted(
+    ROOT,
+    COSTS.map((c) => recentOf(c)),
+  );
+  const all = JSON.parse(JSON.stringify(readOf({})));
   assert.deepEqual(all, passesRead(COSTS.map((c) => recentOf(c))));
-  const last = JSON.parse(JSON.stringify(passesOf(ROOT, { last: '2' })));
+  const last = JSON.parse(JSON.stringify(readOf({ last: '2' })));
   assert.deepEqual(
     last.recent.map((p: { runs: number }) => p.runs),
     [6, 7],
@@ -61,7 +64,7 @@ row('the read answers the passes oldest first, as the api serves them; `last` n 
 row('REFUSED: a `last` that is not a whole number from 1, as Invalid, naming it and what was given', async () => {
   for (const last of ['0', 'x', '-1', '1.5']) {
     assert.throws(
-      () => passesOf(ROOT, { last }),
+      () => readOf({ last }),
       (err: Error & { exitCode?: number; details?: unknown }) => {
         assert.equal(err.exitCode, 2);
         assert.deepEqual(err.details, { causes: [{ reason: 'FieldValueInvalid', field: 'query.last' }] });

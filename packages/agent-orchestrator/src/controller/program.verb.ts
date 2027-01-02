@@ -1,9 +1,9 @@
 /**
  * The program controller: it owns the Programs a factory's template declares. Each beat (`programsOnce`, in `program/program.verb.ts`) it
  * files the long-lived task of a program declared and held by none, or by one that was stopped on request, tells a shared one which
- * factories it serves, and asks to stop the task that serves none; it writes its record `programs.json`, which a Program's phase is read
- * off (`programStatus`). It wakes on a write of `/registry/factories/`, `/registry/applied/` or a Secret (`/secrets/`),
- * whose key a program may wait for, and its backstop is 5 seconds.
+ * factories it serves, and asks to stop the task that serves none; it writes its record, the rows of `program_tasks`,
+ * which a Program's phase is read off (`programStatus`). It wakes on a write of `/registry/factories/`, `/registry/applied/` or a
+ * Secret (`/secrets/`), whose key a program may wait for, and its backstop is 5 seconds.
  *
  * A verb: it reaches the runtime through the client, by `programsOnce`; run by `up` (`daemon/up.verb.ts`).
  */

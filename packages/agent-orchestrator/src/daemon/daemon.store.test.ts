@@ -23,25 +23,14 @@ import { nodeChild } from '../../test/child.ts';
 import { scratch } from 'test-kit/scratch';
 import { promised } from '../../test/promised.ts';
 import { until, WAITED } from 'agent-runtime/testing';
-import { dropFactory, factoryText, plantFactory } from '../../testing.ts';
+import { dropFactory, factoryText, passesPlanted, plantFactory } from '../../testing.ts';
+import { recentPasses } from '../meter/passes.store.ts';
 import { testPlace } from '../../place/memory/index.ts';
 import { eachTest, runGiven } from '../../test/placed.ts';
 import { collector, seriesOf } from '../../test/collector.ts';
 import { story } from 'test-kit/checkpoints';
 import { beat, daemonFile, daemonStanding, lastCeilings, procStartOf } from '../runner.ts';
-import {
-  heldServes,
-  servesOnStore,
-  parseDaemonFile,
-  parsePassCost,
-  parseRecentPasses,
-  passed,
-  recentFile,
-  recentPasses,
-  recordRecentPass,
-  releaseStore,
-  takeStore,
-} from './daemon.store.ts';
+import { heldServes, servesOnStore, parseDaemonFile, parsePassCost, passed, releaseStore, takeStore } from './daemon.store.ts';
 import { PHASES, passCost } from '../meter/meter.ts';
 import { main as cli } from '../cli/main.ts';
 import { askedQuota, DAEMON_SERIES, holdUrl, up } from './up.verb.ts';
@@ -973,7 +962,7 @@ const COST = passCost({
   load: 0.25,
 });
 
-describe('what a pass kept reads back: its cost, the recent passes, the ceilings; REFUSED, read as none, where it does not read', () => {
+describe('what a pass kept reads back: its cost, the ceilings; REFUSED, read as none, where it does not read', () => {
   const text = JSON.stringify(COST);
   const { place: _, ...noPlace } = COST.phases;
   const unobserved = ['harness `claude`: claude agents: timed out'];
@@ -1001,57 +990,7 @@ describe('what a pass kept reads back: its cost, the recent passes, the ceilings
     const { runs: _runs, tasks: _tasks, queued: _queued, admitted: _admitted, ...older } = COST;
     assert.deepEqual(parsePassCost(JSON.stringify(older)), older, 'a file an older tick wrote');
   });
-  test('the recent passes keep the last `keep`, the oldest left out first, and one that does not read left out, the file named once', async () => {
-    const errorsSpy = vi.spyOn(process.stderr, 'write');
-    const errors = () => errorsSpy.mock.calls.flatMap(([line]) => [String(line)]);
-    fs.rmSync(recentFile(ROOT), { force: true });
-    try {
-      assert.deepEqual(recentPasses(ROOT), [], 'none before any pass kept one');
-      for (const ms of [1, 2, 3, 4, 5]) recordRecentPass(ROOT, { ...COST, ms }, 3);
-      assert.deepEqual(
-        recentPasses(ROOT).map((r) => r.ms),
-        [3, 4, 5],
-      );
-      assert.equal(recentPasses(ROOT)[0].runs, 40);
-      const kept = JSON.parse(fs.readFileSync(recentFile(ROOT), 'utf8')) as unknown[];
-      fs.writeFileSync(recentFile(ROOT), JSON.stringify([kept[0], { ...(kept[1] as object), ms: 'slow' }, kept[2], 7]));
-      assert.deepEqual(
-        recentPasses(ROOT).map((r) => r.ms),
-        [3, 5],
-      );
-      assert.equal(errors().length, 1, errors().join(''));
-      assert.ok(errors()[0].startsWith(`${recentFile(ROOT)}: 2 of its passes`), errors()[0]);
-      recordRecentPass(ROOT, { ...COST, ms: 6 }, 3);
-      assert.deepEqual(
-        recentPasses(ROOT).map((r) => r.ms),
-        [3, 5, 6],
-        'the next pass writes the file without them',
-      );
-    } finally {
-      fs.rmSync(recentFile(ROOT), { force: true });
-    }
-  });
-  test("a recent pass's disk reads with its kinds, and one kept before the kinds without them; REFUSED: a kind no part has", async () => {
-    const disk = (kind?: string) => ({
-      at: '2026-10-15T04:00:00.000Z',
-      free: 70,
-      size: 100,
-      entries: [{ part: 'runs', ...(kind === undefined ? {} : { kind }), factory: 'nemia', bytes: 40, unread: 0 }],
-    });
-    const kept = (kind?: string) => {
-      fs.rmSync(recentFile(ROOT), { force: true });
-      recordRecentPass(ROOT, { ...COST, ms: 1 }, 3);
-      const [pass] = JSON.parse(fs.readFileSync(recentFile(ROOT), 'utf8')) as object[];
-      return parseRecentPasses(JSON.stringify([{ ...pass, disk: disk(kind) }]));
-    };
-    try {
-      assert.deepEqual(kept('pictures').passes[0].disk, disk('pictures'));
-      assert.deepEqual(kept().passes[0].disk, disk(), 'a pass kept before the kinds');
-      assert.deepEqual([kept('photos').passes.length, kept('photos').unread], [0, 1]);
-    } finally {
-      fs.rmSync(recentFile(ROOT), { force: true });
-    }
-  });
+
   test('the ceilings of the last pass read back as written, and REFUSED, read as none, when a count is not one', async () => {
     const file = path.join(ROOT, 'tick.json');
     try {
@@ -1065,20 +1004,6 @@ describe('what a pass kept reads back: its cost, the recent passes, the ceilings
       assert.equal(lastCeilings(ROOT), undefined, 'half a file');
     } finally {
       fs.rmSync(file, { force: true });
-    }
-  });
-  test('a recent pass keeps its quota and checks, a ring an older tick wrote without them reads, and REFUSED: a quota not a number', async () => {
-    fs.rmSync(recentFile(ROOT), { force: true });
-    try {
-      const check = { factory: 'nemia', workflow: 'build', step: 'implement', agent: 'ada' };
-      const { kept } = recordRecentPass(ROOT, COST, 3, { quota: { h: { w: 12.5 } }, checks: [check] });
-      assert.deepEqual([kept.at(-1)?.quota, kept.at(-1)?.checks], [{ h: { w: 12.5 } }, [check]]);
-      assert.deepEqual(recentPasses(ROOT), kept, 'read back as kept');
-      const { waitMs: _w, load: _l, quota: _q, checks: _c, ...older } = kept[0];
-      fs.writeFileSync(recentFile(ROOT), JSON.stringify([older, { ...kept[0], quota: { h: { w: 'most' } } }]));
-      assert.deepEqual(recentPasses(ROOT), [older], 'the older reads; the quota that is no number is left out');
-    } finally {
-      fs.rmSync(recentFile(ROOT), { force: true });
     }
   });
 });
@@ -1274,15 +1199,15 @@ test("the daemon asks each harness's quota and hands its reading to the passes; 
   });
   assert.deepEqual(last, { b: { week: 5 }, c: { week: 6 }, d: { week: 7 } }, 'the last reading is not changed in place');
 
-  fs.rmSync(recentFile(ROOT), { force: true });
+  passesPlanted(ROOT, []);
   const e = engineOf((n) => {
-    if (recentPasses(ROOT).at(-1)?.quota || n > 500) throw STOP;
+    if (Effect.runSync(recentPasses(ROOT)).at(-1)?.quota || n > 500) throw STOP;
   });
   Object.assign(e, {
     quota: () => Effect.succeed({ kind: 'windows', limits: [{ key: 'w', usedPercentage: 12, resetsAt: null }], subscription: null }),
   });
   await assert.rejects(runPlaced(Effect.scoped(up(e, { every: 10, repo: ROOT, holder: 'api' }))), (err) => err === STOP);
-  const quota = recentPasses(ROOT).at(-1)?.quota ?? {};
+  const quota = Effect.runSync(recentPasses(ROOT)).at(-1)?.quota ?? {};
   assert.ok(Object.keys(quota).length > 0, 'a pass kept the reading');
   for (const windows of Object.values(quota)) assert.deepEqual(windows, { w: 12 });
   clear();

@@ -58,7 +58,7 @@ const frozenRun = (home: string, run: Run, steps: readonly StepSpec[]) =>
   ) satisfies RunFrozen;
 
 /**
- * Whether every result branch of a run is on its base, as the tick's last reading of where the branches stand says (`standing.json`):
+ * Whether every result branch of a run is on its base, as the tick's last reading of where the branches stand says:
  * null for a run with no result branch, a folder run's among them, for one whose branches hold no work past its base (an intake), which
  * merged nothing, and where any of its branches was not read.
  * @param run The run.

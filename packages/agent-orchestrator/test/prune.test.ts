@@ -75,7 +75,7 @@ const prunedSaid = async (id: string) => {
   return `${prunedWords(run.pruned)}; ${prunedKept(run.pruned)}`;
 };
 const { runWith, runPlaced } = stage;
-/** A pass's read of where every run's branches stand, written to `standing.json` as the tick writes it: what `decide` reads them off. */
+/** A pass's read of where every run's branches stand, written to the store as the tick writes it: what `decide` reads them off. */
 const aPass = (e: Engine) => runWith(e, passStanding(listRuns(ROOT)));
 const world = () => stage.place().world;
 /** The test place's own place, as a verb is answered over it. */

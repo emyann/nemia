@@ -36,15 +36,19 @@
  * kept under `imported/` (`journals-imported.store.ts`).
  * `0037_runs_converted` says it was asked once for runs still as a release before the frozen store wrote them, and held none
  * (`unconverted-runs.store.ts`), and drops what was kept of their conversions (`runs-converted.store.ts`).
+ * `0038_daemon_state` adds the tables of what the daemon keeps for itself, and makes rows once of the files an earlier release kept it in
+ * (`daemon-state.store.ts`).
  */
 import { Data, Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
+import { daemonState } from './daemon-state.store.ts';
 import { deletions } from './deletions.store.ts';
 import { folderRetention } from './folder-retention.store.ts';
 import { strays } from './strays-table.store.ts';
 import { headersMoved } from './headers-moved.store.ts';
 import { journalsEnded } from './journals-imported.store.ts';
 import { pastPrefix } from './keyspace.ts';
+import { readIndexes } from './read-indexes.store.ts';
 import { runsConverted } from './runs-converted.store.ts';
 
 /** The oldest migration a file may stop at and still be opened: the baseline's id. Below it, the file is refused `older`. */
@@ -767,24 +771,6 @@ const runEvents = Effect.gen(function* () {
 });
 
 /**
- * The indexes the store's lists are read by, each held to its statement by `test/read-plans.test.ts`: the stamps of every run off the
- * index alone, never the row past its `doc`; the finished runs newest first, of every factory and of one, which also count the runs by
- * state; the runs of a card by name; and a File by its name in any namespace. The four dropped are read by no statement.
- */
-const readIndexes = Effect.gen(function* () {
-  const sql = yield* SqlClient.SqlClient;
-  yield* sql`DROP INDEX runs_card_index`;
-  yield* sql`DROP INDEX tries_task_index`;
-  yield* sql`DROP INDEX run_duties_owed_index`;
-  yield* sql`DROP INDEX proposals_phase_index`;
-  yield* sql`CREATE INDEX runs_stamps_index ON runs (namespace, name, stamp_revision)`;
-  yield* sql`CREATE INDEX runs_finished_index ON runs (state, finished_ms DESC, name) WHERE status IS NOT NULL`;
-  yield* sql`CREATE INDEX runs_namespace_finished_index ON runs (run_namespace, state, finished_ms DESC, name) WHERE status IS NOT NULL`;
-  yield* sql`CREATE INDEX runs_card_index ON runs (card, name) WHERE card IS NOT NULL`;
-  yield* sql`CREATE INDEX files_name_index ON files (name)`;
-});
-
-/**
  * What the workflow feed carries of the lines it dropped, one row at most (`src/feed/feed.store.ts`): the id of the last line dropped, and
  * the fold of every line up to it. No row is there until the first drop, so a feed already there keeps every line it has.
  */
@@ -981,6 +967,7 @@ export const KEYSPACE_MIGRATIONS = {
   '0035_files_imported': Effect.void,
   '0036_journals_imported': journalsEnded,
   '0037_runs_converted': runsConverted,
+  '0038_daemon_state': daemonState,
 } satisfies Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
 
 /** The highest migration the code knows: the id of the last of `KEYSPACE_MIGRATIONS`. */

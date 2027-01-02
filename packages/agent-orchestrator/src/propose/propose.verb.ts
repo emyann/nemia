@@ -111,7 +111,6 @@ const PERSONS_SETTINGS: Readonly<Record<string, string>> = {
   costLines: 'nemia edit factories/<factory>',
   revisions: 'nemia edit factories/<factory>',
   template: 'nemia factory upgrade <factory>',
-  hires: 'a Hire object, named <workflow>.<step>, in the proposal',
 };
 
 /**
@@ -124,9 +123,9 @@ export const verbOf = (object: ProposedObject) => object.verb ?? (object.metadat
 const labelOf = (object: ProposedObject) => `${object.kind} ${object.metadata.name}`;
 
 /**
- * Why a Factory or an Agent `object` carries what is the person's, or undefined where it carries none: a key of `PERSONS_SETTINGS`,
- * custom instructions. An Agent's result schema and views (`output`, `view`, `gateView`) are not: they grant no access, and are written
- * beside the agent with it.
+ * Why a Factory or an Agent `object` carries what is not its own to propose, or undefined where it carries none: a key of
+ * `PERSONS_SETTINGS` or custom instructions, which are the person's, or `hires`, each of which is a Hire object of the proposal. An
+ * Agent's result schema and views (`output`, `view`, `gateView`) are not: they grant no access, and are written beside the agent with it.
  */
 function personsRefusal(object: ProposedObject, label: string, verb: ChangeVerb) {
   const spec = typeof object.spec === 'object' && object.spec !== null ? (object.spec as Record<string, unknown>) : undefined;
@@ -134,6 +133,8 @@ function personsRefusal(object: ProposedObject, label: string, verb: ChangeVerb)
     const setting = spec === undefined ? undefined : Object.keys(spec).find((key) => PERSONS_SETTINGS[key] !== undefined);
     if (setting !== undefined)
       return `${label}: ${setting} is the person's, and no proposal carries it: the person changes it with ${PERSONS_SETTINGS[setting]}.`;
+    if (spec !== undefined && 'hires' in spec)
+      return `${label}: a Factory's spec takes no hires here: add a Hire object named <workflow>.<step> to this proposal for each, and leave hires out.`;
     if (verb !== 'update')
       return `${label}: a proposal changes a factory's wiring, rules, instruction and settings and removes files of its home, never makes or removes the factory: say verb update.`;
   }

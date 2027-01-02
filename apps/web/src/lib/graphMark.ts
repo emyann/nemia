@@ -182,7 +182,12 @@ export const drawnEdges = (graph: Frozen<ObjectGraph> | Frozen<RunGraph> | undef
 export const markNodesOf = (graph: Frozen<ObjectGraph> | Frozen<RunGraph> | undefined, steps: ReadonlyArray<{ name: string }>) => {
   const served = (graph as Partial<Frozen<ObjectGraph>> | undefined)?.nodes;
   const nodes: MarkNode[] = Array.isArray(served)
-    ? served.map((node) => ({ name: node.name, kind: node.kind, word: node.workflow ?? node.name, forEach: node.forEach }))
+    ? served.map((node) => ({
+        name: node.name,
+        kind: node.kind,
+        word: node.kind === 'workflow' ? (node.workflow ?? node.name) : node.name,
+        forEach: node.forEach,
+      }))
     : steps.map((step) => ({ name: step.name, kind: 'step' as const, word: step.name }));
   return nodes;
 };

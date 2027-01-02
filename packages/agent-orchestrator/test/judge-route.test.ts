@@ -154,6 +154,10 @@ test("a judge's brief describes a workflow it routes to by that workflow's descr
   const r = { ...run({ plan: 't-plan', triage: null }), workflowDir: path.join(team, 'triage') };
   const targets = workflowTargets(r, JUDGED, triage);
   assert.deepEqual(Object.keys(targets), ['backend']);
+  const filing = [...JUDGED, { ...step('file', ['triage']), kind: 'card' as const, forEach: 'plan.changes', workflow: 'web' }];
+  fs.mkdirSync(path.join(team, 'web'));
+  fs.writeFileSync(path.join(team, 'web', 'WORKFLOW.md'), '---\ndescription: Build a web change to main.\n---\n');
+  assert.deepEqual(Object.keys(workflowTargets(r, filing, triage)), ['backend'], 'a card node files cards for a workflow, and starts none');
   const none = [undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined] as const;
   const brief = composeBrief(triage, r, JUDGED, ...none, { targets });
   assert.match(brief, /a run of the workflow backend \(to-backend: Build a backend change to main\.\)/);

@@ -1,5 +1,6 @@
 /**
- * A start in a factory refuses a workflow node that starts a run of a workflow the factory does not offer, before any run is written:
+ * A start in a factory refuses a workflow node that starts a run of a workflow the factory does not offer, and a card node that files cards
+ * for one, before any run is written:
  * `Invalid`, exit 2, naming the node and the attach that offers it. The rest of what a start in a factory refuses is
  * `factory-start.test.ts`'s. The store is the file's own, at `ROOT`, given as `ENV`.
  */
@@ -46,5 +47,20 @@ describe('a workflow node whose workflow the factory does not offer refuses the 
     const before = runsWritten();
     await assert.rejects(start, refusedFor('Invalid', 'Unoffered', { kind: 'Workflow', name: 'courier', field: 'steps[hand-on]' }));
     assert.deepEqual(runsWritten(), before, 'no run written');
+  });
+  s.test('REFUSED: a card node whose cards that name none are for a workflow the factory has not attached', async () => {
+    const clerk = path.join(path.dirname(courier), 'clerk');
+    fs.mkdirSync(clerk);
+    fs.writeFileSync(path.join(clerk, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
+    fs.writeFileSync(path.join(clerk, 'plan.md'), '---\nkind: step\nplace: git\nproduces: plan\noutput: plan.schema.json\n---\nPlan it.\n');
+    const properties = { cards: { 'x-shape': 'changes' } };
+    const schema = { type: 'object', properties, required: ['cards'], additionalProperties: false };
+    fs.writeFileSync(path.join(clerk, 'plan.schema.json'), JSON.stringify(schema));
+    fs.writeFileSync(path.join(clerk, 'file.md'), '---\nkind: card\nplace: git\nforEach: plan.cards\nworkflow: waybill\n---\nFile them.\n');
+    attachWorkflowAt(ROOT, { factory: 'acme', workflow: 'clerk' });
+    await assert.rejects(
+      () => stage.runPlaced(startRun({ brief: 'file them', repo, workflowDir: clerk, factory: 'acme' })),
+      refusedFor('Invalid', 'Unoffered', { kind: 'Workflow', name: 'clerk', field: 'steps[file]' }),
+    );
   });
 });

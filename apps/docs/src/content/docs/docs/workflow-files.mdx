@@ -16,7 +16,7 @@ other key is refused by name, before anything is spent (`packages/agent-orchestr
 | `step`      | a session with an agent                    | [the keys of a step](#the-keys-of-a-step) and [the session keys](#the-session-keys)                                                                                                    |
 | `condition` | picks a route                              | `routes` and `route`, `consumes`, `gate`, `produces`, `output`, `view`, `gateView`, `tally`, and [the session keys](#the-session-keys) a judge needs                                   |
 | `workflow`  | starts a run of another workflow           | `workflow`, `consumes` (what it hands that run), `brief` and `forEach`                                                                                                                 |
-| `card`      | acts on cards                              | `relabel` or `forEach`                                                                                                                                                                 |
+| `card`      | acts on cards                              | `relabel`, or `forEach` and `workflow`                                                                                                                                                 |
 | `command`   | runs a shell line                          | `run`, `agent` (the caller it acts as), `consumes`, `produces`, `output`, `view`, `gateView`, `retries`, `checkFailurePolicy`, `deadlineSeconds`, `memory`, `memoryRequest` and `gate` |
 | `wait`      | waits on conditions                        | `waitsFor`                                                                                                                                                                             |
 | `join`      | waits for the runs a workflow node started | `after` alone, which names one workflow node with a `forEach`                                                                                                                          |
@@ -32,6 +32,17 @@ Every kind takes `after`, and every kind but `join` takes `place`:
 
 Below the frontmatter, a `command`, a `wait` and a `join` hold no text. A `condition`, a `workflow` and a `card` need some, and so does a
 `step` unless its agent has instructions of its own.
+
+### Steps that work in folders
+
+With `place: folder`, a workflow needs no repository, so a factory with [no volume](/docs/factories/#its-volumes) can run it.
+
+- **A step that continues another's folder stands in that same folder.** In a chain, where one step follows another, they all work in one
+  folder. Steps that run side by side after one step, and a step that waits on several, each get a folder of their own, with a copy of
+  what each step before them left at `given/from/<step>`.
+- **The run's input files are in the folder, at `given/inputs/<file>`.** They are copied in when the folder is made. A step that empties its
+  folder removes them, and a step that continues there is not given them again.
+- **Every step is told the run's whole brief, and the names of its input files.** A task meant for one step belongs in that step's own file.
 
 ## The keys of a step
 
@@ -184,7 +195,7 @@ A setting may also name a `group`, a heading the board reads it under. Every pla
 
 A step file reads one as `${{ settings.github }}`, in its frontmatter or its body. The factory's value is written in when the workflow loads, so a run you start takes the values the factory holds then, and a run keeps the values it started with. A setting the page doesn't declare is refused, and so is a factory value of another type: `nemia edit factories/<factory>` mends it. To choose written text, `${{ case(settings.github, 'github', '') }}` gives its first text where the boolean is true and its second where it is false, and the lines `${{ if settings.github }}`, `${{ else }}` and `${{ end }}`, each alone on its line, keep only the passage between them that applies.
 
-A workflow may also read `${{ factory.repository }}`, which is true where the factory works on a repository. It takes the same forms as a setting, and a step uses it to run in folders where there is no repository: `place: ${{ case(factory.repository, 'git', 'folder') }}`. A factory with no repository can start a workflow written that way. A workflow whose steps work on a repository is refused there, with the line that adds one.
+A workflow may also read `${{ factory.repository }}`, which is true where the factory works on a repository. It takes the same forms as a setting, and a step uses it to run in folders where there is no repository: `place: ${{ case(factory.repository, 'git', 'folder') }}`. A factory with no repository can start a workflow written that way. A workflow whose steps work on a repository is refused there, with the line that adds one ([a factory's volumes](/docs/factories/#its-volumes)).
 
 ## Output shapes
 

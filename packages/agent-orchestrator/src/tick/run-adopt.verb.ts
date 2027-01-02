@@ -14,6 +14,7 @@ import { nextTry, retriesDue, turnsOf } from '../retry/index.ts';
 import { answersIn } from '../views/views.verb.ts';
 import { assess } from './assess.ts';
 import { tryFiled } from './file.verb.ts';
+import { isCommandNode } from '../command-node/index.ts';
 import { readRun, recordNamed, type RunRead, type RunReadHow } from './told.verb.ts';
 import type { Run } from '../record/record.ts';
 import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
@@ -58,8 +59,12 @@ const adoptChecks = Effect.fnUntraced(function* (e: Engine, read: RunRead) {
  *
  * Either way the try is recorded as filing it records it (`tryFiled`): on what the run's pins and frozen steps are now, never on what the
  * try behind it was filed on.
+ *
+ * A pass that files tries (`files`) adopts none of a command whose record names no workspace: the try is still due, and filing it finds
+ * the place it runs in, records it and takes up the task filed (`fileCommandTry`), where a try adopted here would leave the steps after it
+ * with no workspace to continue in.
  */
-const adoptTries = Effect.fnUntraced(function* (e: Engine, read: RunRead) {
+const adoptTries = Effect.fnUntraced(function* (e: Engine, read: RunRead, files: boolean) {
   const { run, steps, views, phaseOf, signedOff: closeoutOf, asked, verdictOf, checkKillOf, asks, roundAsks, spendOf, tipOf } = read;
   const adopted: string[] = [];
   const pins = { run, reads: { steps } };
@@ -85,6 +90,7 @@ const adoptTries = Effect.fnUntraced(function* (e: Engine, read: RunRead) {
       adopted.push(r.step);
       continue;
     }
+    if (files && r.mode !== 'recheck' && isCommandNode(step) && held?.workspace === undefined) continue;
     const taskId = r.mode === 'recheck' ? checkTaskId(run, r.step, r.try) : stepTaskId(run, r.step, r.try);
     const view = yield* engineAsked('view', e.view(taskId));
     if (!view.state.brief) continue;
@@ -143,8 +149,11 @@ const unrecordedSteps = Effect.fnUntraced(function* (e: Engine, read: RunRead) {
   return found;
 });
 
-/** How `readAndAdopt` reads (`RunReadHow`), and whether it looks for the steps a pass filed and never recorded besides (`unrecorded`). */
-export type AdoptHow = RunReadHow & { readonly unrecorded?: boolean };
+/**
+ * How `readAndAdopt` reads (`RunReadHow`), whether it looks for the steps a pass filed and never recorded besides (`unrecorded`), and
+ * whether its caller files the tries still due after it (`files`), as the pass of a run not cancelled does.
+ */
+export type AdoptHow = RunReadHow & { readonly unrecorded?: boolean; readonly files?: boolean };
 
 /**
  * Read `run` as the pass reads it (`readRun`), then adopt what a pass before this one filed and never wrote down — its rounds, then its
@@ -154,12 +163,13 @@ export type AdoptHow = RunReadHow & { readonly unrecorded?: boolean };
  * @param how With `unrecorded`, the steps a pass filed and never recorded (`unrecordedSteps`) are adopted too, each a look at the engine
  * for every ready step: asked where they must be stopped or kept — `nemia delete runs`, `nemia prune`, and the pass of a
  * cancelled run — and by
- *   no pass that will file them, which costs a ready step no look.
+ *   no pass that will file them, which costs a ready step no look. With `files`, a command's try whose place is not recorded is left for
+ *   the caller to file (`adoptTries`).
  */
 export const readAndAdopt = Effect.fnUntraced(function* (e: Engine, run: Run, how: AdoptHow = {}) {
   const { read, askNotes } = yield* readRun(e, run, how);
   const rounds = yield* adoptRounds(e, read);
-  const tries = yield* adoptTries(e, read);
+  const tries = yield* adoptTries(e, read, how.files ?? false);
   const checks = yield* adoptChecks(e, read);
   const unrecorded = how.unrecorded ? yield* unrecordedSteps(e, read) : [];
   for (const { name, taskId } of unrecorded) run.steps[name] = { ...run.steps[name], taskId };

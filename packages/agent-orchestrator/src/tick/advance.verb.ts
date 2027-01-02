@@ -318,7 +318,7 @@ export const advancePass = Effect.fn('advancePass')(
  * pass files: each is kept on its gated step with why it was refused, and set aside with the record (`late`).
  */
 const readInTime = Effect.fnUntraced(function* (e: Engine, run: Run, unrecorded: boolean) {
-  const { read, askNotes, adopted } = yield* readAndAdopt(e, run, { earlierTries: 'budgeted', unrecorded });
+  const { read, askNotes, adopted } = yield* readAndAdopt(e, run, { earlierTries: 'budgeted', unrecorded, files: !unrecorded });
   const noes = read.asks.some((ask) => ask.files) || read.roundAsks.some((ask) => ask.merge?.files);
   const { notes, late } = lateNoes(run, read, noes ? yield* workMerged(run, read.steps) : () => false);
   const inTime = <A extends (typeof late)[number]>(asks: readonly A[]) => asks.filter((ask) => !late.includes(ask));

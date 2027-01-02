@@ -10,6 +10,7 @@ import { DEFAULT_NAMESPACE, FACTORY_WORDS_WORDS } from 'objects';
 import { checked, type Served } from '../command/entry.verb.ts';
 import { defaultFactoryRefusal, DEFAULT_INSTRUCTION, instructionPathRefusal, type InstructionAt } from './factory.ts';
 import type { FactoryInstruction } from './instruction.store.ts';
+import { keptJudged } from '../role/kept.verb.ts';
 import { doorAt, FactoryDoor, filedFactory } from './door/factories.store.ts';
 import { FactoryName } from './factory.model.ts';
 import { Conflict, Invalid } from '../refusal/refusal.ts';
@@ -159,6 +160,21 @@ export type WordsInput = typeof WordsInput.Type;
 /** A factory's rules and instruction as they read, and, on a part a clear took off, whether it had anything to remove. */
 export type FactoryWords = { name: string; rules: FactoryRules; instruction: FactoryInstruction & { removed?: boolean } };
 
+/** Whether what is asked writes the factory's instruction, or changes where it is kept, and so which words are its instruction. */
+const instructs = ({ instruction, clearInstruction, path, store, clearPlace }: WordsInput) =>
+  instruction !== undefined || clearInstruction === true || path !== undefined || store === true || clearPlace === true;
+
+/** Refuses a write of the factory's instruction to a caller who does not hold `factory-instruction` there; asks nothing of any other. */
+const instructionJudged = (args: WordsInput) =>
+  instructs(args)
+    ? keptJudged('factory-instruction', args.factory, {
+        object: { kind: 'Factory', name: args.factory },
+        field: 'spec.instruction',
+        does: "writing the factory's instruction",
+        notDone: 'Nothing was written.',
+      })
+    : Effect.void;
+
 /** A factory's rules and instruction, as they read after the part named was written. */
 const wordsOf = ({ factory, rules, clearRules, instruction, clearInstruction, path, store, clearPlace }: WordsInput) =>
   Effect.gen(function* () {
@@ -178,7 +194,8 @@ const wordsOf = ({ factory, rules, clearRules, instruction, clearInstruction, pa
 
 /**
  * `nemia factory words`: the rules and the instruction of the factory `factory`, read bare; or the one part named written or cleared,
- * and both read after. Refused, writing nothing: more than one part named, and a put that names none (`Invalid`); the default factory
+ * and both read after. Refused, writing nothing: more than one part named, and a put that names none (`Invalid`); a write of the
+ * instruction, or of where it is kept, by a caller who does not hold `factory-instruction` (`Forbidden`, `Ungranted`); the default factory
  * (`Conflict`); a factory that is not there (`NotFound`) or does not read; blank words and a rules frontmatter block (`Invalid`); a
  * path that is not one; an instruction its file keeps in a folder when the store's text is asked for (`Conflict`); and a templated
  * factory whose tree is not rendered yet.
@@ -186,5 +203,5 @@ const wordsOf = ({ factory, rules, clearRules, instruction, clearInstruction, pa
 export const FACTORY_WORDS: Served<FactoryWords, WordsInput> = {
   ...FACTORY_WORDS_WORDS,
   input: WordsInput,
-  handler: (args) => Effect.andThen(checked(FACTORY_WORDS_WORDS.check(args)), wordsOf(args)),
+  handler: (args) => checked(FACTORY_WORDS_WORDS.check(args)).pipe(Effect.andThen(instructionJudged(args)), Effect.andThen(wordsOf(args))),
 };

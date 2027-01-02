@@ -73,7 +73,7 @@ export class RolesGroup extends HttpApiGroup.make('roles').add(
   ),
 ) {}
 
-/** The store-wide roles, which no namespace holds, with Nemia's built-in view, edit and admin among them, read-only. */
+/** The store-wide roles, which no namespace holds, with Nemia's built-in roles among them, read-only. */
 export class ClusterRolesGroup extends HttpApiGroup.make('clusterroles').add(
   HttpApiEndpoint.get('listAll', '/api/clusterroles', {
     query: listQuery,
@@ -81,7 +81,7 @@ export class ClusterRolesGroup extends HttpApiGroup.make('clusterroles').add(
     error: roleErrors,
   }).annotate(
     OpenApi.Description,
-    "Lists the store-wide roles, by name with Nemia's built-in view, edit and admin among them, a page at a time, read by anyone. Answers a ClusterRoleList, or the same page as a Table where the request asks for one.",
+    "Lists the store-wide roles, by name with Nemia's built-in roles among them, a page at a time, read by anyone. Answers a ClusterRoleList, or the same page as a Table where the request asks for one.",
   ),
   HttpApiEndpoint.get('get', '/api/clusterroles/:name', { params: libraryParams, success: ClusterRoleObject, error: roleErrors }).annotate(
     OpenApi.Description,
@@ -95,7 +95,7 @@ export class ClusterRolesGroup extends HttpApiGroup.make('clusterroles').add(
     error: roleErrors,
   }).annotate(
     OpenApi.Description,
-    "Writes a store-wide role whole, by the person alone; an agent's session is Forbidden, and the built-in view, edit and admin are refused. Answers the ClusterRole as it is now. With ?dryRun=All every check runs and nothing is written: the answer is the ClusterRole as it would read, or the same refusal.",
+    "Writes a store-wide role whole, by the person alone; an agent's session is Forbidden, and Nemia's built-in roles are refused. Answers the ClusterRole as it is now. With ?dryRun=All every check runs and nothing is written: the answer is the ClusterRole as it would read, or the same refusal.",
   ),
   HttpApiEndpoint.delete('delete', '/api/clusterroles/:name', {
     params: libraryParams,
@@ -103,7 +103,7 @@ export class ClusterRolesGroup extends HttpApiGroup.make('clusterroles').add(
     error: roleErrors,
   }).annotate(
     OpenApi.Description,
-    "Removes a store-wide role, by the person alone; an agent's session is Forbidden, and the built-in view, edit and admin are refused. Answers the ClusterRole it removed.",
+    "Removes a store-wide role, by the person alone; an agent's session is Forbidden, and Nemia's built-in roles are refused. Answers the ClusterRole it removed.",
   ),
 ) {}
 

@@ -5,7 +5,7 @@
  */
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from 'effect/http-api';
-import { Conflict, InternalError, Invalid, NotFound } from './api-errors.ts';
+import { Conflict, Forbidden, InternalError, Invalid, NotFound } from './api-errors.ts';
 import {
   ChatAnswer,
   ChatAnswerWrite,
@@ -89,10 +89,10 @@ export class NemiaGroup extends HttpApiGroup.make('nemia').add(
     params: ruleParams,
     payload: PolicyRuleConfirm,
     success: PolicyListObject,
-    error: [NotFound, Conflict, Invalid, InternalError],
+    error: [NotFound, Conflict, Invalid, Forbidden, InternalError],
   }).annotate(
     OpenApi.Description,
-    "Puts in force a rule the agent proposed, as the person read it, by the words the body sends, which must be the rule's. Answers PolicyList as it is after.",
+    "Puts in force a rule the agent proposed, as the person read it, by the words the body sends, which must be the rule's. A rule that approves proposals asks its confirmer for the roles it hands on, in the rule's factory: own-proposals where it takes anyone's proposals or names them, wider-access where it takes a widening, factory-instruction where it updates the Factory (Forbidden, reason Ungranted). Answers PolicyList as it is after.",
   ),
   HttpApiEndpoint.delete('dropRule', '/api/policy/:name/rules/:id', {
     params: ruleParams,

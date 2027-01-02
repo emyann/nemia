@@ -1,7 +1,8 @@
 /**
  * Nemia's three built-in store-wide roles, Kubernetes' user-facing ClusterRoles `view`, `edit` and `admin`: what each grants
  * (`builtinGrants`, proved by `contracts/builtin-roles.contract.ts`) and the ClusterRoles it makes of them, computed over objects' rule
- * vocabulary so an endpoint the api gains is covered the day it is served. Served read-only.
+ * vocabulary so an endpoint the api gains is covered the day it is served; and beside them a role for each act `admin` does not give
+ * (`KEPT_ROLE_NAMES`), which the owner holds and hands on. Served read-only.
  */
 import {
   ACCESS_RESOURCES,
@@ -96,11 +97,26 @@ export const GATES_NAME = 'system:gates';
 /** What `system:gates` grants: answering every gate that names a role, whichever the role. */
 const GATES_RULES = [{ resources: [...GATE_RESOURCES], resourceNames: [], verbs: ['create'] }] satisfies readonly RoleRule[];
 
+/**
+ * The acts `admin` does not give a user, each the name of the built-in ClusterRole that does: approving a proposal it made itself,
+ * approving one that widens access, filing code from a catalog nobody vouched for (and vouching for one), and changing a factory's
+ * instruction. Each is asked as a gate that names a role asks its own (`gateAnswerOf`), so the user `owner` holds them all by
+ * `system:gates`, and hands one on by a binding.
+ */
+export const KEPT_ROLE_NAMES = ['own-proposals', 'wider-access', 'unvouched-code', 'factory-instruction'] as const;
+
+/** One of `KEPT_ROLE_NAMES`. */
+export type KeptRole = (typeof KEPT_ROLE_NAMES)[number];
+
+/** What the built-in role of the kept act `name` grants: the answer asked by that name, and nothing else. */
+const keptRules = (name: KeptRole) => [{ resources: [...GATE_RESOURCES], resourceNames: [name], verbs: ['create'] }] satisfies RoleRule[];
+
 /** The built-in roles served beside `view`, `edit` and `admin`: their names, held for Nemia. */
-export const SYSTEM_ROLE_NAMES: readonly string[] = [DISCOVERY_NAME, GATES_NAME];
+export const SYSTEM_ROLE_NAMES: readonly string[] = [DISCOVERY_NAME, GATES_NAME, ...KEPT_ROLE_NAMES];
 
 /**
- * The built-in ClusterRoles, `view`, `edit` and `admin`, then `system:discovery` and `system:gates`, with origin `builtin`.
+ * The built-in ClusterRoles, `view`, `edit` and `admin`, then `system:discovery`, `system:gates` and the role of each kept act, with origin
+ * `builtin`.
  * @param at The time they are said to have been made: the one the caller fixes, so the objects do not change between reads.
  */
 export const builtinClusterRoles = (at: string) =>
@@ -108,6 +124,7 @@ export const builtinClusterRoles = (at: string) =>
     ...BUILTIN_ROLE_NAMES.map((name) => ({ name, rules: rulesOf(name) })),
     { name: DISCOVERY_NAME, rules: [...DISCOVERY_RULES] },
     { name: GATES_NAME, rules: [...GATES_RULES] },
+    ...KEPT_ROLE_NAMES.map((name) => ({ name, rules: keptRules(name) })),
   ].map(
     ({ name, rules }) =>
       ({

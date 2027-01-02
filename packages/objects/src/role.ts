@@ -4,7 +4,8 @@
  * or not, and discovery says each kind's scope. A role is rules, which only add: there is no deny. A binding names a role (`roleRef`) and
  * its subjects, each an agent, one step of a workflow, or a program. Written by the person alone; Nemia ships three ClusterRoles for
  * people, `view`, `edit` and `admin`, served read-only. `admin` grants every request but one: answering a gate that names a role, which a
- * rule on `gates/answer` grants by the role's name (`GATE_RESOURCES`).
+ * rule on `gates/answer` grants by the role's name (`GATE_RESOURCES`). Four more, read-only too, each grant that permission for one act
+ * `admin` does not give a user: `own-proposals`, `wider-access`, `unvouched-code` and `factory-instruction`.
  *
  * Beside each, its list and the body a write is sent. Plain Schemas of JSON, as every object of this package is.
  */
@@ -133,7 +134,7 @@ export type RoleList = typeof RoleList.Type;
 export const ClusterRoleStatus = Schema.Struct({
   origin: Schema.Literals(ROLE_ORIGINS).annotate({
     description:
-      "Where the role comes from: builtin, one of Nemia's own (view, edit, admin), served read-only; user, written by the person; or template, shipped by a factory's template.",
+      "Where the role comes from: builtin, one of Nemia's own (view, edit, admin, and the four that hand on what admin does not give: own-proposals, wider-access, unvouched-code, factory-instruction), served read-only; user, written by the person; or template, shipped by a factory's template.",
   }),
 }).annotate({ description: 'Where a ClusterRole comes from.' });
 export type ClusterRoleStatus = typeof ClusterRoleStatus.Type;
@@ -155,7 +156,8 @@ export type ClusterRoleList = typeof ClusterRoleList.Type;
 /**
  * The name of the user that holds everything: an in-process program is this user, and so is any standing token minted for it. Its power
  * is the built-in ClusterRoleBinding `system:owner`, which binds `admin` to it, as Kubernetes binds `cluster-admin` to `system:masters`,
- * and beside it `system:gates`, which lets it answer every gate that names a role, since `admin` does not.
+ * and beside it `system:gates`, which lets it answer every gate that names a role, since `admin` does not, and holds with it the four
+ * roles for what `admin` leaves out.
  */
 export const OWNER_USER = 'owner';
 

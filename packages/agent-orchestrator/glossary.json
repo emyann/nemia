@@ -213,7 +213,7 @@
     },
     {
       "term": "Command node",
-      "meaning": "a node with `run:` and no session: its shell line run on the `command` harness, signed off by its exit and the answer it leaves in `WF_ANSWER` (`commandCloseout`, `packages/agent-orchestrator/src/command-node/command-node.ts`), acting as the agent it names. Its closeout's summary is the `summary` its answer gives, else its exit and the last line it printed (`commandSaid`). Its kind is `command`."
+      "meaning": "a node with `run:` and no session: its shell line run on the `command` harness, in the workspace of the nearest step before it or, first in a run, in one cut for it, signed off by its exit and the answer it leaves in `WF_ANSWER` (`commandCloseout`, `packages/agent-orchestrator/src/command-node/command-node.ts`), acting as the agent it names. Its closeout's summary is the `summary` its answer gives, else its exit and the last line it printed (`commandSaid`). Its kind is `command`."
     },
     {
       "term": "Check failure policy",
@@ -1269,6 +1269,11 @@
       "term": "Built-in role",
       "meaning": "one of the three ClusterRoles Nemia ships, view, edit and admin, computed over the api's rule vocabulary and served read-only: admin everything but answering a gate that names a role, edit all but what grants or reveals access, view the reads of the rest (`builtinGrants`, `packages/agent-orchestrator/src/role/builtin.ts`).",
       "type": "BuiltinGrants"
+    },
+    {
+      "term": "Kept role",
+      "meaning": "one of the four built-in ClusterRoles for what admin does not give: own-proposals, to approve a proposal one filed; wider-access, to approve one that widens access; unvouched-code, to file what runs code nobody vouched for or to vouch for its catalog; factory-instruction, to change a factory's instruction. The owner holds them by the built-in `system:gates` and hands each on by a binding, until an end where one is given (`KEPT_ROLE_NAMES`, `packages/agent-orchestrator/src/role/builtin.ts`).",
+      "type": "KeptRole"
     },
     {
       "term": "Gate's role",

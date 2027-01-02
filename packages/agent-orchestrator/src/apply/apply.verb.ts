@@ -17,7 +17,7 @@ import { EVENT_OF_ACTION, PROPOSAL_PASS } from '../proposal/index.ts';
 import { proposalApply, proposingRunOf, type RunState } from './apply.ts';
 import { asSent, currentOf, readFresh, type ProposalPlace } from '../propose/current.verb.ts';
 import { verbOf } from '../propose/propose.verb.ts';
-import { factsOf, standingOf } from '../approval/standing.verb.ts';
+import { factsFor, standingOf } from '../approval/standing.verb.ts';
 import { objectWritten, type WriteGiven } from './write.verb.ts';
 import { ProposalDoor } from '../proposal/proposal.store.ts';
 import { readResolutions } from '../factory/applied/applied.store.ts';
@@ -53,7 +53,7 @@ const stillApproved = (place: ProposalPlace, factory: string, proposal: Proposal
   Effect.gen(function* () {
     const caller = approverOf(factory, proposal);
     if (caller === undefined) return true;
-    const facts = factsOf(proposal, true);
+    const facts = yield* factsFor(place.home, caller, proposal, true);
     const standing = yield* standingOf(place.home, caller, facts, proposal);
     return proposalApproval(caller, facts, standing).kind === 'approved';
   });

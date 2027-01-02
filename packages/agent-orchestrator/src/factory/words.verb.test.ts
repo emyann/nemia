@@ -24,6 +24,7 @@ import { factoryDoorMemory } from './door/memory.store.ts';
 import { runWith as runEngine } from '../runner.ts';
 import { engineOf } from '../runtime-client.ts';
 import type { Env } from '../config/config.store.ts';
+import { withRequestCaller } from '../token/request-caller.verb.ts';
 
 const ROOT = scratch('wf-rules-verb-');
 const ENV: Env = { ...process.env, WF_ROOT: ROOT };
@@ -95,5 +96,34 @@ describe('REFUSED: `nemia factory words` on the rules, nothing written', () => {
   test('taken by the check: one part, or a read', () => {
     assert.equal(FACTORY_WORDS.check?.({ factory: 'acme', rules: 'x', put: true }), null);
     assert.equal(FACTORY_WORDS.check?.({ factory: 'acme' }), null);
+  });
+});
+
+describe("a factory's instruction is changed by who holds factory-instruction", () => {
+  const kim = withRequestCaller({ kind: 'user', name: 'kim', token: null });
+  const agent = withRequestCaller({ kind: 'agent', agent: 'worker', factory: null });
+  const runFor = (given: typeof kim, args: WordsInput) =>
+    runWith(engineOf(engine().layer), Effect.provide(given(FACTORY_WORDS.handler(args)), memory));
+  const held = refusedFor('Forbidden', 'Ungranted', { kind: 'Factory', name: 'acme', field: 'spec.instruction' });
+  const changes: readonly WordsInput[] = [
+    { factory: 'acme', instruction: 'Ask nobody.' },
+    { factory: 'acme', clearInstruction: true },
+    { factory: 'acme', path: 'docs/factory.md' },
+    { factory: 'acme', store: true },
+    { factory: 'acme', clearPlace: true },
+  ];
+  for (const args of changes)
+    test(`REFUSED Ungranted: ${Object.keys(args).join(' ')}, by a user and by an agent who do not hold it`, async () => {
+      const before = done(door.instruction.read(FactoryName.read('acme')));
+      for (const given of [kim, agent]) await assert.rejects(runFor(given, args), held);
+      assert.deepEqual(done(door.instruction.read(FactoryName.read('acme'))), before);
+    });
+  test('a read and the rules ask nothing, and where no caller is given the person at the shell changes it', async () => {
+    await runFor(kim, { factory: 'acme' });
+    await runFor(kim, { factory: 'acme', rules: 'Be kind.' });
+    await run({ factory: 'acme', clearRules: true });
+    await run({ factory: 'acme', store: true });
+    await run({ factory: 'acme', instruction: 'Ask me first.' });
+    assert.equal(done(door.instruction.read(FactoryName.read('acme'))).words?.trim(), 'Ask me first.');
   });
 });

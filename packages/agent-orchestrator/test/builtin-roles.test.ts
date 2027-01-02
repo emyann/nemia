@@ -9,6 +9,7 @@ import { ACCESS_RESOURCES, ANSWER_RESOURCES, GATE_RESOURCES, MACHINE_RESOURCES, 
 import {
   BUILTIN_ROLE_NAMES,
   DISCOVERY_NAME,
+  KEPT_ROLE_NAMES,
   SYSTEM_ROLE_NAMES,
   builtinClusterRoles,
   builtinGrants,
@@ -43,6 +44,16 @@ test('each built-in role grants exactly the pairs of the vocabulary builtinGrant
     assert.deepEqual(pairsOf(role.spec.rules), expected, role.metadata.name);
     assert.equal(role.status.origin, 'builtin');
   }
+});
+
+test('each role for an act admin does not give answers the gate of its own name, and nothing else', () => {
+  const roles = builtinClusterRoles('2026-01-01T00:00:00.000Z');
+  for (const name of KEPT_ROLE_NAMES)
+    assert.deepEqual(
+      roles.find((one) => one.metadata.name === name)?.spec.rules,
+      [{ resources: ['gates/answer'], resourceNames: [name], verbs: ['create'] }],
+      name,
+    );
 });
 
 test('the discovery role grants a get of discovery, of health and of who one is, the ask of what one may do, the view catalog, and nothing else', () => {

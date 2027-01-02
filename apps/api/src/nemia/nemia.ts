@@ -7,7 +7,7 @@
  * by its kind (`answered`, objects/refused.ts).
  */
 import type { Effect } from 'effect';
-import { MEMORY, POLICY, POLICY_CONFIRM, POLICY_DROP, POLICY_PROPOSE, POLICY_REACH, STATUS } from 'agent-orchestrator';
+import { MEMORY, POLICY, POLICY_CONFIRM, POLICY_DROP, POLICY_PROPOSE, POLICY_REACH, STATUS, withRequestCaller } from 'agent-orchestrator';
 import { Api } from 'objects';
 import { answered, answeredWrite } from '../objects/refused.ts';
 import { chatAnswer, chatPage, chatRead, chatSend, chatStop, chatStream } from './chat.ts';
@@ -25,7 +25,7 @@ export const nemiaHandlers = readsBounded(Api, 'nemia', (handlers) =>
     .handle('memory', ({ query: { fact } }) => answered((s) => s.inRequest(MEMORY.handler(fact === undefined ? {} : { fact }))))
     .handle('policy', ({ params: { name } }) => answered((s) => s.inRequest(POLICY.handler({ name }))))
     .handle('confirmRule', ({ params: { name, id }, payload: { words } }) =>
-      answeredWrite((s) => s.inRequest(POLICY_CONFIRM.handler({ name, id, words }))),
+      answeredWrite((s) => s.inRequest(withRequestCaller(s.caller)(POLICY_CONFIRM.handler({ name, id, words })))),
     )
     .handle('dropRule', ({ params: { name, id } }) => answeredWrite((s) => s.inRequest(POLICY_DROP.handler({ name, id }))))
     .handle('propose', ({ params: { name }, payload: { words } }) =>

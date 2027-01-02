@@ -4,8 +4,11 @@
  * from a catalog nobody vouched for (`unreviewed`,
  * or a catalog since removed, whose label is gone) and runs something new on the machine (its plan's `installs.runs` not empty) is filed
  * by a user alone, never by an agent's session, a store-wide one included, whatever its roles grant and whatever its rules at `auto`
- * allow. The plan says so (`personOnly`), so a board shows it before anyone presses; the write refuses an agent, `PersonOnly`. A label
- * `official` or `trusted` holds an upgrade to no person. Pure.
+ * allow; and by a user only where it holds the built-in role `unvouched-code` there, which `admin` does not give: the user `owner` holds
+ * it, as it holds the role any gate names (`gateAnswerOf`, `gate-role.contract.ts`), and hands it on by a binding. The plan says so
+ * (`personOnly`), so a board shows it before anyone presses; the write refuses an agent, `PersonOnly`, and a user without the role,
+ * `Ungranted`. A label `official` or `trusted` holds an upgrade to no person, so writing one on a catalog that had none asks for the same
+ * role, store-wide (`vouchAskedOf`): else whoever labels a catalog would file its code. Pure.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { CallerKind, CatalogTrust } from 'objects';
@@ -26,8 +29,11 @@ export type PersonAsked = {
   readonly runs: boolean;
 };
 
-/** Why a filing is refused: the upgrade is a person's to file, and an agent asked. A cause code of the `Status` the write answers. */
-export type FilerRefusal = 'PersonOnly';
+/**
+ * Why a filing is refused: the upgrade is a person's to file, and an agent asked (`PersonOnly`) or a user who does not hold
+ * `unvouched-code` (`Ungranted`). A cause code of the `Status` the write answers.
+ */
+export type FilerRefusal = 'PersonOnly' | 'Ungranted';
 
 /** Who may file the upgrade: the caller files it, or is refused with why. */
 export type FilerVerdict = { readonly kind: 'files' } | { readonly kind: 'refused'; readonly reason: FilerRefusal };
@@ -62,23 +68,46 @@ const personAskedSpec = spec<(asked: PersonAsked) => boolean>({
 /** `personAskedOf`'s type, which the code takes: whether an upgrade is filed only by a person (the plan's `personOnly`). */
 export type PersonAskedOf = Implementation<typeof personAskedSpec>;
 
-const upgradeFilerSpec = spec<(caller: CallerKind, personOnly: boolean) => FilerVerdict>({
+const vouchAskedSpec = spec<(was: CatalogTrust | null, next: CatalogTrust) => boolean>({
+  ensures: {
+    vouchingAnewIsHeld: {
+      description: 'A label is held to who holds unvouched-code exactly where it vouches for a catalog nobody vouched for until then',
+      condition: ({ input: [was, next], output }) => output === (vouched(next) && !vouched(was)),
+    },
+  },
+});
+
+/**
+ * `vouchAskedOf`'s type, which the code takes: whether writing the label `next` on a catalog labelled `was` (null: one being added) asks
+ * its writer to hold `unvouched-code`.
+ */
+export type VouchAskedOf = Implementation<typeof vouchAskedSpec>;
+
+const upgradeFilerSpec = spec<(caller: CallerKind, personOnly: boolean, held: boolean) => FilerVerdict>({
   ensures: {
     noAgentFilesAPersons: {
       description: "No agent's session files an upgrade that is a person's to file, whatever its roles and rules",
       condition: ({ input: [caller, personOnly], output }) =>
         caller === 'agent' && personOnly ? output.kind === 'refused' && output.reason === 'PersonOnly' : true,
     },
-    aUserFilesAny: {
-      description: "A user files an upgrade, a person's to file among them",
-      condition: ({ input: [caller], output }) => (caller === 'user' ? output.kind === 'files' : true),
+    noUserFilesAPersonsUnlessHanded: {
+      description: "A user who does not hold unvouched-code files no upgrade that is a person's to file",
+      condition: ({ input: [caller, personOnly, held], output }) =>
+        caller === 'user' && personOnly && !held ? output.kind === 'refused' && output.reason === 'Ungranted' : true,
     },
-    anAgentFilesTheRest: {
-      description: "An agent's session is not held by this rule where the upgrade is not a person's to file: its roles judge it",
+    aHolderFilesAPersons: {
+      description: "A user who holds unvouched-code files an upgrade that is a person's to file",
+      condition: ({ input: [caller, , held], output }) => (caller === 'user' && held ? output.kind === 'files' : true),
+    },
+    anyoneFilesTheRest: {
+      description: "No caller is held by this rule where the upgrade is not a person's to file: its roles judge it",
       condition: ({ input: [, personOnly], output }) => (personOnly ? true : output.kind === 'files'),
     },
   },
 });
 
-/** `upgradeFiler`'s type, which the code takes: whether the caller who files an upgrade may, by this rule alone. */
+/**
+ * `upgradeFiler`'s type, which the code takes: whether the caller who files an upgrade may, by this rule alone, from whether it holds
+ * `unvouched-code` in the factory (`held`, read of a user alone).
+ */
 export type UpgradeFiler = Implementation<typeof upgradeFilerSpec>;

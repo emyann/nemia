@@ -7,9 +7,9 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AddAgent } from './AddAgent';
 import { AgentCard } from './AgentCard';
-import { CutPress, PendingButton, ReadTrouble } from '@/components/look';
+import { CutPress, ReadTrouble } from '@/components/look';
 import { Reading, ReadingLines, Refusal } from 'ui/parts';
-import { Body, Label, Tag, Title } from 'ui/ds';
+import { Body, Button, Label, Tag, Title } from 'ui/ds';
 import { agentRemoveOf } from '@/lib/agents';
 import type { LibraryAgent } from '@/lib/api/agents';
 import { libraryAddsQuery, removeFromFactory, type FactoryAdd } from '@/lib/api/storeLibrary';
@@ -46,8 +46,8 @@ export function useFactoryAgentAdds(
 /** The Remove of an added agent, pending while it is taken off. */
 function RemoveAdd({ add, pending, removing, onRemove }: { add: FactoryAdd; pending: boolean; removing: boolean; onRemove: () => void }) {
   return (
-    <PendingButton
-      pending={removing}
+    <Button
+      isLoading={removing}
       variant="outlined"
       size="xsmall"
       aria-label={`Remove ${add.item}`}
@@ -56,7 +56,7 @@ function RemoveAdd({ add, pending, removing, onRemove }: { add: FactoryAdd; pend
       onPress={onRemove}
     >
       Remove
-    </PendingButton>
+    </Button>
   );
 }
 

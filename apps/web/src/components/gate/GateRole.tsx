@@ -6,7 +6,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type RefObject, useRef, useState } from 'react';
 import { type BindWay, holdEndOf, holdStands, type RoleSubject } from 'objects';
-import { CutComboBox, CutGrow, Form, PendingButton, TextLink, ReadTrouble } from '@/components/look';
+import { CutComboBox, CutGrow, Form, TextLink, ReadTrouble } from '@/components/look';
 import { Glyph, Moving, MovingGroup, Refusal, useNow } from 'ui/parts';
 import { EndsField } from '@/components/role/EndsField';
 import { HoldEnd } from '@/components/role/HoldEnd';
@@ -63,17 +63,17 @@ function HolderRow({
       <Body size="medium" component="span" className="min-w-0 font-mono break-all">
         {name} <HoldEnd at={end} />
       </Body>
-      <PendingButton
+      <Button
         variant="outlined"
         size="xsmall"
         aria-label={`Take back from ${name}`}
         className="shrink-0"
-        pending={asked?.way === 'off' && asked.user === name}
+        isLoading={asked?.way === 'off' && asked.user === name}
         isDisabled={asked !== null}
         onPress={() => onAsk({ user: name, way: 'off', expiresAt: null })}
       >
         Take back
-      </PendingButton>
+      </Button>
     </div>
   );
 }

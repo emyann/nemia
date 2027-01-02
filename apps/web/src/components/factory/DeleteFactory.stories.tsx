@@ -121,19 +121,10 @@ const unfinished = async (canvasElement: HTMLElement) => {
   return surface;
 };
 
-/** Runs not finished, in a phone's window: their long names break. */
-export const UnfinishedNarrow: Story = {
-  parameters: { msw: api([TARGET_RUNS.lgll, TARGET_RUNS['1sw7']]) },
-  beforeEach: phone,
-  play: async ({ canvasElement }) => {
-    await unfinished(canvasElement);
-  },
-};
-
-/** The same in a short window: the screen scrolls, and the title, Cancel and Delete stay in view. */
+/** Runs not finished, in a short phone's window: the screen scrolls, and the title, Cancel and Delete stay in view. */
 export const UnfinishedShort: Story = {
-  ...UnfinishedNarrow,
   args: { short: true },
+  parameters: { msw: api([TARGET_RUNS.lgll, TARGET_RUNS['1sw7']]) },
   beforeEach: async () => {
     const { innerWidth, innerHeight } = window;
     await page.viewport(360, 480);

@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { RoleSubject } from 'objects';
-import { Body, Cell, Table, TableBody, TableHeader } from 'ui/ds';
+import { Body, Button, Cell, Table, TableBody, TableHeader } from 'ui/ds';
 import { cn } from 'ui/ds/utils';
-import { CutFrame, FRAMED_TABLE, PendingButton, TableAtCut } from '@/components/look';
+import { CutFrame, FRAMED_TABLE, TableAtCut } from '@/components/look';
 import { Moving, MovingGroup, Refusal } from 'ui/parts';
 import { ReadRefusal, WriteRefusal } from '@/lib/api/read';
 import { ACCESS_KEY, takeBack } from '@/lib/api/roles';
@@ -74,17 +74,17 @@ function Subjects({
                 )}
               </Body>
               {takeBackOffered(subject, binding.origin, offered) && (
-                <PendingButton
+                <Button
                   variant="outlined"
                   size="xsmall"
                   aria-label={`Take back ${binding.roleRef.name} from ${subject.name}`}
                   className="shrink-0"
-                  pending={asked !== null && keyOf(asked.binding) === keyOf(binding) && asked.user === subject.name}
+                  isLoading={asked !== null && keyOf(asked.binding) === keyOf(binding) && asked.user === subject.name}
                   isDisabled={asked !== null}
                   onPress={({ target }) => onTakeBack({ binding, user: subject.name, cell: target.closest<HTMLElement>('td') })}
                 >
                   Take back
-                </PendingButton>
+                </Button>
               )}
             </div>
           </Moving>

@@ -37,8 +37,6 @@ export { MotionRoot, PageFade, SlideAlong } from './MotionRoot';
 export { OutcomeTag } from './OutcomeTag';
 export { Pager } from './Pager';
 export { PageName, Plate, type PlateHue } from './Plate';
-export { PendingButton } from './PendingButton';
-export { PendingIconButton } from './PendingIconButton';
 export { PendingLine } from './PendingLine';
 export { PendingSwitch } from './PendingSwitch';
 export { ProgressLine } from './ProgressLine';

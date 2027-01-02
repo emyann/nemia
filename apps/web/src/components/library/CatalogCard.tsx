@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CATALOG_SHAPE_WORDS, type Catalog } from 'objects';
-import { CutDialog, CutFrame, PendingButton, TextLink, TrustTag } from '@/components/look';
+import { CutDialog, CutFrame, TextLink, TrustTag } from '@/components/look';
 import { Glyph, Refusal, Instant } from 'ui/parts';
 import { Body, Button } from 'ui/ds';
 import { catalogQuery, catalogsQuery, removeCatalog, updateCatalog } from '@/lib/api/catalogs';
@@ -94,16 +94,16 @@ export function CatalogActions({
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         {children}
         <div className={cn('flex gap-2', children !== undefined && 'ml-auto')}>
-          <PendingButton
+          <Button
             variant="outlined"
             size="xsmall"
             aria-label={`Update ${name}`}
-            pending={update.isPending}
+            isLoading={update.isPending}
             onPress={() => update.mutate()}
             data-catalog-update
           >
             Update
-          </PendingButton>
+          </Button>
           <RemoveCatalog catalog={catalog} isDisabled={update.isPending} onRemoved={onRemoved} />
         </div>
       </div>

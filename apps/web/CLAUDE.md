@@ -138,11 +138,11 @@ for what a page or a part draws while its first read is out, the kit's `Skeleton
 lines of text; `Rereading` around content already shown while it is read again, which keeps its ink under a `ProgressLine`, the thin line in
 ink that the root route also draws over the page while the next one is read (`packages/ui/DESIGN.md`, *Waits*, says which wait takes which part);
 `Pending` for a wait still out drawn small, the one file that sets the glyph of every wait, in the ink of what holds it: a tag's glyph while
-a fix or an upgrade is at work, or, through `CutPress`, `CutIconPress`, `PendingButton` (the kit's `Button`, in any variant) and `PendingIconButton` (its `IconButton`), a button's
-while its press is out: each takes `pending`, refuses a second press by the pointer, the keyboard and its form, and keeps its look and the
-focus (`packages/ui/src/parts/pressOut.ts`), so a caller gives `isDisabled` for its other reasons alone. A press handed down by a trigger is refused too (a
+a fix or an upgrade is at work, or a button's while its press is out: the kit's `Button` and `IconButton` by `isLoading`, whose glyph and words `look/pending.recipe.ts`
+gives, and `CutPress` and `CutIconPress` by `pending`: each refuses a second press by the pointer, the keyboard and its form, and keeps its look and the
+focus (the kit's own way, and `packages/ui/src/parts/pressOut.ts` for `CutPress`), so a caller gives `isDisabled` for its other reasons alone. A press handed down by a trigger is refused too (a
 `Menu`'s, a `FileTrigger`'s), so a menu whose action is out takes one of them as its `triggerButton`. The other controls make the same
-promise with the same prop: `PendingSwitch` (the kit's `Switch`, a plate that says On or Off by `look/switch.recipe.ts`: its label inside for a short name, `labelPosition="start"` with a line for a settings row), `CutSelect`, `CutComboBox`, and `RadioTileGroup` with the `RadioTile` asked for;
+promise with `pending`: `PendingSwitch` (the kit's `Switch`, a plate that says On or Off by `look/switch.recipe.ts`: its label inside for a short name, `labelPosition="start"` with a line for a settings row), `CutSelect`, `CutComboBox`, and `RadioTileGroup` with the `RadioTile` asked for;
 `PendingLine` for the same glyph with its words in one
 status line, `at="late"` for a read, held back, and `at="now"` for what a press asked; `Picture` for an image, whose place is held until it
 loads or fails, said with a `label` and silent without; `CutComboBox` and `CutSearch` take `reading` while what they suggest is for an
@@ -870,8 +870,8 @@ e2e page*.
 
 ### The browser: Playwright, React Flow and React Aria
 
-- A form of one text field whose only button turns to `type="button"` while it waits, as the kit's `isLoading` and React Aria's `isPending`
-  turn it, is still submitted by Enter in the field: `usePressOut` keeps the type and cancels the click the browser makes of that Enter.
+- A form of one text field whose only button turns to `type="button"` while it waits, as React Aria's `isPending`
+  turns it, is still submitted by Enter in the field: the kit's `isLoading` and `usePressOut` keep the type and cancel the click the browser makes of that Enter.
 - A pending `CutPress` is `aria-disabled`, not disabled: a story asserts `toHaveAttribute('aria-disabled', 'true')`, since `toBeDisabled` reads
   the native attribute alone.
 - A straight SVG edge path fails `toBeVisible()`: count edge paths instead.
@@ -930,6 +930,7 @@ e2e page*.
 
 - A recipe for the whole board is given to the kit in `MotionRoot` (`RECIPES`, `look/MotionRoot.tsx`, by the kit's `RecipesProvider`), which
   the root route and every story's stage hold. `ChoiceGroup` gives its own, `choiceRecipe` (`packages/ui/src/parts/choice.recipe.ts`), to its buttons
+  by `ButtonRecipeContext`, which wins over `MotionRoot`'s for what is under it, and `SectionTabs` gives `chipTabsRecipe` and `StripTabList` `stripTabsRecipe` (`look/tabs.recipe.ts`) to their tabs by `TabsRecipeContext`. `MotionRoot` draws a FAB and what grows in place (`look/grow.recipe.ts`) and every switch (`look/switch.recipe.ts`), gives a loading button its glyph and its words (`look/pending.recipe.ts`), turns a fold's chevron by its own fold alone (the kit's turns by any open fold around it), and holds a table's and a grid list's rows
   by `ButtonRecipeContext`, which wins over `MotionRoot`'s for what is under it, and `SectionTabs` gives `chipTabsRecipe` and `StripTabList` `stripTabsRecipe` (`look/tabs.recipe.ts`) to their tabs by `TabsRecipeContext`. `MotionRoot` draws a FAB and what grows in place (`look/grow.recipe.ts`) and every switch (`look/switch.recipe.ts`), gives the tag the meanings' colours (`look/tag.recipe.ts`), turns a fold's chevron by its own fold alone (the kit's turns by any open fold around it), and holds a table's and a grid list's rows
   still, since the kit travels them to another order; a tree's rows travel, and a level that closes keeps them, `inert`, for 200 ms.
 - The kit's one bouncing curve, `--md-sys-motion-easing-expressive-fast-spatial`, is the kit's own value: `packages/ui/DESIGN.md`'s reference block

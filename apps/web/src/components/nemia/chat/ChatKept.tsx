@@ -5,7 +5,6 @@
 import { useState } from 'react';
 import { Button, TextField } from 'ui/ds';
 import { CutTag } from 'ui/parts';
-import { PendingButton } from '@/components/look';
 import { Who } from '@/components/conversation/Said';
 import { container, ink } from 'ui/facts/meaning';
 import type { ChatKept } from '@/lib/chatOutbox';
@@ -52,9 +51,9 @@ export function ChatKeptMessage({
       <div className="flex flex-wrap justify-end gap-2">
         {draft === null ? (
           <>
-            <PendingButton pending={sending} variant="tonal" size="xsmall" onPress={onAgain}>
+            <Button isLoading={sending} variant="tonal" size="xsmall" onPress={onAgain}>
               Send again
-            </PendingButton>
+            </Button>
             <Button variant="outlined" size="xsmall" isDisabled={sending} onPress={() => setDraft(kept.text)}>
               Edit
             </Button>

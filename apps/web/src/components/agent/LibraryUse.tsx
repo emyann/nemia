@@ -5,7 +5,7 @@
  */
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { PendingButton, TextLink, ReadTrouble } from '@/components/look';
+import { TextLink, ReadTrouble } from '@/components/look';
 import { Reading, ReadingLines } from 'ui/parts';
 import { Body, Button } from 'ui/ds';
 import { invalidateSkills } from '@/lib/agentWrites';
@@ -46,9 +46,9 @@ function Remove({
         Remove <span className="font-mono">{skill.dir}</span> and every file in it?
         {givers.length > 0 && <span data-library-skill-givers> Still given by {givers.join(', ')}.</span>}
       </Body>
-      <PendingButton pending={remove.isPending} variant="tonal" color="error" size="xsmall" onPress={() => remove.mutate()}>
+      <Button isLoading={remove.isPending} variant="tonal" color="error" size="xsmall" onPress={() => remove.mutate()}>
         {remove.isPending ? 'Removing…' : 'Remove'}
-      </PendingButton>
+      </Button>
       <Button
         variant="outlined"
         size="xsmall"

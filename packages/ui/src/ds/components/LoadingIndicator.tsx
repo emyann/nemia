@@ -412,8 +412,9 @@ const recipeOf = (
 
 /** Material's: the seven, in Compose's order, in Material's colours. An
  *  indicator draws them where neither the `shapes` prop, `LoadingIndicatorRecipeContext` nor
- *  `RecipesProvider` gives others. A loading `Button` draws them only where
- *  this recipe is given to it, and else its round arc. */
+ *  `RecipesProvider` gives others. A loading `Button` or `IconButton` draws
+ *  them only where this recipe is given to it and `loadingButton` names no
+ *  `icon`, and else its round arc. */
 export const loadingIndicatorRecipe = recipeOf(NAMES, loadingIndicatorLook);
 
 const isShape = (name: string): name is LoadingIndicatorShape =>
@@ -439,8 +440,9 @@ const notAShape = (name: string) =>
  *   });
  *   const recipes = { button, iconButton, loadingIndicator };
  *
- * A loading `Button` under the provider draws them too, in its icon's place and
- * in its own text's colour, with no circle behind them. So it does with a recipe
+ * A loading `Button` or `IconButton` under the provider draws them too, unless
+ * `loadingButton` names an `icon`, in its icon's place and in its own content's
+ * colour, with no circle behind them. So it does with a recipe
  * that changes the colours alone: its shapes are then Material's seven.
  *
  * One shape turns without morphing. The first of a longer list is the one
@@ -574,8 +576,10 @@ export type LoadingIndicatorProps = Omit<
  * its own order, by the names above: once for all with
  * `extendLoadingIndicatorRecipe` and `RecipesProvider`, or on one indicator
  * with `shapes`, which wins. One shape alone turns without morphing. The
- * recipe's shapes are also what a loading `Button` draws (`isLoading`), so an
- * indicator is never placed in a button by hand.
+ * recipe's shapes are also what a loading `Button` or `IconButton` draws
+ * (`isLoading`) where the project gave its loading buttons no glyph
+ * (`extendLoadingButtonRecipe`), so an indicator is never placed in a button
+ * by hand.
  *
  * Motion. Two animations run on the active indicator. The morph is one
  * `@keyframes` on `d` for each distinct list of shapes, each step one

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, forwardRef } from "react";
+import { createContext, forwardRef, useCallback, useRef } from "react";
 import { bounceMotion, pressArea, pressMotion, useLeaving } from "../motion";
 import { configOf, extendRecipe, type RecipeExtension, sayUnknownNames } from "../recipe";
 import { useRecipe } from "../recipes-provider";
@@ -19,6 +19,7 @@ import {
 import { type IconComponent } from "../icons";
 import { type ButtonSize, useButtonGroup } from "./ButtonGroup";
 import { Badge, badgeAccessibleText, type BadgeValue, hasBadge } from "./Badge";
+import { LoadingGlyph, useLoadingPress } from "./loading-button";
 
 /**
  * Material's icon button, as a recipe: its parts (`slots`), and on each axis
@@ -413,6 +414,21 @@ type StandardIconButtonProps = BaseIconButtonProps &
   > & {
     isToggle?: false;
     className?: string | ((renderProps: IconButtonRenderProps) => string);
+    /** The action this button started is running: a round arc, or the glyph
+     *  the project chose, takes the icon's place, and the button refuses
+     *  every press until it is false again: the pointer, the keyboard, a
+     *  click from code, and what a trigger around it (a menu, a select, a
+     *  file trigger) would open. Tab and Escape still work. It keeps its
+     *  name, its badge, its look, its place in the tab order and the focus,
+     *  and `isDisabled` is ignored meanwhile. A submit button stays one and
+     *  sends nothing, though its form can still be sent another way (a second
+     *  submit button, `form.requestSubmit()`): guard `onSubmit` where it has
+     *  one. A link (`href`) draws the glyph and still acts. */
+    isLoading?: boolean;
+    /** What a screen reader hears when the button starts loading while it
+     *  holds the focus: the project's words (`extendLoadingButtonRecipe`), or
+     *  "Loading". */
+    loadingLabel?: string;
   };
 
 type ToggleIconButtonProps = BaseIconButtonProps &
@@ -466,6 +482,11 @@ type IconButtonProps = StandardIconButtonProps | ToggleIconButtonProps;
  * 3"; "Notifications, New notification" for `badge` true), as Material's
  * badges page asks. Material suggests the small badge where room is tight, as
  * in an app bar. A badge that is cleared shrinks and fades away.
+ *
+ * **Loading.** `isLoading` refuses every press and draws the wait in the
+ * icon's place, at its size and in its colour: the glyph the project gave its
+ * loading buttons (`extendLoadingButtonRecipe`), else the shapes it gave its
+ * loading indicator, else a round arc. A toggle takes no `isLoading`.
  *
  * Parts, each with its `data-slot` and its key in `classNames`: `icon`
  * (`icon-button-icon`), `stateLayer` (`state-layer`). The root is
@@ -564,6 +585,7 @@ function nameWithBadge(
 
 type IconButtonContentProps = {
   icon: IconComponent;
+  isLoading?: boolean;
   badge?: BadgeValue;
   size: IconButtonSize;
   parts: ReturnType<IconButtonRecipe>;
@@ -572,6 +594,7 @@ type IconButtonContentProps = {
 
 function IconButtonContent({
   icon: Icon,
+  isLoading,
   badge,
   size,
   parts,
@@ -588,7 +611,7 @@ function IconButtonContent({
         data-slot="icon-button-icon"
         className={parts.icon({ className: classNames?.icon })}
       >
-        <Icon size={iconSizes[size]} />
+        {isLoading ? <LoadingGlyph size={iconSizes[size]} /> : <Icon size={iconSizes[size]} />}
         {shown !== undefined ? (
           <Badge {...leaving} value={shown} anchored />
         ) : null}
@@ -611,6 +634,8 @@ const StandardIconButton = forwardRef<
     icon,
     badge,
     badgeLabel,
+    isLoading,
+    loadingLabel,
     "aria-label": label,
     href,
     target,
@@ -626,6 +651,19 @@ const StandardIconButton = forwardRef<
     isContained,
   });
   const ariaLabel = nameWithBadge(label, badge, badgeLabel);
+  // Held here too, and by one callback: a new one at each render would
+  // take the element from the caller's and give it back.
+  const own = useRef<HTMLButtonElement | null>(null);
+  const hold = useCallback(
+    (node: HTMLButtonElement | null) => {
+      own.current = node;
+      if (typeof ref === "function") return ref(node);
+      if (ref) ref.current = node;
+    },
+    [ref],
+  );
+  // A link refuses nothing, and is given no handler to lose.
+  const waiting = useLoadingPress(own, !!isLoading && href === undefined, loadingLabel);
 
   const baseStyles = composeRenderProps(
     className,
@@ -636,6 +674,7 @@ const StandardIconButton = forwardRef<
   const content = (renderProps: IconButtonRenderProps) => (
     <IconButtonContent
       icon={icon}
+      isLoading={isLoading}
       badge={badge}
       size={size}
       parts={parts("none", renderProps.isDisabled)}
@@ -674,9 +713,10 @@ const StandardIconButton = forwardRef<
     <AriaButton
       {...dataProps}
       {...buttonProps}
+      {...waiting}
       className={baseStyles}
       aria-label={ariaLabel}
-      ref={ref}
+      ref={hold}
     >
       {content}
     </AriaButton>

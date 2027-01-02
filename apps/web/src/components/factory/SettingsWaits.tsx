@@ -5,8 +5,8 @@
  */
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Program } from 'objects';
-import { CutFrame, TextLink, PendingButton } from '@/components/look';
-import { Body, Tag, Title } from 'ui/ds';
+import { CutFrame, TextLink } from '@/components/look';
+import { Body, Button, Tag, Title } from 'ui/ds';
 import { trustFactory, type Factory } from '@/lib/api/factories';
 import { waitsOf, type SettingsWait } from '@/lib/factorySettings';
 import { ink } from 'ui/facts/meaning';
@@ -115,9 +115,9 @@ function UntrustedRow({ factory }: { factory: Shown }) {
       ))}
       {factory.untrusted.some((u) => u.never === null) && (
         <div>
-          <PendingButton variant="outlined" size="small" data-trust-give pending={trust.isPending} onPress={() => trust.mutate()}>
+          <Button variant="outlined" size="small" data-trust-give isLoading={trust.isPending} onPress={() => trust.mutate()}>
             Trust
-          </PendingButton>
+          </Button>
         </div>
       )}
       {trust.isError && (

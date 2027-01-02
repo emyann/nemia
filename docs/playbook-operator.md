@@ -340,15 +340,22 @@ rm "$S"/node_modules; git worktree remove "$S"
      - A store that still holds an unconverted run is refused (`NotImported`), naming the runs and these same steps, and nothing in it is
        changed. A run still named once v1.125.0 has finished has nothing left to convert: delete it there, `nemia delete runs <id>`.
      - **To roll back,** put back a copy of `db/state.db` taken before, then `nemia upgrade <an older tag>`.
-  13. **Once, for the release that keeps the daemon's own state in the database.** Say these in its release notes.
+  13. **Once, for the release that keeps the daemon's own state and Nemia's chat in the database.** Say these in its release notes.
      - **Leave no second process of an older release running**: `nemia upgrade` stops the daemon it restarts, and no other. An older
        process left running goes on writing the old files, which the new one does not read.
-     - **Four kinds of files become rows as the store is first opened**: `standing.json`, `tick-recent.json`, `schedules/` and
-       `programs.json`. They are moved to `imported/state/`, which the feed names with `imported/` and the daemon removes seven days later.
+     - **Five kinds of files become rows as the store is first opened**: `standing.json`, `tick-recent.json`, `schedules/`,
+       `programs.json` and Nemia's chat, `nemia/chat/`. They are moved
+       to `imported/state/`, which the feed names with `imported/` and the daemon removes seven days later.
+     - **The chat's old words stay in plain text** in `imported/state/nemia/chat/` for those seven days, and for as long as
+       `imported/keep` is there. To remove them sooner: `rm -r <store>/imported/state/nemia`.
      - **A file that does not read stays where it is**, and the feed names it once, with why. Nothing reads it again: remove it once you
        have looked at it.
+     - **Where a file of the chat's marks did not read whole** (`delivered.jsonl`, `answers-done.jsonl`, `asks-closed.jsonl`), each message
+       or answer no mark names is taken as carried, and the feed says how many. One that was still waiting for Nemia is not said to her:
+       send it again.
      - **To roll back,** put back a copy of `db/state.db` taken before and the files of `imported/state/` at the store's root, then
-       `nemia upgrade <an older tag>`.
+       `nemia upgrade <an older tag>`. What was written in the chat since the upgrade is lost, by you and to you: copy what you want
+       to keep from the board first. After the seven days the files are gone, and an older release starts with an empty chat.
 - **Cut a product release** (`tools/release/README.md`). These are GitHub releases `v<x.y.z>`, apart from the local `nemia-*` tags
   above, which stay local and are never read as releases; nor is `v1-final` or a `legacy/*` tag. Each
   release publishes `@nemia/sdk` to npm at its version, once a person has published it the first time (*The package on npm* there).

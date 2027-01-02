@@ -7,7 +7,7 @@
  */
 import type { ScanEvent, ScanMoveOf, ScanPhase, ScanPhaseOf } from '../../contracts/scan-machine.contract.ts';
 
-export type { ScanEnd, ScanEvent, ScanFacts, ScanPhase } from '../../contracts/scan-machine.contract.ts';
+export type { ScanEvent, ScanPhase } from '../../contracts/scan-machine.contract.ts';
 
 /** Every event, each with the fact that makes it, as the diagram says it. */
 export const SCAN_EVENTS: Readonly<Record<ScanEvent, string>> = {

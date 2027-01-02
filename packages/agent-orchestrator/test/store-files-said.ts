@@ -17,7 +17,6 @@ const SOURCES = ['packages/agent-orchestrator/src', 'packages/agent-orchestrator
 
 /** The names joined to a `home` or a `root` that is another folder, and which. */
 export const NOT_THE_STORE: Readonly<Record<string, string>> = {
-  '.cache': "a person's home",
   '.config': "a person's home",
   '.local': "a person's home",
   [REPOSITORY_HOLDER]: "a factory's home",

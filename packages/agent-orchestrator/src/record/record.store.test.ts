@@ -366,7 +366,7 @@ describe('who acted reads off each file a person writes where it says, and a fil
     });
   });
   test('a kept answer of files reads with a field it does not name, as an older release reads `decided`, and with none where none was said', () => {
-    const given = { try: 1, at: AT, base: 'b1', head: 'h1', items: [] };
+    const given = { try: 1, at: AT, base: 'b1', head: 'h1', files: [] };
     const newer = { ...given, fromANewerRelease: { how: 'relayed', of: 'ann' } };
     const read = (name: string, filesAnswer: object) => {
       const record = aRecord(name);

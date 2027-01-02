@@ -13,13 +13,13 @@ import { ProposalCard } from './ProposalCard';
 /** The proposal every story here draws. */
 const NAME = 'nemia-wh0s3';
 
-/** It waiting, as Nemia's chat draws it, `width` wide. */
-function InChat({ width }: { width: number }) {
+/** It waiting, in `form`, `width` wide. */
+function Waiting({ form, width }: { form: 'page' | 'chat'; width: number }) {
   const [client] = useState(() => seeded([[proposalQuery(FACTORY, NAME).queryKey, proposal(NAME, 'waiting')], ...definitionsNow]));
   return (
     <QueryClientProvider client={client}>
       <div data-holder className="@container/page" style={{ width, maxWidth: '100%' }}>
-        <ProposalCard factory={FACTORY} name={NAME} form="chat" />
+        <ProposalCard factory={FACTORY} name={NAME} form={form} />
       </div>
       <SnackbarRegion />
     </QueryClientProvider>
@@ -46,11 +46,11 @@ const answers = [
   }),
 ];
 
-/** A proposal judged on another's word, in a phone's chat: said beside the presses, sent with the one pressed, and then said of it. */
-const meta: Meta<typeof InChat> = {
+/** A proposal judged on another's word, in a phone's column: said beside the presses, sent with the one pressed, and then said of it. */
+const meta: Meta<typeof Waiting> = {
   title: 'Factory/ProposalWhose',
-  component: InChat,
-  args: { width: 328 },
+  component: Waiting,
+  args: { form: 'chat', width: 328 },
   tags: ['network'],
   parameters: { msw: answers },
   beforeEach: () => {
@@ -59,7 +59,7 @@ const meta: Meta<typeof InChat> = {
 };
 export default meta;
 
-type Story = StoryObj<typeof InChat>;
+type Story = StoryObj<typeof Waiting>;
 
 /** Says it is ann's decision, and reads that nothing runs past the column. */
 const onAnns = async (root: HTMLElement) => {
@@ -78,8 +78,9 @@ export const Named: Story = {
   },
 };
 
-/** Approved on a user's word, which the card then says under who approved it. */
+/** Approved on a user's word, on its page, which then says so under who approved it. */
 export const Approved: Story = {
+  args: { form: 'page' },
   play: async ({ canvasElement }) => {
     await onAnns(canvasElement);
     await userEvent.click(within(canvasElement).getByRole('button', { name: /^Approve/ }));

@@ -32,8 +32,8 @@ export default {
    * first, in a page of its own whose one refusal is the point: an approval of a step that is not gated, the page having read the gate and
    * the record lost it before Approve was pressed, in the package's words beside the button, and nothing written. Then approved from the
    * page, with words, on another user's word: the approval's file as `wf approve` writes it, and the page reads the approval under the
-   * step. Taken back, and sent back from the page: the ask as `wf retry --message` writes it. Each file is taken back, so every page after this one reads the store as
-   * seeded.
+   * step. Taken back, and sent back from the page: the ask as `wf retry --message` writes it. Each file is taken back, so every page
+   * after this one reads the store as seeded.
    */
   name: 'gate',
   route: `/runs/${GATED.id}`,

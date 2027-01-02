@@ -1271,6 +1271,11 @@
       "type": "BuiltinGrants"
     },
     {
+      "term": "Kept role",
+      "meaning": "one of the four built-in ClusterRoles for what admin does not give: own-proposals, to approve a proposal one filed; wider-access, to approve one that widens access; unvouched-code, to file what runs code nobody vouched for or to vouch for its catalog; factory-instruction, to change a factory's instruction. The owner holds them by the built-in `system:gates` and hands each on by a binding, until an end where one is given (`KEPT_ROLE_NAMES`, `packages/agent-orchestrator/src/role/builtin.ts`).",
+      "type": "KeptRole"
+    },
+    {
       "term": "Gate's role",
       "meaning": "the role a step's gate names (`gate: { role }`): who holds it is whoever a binding gives a rule that lets it answer the gate and names the role, and always the owner, by the built-in `system:gates`; never a holder of admin for being one. Handed to a user and taken back in one act, `nemia bind` or Hand on at the gate, until an end where one is given, past which the hold counts for nothing. Read as each answer comes, never frozen with the run (`gateAnswerOf`, `packages/agent-orchestrator/src/role/gate-role.ts`).",
       "type": "GateAnswerOf"

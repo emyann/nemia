@@ -19,7 +19,7 @@ packages/templates/sdlc/rolebindings/proposers/rolebinding.yaml
 These two are files of a [template](/docs/packages/). One you apply yourself starts with `apiVersion: nemia/v1`, as in
 [the last example](#let-an-agent-approve).
 
-A subject can also be a program, a step, or a user. Rules only add: none of them denies. Three roles are built in: `view`, `edit` and `admin`. [Previewing a view](/docs/closeout-views/#see-it-drawn) needs `edit` or `admin`: it is granted as `create` on `view-previews`.
+A subject can also be a program, a step, or a user. Rules only add: none of them denies. Three roles for people are built in: `view`, `edit` and `admin`. Four more give what `admin` leaves out: see [Let someone operate for you](#let-someone-operate-for-you). [Previewing a view](/docs/closeout-views/#see-it-drawn) needs `edit` or `admin`: it is granted as `create` on `view-previews`.
 
 <div class="board">
 
@@ -40,10 +40,39 @@ On the board, a factory's Roles page does the same: **+** creates a role or bind
 
 A [gate](/docs/gates/#choose-who-may-answer) can name the role that answers it. Then only its holders can, and you.
 
-## Roles are approved by you alone
+## Let someone operate for you
 
-A proposal that changes a Role or a RoleBinding grants access, so only you approve it. An agent never does, whatever its roles
-or its rules. Only you change roles and bindings, whatever a role says.
+A person, or a coding agent you run outside Nemia, can operate your factories as a user with the `admin` role. Four things stay yours until you
+give them, each by a role of its own:
+
+| Role                  | What it lets them do                                                            |
+| --------------------- | ------------------------------------------------------------------------------- |
+| `own-proposals`       | Approve a proposal they filed                                                   |
+| `wider-access`        | Approve a proposal that widens access                                           |
+| `unvouched-code`      | File an upgrade that runs code nobody vouched for, or mark a catalog as trusted |
+| `factory-instruction` | Change a factory's instruction                                                  |
+
+```sh
+nemia bind own-proposals sam --factory acme                # until you take it back
+nemia bind own-proposals sam --factory acme --expires 8h   # for eight hours
+nemia bind own-proposals sam --factory acme --off          # take it back
+```
+
+Without the role, Nemia refuses, names the role, and gives the command that hands it on. Marking a catalog as trusted applies to every
+factory, so it needs the role in all of them: apply a `ClusterRoleBinding` to `unvouched-code`.
+
+These roles don't stop everything. Someone with `admin` can still:
+
+- apply an agent or a workflow that reaches further, directly, without a proposal;
+- approve their own proposal as a second user, if they can sign in as one;
+- change the factory's rules.
+
+Someone with a shell as the system user that runs Nemia can act as you.
+
+## Who approves a change to roles
+
+A proposal that changes a Role or a RoleBinding grants access, so you approve it. An agent never does, whatever its roles
+or its rules. A user does only with `admin` and `wider-access`, and never gives more than they hold.
 
 ## Calls no role grants are recorded
 

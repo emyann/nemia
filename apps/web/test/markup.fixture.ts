@@ -22,6 +22,7 @@ const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query
 const { formContextOf } = await import('../src/lib/viewContext.ts');
 const { ViewNode } = await import('ui/parts');
 const { fieldKey, fieldPartOf } = await import('objects');
+const { MotionRoot } = await import('../src/components/look/MotionRoot.tsx');
 type View = import('ui/facts/viewParts').View;
 type ViewContext = import('ui/facts/viewContext').ViewContext;
 type Field = { name: string; widget: import('objects').FieldWidget; value: unknown };
@@ -554,6 +555,10 @@ export const planCloseout: StepCloseout = {
   },
 };
 
+/** `element` under the board's recipes, as its root draws every page: what a tag in a meaning takes its colour from. */
+// oxlint-disable-next-line react/no-children-prop -- createElement's type wants `children` among the props, and a .ts file has no JSX.
+const underRecipes = (element: ReturnType<typeof createElement>) => createElement(MotionRoot, { children: element });
+
 /** A page's piece inside a router, with the queries it reads already answered: a route link needs the router. */
 export async function routedWith(element: ReturnType<typeof createElement>, data: Array<[readonly unknown[], unknown]> = []) {
   const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } = await import('@tanstack/react-router');
@@ -562,7 +567,7 @@ export async function routedWith(element: ReturnType<typeof createElement>, data
   for (const [key, value] of data) client.setQueryData(key, value);
   return renderToStaticMarkup(
     // oxlint-disable-next-line react/no-children-prop -- createElement's type wants `children` among the props, and a .ts file has no JSX.
-    createElement(RouterContextProvider, { router, children: createElement(QueryClientProvider, { client }, element) }),
+    createElement(RouterContextProvider, { router, children: createElement(QueryClientProvider, { client }, underRecipes(element)) }),
   );
 }
 
@@ -573,7 +578,7 @@ export async function pagedWith(element: ReturnType<typeof createElement>, data:
   await router.load();
   const client = new QueryClient();
   for (const [key, value] of data) client.setQueryData(key, value);
-  return renderToStaticMarkup(createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router })));
+  return renderToStaticMarkup(createElement(QueryClientProvider, { client }, underRecipes(createElement(RouterProvider, { router }))));
 }
 
 /** A factory as the api lists it, for the switcher: on one repository, offering one workflow; `extra` puts keys over it. */

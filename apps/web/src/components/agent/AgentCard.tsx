@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import type { AgentListing, AgentRoleKey } from '../../lib/api/agents.ts';
 import type { PagePlace } from '../../lib/api/workflows.ts';
+import { fromWord } from '../../lib/factories';
 import { definitionLink } from '../../lib/factoryAddress';
-import { FromBadge, Skills, UsedBy } from './AgentParts';
-import { AgentFace, RouteLink, FactoryTags, BuiltinTag } from '@/components/look';
+import { Skills, UsedBy } from './AgentParts';
+import { AgentFace, FromBadge, RouteLink, FactoryTags, BuiltinTag } from '@/components/look';
 import { RankWord } from './RankWord';
 import { personOf } from '@/lib/agentName';
 import { cn } from '@/lib/utils';
@@ -61,7 +62,7 @@ export function AgentCard({
             {agent.from === 'builtin' ? (
               <BuiltinTag kind="agent" name={agent.name} className="relative z-10" />
             ) : (
-              <FromBadge from={agent.from} />
+              <FromBadge word={fromWord(agent.from)} data-from={agent.from} />
             )}
             <FactoryTags names={agent.factories ?? []} linked className="relative z-10" />
           </div>

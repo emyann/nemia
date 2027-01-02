@@ -14,6 +14,7 @@ const { CutFrame } = await import('../src/components/look/CutFrame.tsx');
 const { CutCue } = await import('../src/components/look/CutCue.tsx');
 const { CutField } = await import('../src/components/look/CutField.tsx');
 const { CutTag } = await import('ui/parts');
+const { MotionRoot } = await import('../src/components/look/MotionRoot.tsx');
 const { Pager } = await import('../src/components/look/Pager.tsx');
 const { PageName, Plate } = await import('../src/components/look/Plate.tsx');
 const { GraphMark } = await import('../src/components/look/GraphMark.tsx');
@@ -26,7 +27,7 @@ async function drawn(element: ReactElement, at = '/') {
   const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory({ initialEntries: [at] }) });
   await router.load();
   // oxlint-disable-next-line react/no-children-prop -- createElement's type wants `children` in the props; a .ts file has no JSX.
-  return renderToStaticMarkup(createElement(RouterContextProvider, { router, children: element }));
+  return renderToStaticMarkup(createElement(RouterContextProvider, { router, children: createElement(MotionRoot, { children: element }) }));
 }
 
 /** The opening tag in `html` that holds `mark`, an attribute of it. */

@@ -2,16 +2,7 @@
 import { Factory } from 'lucide-react';
 import { DEFAULT_NAMESPACE } from 'objects';
 import { cn } from '@/lib/utils';
-import { RouteLink } from './RouteLink';
-import { focusRing } from 'ui/ds/utils';
-import { Body } from 'ui/ds';
-
-const TAG = 'inline-flex items-center gap-1 border px-2 py-0.5 leading-none font-medium whitespace-nowrap';
-const NAMED = 'border-sage bg-surface-container-highest text-on-surface-variant';
-const MUTED = 'border-outline-variant text-on-surface-variant';
-
-/** A factory's mark, before its name on a tag, so it reads as a factory beside a repository or a place. */
-const mark = <Factory aria-hidden className="size-3 shrink-0" />;
+import { LinkedTag, PlainTag } from './LinkedTag';
 
 /**
  * One factory's tag, `data-factory-tag` its name after a factory's mark: a named factory's in colour, linked to its Runs when `linked` and
@@ -19,39 +10,19 @@ const mark = <Factory aria-hidden className="size-3 shrink-0" />;
  * and never linked, since a run of it is read on the Runs page.
  */
 export function FactoryTag({ name, linked = false }: { name: string; linked?: boolean }) {
-  if (name === DEFAULT_NAMESPACE) {
-    return (
-      <span data-factory-tag={name} title="Holds runs and cards that name no factory." className={cn(TAG, MUTED)}>
-        {mark}
-        <Body size="small" component="span" className="leading-none font-medium">
-          {name}
-        </Body>
-      </span>
-    );
-  }
-  if (!linked) {
-    return (
-      <span data-factory-tag={name} title={`In the factory ${name}`} className={cn(TAG, NAMED)}>
-        {mark}
-        <Body size="small" component="span" className="leading-none font-medium">
-          {name}
-        </Body>
-      </span>
-    );
-  }
+  if (name === DEFAULT_NAMESPACE)
+    return <PlainTag glyph={Factory} word={name} data-factory-tag={name} title="Holds runs and cards that name no factory." />;
+  if (!linked) return <PlainTag glyph={Factory} word={name} named data-factory-tag={name} title={`In the factory ${name}`} />;
   return (
-    <RouteLink
+    <LinkedTag
       to="/factories/$factory"
       params={{ factory: name }}
+      glyph={Factory}
+      word={name}
+      named
       data-factory-tag={name}
       aria-label={`Factory ${name}`}
-      className={cn(TAG, NAMED, 'hover:border-on-surface-variant', focusRing())}
-    >
-      {mark}
-      <Body size="small" component="span" className="leading-none font-medium">
-        {name}
-      </Body>
-    </RouteLink>
+    />
   );
 }
 

@@ -5,7 +5,7 @@ import { Button, Title } from 'ui/ds';
 import { FailureBox } from 'ui/parts';
 import { AgentFile } from './AgentFile';
 import { AgentForm, GeneratedCard } from './AgentForm';
-import { DefinitionTrail, AgentRefused, FromBadge, GivenSkills, UsedBy } from './AgentParts';
+import { DefinitionTrail, AgentRefused, GivenSkills, UsedBy } from './AgentParts';
 import { personOf } from '@/lib/agentName';
 import { CustomInstructions } from '../step/CustomInstructions';
 import { TryAgent, TryYours } from './TryAgent';
@@ -23,9 +23,10 @@ import { keyFormQuery } from '@/lib/api/builder';
 import { modelsQuery } from '@/lib/api/models';
 import { formKeyOf, keptAfterCopy, keptAfterSave, settleSave, type KeptForm } from '@/lib/agents';
 import { invalidateAgents } from '@/lib/agentWrites';
+import { fromWord } from '@/lib/factories';
 import type { PagePlace } from '@/lib/api/workflows';
 import { factoriesQuery, type Factory } from '@/lib/api/factories';
-import { PendingButton, AgentFace } from '@/components/look';
+import { PendingButton, AgentFace, FromBadge } from '@/components/look';
 
 const code = (text: string) => <code className="font-mono text-body-small wrap-anywhere">{text}</code>;
 
@@ -163,7 +164,7 @@ function AgentHeader({ agent, mine }: { agent: AgentListing; mine: boolean }) {
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <h1 className="text-title-large">{personOf(agent.name)}</h1>
-            <FromBadge from={agent.from} />
+            <FromBadge word={fromWord(agent.from)} data-from={agent.from} />
           </div>
           <p data-agent-role className="text-body-medium text-on-surface-variant">
             {agent.role ?? 'No role yet'} · <span className="font-mono text-body-small">agent: {agent.name}</span>

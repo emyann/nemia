@@ -80,8 +80,8 @@ export function nowStandsOf(state: StepState, on: WaitOn | null, held: boolean, 
 }
 
 /**
- * How each colour of the chip is drawn: the kit's tag in the variant and colour of its role, or, for a step at work, which the
- * theme has no role for, the look's tag in the meaning (`color: 'alive'`, `MeaningTag`).
+ * How each colour of the chip is drawn: the kit's tag in the variant and colour of its role; for a step at work, which the
+ * theme has no role for, in the look's own colour of it, the meaning `alive` (`look/tag.recipe.ts`).
  */
 export const CHIP_TAG: Record<ChipTone, { variant: 'tonal' | 'filled' | 'outlined'; color: 'neutral' | 'primary' | 'alive' | 'error' }> = {
   alive: { variant: 'tonal', color: 'alive' },

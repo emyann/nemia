@@ -1,13 +1,12 @@
 import { useRef } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { Body } from 'ui/ds';
-import { CutButton, GraphMark, MarkLegend, MarkOutline, pressStep } from '@/components/look';
+import { CutButton, FromBadge, GraphMark, MarkLegend, MarkOutline, pressStep } from '@/components/look';
 import { RankWord } from '@/components/agent/RankWord';
 import { NODE_KINDS } from 'objects';
 import type { PagePlace, WorkflowListing, WorkflowStepPage } from '@/lib/api/workflows';
 import { fromWord } from '@/lib/factories';
 import { stepEditLink, workflowLink } from '@/lib/factoryAddress';
-import { container } from 'ui/facts/meaning';
 import { gatesOf } from '@/lib/stepTags';
 import { useFrameSize } from '@/lib/useFrameSize';
 
@@ -63,16 +62,7 @@ export function StepHead({ page, workflow, place }: { page: WorkflowStepPage; wo
           <Body size="large" component="h1" className="font-mono font-semibold">
             {page.step}
           </Body>
-          <Body
-            size="small"
-            component="span"
-            data-from={from}
-            className={`px-2 py-0.5 leading-none font-medium ${
-              from === 'user' ? container.grey : 'bg-surface-container-highest text-on-surface-variant'
-            }`}
-          >
-            {fromWord(from, place.factory)}
-          </Body>
+          <FromBadge word={fromWord(from, place.factory)} data-from={from} />
         </div>
         <Body size="small" colorRole="on-surface-variant" data-step-line>
           {[agent ?? 'no agent', step?.spec.model].filter(Boolean).join(' · ')}

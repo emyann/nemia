@@ -9,7 +9,7 @@ import { BridgeWords } from '../step/StepFacts';
 import { TrustLine } from './NemiaTrust';
 import { NemiaTurnOn } from './NemiaTurnOn';
 import { CutTag, Reading, ReadingLines } from 'ui/parts';
-import { MeaningTag, TextLink, CopyButton, ReadTrouble } from '@/components/look';
+import { TextLink, CopyButton, ReadTrouble } from '@/components/look';
 
 /**
  * Nemia's own page, the store's own agent: while no binding names her, Turn Nemia on (the factories she works in and her role there); then
@@ -121,9 +121,9 @@ function SessionPart({ nemia }: { nemia: NemiaStatus }) {
     <Part heading="Session" data-nemia-session data-state={nemia.state}>
       <span title={nemia.unkept?.message ?? row.title} data-nemia-state-word={row.word} className="inline-flex flex-none self-start">
         <CutTag>
-          <MeaningTag hue={row.hue} form="container" className="uppercase">
+          <Tag color={row.hue} className="uppercase">
             {row.word}
-          </MeaningTag>
+          </Tag>
         </CutTag>
       </span>
       {nemia.outdated && (

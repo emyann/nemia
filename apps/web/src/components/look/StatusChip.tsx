@@ -5,7 +5,7 @@ import { chipTitle, stateWordsOf } from '../../lib/words';
 import { stepQueuedSaid } from '../../lib/queued';
 import { awaitsOf, railWord } from '../../lib/runWords';
 import { sentenceOf } from '../../lib/stepNews';
-import { Body } from 'ui/ds';
+import { StateChip } from './StateChip';
 
 /**
  * A step's state, from its codes (`phase`, `reason`, `on`, `via`), in a person's word (`PERSON`'s rail word, never the CLI's sentence),
@@ -46,15 +46,13 @@ export function StatusChip({
   const word = railWord({ state, on: codes.on, awaits: awaitsOf(codes) }, runHeld);
   const meaning = state === 'queued' && codes.queuedFor ? stepQueuedSaid(codes.queuedFor) : said;
   return (
-    <Body
-      size="small"
-      component="span"
+    <StateChip
       title={chipTitle(state, state === 'waiting-on-condition' ? `${sentenceOf(word)}. ${meaning}` : meaning, codes.message, note)}
       data-state={state}
-      className={`inline-flex max-w-full min-w-0 items-center gap-1 whitespace-nowrap px-1.5 py-0.5 font-mono leading-none ${stateClass[state]}`}
+      className={`max-w-full min-w-0 gap-1 ${stateClass[state]}`}
     >
       {state === 'unverified' && <CircleDashed aria-hidden strokeWidth={2.5} className="size-2.5 shrink-0" />}
       <span className="truncate">{word}</span>
-    </Body>
+    </StateChip>
   );
 }

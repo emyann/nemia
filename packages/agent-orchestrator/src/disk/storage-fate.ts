@@ -11,8 +11,11 @@ import type { DiskEntry } from './disk.ts';
 type Remover = StorageFacts['clock'];
 
 /**
- * Which sweep removes each kind that has a run's factory, or none: `None` where no sweep removes what Nemia still uses. A kind with no line
- * does not compile.
+ * Which sweep removes each kind that has a run's factory, or none: `None` where nothing removes what Nemia still uses, though what
+ * nothing needs any more is cleared from it: an upload no card or proposal names (`uploads.pruned`), a package no server names
+ * (`packagesKept`), the content no run names (`frozen.store.ts`), the series' days past theirs (`keepSeries`) and Nemia's own ended tasks
+ * (`ownTasksSweep`). `work` follows the days, but the cache of a run on a repository goes before, with its dependencies
+ * (`clearIdleDeps`). A kind with no line does not compile.
  */
 const REMOVERS: Readonly<Record<DiskKind, Remover>> = {
   checkout: 'Days',

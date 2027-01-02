@@ -18,7 +18,7 @@ export type DiskPart = (typeof DISK_PARTS)[number];
  * - `worktrees`: a run's `checkout`, and its `dependencies`, everything under a name `node_modules`;
  * - `runs`: a step's handed files, `pictures` by their image type and the rest `handed`; the `inputs` frozen for a run;
  *   its `records`; a person's words and `marks` beside them (`<id>.asks`, `.pruned`, `.cancelled`); `work`, the folders its steps worked in
- *   and its cache; and `runs-other`, any other name;
+ *   and its cache, which a run on a repository loses sooner, with its dependencies; and `runs-other`, any other name;
  * - `frozen`: the content runs share, one kind (`frozen`), which no run owns;
  * - `engine`, as the runtime says what each file is: a session's output (`session-output`) and a check's (`check-output`), the rest
  *   a session keeps (`session-files`), the `journals`, the `bodies`, and `engine-other`, what no task names;
@@ -48,8 +48,8 @@ export type DiskKind = (typeof DISK_KINDS)[DiskPart][number];
 export const ALL_KINDS: readonly DiskKind[] = DISK_PARTS.flatMap((part) => DISK_KINDS[part]);
 
 /**
- * What becomes of a part of the store: Nemia uses it and nothing removes it (`Kept`), Nemia removes it by itself (`Leaves`), or nothing
- * does unless a person decides (`Yours`).
+ * What becomes of a part of the store: Nemia uses it, and clears from it only what nothing needs any more (`Kept`), Nemia
+ * removes it by itself (`Leaves`), or nothing does unless a person decides (`Yours`).
  */
 export const STORAGE_FATES = ['Kept', 'Leaves', 'Yours'] as const;
 

@@ -108,6 +108,18 @@ describe("`storeRoots` and `storeFree`: the roots a sweep walks, and the room on
         ['mine', 'unknown', 'releases/mine', undefined],
       ],
     );
+    fs.writeFileSync(path.join(releases, 'v2', 'release.json'), '');
+    assert.deepEqual(
+      read()
+        .filter(([name]) => name === 'v2' || name === 'mine' || name === 'v4')
+        .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+      [
+        ['mine', 'unknown', 'releases/mine', undefined],
+        ['v2', 'release', 'v2', 'Current'],
+        ['v4', 'old-release', 'v4', 'Unpointed'],
+      ],
+      'the release in use is so though its file does not read, and the sweep then removes no other',
+    );
   });
   test('a part kept by run that does not list is one root whole, for the walk to say unread', () => {
     fs.rmSync(path.join(ROOT, 'worktrees'), { recursive: true });

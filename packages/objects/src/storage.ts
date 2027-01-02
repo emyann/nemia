@@ -74,7 +74,7 @@ const StorageRow = Schema.Struct({
   part: Schema.Literals(DISK_PARTS).annotate({ description: 'The part of the store.' }),
   kind: Schema.Literals(ALL_KINDS).annotate({
     description:
-      'What it is, inside the part. harness is what the folder of a factory’s harness holds beside the records of its sessions, and unknown a name of the store Nemia does not know.',
+      'What it is, inside the part. harness is what the folder of a factory’s harness holds beside the records of its sessions, and unknown a name of the store Nemia does not know. work is the folders a run worked in and its cache; the cache of a run on a repository goes sooner than its days, with its dependencies.',
   }),
   factory: Schema.optionalKey(Schema.String.annotate({ description: 'The factory it belongs to; absent where it belongs to none.' })),
   name: Schema.optionalKey(
@@ -90,7 +90,7 @@ const StorageRow = Schema.Struct({
   unread: Schema.Finite.annotate({ description: 'How many names in it did not read, and are in no byte.' }),
   fate: Schema.Literals(STORAGE_FATES).annotate({
     description:
-      'What becomes of it: Kept, in use and removed by nothing; Leaves, removed by Nemia by itself; Yours, removed by nothing unless a person does.',
+      'What becomes of it: Kept, in use, where Nemia clears only what nothing needs any more, such as an upload no card names; Leaves, removed by Nemia by itself; Yours, removed by nothing unless a person does.',
   }),
   until: Schema.optionalKey(
     Schema.Literals(STORAGE_UNTIL).annotate({
@@ -134,20 +134,25 @@ export const StoreStorage = Schema.Struct({
   parts: Schema.Array(StorageRow).annotate({
     description: 'Each part of the store, with what becomes of it. Empty before the first measure.',
   }),
-  strays: Schema.Struct({
-    leave: Schema.Struct({
-      count: Schema.Finite.annotate({ description: 'How many leave by themselves.' }),
-      bytes: Schema.Finite.annotate({ description: 'Their bytes, summed.' }),
-      at: Schema.optionalKey(
-        Schema.String.annotate({ description: 'When the first of them goes, as an ISO 8601 time; absent with none.' }),
-      ),
-    }).annotate({ description: 'Those Nemia removes by itself, 7 days after the feed said them.' }),
-    wait: Schema.Struct({
-      count: Schema.Finite.annotate({ description: 'How many wait.' }),
-      bytes: Schema.Finite.annotate({ description: 'Their bytes, summed.' }),
-    }).annotate({ description: 'Those that stay until a person decides.' }),
-  }).annotate({
-    description: 'The files and folders no run, card or proposal names, which the sweep found. Their bytes are in the parts already.',
+  strays: Schema.NullOr(
+    Schema.Struct({
+      leave: Schema.Struct({
+        count: Schema.Finite.annotate({ description: 'How many leave by themselves.' }),
+        bytes: Schema.Finite.annotate({ description: 'The bytes of those measured, summed.' }),
+        unmeasured: Schema.Finite.annotate({ description: 'How many of them have no size yet, and are in no byte.' }),
+        at: Schema.optionalKey(
+          Schema.String.annotate({ description: 'When the first of them goes, as an ISO 8601 time; absent with none.' }),
+        ),
+      }).annotate({ description: 'Those Nemia removes by itself, 7 days after the feed said them.' }),
+      wait: Schema.Struct({
+        count: Schema.Finite.annotate({ description: 'How many wait.' }),
+        bytes: Schema.Finite.annotate({ description: 'The bytes of those measured, summed.' }),
+        unmeasured: Schema.Finite.annotate({ description: 'How many of them have no size yet, and are in no byte.' }),
+      }).annotate({ description: 'Those that stay until a person decides.' }),
+    }),
+  ).annotate({
+    description:
+      'The files and folders no run, card or proposal names, which the sweep found. Their bytes are in the parts already. null before the first measure.',
   }),
 }).annotate({
   identifier: 'StoreStorage',

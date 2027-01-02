@@ -83,15 +83,23 @@ const passKept = (disk?: object) => {
 };
 
 /** Sweeps of one daemon, `times` of them, the last one's reading kept with a pass. */
-const swept = async (times = 1, now = NOW) => {
+const swept = async (times = 1, now = NOW, answered: Parameters<typeof diskOnce>[0] = []) => {
   const memory = freshDiskMemory();
   let reading: DiskReading | undefined;
-  for (let n = 0; n < times; n++) ({ reading } = await placed(diskOnce([], memory), now));
+  for (let n = 0; n < times; n++) ({ reading } = await placed(diskOnce(answered, memory), now));
   passKept(reading);
   return reading;
 };
 
 const read = (env: Record<string, string> = {}) => placed(storageNow(), NOW, env);
+
+/** The run `id` of `factory` as a pass answers it, its one session's record of `bytes` bytes kept in the harness folder of its factory. */
+const transcribed = async (id: string, factory: string, bytes: number) => {
+  const taskId = `t-${id}`;
+  await Effect.runPromise(engineOf(engine.layer).file({ id: taskId, brief: 'b', cwd: '/r' }));
+  engine.keeps(taskId, { records: bytes, sessions: [{ name: taskId, sessionId: id, bytes, place: 'Handed' }] });
+  return { run: { id, factory, steps: { work: { tries: [{ taskId }] } } } as never, status: 'running' as const, feed: {} };
+};
 
 /** What is said of each part's fate, by its kind, factory and name. */
 const fates = (parts: readonly StorageRow[]) =>
@@ -116,8 +124,7 @@ const release = (n: number) => {
 test('before any reading is kept, and with one an earlier release kept, every figure is null and no part is said', async () => {
   for (const earlier of [undefined, { at: 'x', free: 5, size: 9, entries: [{ part: 'other', kind: 'other', bytes: 4, unread: 0 }] }]) {
     if (earlier !== undefined) passKept(earlier);
-    const { strays: _, ...said } = await read();
-    assert.deepEqual(said, { at: null, free: null, size: null, bytes: null, unread: null, parts: [] });
+    assert.deepEqual(await read(), { at: null, free: null, size: null, bytes: null, unread: null, parts: [], strays: null });
   }
 });
 
@@ -134,7 +141,8 @@ test('each part is said with the bytes planted and the fate of the sweep that re
   file('worktrees/c/make/node_modules/x/index.js', 40);
   file('runs/c/work/plan/notes.md', 12);
   await kept('always', { succeeded: NEVER_DAYS, failed: NEVER_DAYS, transcripts: NEVER_DAYS });
-  await kept('mixed', { succeeded: NEVER_DAYS, failed: 7 });
+  await kept('mixed', { succeeded: NEVER_DAYS, failed: 7, transcripts: 9 });
+  for (const factory of ['always', 'mixed']) file(`factories/${factory}/harness/claude/s.jsonl`, 16);
   file('backups/old.db', 20);
   file('revisions/r.json', 4);
   file('clones/acme/HEAD', 4);
@@ -144,7 +152,7 @@ test('each part is said with the bytes planted and the fate of the sweep that re
   file('factories/server/RULES.md', 4);
   for (const n of [1, 2, 3, 4]) release(n);
   fs.symlinkSync('v2', path.join(home, 'releases', 'current'));
-  const reading = await swept();
+  const reading = await swept(1, NOW, [await transcribed('a', 'always', 8192), await transcribed('b', 'mixed', 8192)]);
   const watched = [
     vi.spyOn(fs, 'readdirSync'),
     vi.spyOn(fs, 'opendirSync'),
@@ -164,6 +172,9 @@ test('each part is said with the bytes planted and the fate of the sweep that re
     'checkout always': { fate: 'Kept', days: { succeeded: null, failed: null } },
     'checkout mixed': { fate: 'Leaves', until: 'Days', days: { succeeded: null, failed: 7 } },
     'checkout server': { fate: 'Leaves', until: 'Days', days: { succeeded: 3, failed: 14 } },
+    'harness-records always': { fate: 'Kept', days: { transcripts: null } },
+    'harness-records mixed': { fate: 'Leaves', until: 'Days', days: { transcripts: 9 } },
+    'harness mixed': { fate: 'Kept' },
     'work server': { fate: 'Leaves', until: 'Days', days: { succeeded: 3, failed: 14 } },
     'dependencies server': { fate: 'Leaves', until: 'Idle' },
     'pictures server': { fate: 'Kept' },
@@ -229,10 +240,35 @@ test('what no run owns leaves on the date of its finding, and is a person’s on
   const goes = new Date(NOW + 7 * DAY).toISOString();
   const found = await read();
   assert.deepEqual(fates(found.parts).checkout, { fate: 'Leaves', until: 'Notice', at: goes });
-  assert.deepEqual([found.strays.leave.count, found.strays.leave.at, found.strays.wait.count], [1, goes, 0]);
+  assert.deepEqual([found.strays?.leave.count, found.strays?.leave.at, found.strays?.wait.count], [1, goes, 0]);
   file('runs/forgotten/artifacts/old.md', 8);
   await swept(2, NOW + DAY);
   const { parts, strays } = await read();
   assert.deepEqual(fates(parts)['runs-other'], { fate: 'Yours' });
-  assert.ok(strays.wait.count > 0 && strays.wait.bytes > 0);
+  assert.ok(strays !== null && strays.wait.count > 0 && strays.wait.bytes > 0);
+  assert.equal(strays.wait.unmeasured, 0);
+  const db = new DatabaseSync(keyspaceFile(home));
+  db.exec('UPDATE strays SET size = NULL WHERE waits = 1');
+  db.close();
+  const unsized = (await read()).strays?.wait;
+  assert.deepEqual(unsized, { count: strays.wait.count, bytes: 0, unmeasured: strays.wait.count }, 'one with no size is said so');
+});
+
+test('what the names not said apart hold is said with no bytes where none of them read', async () => {
+  const unknown = { part: 'other', kind: 'unknown', bytes: 8192 } as const;
+  passKept({
+    at: 'x',
+    free: 5,
+    size: 9,
+    entries: [{ ...unknown, unread: 2 }],
+    items: [{ kind: 'unknown', name: 'old', bytes: 8192, unread: 0 }],
+  });
+  const { parts } = await read();
+  assert.deepEqual(
+    parts.map(({ name, bytes, unread }) => [name, bytes, unread]),
+    [
+      ['old', 8192, 0],
+      [undefined, null, 2],
+    ],
+  );
 });

@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { FACTORIES_FOLDER } from '../factory/harness-folder/harness-folder.ts';
 import { HARNESSES } from '../harness/harness.ts';
-import { currentRelease, installedReleases, releasesDir } from '../release/release.store.ts';
+import { currentRelease, installedReleases, pointedFolder, releasesDir } from '../release/release.store.ts';
 import { newestFirst, releaseStands } from '../retention/index.ts';
 import { storeNameKnown } from '../store-files/index.ts';
 import { uploadsDir } from '../store-files/paths.store.ts';
@@ -68,9 +68,13 @@ function factoriesRoots(at: string) {
   }
 }
 
-/** The root of a name under `releases/` that is no installed release: a folder that is not hidden is a name Nemia does not know. */
-const besideReleases = (at: string, name: string) => {
+/**
+ * The root of a name under `releases/` that is no installed release: the release in use where it is the folder `pointed` the store's
+ * pointer names, its own file not read; any other folder that is not hidden is a name Nemia does not know.
+ */
+const besideReleases = (at: string, name: string, pointed: string | null) => {
   const inner = path.join(at, name);
+  if (name === pointed) return { part: 'other', kind: 'release', item: { name, stands: 'Current' }, path: inner } satisfies DiskRoot;
   const isStranger = !name.startsWith('.') && fs.lstatSync(inner, { throwIfNoEntry: false })?.isDirectory() === true;
   return (
     isStranger
@@ -90,6 +94,8 @@ function releasesRoots(home: string) {
     const installed = newestFirst(installedReleases(home));
     const inUse = currentRelease(home);
     const current = inUse === null ? null : path.basename(inUse.dir);
+    const folder = pointedFolder(home);
+    const pointed = folder === null || path.dirname(folder) !== fs.realpathSync(at) ? null : path.basename(folder);
     const tags = new Set(installed.map((release) => release.tag));
     return [
       alone('other', at),
@@ -98,7 +104,7 @@ function releasesRoots(home: string) {
         const kind = stands === 'Current' ? 'release' : 'old-release';
         return { part: 'other', kind, item: { name: tag, stands }, path: path.join(at, tag) } satisfies DiskRoot;
       }),
-      ...names.filter((name) => !tags.has(name)).map((name) => besideReleases(at, name)),
+      ...names.filter((name) => !tags.has(name)).map((name) => besideReleases(at, name, pointed)),
     ] satisfies DiskRoot[];
   } catch {
     return [{ part: 'other', kind: kindAt('other'), path: at }] satisfies DiskRoot[];

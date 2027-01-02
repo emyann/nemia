@@ -17,26 +17,27 @@ import { factoryRetention } from '../teardown/retention.verb.ts';
 import { kindAt, type DiskEntry, type DiskItem } from './disk.ts';
 import { goesWithRun, removerOf, storageFate, strayOf } from './storage-fate.ts';
 
-/** What the strays come to before any is found. */
-const NO_STRAYS: StoreStorage['strays'] = { leave: { count: 0, bytes: 0 }, wait: { count: 0, bytes: 0 } };
-
 /** What is said where no sweep kept a reading yet: nothing, and never zero. */
-const UNMEASURED: StoreStorage = { at: null, free: null, size: null, bytes: null, unread: null, parts: [], strays: NO_STRAYS };
+const UNMEASURED: StoreStorage = { at: null, free: null, size: null, bytes: null, unread: null, parts: [], strays: null };
 
 const stamp = (ms: number) => new Date(ms).toISOString();
 
-const bytesOf = (held: readonly { readonly size: number | null }[]) => held.reduce((sum, one) => sum + (one.size ?? 0), 0);
+/** What some strays come to: how many, the bytes of those measured, and how many have no size. */
+const sumOf = (held: readonly Stray[]) => ({
+  count: held.length,
+  bytes: held.reduce((sum, one) => sum + (one.size ?? 0), 0),
+  unmeasured: held.filter((one) => one.size === null).length,
+});
 
 /** The strays as they are served: those that leave, with when the first goes, and those that wait on a person. */
 const straysServed = (strays: readonly Stray[]) => {
   const [wait, leave] = [strays.filter((one) => one.waits), strays.filter((one) => !one.waits)];
   return {
     leave: {
-      count: leave.length,
-      bytes: bytesOf(leave),
+      ...sumOf(leave),
       ...(leave.length === 0 ? {} : { at: stamp(Math.min(...leave.map((one) => one.foundMs)) + STRAY_KEPT) }),
     },
-    wait: { count: wait.length, bytes: bytesOf(wait) },
+    wait: sumOf(wait),
   } satisfies StoreStorage['strays'];
 };
 
@@ -106,15 +107,19 @@ const rowOf = (entry: Entry, held: Pick<DiskEntry, 'bytes' | 'unread'>, item: Di
   } satisfies StorageRow as StorageRow;
 };
 
-/** The rows of an entry: one, or one a name said apart and one for what the names not said hold together. */
+/**
+ * The rows of an entry: one, or one a name said apart and one for what the names not said hold together, whose bytes are none where nothing
+ * of them read.
+ */
 const rowsOf = (entry: Entry, items: readonly DiskItem[], answers: Answers) => {
   const named = items.filter((item) => item.kind === entry.kind);
   if (named.length === 0) return [rowOf(entry, entry, undefined, answers)];
+  const bytes = (entry.bytes ?? 0) - named.reduce((sum, item) => sum + (item.bytes ?? 0), 0);
   const rest = {
-    bytes: (entry.bytes ?? 0) - named.reduce((sum, item) => sum + (item.bytes ?? 0), 0),
+    ...(bytes > 0 ? { bytes } : {}),
     unread: entry.unread - named.reduce((sum, item) => sum + item.unread, 0),
   };
-  const isLeft = rest.bytes > 0 || rest.unread > 0;
+  const isLeft = bytes > 0 || rest.unread > 0;
   return [...named.map((item) => rowOf(entry, item, item, answers)), ...(isLeft ? [rowOf(entry, rest, undefined, answers)] : [])];
 };
 

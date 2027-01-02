@@ -32,7 +32,7 @@ The 17,565 more names are the factories' harness folders, which no sweep walked 
 | the run list whole, first, and again | 2,084 ms, 1,674 ms |
 | folders the read listed | 0 |
 
-It says 12.3 GB in 25 kinds. The bytes of a run show under `runs-other` and no factory, since the measure sweeps with no run answered. The
+It says 12.3 GB in 25 kinds. The bytes of a run show under their kinds and no factory, since the measure sweeps with no run answered. The
 copy's harness folders hold 26 MB and no session's record the runtime names, so how `harness-records` and `harness` part is proved by
 `packages/agent-orchestrator/src/disk/disk.verb.test.ts` and not here.
 

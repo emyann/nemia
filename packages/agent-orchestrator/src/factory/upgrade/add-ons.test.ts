@@ -267,7 +267,7 @@ describe('an upgrade to a version while the add-ons have other versions than the
     const template = await made('unset');
     released(template, { version: '0.2.0', settings: { tone: { type: 'string', description: 'How it writes.' } } });
     const err = await refusalOf('upgrade', 'unset', '--to', '0.2.0', '--dry-run');
-    assert.deepEqual(causesOf(err), ['FieldValueRequired settings.tone']);
+    assert.deepEqual(causesOf(err), ['FieldValueInvalid settings']);
     const plan = (await factory('upgrade', 'unset', '--to', '0.2.0', '--set', 'tone=plain', '--dry-run')) as Plan;
     assert.deepEqual(plan.merge.conflicts, []);
   });

@@ -9,7 +9,7 @@ import { moveFixes, pickedFixes, settingFixes, stuckFixes, type UpgradeAsked } f
 import { Invalid, NotFound } from '../../refusal/refusal.ts';
 import { catalogNamed, sourceGiven } from '../../template/door/templates.ts';
 import { isMoved, movesListed, movesOffered, problemsSaid, type AddOnFault, type AddOnsUnready, type Unrendered } from '../applied/pins.ts';
-import { settingCauses } from '../applied/settings.ts';
+import type { SettingRefused } from '../applied/settings.ts';
 import type { Factory } from '../factory.ts';
 import { attachGiven, setsGiven } from './words-given.ts';
 
@@ -36,6 +36,10 @@ const CAUSE = {
   Changed: 'FieldValueInvalid',
   Unfit: 'FieldValueInvalid',
 } as const satisfies Record<AddOnFault['standing'], StatusCause['reason']>;
+
+/** The code of an upgrade's settings refused: a value none of those its setting lists, where that is all that is wrong; else invalid. */
+const settingsReason = (refused: readonly SettingRefused[]) =>
+  refused.length > 0 && refused.every((one) => one.why === 'Unlisted') ? 'FieldValueNotSupported' : 'FieldValueInvalid';
 
 /** The ways out of the add-ons at fault: those a move settles, where moving them is all that is left, else each one no move settles. */
 function addOnFixes(asked: UnrenderedAsked, unready: AddOnsUnready) {
@@ -75,7 +79,7 @@ export function unrenderedRefusal(asked: UnrenderedAsked, read: Unrendered) {
       message: `${verb}: ${source} does not render ${factory.name} at ${to}, with ${length} problem${length === 1 ? '' : 's'}:\n${problems.join('\n')}\n${notDone}`,
       details: {
         ...about,
-        ...(settingsRefused === undefined ? {} : { causes: settingCauses(settingsRefused) }),
+        ...(settingsRefused === undefined ? {} : { causes: [{ reason: settingsReason(settingsRefused), field: 'settings' }] }),
         remedies: [...settingFixes(upgrade, setsGiven(args), settingsRefused ?? []), ...pickedFixes(upgrade, picks)],
       },
     });

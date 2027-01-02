@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Trigger } from 'objects';
-import { CutDialog, CutSelect, CutTextField, Form, FormFields } from '@/components/look';
+import { CutDialog, SelectField, FormField, Form, FormFields } from '@/components/look';
 import { Refusal } from 'ui/parts';
 import { Body } from 'ui/ds';
 import { factoryTriggersQuery } from '@/lib/api/factories';
@@ -76,15 +76,15 @@ export function AddTriggerForm({
       }}
     >
       <FormFields>
-        <CutTextField
+        <FormField
           label="Labels"
-          description="key=value, separated by commas; a card needs all."
+          hint="key=value, separated by commas; a card needs all."
           placeholder="area=cli, work=fix"
           value={labels}
           onChange={setLabels}
           data-add-trigger-labels
         />
-        <CutSelect
+        <SelectField
           label="Starts"
           choices={workflows.map((one) => ({ id: one, label: one }))}
           value={workflow}

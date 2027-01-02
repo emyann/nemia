@@ -19,10 +19,10 @@ import {
   type DraftStep,
   type ViewsBase,
 } from '../../lib/builder';
-import { Button, Checkbox, Select, SelectItem } from 'ui/ds';
+import { Button, Checkbox } from 'ui/ds';
 import { Markdown } from 'ui/parts';
 import { AmountField, FailureBox } from 'ui/parts';
-import { Form, FormField, FormFields } from '@/components/look';
+import { Form, FormField, FormFields, SelectField } from '@/components/look';
 import { ViewWithPreview } from '../closeout/ViewWithPreview';
 import { useFormPreviews, type FormPreviews } from '@/lib/useViewPreview';
 import { ViewCatalogList } from '../closeout/ViewCatalogList';
@@ -533,13 +533,16 @@ function Choose({
   stray?: (value: string) => string;
 }) {
   return (
-    <Select label={label} value={value || UNSET} onChange={(key) => onChange(key === UNSET || key == null ? '' : String(key))}>
-      <SelectItem id={UNSET} label={unset} />
-      {value && !options.includes(value) && <SelectItem id={value} label={stray(value)} />}
-      {options.map((option) => (
-        <SelectItem key={option} id={option} label={option} />
-      ))}
-    </Select>
+    <SelectField
+      label={label}
+      value={value || UNSET}
+      onChange={(id) => onChange(id === UNSET ? '' : id)}
+      choices={[
+        { id: UNSET, label: unset },
+        ...(value && !options.includes(value) ? [{ id: value, label: stray(value) }] : []),
+        ...options.map((option) => ({ id: option, label: option })),
+      ]}
+    />
   );
 }
 
@@ -635,25 +638,24 @@ function SchemaInput({
 
   return (
     <div className="space-y-1.5">
-      <Select
+      <SelectField
         label={label}
         value={value || UNSET}
-        onChange={(key) => {
-          const picked = key === UNSET || key == null ? '' : String(key);
+        onChange={(id) => {
+          const picked = id === UNSET ? '' : id;
           update((all) =>
             picked === PASTE
               ? setBeside(all, step.name, 'output', { file: `${step.name}.schema.json`, text: '' })
               : setKey(setBeside(all, step.name, 'output', null), step.name, 'output', picked || null, form),
           );
         }}
-      >
-        <SelectItem id={UNSET} label={given ?? 'not set'} />
-        {stray !== null && <SelectItem id={stray} label={`${stray} (missing)`} />}
-        {schemas.map((schema) => (
-          <SelectItem key={schema} id={schema} label={schema} />
-        ))}
-        <SelectItem id={PASTE} label="Paste a schema…" />
-      </Select>
+        choices={[
+          { id: UNSET, label: given ?? 'not set' },
+          ...(stray !== null ? [{ id: stray, label: `${stray} (missing)` }] : []),
+          ...schemas.map((schema) => ({ id: schema, label: schema })),
+          { id: PASTE, label: 'Paste a schema…' },
+        ]}
+      />
       {pasted && (
         <div className="space-y-2 border border-dashed border-outline p-2">
           <FormField

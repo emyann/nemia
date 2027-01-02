@@ -53,7 +53,7 @@ export const AtWide: Story = { args: { ends: AT, width: 640 } };
 export const Passed: Story = {
   args: { ends: { ...AT, at: '2026-01-02T18:00' } },
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole('status')).toHaveTextContent('passed');
+    await expect(canvas.getByLabelText('Time')).toHaveAccessibleDescription(/passed/);
   },
 };
 
@@ -61,6 +61,6 @@ export const Passed: Story = {
 export const LongYear: Story = {
   args: { ends: { ...AT, at: '20300-12-31T18:00' } },
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole('status')).toHaveTextContent('four digits');
+    await expect(canvas.getByLabelText('Time')).toHaveAccessibleDescription(/four digits/);
   },
 };

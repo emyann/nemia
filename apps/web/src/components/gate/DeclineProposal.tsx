@@ -4,7 +4,7 @@
  */
 import { useState } from 'react';
 import { DECLINE_WORDS_MOST } from 'objects';
-import { CutTextArea, Form } from '@/components/look';
+import { FormField, Form } from '@/components/look';
 import { Refusal } from 'ui/parts';
 import { Button, GrowSurface, GrowTrigger } from 'ui/ds';
 
@@ -38,7 +38,8 @@ function DeclineForm({
         onCancel,
       }}
     >
-      <CutTextArea
+      <FormField
+        area="medium"
         label="Why (optional)"
         value={words}
         onChange={setWords}

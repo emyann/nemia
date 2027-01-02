@@ -1,7 +1,7 @@
 import { Fragment, useState, type ReactNode } from 'react';
 import { CircleAlert, CircleCheck, CircleDashed, CircleHelp, Play, Power, type LucideIcon } from 'lucide-react';
 import { type FixStart, type Readiness, type ReadinessFix, type ReadinessPiece, type ReadinessState, WALL_NEED } from 'objects';
-import { CutFrame, CutTextField, Form, FormFields } from '@/components/look';
+import { CutFrame, FormField, Form, FormFields } from '@/components/look';
 import { CopyText, Reading, ReadingLines } from 'ui/parts';
 import { Button, Skeleton } from 'ui/ds';
 import { cn } from 'ui/ds/utils';
@@ -67,7 +67,7 @@ function StartableFix({ piece, fix, i, starts }: { piece: ReadinessPiece; fix: R
         >
           <FormFields>
             {asks.map((ask) => (
-              <CutTextField
+              <FormField
                 key={ask.name}
                 label={ask.message}
                 data-fix-ask={ask.name}

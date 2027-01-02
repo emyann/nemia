@@ -8,7 +8,7 @@
  */
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { CutDialog, CutSelect, CutTextArea, CutTextField, Form, FormFields } from '@/components/look';
+import { CutDialog, SelectField, FormField, Form, FormFields } from '@/components/look';
 import { Refusal } from 'ui/parts';
 import { Body } from 'ui/ds';
 import { factoryTriggersQuery } from '@/lib/api/factories';
@@ -84,23 +84,16 @@ export function AddScheduleForm({
       }}
     >
       <FormFields>
-        <CutSelect
+        <SelectField
           label="Workflow"
           choices={free.map((one) => ({ id: one, label: one }))}
           value={workflow}
           onChange={setWorkflow}
           placeholder="Pick a workflow"
         />
-        <CutTextField
-          label="When (cron)"
-          placeholder="0 9 * * 1-5"
-          description={read}
-          value={cron}
-          onChange={setCron}
-          data-add-schedule-cron
-        />
-        <CutTextField label="Time zone (optional)" description="Empty: the machine's own." value={tz} onChange={setTz} />
-        <CutTextArea label="Brief" value={brief} onChange={setBrief} data-add-schedule-brief />
+        <FormField label="When (cron)" placeholder="0 9 * * 1-5" hint={read} value={cron} onChange={setCron} data-add-schedule-cron />
+        <FormField label="Time zone (optional)" hint="Empty: the machine's own." value={tz} onChange={setTz} />
+        <FormField area="medium" label="Brief" value={brief} onChange={setBrief} data-add-schedule-brief />
       </FormFields>
     </Form>
   );

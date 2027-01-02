@@ -5,7 +5,7 @@
  */
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Body, Label, Select, SelectItem, Skeleton } from 'ui/ds';
+import { Body, Label, Skeleton } from 'ui/ds';
 import { factoriesQuery } from '../../lib/api/factories.ts';
 import { factoryWorkflowsQuery, type Place, type Started, type WorkflowRow } from '../../lib/api/workflows.ts';
 import { storeQuery } from '../../lib/api/store.ts';
@@ -16,7 +16,7 @@ import { cardPlace, factoriesOffered, startPlace, type CardPlace } from '../../l
 import { StartRun } from '../run/StartRun';
 import { WorkflowsUnread } from '../workflow/WorkflowOptions';
 import { Reading, ReadingLines } from 'ui/parts';
-import { ReadTrouble } from '@/components/look';
+import { ReadTrouble, SelectField } from '@/components/look';
 
 /** A command or a name in mono, at the size of the small body it is said in. */
 const code = (text: string) => <code className="font-mono">{text}</code>;
@@ -79,18 +79,15 @@ export function UnassignedStart({ entry, onStarted, onRefused }: { entry: InboxE
           No factories. File one with {code(store.fileFactory)}.
         </Body>
       ) : (
-        <Select
+        <SelectField
           label="Factory"
           placeholder="Pick a factory"
-          value={picked || null}
-          onChange={(key) => setPicked(key === null ? '' : String(key))}
+          choices={offered.map((f) => ({ id: f.name, label: f.name }))}
+          value={picked}
+          onChange={setPicked}
           data-pick-factory
           className="@md/page:max-w-xs"
-        >
-          {offered.map((f) => (
-            <SelectItem key={f.name} id={f.name} label={f.name} />
-          ))}
-        </Select>
+        />
       )}
       {place && <Placed key={picked} entry={entry} place={place} onStarted={onStarted} onRefused={onRefused} />}
     </div>
@@ -127,18 +124,15 @@ function Placed({ entry, place, onStarted, onRefused }: { entry: InboxEntry; pla
           </Body>
         </div>
       ) : (
-        <Select
+        <SelectField
           label="Workflow"
           placeholder="Pick a workflow"
-          value={workflow}
-          onChange={(key) => setPicked(key === null ? null : String(key))}
+          choices={offered.map((name) => ({ id: name, label: name }))}
+          value={workflow ?? ''}
+          onChange={setPicked}
           data-pick-workflow
           className="@md/page:max-w-xs"
-        >
-          {offered.map((name) => (
-            <SelectItem key={name} id={name} label={name} />
-          ))}
-        </Select>
+        />
       )}
       {on !== null && workflow !== null && <Wired on={on} />}
       {on !== null && workflow !== null && 'repo' in on && (

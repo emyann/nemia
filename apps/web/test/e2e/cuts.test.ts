@@ -735,10 +735,11 @@ test(
   },
 );
 
-/** The cut field whose row holds a control at its end, the field, the control, and its cut. */
-const ENDED_FIELD = 'look-cutfield--with-end';
-const FIELD = '[data-cut-field]';
-const FIELD_END = '[data-cut-end] button';
+/** The form's field that holds a control at its end, the field, the control, and its cut. */
+const ENDED_FIELD = 'look-formfieldcut--with-end';
+const FIELD = '[data-slot=text-field-container]';
+const END = `${FIELD} [data-slot=trailing-icon]`;
+const FIELD_END = `${END} button`;
 const FIELD_CUT = 12;
 
 /**
@@ -770,15 +771,14 @@ async function endSpill(page: Page, name: string) {
   };
 }
 
-/** The control laid flush with the field's end, as the label filter was, and the field's hold of what it holds taken off. */
-const FLUSH_END = `[data-cut-end] { margin-right: 4px !important; }
-${FIELD} > div { clip-path: none !important; }`;
+/** The control laid flush with the field's end. */
+const FLUSH_END = `${END} { margin-right: 4px !important; }`;
 
 test("REFUSED: a control at a cut field's end stands inside its cut; one laid flush with the corner is seen", WAITED, async () => {
   for (const theme of ['dark', 'light'] as const) {
     const page = await open(ENDED_FIELD, theme, { scale: SCALE });
     try {
-      await tabTo(page, 'filterInput');
+      await page.locator(`${FIELD} input`).focus();
       assert.deepEqual(await endSpill(page, `field-end-${theme}`), { clear: true, spilled: [] }, `inside the cut, in ${theme}`);
       await page.addStyleTag({ content: FLUSH_END });
       const flush = await endSpill(page, `field-end-flush-${theme}`);
@@ -825,7 +825,7 @@ async function endRing(page: Page, name: string, given?: Rgb) {
  * The control's own ring put back as the kit draws it, outside its box, in the first of Tailwind's layers so it wins over the field's
  * important utility that sets it inside: four pixels of room above and below are fewer than the ring reaches.
  */
-const KIT_END_RING = `@layer theme { [data-cut-end] :focus-visible { outline-offset: 2px !important; } }`;
+const KIT_END_RING = `@layer theme { ${END} :focus-visible { outline-offset: 2px !important; } }`;
 
 test(
   "REFUSED: the focus ring of a control at a cut field's end stands inside the control, clear of the field's edges; the kit's own ring, crossing them, is seen",

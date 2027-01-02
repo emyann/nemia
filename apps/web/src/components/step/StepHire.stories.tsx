@@ -100,7 +100,7 @@ export const PickerOpen: Story = {
     const trigger = canvasElement.querySelector<HTMLElement>('[data-hire-picker] [data-slot="select-trigger"]');
     await userEvent.click(trigger!);
     const options = await waitFor(() => within(canvasElement.ownerDocument.body).getAllByRole('option'));
-    await expect(options.map((option) => option.dataset.hireAgent)).toEqual(['reviewer', 'shipper']);
+    await expect(options.map((option) => option.dataset.key)).toEqual(['reviewer', 'shipper']);
   },
 };
 

@@ -19,7 +19,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { SkillGets } from 'objects';
 import { Fragment, useState } from 'react';
 import { Body, Button, Label, Skeleton, Tag } from 'ui/ds';
-import { CutFrame, CutPress, CutSelect, Plate, TextLink, ReadTrouble, BuiltinTag, TrustTag } from '@/components/look';
+import { CutFrame, CutPress, SelectField, Plate, TextLink, ReadTrouble, BuiltinTag, TrustTag } from '@/components/look';
 import { Reading, ReadingLines } from 'ui/parts';
 import { AddSkill } from './AddSkill';
 import { GiveSkill } from './GiveSkill';
@@ -246,9 +246,9 @@ function GetsCell({
           {getsWords(skill.gets)}
         </Body>
       ) : (
-        <CutSelect
+        <SelectField
           label={`Who gets ${bare}`}
-          isLabelHidden
+          hideLabel
           choices={GETS.map((one) => ({ id: one, label: getsWords(one) }))}
           value={gets}
           pending={asked !== null && !repositoryAsked}
@@ -264,9 +264,9 @@ function GetsCell({
       )}
       {needsRepository && (
         <div data-skill-repository={skill.name} className="min-w-0">
-          <CutSelect
+          <SelectField
             label={`Repository for ${bare}`}
-            isLabelHidden
+            hideLabel
             choices={repositories.map((one) => ({ id: one, label: one }))}
             value={asked?.repository ?? skill.repository ?? ''}
             pending={repositoryAsked}

@@ -542,7 +542,7 @@ async function approvesPairing(page: Page) {
   await expectVisible(row, 'the pairing that waits is listed under its client name');
   await expectCount(row.getByText(code), 0, 'and never with its code: the person types the one the client shows');
   await row.locator('[data-pairing-approve]').click();
-  await row.locator('input[data-pairing-code]').fill(code);
+  await row.locator('[data-pairing-code] input').fill(code);
   await row.scrollIntoViewIfNeeded();
   await settled(page);
   await photograph(page, path.join(OUT, `setup-approvals-${await themeOf(page)}.png`));

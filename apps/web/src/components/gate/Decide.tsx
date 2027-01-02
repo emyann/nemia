@@ -16,9 +16,9 @@ import { RaiseRow } from './Raise';
 import { StepFixes } from './StepFixes';
 import { container } from 'ui/facts/meaning';
 import { OFFERS } from '../../lib/words';
-import { Body, TextField } from 'ui/ds';
+import { Body } from 'ui/ds';
 import { DiffBar, DiffCount, FileName, Reading, ReadingLines, Refusal } from 'ui/parts';
-import { Rereading, Facts, ReadTrouble, useWhose, WhoseDecision } from '@/components/look';
+import { Rereading, Facts, ReadTrouble, useWhose, WhoseDecision, FormField } from '@/components/look';
 
 /**
  * What the command line's decide shows a person of the run `run`, under the run's asks (`AsksOfYou`): read once for the run's state
@@ -233,13 +233,7 @@ function OfferRow({ runId, offer }: { runId: string; offer: Extract<Answer, { ca
           if (decided) ask.mutate({ mode, message, decided });
         }}
       >
-        <TextField
-          aria-label={words.field(offer.step)}
-          multiline
-          value={message}
-          onChange={setMessage}
-          supportingText={words.placeholder}
-        />
+        <FormField hideLabel label={words.field(offer.step)} area="medium" value={message} onChange={setMessage} hint={words.placeholder} />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <ModeChoice step={offer.step} name={`${field}-mode`} mode={mode} onMode={setMode} />
           <AskPress
@@ -300,12 +294,13 @@ export function Continue({ runId, step, line }: { runId: string; step: string; l
           if (body) ask.mutate(body);
         }}
       >
-        <TextField
-          aria-label={OFFERS.continue.field(step)}
-          multiline
+        <FormField
+          hideLabel
+          label={OFFERS.continue.field(step)}
+          area="medium"
           value={message}
           onChange={setMessage}
-          supportingText={OFFERS.continue.placeholder}
+          hint={OFFERS.continue.placeholder}
         />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <AskPress

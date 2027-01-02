@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Ellipsis, X } from 'lucide-react';
-import { Body, Button, Checkbox, IconButton, Menu, SideSheet } from 'ui/ds';
-import { CutComboBox, CutPress, Form, travelFrom, ReadTrouble } from '@/components/look';
+import { Body, Button, IconButton, Menu, SideSheet, Checkbox } from 'ui/ds';
+import { SuggestField, CutPress, Form, travelFrom, ReadTrouble } from '@/components/look';
 import { Reading, ReadingLines } from 'ui/parts';
 import { factoriesQuery } from '@/lib/api/factories';
 import { cardBodyQuery, dropCard, queueCard, setCardAfter, setCardFrom, startCard, type InboxEntry } from '@/lib/api/inbox';
@@ -290,7 +290,7 @@ function AfterSheet({ entry, onRefused }: { entry: InboxEntry; onRefused: Refuse
   return (
     <div data-after-sheet className="space-y-4">
       <Body size="small">Runs once each is done.</Body>
-      <CutComboBox
+      <SuggestField
         label="Run it after"
         text={text}
         onText={setText}

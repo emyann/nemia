@@ -2,7 +2,7 @@
  * The answer to a step that signed off blocked past its budget (`RaiseRow`), beside a box for the cap its try raises, and what that try
  * sends (`raiseBody`).
  */
-import { useWhose, WhoseDecision } from '@/components/look';
+import { useWhose, WhoseDecision, FormField } from '@/components/look';
 import { useId, useState } from 'react';
 import type { Question } from 'ui/facts/closeoutParts';
 import { askedSaid, raiseTo, type Answer } from '../../lib/asks';
@@ -12,7 +12,7 @@ import { AskedRow, Asks, ModeChoice, RecommendButton } from './QuestionsForm';
 import { answersFrom, unanswered, type Draft } from 'ui/facts/question-draft/questionDraft';
 import { formContextOf } from '../../lib/viewContext';
 import type { Frozen } from 'ui/facts/frozen';
-import { Body, TextField } from 'ui/ds';
+import { Body } from 'ui/ds';
 import { Questions } from 'ui/parts';
 import { AskPress } from './AskPress';
 import { Refusal, AmountField } from 'ui/parts';
@@ -67,12 +67,13 @@ export function RaiseRow({ runId, offer }: { runId: string; offer: Raise }) {
       >
         {choosing && <Questions questions={questions} context={formContextOf(runId, offer.step, draft, setDraft)} />}
         {choosing && <RecommendButton questions={questions} draft={draft} onDraft={setDraft} />}
-        <TextField
-          aria-label={choosing ? `A note to ${offer.step} beside the answers` : OFFERS.answer.field(offer.step)}
-          multiline
+        <FormField
+          hideLabel
+          label={choosing ? `A note to ${offer.step} beside the answers` : OFFERS.answer.field(offer.step)}
+          area="medium"
           value={message}
           onChange={setMessage}
-          supportingText={hint}
+          hint={hint}
         />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <ModeChoice step={offer.step} name={`${field}-mode`} mode={mode} onMode={setMode} />

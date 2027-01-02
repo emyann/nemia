@@ -6,8 +6,8 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Reading, ReadingLines } from 'ui/parts';
-import { TextLink, ReadTrouble } from '@/components/look';
-import { Body, Button, Card, CardContent, Label, Select, SelectItem, Tag, Title } from 'ui/ds';
+import { TextLink, ReadTrouble, SelectField } from '@/components/look';
+import { Body, Card, CardContent, Label, Tag, Title, Button } from 'ui/ds';
 import type { TurnOnRole } from '../../../contracts/nemia-turn-on.contract.ts';
 import { factoryInstructionQuery } from '@/lib/api/factories';
 import { bindNemia, nemiaQuery, unbindNemia, type NemiaBinding } from '@/lib/api/nemia';
@@ -86,20 +86,17 @@ function Unbound({
   return (
     <div data-nemia-unbound className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        <Select
-          aria-label="Her role here"
+        <SelectField
+          label="Her role here"
+          hideLabel
+          choices={TURN_ON_ROLES.map((each) => ({ id: each, label: roleWord(each) }))}
           value={role}
-          onChange={(key) => {
-            const picked = String(key);
+          onChange={(picked) => {
             if (isTurnOnRole(picked)) onRole(picked);
           }}
           data-nemia-role
           className="w-40"
-        >
-          {TURN_ON_ROLES.map((each) => (
-            <SelectItem key={each} id={each} label={roleWord(each)} />
-          ))}
-        </Select>
+        />
         <Button variant="outlined" size="xsmall" data-nemia-turn-on isLoading={pending} onPress={onOn}>
           Turn on
         </Button>

@@ -75,14 +75,24 @@ export function brokenIn(rule: Rule, text: string) {
 }
 
 /**
+ * The recipes that give a part of the kit its type, each with why: a recipe writes no text, it styles the slots the kit writes its own
+ * text in, which no primitive reaches. Each is held to write a type class, and no other file is spared.
+ */
+const SLOTS: Readonly<Record<string, string>> = {
+  'packages/ui/src/parts/field.recipe.ts': "a field's label, its value and its affixes are the kit's own elements, sized by their slots",
+};
+
+/**
  * Every entry of `rule` in a board's `src` and `ui`'s stylesheets, as `<path from the workspace root>#<word>`.
  * @param root The board's folder, the real one or a scratch copy.
  * @param rule The rule read.
  */
 export function entriesOf(root: string, rule: Rule) {
-  return boardSources(root).flatMap((file) =>
-    brokenIn(rule, fs.readFileSync(path.join(root, file), 'utf8')).map((word) => `${path.posix.join(BOARD, file)}#${word}`),
-  );
+  return boardSources(root)
+    .filter((file) => rule !== 'rawType' || !(path.posix.join(BOARD, file) in SLOTS))
+    .flatMap((file) =>
+      brokenIn(rule, fs.readFileSync(path.join(root, file), 'utf8')).map((word) => `${path.posix.join(BOARD, file)}#${word}`),
+    );
 }
 
 /** What a part writes in place of each rule's word. */
@@ -181,6 +191,16 @@ for (const rule of Object.keys(FINDERS) as Rule[])
   test(`the board's src holds the rule of ${rule} to its list, which only shrinks`, () => {
     heldTo(entriesOf(path.join(REPO, BOARD), rule), rule, INSTEAD[rule]);
   });
+
+test('a recipe spared its type classes is a recipe, and writes one', () => {
+  for (const [file, why] of Object.entries(SLOTS)) {
+    assert.ok(file.endsWith('.recipe.ts') && why.trim(), file);
+    assert.ok(
+      brokenIn('rawType', fs.readFileSync(path.join(REPO, file), 'utf8')).length > 0,
+      `${file} writes no type class: take it off SLOTS`,
+    );
+  }
+});
 
 test("REFUSED: a raw type class in a file of a read page's own view, listed or not; one reached only through a view over it is spared", () => {
   const root = scratch('rulebook-view-');

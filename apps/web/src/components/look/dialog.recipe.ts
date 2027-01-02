@@ -10,7 +10,7 @@ export const cutDialogRecipe = extendDialogContentRecipe({
   slots: {
     base: [
       'grid max-h-[calc(100dvh-2rem)] max-w-none min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)_auto] overflow-visible',
-      'border border-outline bg-surface-container-low p-[7px] shadow-none [--md3-field-notch:var(--md-sys-color-background)]',
+      'border border-outline bg-surface-container-low p-[7px] shadow-none',
       '[corner-shape:bevel] supports-[corner-shape:bevel]:rounded-tr-[18px]',
       'before:col-start-1 before:row-start-1 before:row-end-4 before:min-h-28 before:border before:border-outline-variant before:bg-background',
       'before:[corner-shape:bevel] supports-[corner-shape:bevel]:before:rounded-tr-[11px]',

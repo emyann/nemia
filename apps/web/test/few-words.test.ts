@@ -19,6 +19,9 @@ const BOARD = 'apps/web/';
 /** Why a form's long name stays: the look's `Form` writes its `label` as an `aria-label`, which no page draws. */
 const FORM_NAME = "a form's name for a screen reader, drawn nowhere";
 
+/** Why a field's long name stays: nothing draws the label of a `FormField` under `hideLabel`, which is its `aria-label`. */
+const FIELD_NAME = "a field's name for a screen reader, its label hidden";
+
 /**
  * The long texts that stay, each by its entry (`<path>#<text>`) and why it is no debt: a concept of Nemia's own told once in a
  * short sentence, a line that warns or says a format, an error's next step. Empty until an area keeps one.
@@ -26,6 +29,8 @@ const FORM_NAME = "a form's name for a screen reader, drawn nowhere";
 const KEPT: Readonly<Record<string, string>> = {
   'apps/web/src/components/factory/RulesTab.tsx#The whole rules file': FORM_NAME,
   'apps/web/src/components/run/StartRun.tsx#Start a run of {}': FORM_NAME,
+  'apps/web/src/components/gate/QuestionsForm.tsx#A note to {} beside the answers': FIELD_NAME,
+  'apps/web/src/components/gate/Raise.tsx#A note to {} beside the answers': FIELD_NAME,
   'apps/web/src/components/step/CustomInstructions.tsx#Custom instructions for {}': FORM_NAME,
   'apps/web/src/components/library/AddOnSheet.tsx#Adding or removing it files a change you approve. Runs already started keep what they have.':
     "the sheet's one warning, in the owner's own words: what pressing files, and that started runs keep what they have",

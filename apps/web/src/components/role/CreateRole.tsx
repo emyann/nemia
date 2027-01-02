@@ -5,7 +5,7 @@
  */
 import { RULE_VOCABULARY, type ResourceVerb, type RoleRule } from 'objects';
 import { useRef, useState } from 'react';
-import { CutComboBox, CutDialog, CutTextField, FormFields, FormSection } from '@/components/look';
+import { SuggestField, CutDialog, FormField, FormFields, FormSection } from '@/components/look';
 import { Moving, MovingGroup } from 'ui/parts';
 import { Body, Button, Checkbox, CheckboxGroup } from 'ui/ds';
 import { createRole } from '@/lib/api/roles';
@@ -41,7 +41,7 @@ function RuleFields({ rule, onChange }: { rule: Written; onChange: (rule: Writte
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <FormFields columns={2}>
-        <CutComboBox
+        <SuggestField
           label="Resource"
           text={rule.resource}
           onText={write}
@@ -52,12 +52,7 @@ function RuleFields({ rule, onChange }: { rule: Written; onChange: (rule: Writte
           onPick={write}
           onSubmit={write}
         />
-        <CutTextField
-          label="Names"
-          description="Every name if blank"
-          value={rule.names}
-          onChange={(names) => onChange({ ...rule, names })}
-        />
+        <FormField label="Names" hint="Every name if blank" value={rule.names} onChange={(names) => onChange({ ...rule, names })} />
       </FormFields>
       <MovingGroup>
         {verbs && (
@@ -151,14 +146,7 @@ function CreateForm({ taken, write }: { taken: readonly string[]; write: RoleWri
       isDisabled={stand !== 'ready'}
       onSend={send}
     >
-      <div className="flex flex-col gap-1.5">
-        <CutTextField label="Name" value={words} onChange={setWords} isInvalid={stand === 'taken'} />
-        {stand === 'taken' && (
-          <Body size="small" component="p" role="alert" data-name-taken className="m-0 text-failure">
-            Name taken
-          </Body>
-        )}
-      </div>
+      <FormField label="Name" value={words} onChange={setWords} isInvalid={stand === 'taken'} errorMessage="Name taken" />
       <Rules rules={rules} onChange={setRules} />
     </RoleForm>
   );

@@ -9,7 +9,7 @@ import { flushSync } from 'react-dom';
 import { X } from 'lucide-react';
 import { Body, IconButton, Pressable } from 'ui/ds';
 import { Decision, Moving, MovingGroup, TEXT_LINK } from 'ui/parts';
-import { CutTextField } from './CutTextField';
+import { FormField } from './FormField';
 import { decidedSaid, userTyped } from '@/lib/decidedSaid';
 import { cn } from '@/lib/utils';
 
@@ -72,13 +72,13 @@ export function WhoseDecision({
       {isOffered && typed !== null && (
         <Moving key="name" moved="row" className="min-w-0 basis-full">
           <div className="flex max-w-80 items-start gap-1 pr-1">
-            <CutTextField
+            <FormField
               label="Their user name"
               value={typed}
               onChange={onTyped}
               isDisabled={isDisabled}
               isInvalid={invalid}
-              {...(invalid ? { description: 'Not a user name' } : {})}
+              errorMessage="Not a user name"
               // oxlint-disable-next-line jsx-a11y/no-autofocus -- the person's own press opens the field, to type in it
               autoFocus
               autoComplete="off"
@@ -94,7 +94,7 @@ export function WhoseDecision({
               aria-label="My own decision"
               isDisabled={isDisabled}
               onPress={close}
-              className="mt-7.25"
+              className="mt-6.25"
             />
           </div>
         </Moving>

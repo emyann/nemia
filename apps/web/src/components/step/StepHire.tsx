@@ -5,8 +5,8 @@
  */
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { RouteLink } from '@/components/look';
-import { Button, Select, SelectItem } from 'ui/ds';
+import { RouteLink, SelectField } from '@/components/look';
+import { Button } from 'ui/ds';
 import { fireAgent, hireAgent } from '../../lib/api/factories.ts';
 import { stepQuery, type PagePlace, type WorkflowStepPage } from '../../lib/api/workflows.ts';
 import { invalidateHires } from '../../lib/agentWrites';
@@ -102,30 +102,25 @@ function Picker({
     );
   return (
     <div className="flex flex-wrap items-start gap-2">
-      <Select
+      <SelectField
         label="Agent"
-        value={picked}
-        onChange={(key) => setPicked(key == null ? null : String(key))}
+        choices={agents.map(({ name, description }) => ({
+          id: name,
+          label: name,
+          drawn: <span className="font-mono">{name}</span>,
+          note: description || undefined,
+        }))}
+        value={picked ?? ''}
+        onChange={setPicked}
         isDisabled={held}
         data-hire-picker
         className="w-64 max-w-full"
-      >
-        {agents.map((agent) => (
-          <SelectItem
-            key={agent.name}
-            id={agent.name}
-            textValue={agent.name}
-            data-hire-agent={agent.name}
-            label={<span className="font-mono">{agent.name}</span>}
-            supportingText={agent.description || undefined}
-          />
-        ))}
-      </Select>
+      />
       <Button
         isLoading={pending}
         data-hire
         variant="outlined"
-        className="mt-2"
+        className="mt-6.25"
         isDisabled={picked === null || held}
         onPress={() => picked !== null && onHire(picked)}
       >

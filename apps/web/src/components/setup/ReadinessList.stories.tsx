@@ -157,8 +157,12 @@ export const AsksFirst: StoryObj<typeof ReadinessList> = {
   play: async ({ canvasElement, userEvent }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Start…' }));
     const form = within(within(canvasElement).getByRole('form', { name: /^Answers for/ }));
-    await expect(form.getByRole('alert'), "the refusal is the open form's").toBeVisible();
-    await expect(within(canvasElement).getAllByRole('alert')).toHaveLength(1);
+    const said = within(canvasElement)
+      .getAllByRole('alert')
+      .filter((one) => one.textContent !== '');
+    await expect(said, 'the refusal is said once').toHaveLength(1);
+    await expect(form.getAllByRole('alert'), "and is the open form's").toContain(said[0]);
+    await expect(said[0]).toBeVisible();
     await userEvent.type(form.getByRole('textbox', { name: 'the name your commits are made under' }), 'Kim');
     await expect(form.getByRole('button', { name: 'Start' })).toBeDisabled();
     await userEvent.type(form.getByRole('textbox', { name: 'the email your commits are made under' }), 'kim@example.com{Enter}');

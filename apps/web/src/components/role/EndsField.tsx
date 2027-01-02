@@ -1,5 +1,4 @@
-import { CutSelect, CutTextField } from '@/components/look';
-import { Body } from 'ui/ds';
+import { SelectField, FormField } from '@/components/look';
 import { Moving, MovingGroup, useNow } from 'ui/parts';
 import { type Ends, timeRefused } from '@/lib/ends';
 
@@ -31,7 +30,7 @@ export function EndsField({ ends, onEnds }: { ends: Ends; onEnds: (ends: Ends) =
   const refused = timeRefused(ends, now);
   return (
     <div data-ends={ends.when} className="flex min-w-0 flex-col gap-4">
-      <CutSelect
+      <SelectField
         label="Ends"
         choices={WAYS}
         value={ends.when}
@@ -40,23 +39,19 @@ export function EndsField({ ends, onEnds }: { ends: Ends; onEnds: (ends: Ends) =
       <MovingGroup>
         {ends.when === 'after' && (
           <Moving key="after" as="div" moved="row">
-            <CutSelect label="Length" choices={LENGTHS} value={ends.after} onChange={(after) => onEnds({ ...ends, after })} />
+            <SelectField label="Length" choices={LENGTHS} value={ends.after} onChange={(after) => onEnds({ ...ends, after })} />
           </Moving>
         )}
         {ends.when === 'at' && (
           <Moving key="at" as="div" moved="row">
-            <CutTextField
+            <FormField
               label="Time"
               type="datetime-local"
-              className="[&_input]:pr-3.5"
               value={ends.at}
               onChange={(at) => onEnds({ ...ends, at })}
+              isInvalid={refused !== null}
+              errorMessage={refused ?? ''}
             />
-            {refused !== null && (
-              <Body size="small" component="p" role="status" className="m-0 mt-2 text-failure">
-                {refused}
-              </Body>
-            )}
           </Moving>
         )}
       </MovingGroup>

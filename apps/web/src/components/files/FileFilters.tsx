@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { DEFAULT_NAMESPACE, PRODUCT_STATES, type Product } from 'objects';
-import { CutComboBox, CutSelect } from '@/components/look';
+import { SuggestField, SelectField } from '@/components/look';
 import { Body } from 'ui/ds';
 import { factoriesQuery } from '@/lib/api/factories';
 import { ALL, factoryChoices, factoryChosen, factoryPicked, type FilesSearch, mayBeRun } from '@/lib/files';
@@ -35,7 +35,7 @@ function RunFilter({ run, files, onMove }: { run: string; files: readonly Produc
   };
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <CutComboBox
+      <SuggestField
         label="Run"
         text={text}
         onText={(to) => {
@@ -83,7 +83,7 @@ export function FileFilters({
   return (
     <div className="flex flex-col gap-2">
       <div role="group" aria-label="Filters" className="grid gap-4 @lg/page:grid-cols-2 @4xl/page:grid-cols-4">
-        <CutSelect
+        <SelectField
           label="Factory"
           choices={factoryChoices(live, files, search)}
           value={factoryChosen(search)}
@@ -91,14 +91,14 @@ export function FileFilters({
           className="min-w-0"
         />
         <RunFilter run={search.run ?? ''} files={files} onMove={onMove} />
-        <CutSelect
+        <SelectField
           label="State"
           choices={STATES}
           value={search.state ?? ALL}
           onChange={(id) => onMove({ state: PRODUCT_STATES.find((state) => state === id) })}
           className="min-w-0"
         />
-        <CutSelect
+        <SelectField
           label="Origin"
           choices={ORIGINS}
           value={search.owner ?? ALL}

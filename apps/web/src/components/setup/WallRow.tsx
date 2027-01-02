@@ -2,9 +2,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CircleAlert, type LucideIcon, ShieldCheck, ShieldOff } from 'lucide-react';
 import { type BareAllowed, type Wall, WALL_NEED } from 'objects';
-import { PendingSwitch } from '@/components/look';
+import { PendingSwitch, FormField } from '@/components/look';
 import { CopyText, Moving, MovingGroup, Instant } from 'ui/parts';
-import { Body, Button, Tag, TextField } from 'ui/ds';
+import { Body, Button, Tag } from 'ui/ds';
 import { allowBare, disallowBare, wallQuery } from '@/lib/api/wall';
 import { WriteRefusal } from '@/lib/api/read';
 import { WALL_WORDS, wallShown } from '@/lib/wall';
@@ -57,7 +57,7 @@ function Ask({ onAllow, onCancel, isPending }: { onAllow: (why: string) => void;
         Sessions then read and write everything your user can.
       </Body>
       <div ref={field}>
-        <TextField label="Why (optional)" value={why} onChange={setWhy} onKeyDown={escapes} maxLength={200} isReadOnly={isPending} />
+        <FormField label="Why (optional)" value={why} onChange={setWhy} onKeyDown={escapes} maxLength={200} isReadOnly={isPending} />
       </div>
       <div className="flex flex-wrap gap-2">
         <Button type="submit" variant="outlined" size="xsmall" isLoading={isPending} onKeyDown={escapes}>

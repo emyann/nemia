@@ -10,8 +10,8 @@
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { HarnessSignIn as HarnessSignInState } from 'objects';
-import { Body, Button, TextField } from 'ui/ds';
-import { CutPress } from '@/components/look';
+import { Body, Button } from 'ui/ds';
+import { CutPress, FormField } from '@/components/look';
 import { TEXT_LINK, Instant } from 'ui/parts';
 import {
   cancelHarnessSignIn,
@@ -118,8 +118,8 @@ function Waiting({ shown, out, pasting, onCancel }: Place) {
           </>
         )}
       </Line>
-      <div data-sign-in-paste className="flex flex-wrap items-start gap-3">
-        <TextField
+      <div data-sign-in-paste className="flex flex-wrap items-end gap-3">
+        <FormField
           label="Code"
           name="code"
           type="password"
@@ -127,10 +127,10 @@ function Waiting({ shown, out, pasting, onCancel }: Place) {
           onChange={pasting.onPasted}
           autoComplete="off"
           spellCheck="false"
-          inputClassName="font-mono"
+          mono
           className="min-w-48 flex-1"
         />
-        <div className="mt-2 flex flex-wrap gap-3">
+        <div className="flex flex-wrap gap-3">
           <CutPress pending={out === 'send'} isDisabled={out !== null || !pasting.pasted.trim()} onPress={pasting.onSend}>
             Send
           </CutPress>

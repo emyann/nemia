@@ -9,7 +9,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Check, X } from 'lucide-react';
 import { ACT_WORDS, actAsked, type Blocker, type RefusalRemedy } from 'objects';
 import { CopyText, Moving, MovingGroup } from 'ui/parts';
-import { CutDialog, CutPress, CutSelect, CutTextField, WhoseDecision } from '@/components/look';
+import { CutDialog, CutPress, SelectField, FormField, WhoseDecision } from '@/components/look';
 import { Body, Tag, Title } from 'ui/ds';
 import { mayKey, mayQuery, type CallMay } from '@/lib/api/roles';
 import { fixStandOf } from '@/lib/fixStand';
@@ -61,7 +61,7 @@ function Blanks({ filled, given, onGiven }: { filled: readonly Pick<Filled, 'bla
       {each.map(({ blank, at }) => {
         const set = (value: string) => onGiven({ ...given, [at]: value });
         return 'choice' in blank ? (
-          <CutSelect
+          <SelectField
             key={at}
             label={blankLabel(blank.before, blank.key)}
             choices={blank.choice.map((one) => ({ id: String(one), label: String(one) }))}
@@ -71,14 +71,14 @@ function Blanks({ filled, given, onGiven }: { filled: readonly Pick<Filled, 'bla
             className="min-w-0 @md:w-64"
           />
         ) : (
-          <CutTextField
+          <FormField
             key={at}
             label={blankLabel(blank.before, blank.open)}
             lead={blank.before}
             value={given[at] ?? ''}
             onChange={set}
             className="min-w-0 @md:w-64"
-            {...(blank.amount ? { description: FIXES.dollars, inputMode: 'decimal' } : {})}
+            {...(blank.amount ? { hint: FIXES.dollars, inputMode: 'decimal' } : {})}
           />
         );
       })}

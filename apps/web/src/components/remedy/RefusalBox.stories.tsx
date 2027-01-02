@@ -213,8 +213,8 @@ export const LeadText: Story = {
   play: async ({ canvasElement }) => {
     for (const width of [360, 1000]) {
       const box = at(canvasElement, width);
-      const field = await within(box).findByRole('textbox', { name: 'region' });
-      await expect(box.querySelector('[data-field-lead]')).toHaveTextContent('region=');
+      const field = await within(box).findByRole('textbox', { name: /^region/ });
+      await expect(box.querySelector('[data-slot=prefix]')).toHaveTextContent('region=');
       await userEvent.type(field, 'eu');
       await expect(box.querySelector('[data-fix-of="Set region"] [data-run-id]')).toHaveTextContent('--set region=eu');
       await expect(box.scrollWidth <= box.clientWidth, 'nothing scrolls sideways').toBe(true);
@@ -240,7 +240,7 @@ export const PageOut: Story = {
   render: (args) => <Holding width={360} {...args} />,
   play: async ({ canvasElement }) => {
     const box = within(canvasElement);
-    await userEvent.type(await box.findByRole('textbox', { name: 'region' }), 'eu');
+    await userEvent.type(await box.findByRole('textbox', { name: /^region/ }), 'eu');
     const [without, set] = [box.getByRole('button', { name: 'Go without audit' }), box.getByRole('button', { name: 'Set region' })];
     const before = reads;
     await userEvent.click(without);

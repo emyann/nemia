@@ -7,7 +7,7 @@ import { fits, settled, pressOutside, wears } from '../../../.storybook/dialog';
 import { CutDialog } from './CutDialog';
 import * as dialogs from './CutDialog.stories';
 import { CutPress } from './CutButton';
-import { CutTextField } from './CutTextField';
+import { FormField } from './FormField';
 import { Form, FormFields } from './Form';
 
 /** The board's one dialog with a form in it: the fields in its screen, which scrolls where they are many, and the buttons in its deck. */
@@ -21,9 +21,9 @@ function Lines({ fields, onSend }: { fields: number; onSend: () => void }) {
   return (
     <Form label="Add a list" action={{ label: 'Add', onSend, pending: false, isDisabled: false, onCancel: fn() }}>
       <FormFields>
-        <CutTextField label="Name" value={text} onChange={setText} />
+        <FormField label="Name" value={text} onChange={setText} />
         {Array.from({ length: fields - 1 }, (_, at) => (
-          <CutTextField key={at} label={`Line ${at + 1}`} value="Bread and lamps" onChange={fn()} />
+          <FormField key={at} label={`Line ${at + 1}`} value="Bread and lamps" onChange={fn()} />
         ))}
       </FormFields>
     </Form>

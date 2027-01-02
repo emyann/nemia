@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CatalogItem, CatalogShape, FactoryUpgradePlan, FactoryUpgradeWrite } from 'objects';
-import { CutSelect, CutTextField, PendingLine } from '@/components/look';
+import { SelectField, FormField, PendingLine } from '@/components/look';
 import { Moving, MovingGroup, Pending } from 'ui/parts';
 import { Body, Button, Checkbox, SideSheet, Tag, Title, snackbar } from 'ui/ds';
 import { focusRing } from 'ui/ds/utils';
@@ -348,7 +348,7 @@ function AddForm({ shape, catalog, item, onFiled, onClose }: Added & { onFiled: 
   const current = plan !== undefined && !preview.isPlaceholderData && !preview.isFetching && !flow.edited;
   return (
     <>
-      <CutSelect
+      <SelectField
         label="Factory"
         choices={(flow.names ?? []).map((name) => ({ id: name, label: name }))}
         value={factory}
@@ -359,7 +359,7 @@ function AddForm({ shape, catalog, item, onFiled, onClose }: Added & { onFiled: 
         placeholder={flow.names === undefined ? 'Reading' : flow.names.length === 0 ? 'No factory' : undefined}
       />
       {item.kind === 'workflow' && (
-        <CutTextField
+        <FormField
           label="Name"
           value={flow.draft}
           onChange={flow.setDraft}

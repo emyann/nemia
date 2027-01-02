@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { KeyRound, SquareTerminal } from 'lucide-react';
 import { commandLine, OPEN_WORDS } from 'objects';
-import { CutFrame, Form, type FormAction, ScanLines } from '@/components/look';
-import { Button, Disclosure, DisclosurePanel, DisclosureTrigger, TextField } from 'ui/ds';
+import { CutFrame, Form, type FormAction, ScanLines, FormField } from '@/components/look';
+import { Button, Disclosure, DisclosurePanel, DisclosureTrigger } from 'ui/ds';
 import { CopyPress } from 'ui/parts';
 import type { TokenAsk, TokenAsked } from '@/lib/api/read';
 import { signIn } from '@/lib/api/session';
@@ -75,10 +75,10 @@ function useTokenSent() {
   return { token, setToken, send, refusal, action };
 }
 
-/** The kit's field a token is pasted into. */
+/** The field a token is pasted into. */
 function TokenField({ sent: { token, setToken, send } }: { sent: ReturnType<typeof useTokenSent> }) {
   return (
-    <TextField
+    <FormField
       data-token-field
       type="password"
       label="Token"
@@ -90,8 +90,7 @@ function TokenField({ sent: { token, setToken, send } }: { sent: ReturnType<type
         setToken(typed);
         send.reset();
       }}
-      className="[--md3-field-notch:var(--md-sys-color-surface-container-low)]"
-      inputClassName="font-mono"
+      mono
     />
   );
 }

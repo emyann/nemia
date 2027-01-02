@@ -16,6 +16,7 @@ export { CutTag } from './CutTag.tsx';
 export { Decision } from './Decision.tsx';
 export { DiffBar, DiffCount, DiffItem, DiffLines } from './Diff.tsx';
 export { FailureBox } from './FailureBox.tsx';
+export { comboBoxCutRecipe, fieldCutRecipe, selectCutRecipe } from './field.recipe.ts';
 export { FieldDiff, emptyWords } from './FieldDiff.tsx';
 export { FileLabel, FileName } from './FileName.tsx';
 export { Files, GoneFiles } from './Files.tsx';

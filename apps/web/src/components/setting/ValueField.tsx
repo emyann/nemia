@@ -1,8 +1,9 @@
 import { useId } from 'react';
-import { Body, Switch, TextField } from 'ui/ds';
+import { Body, Switch } from 'ui/ds';
 import type { SettingChoice, SettingType } from 'objects';
 import type { EditedValue } from '@/lib/settingEdit';
 import { AmountField, RadioTile, RadioTileGroup } from 'ui/parts';
+import { FormField } from '@/components/look';
 
 /** The text past which a value is typed in a field that grows. */
 const SHORT = 60;
@@ -49,7 +50,8 @@ export function ValueField({
   isDisabled?: boolean;
 }) {
   const refused = useId();
-  const field = { label, supportingText: description, isInvalid: error !== undefined, errorMessage: error, isDisabled };
+  const judged = { label, isInvalid: error !== undefined, errorMessage: error, isDisabled };
+  const field = { ...judged, supportingText: description };
   if (choices)
     return (
       <RadioTileGroup
@@ -76,7 +78,14 @@ export function ValueField({
     );
   if (type === 'string')
     return (
-      <TextField {...field} validationBehavior="aria" multiline={long} value={value === null ? '' : String(value)} onChange={onChange} />
+      <FormField
+        {...judged}
+        hint={description}
+        validationBehavior="aria"
+        area={long ? 'medium' : undefined}
+        value={value === null ? '' : String(value)}
+        onChange={onChange}
+      />
     );
   return (
     <>

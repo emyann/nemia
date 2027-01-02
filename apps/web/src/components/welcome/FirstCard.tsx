@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient, useSuspenseQuery, type QueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { PageName, TextLink, CutPress } from '@/components/look';
+import { PageName, TextLink, CutPress, FormField } from '@/components/look';
 import { RadioTile, RadioTileGroup } from 'ui/parts';
-import { TextField } from 'ui/ds';
 import { factoriesQuery, type Factory } from '@/lib/api/factories';
 import { factoryWorkflowsQuery } from '@/lib/api/workflows';
 import { startRepo } from '@/lib/factories';
@@ -161,7 +160,7 @@ function CardWords({ body, onBody, pending }: { body: string; onBody: (body: str
         ))}
       </RadioTileGroup>
       <div data-first-body>
-        <TextField label="Your card" multiline value={body} onChange={onBody} isDisabled={pending} />
+        <FormField label="Your card" area="medium" value={body} onChange={onBody} isDisabled={pending} />
       </div>
     </>
   );

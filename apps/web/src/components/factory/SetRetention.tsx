@@ -92,6 +92,7 @@ function ClockFields({
     <FormSection legend={words}>
       <div data-retention-clock={clock} className="flex min-w-0 flex-wrap items-start gap-x-4 gap-y-3">
         <ChoiceGroup
+          className="@[25rem]/form:mt-6.5"
           aria-label={words}
           value={draft.keep}
           onChange={(keep) => onDraft({ keep, days: keep === 'days' ? (days ?? draft.days) : draft.days })}
@@ -114,7 +115,7 @@ function ClockFields({
           isInvalid={outside}
           supportingText={draft.keep === 'days' ? BOUND : undefined}
           errorMessage={BOUND}
-          className="min-h-20 w-40"
+          className="min-h-22 w-40"
         />
       </div>
     </FormSection>

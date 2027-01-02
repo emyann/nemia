@@ -111,7 +111,7 @@ export const NameTaken: Story = {
     await picks(1, 'runs');
     await ticks(1, 'get');
     await userEvent.type(dialog.getByRole('textbox', { name: 'Name' }), 'signer');
-    await expect(dialog.getByRole('alert')).toHaveTextContent('Name taken');
+    await expect(dialog.getByRole('textbox', { name: 'Name' })).toHaveAccessibleDescription('Name taken');
     await expect(dialog.getByRole('button', { name: 'Create' })).toBeDisabled();
     await settled(document.body);
   },
@@ -143,7 +143,14 @@ export const TakenSince: Story = {
     await picks(1, 'runs');
     await ticks(1, 'get');
     await userEvent.click(dialog.getByRole('button', { name: 'Create' }));
-    await expect(await dialog.findByRole('alert')).toHaveTextContent('signer');
+    await waitFor(() =>
+      expect(
+        dialog
+          .getAllByRole('alert')
+          .map((one) => one.textContent)
+          .join(''),
+      ).toMatch(/signer/),
+    );
     await expect(written).toEqual([]);
     await expect(args.onClose).not.toHaveBeenCalled();
     await settled(document.body);
@@ -159,7 +166,7 @@ export const ForTheStore: Story = {
     await picks(1, 'runs');
     await ticks(1, 'get');
     await userEvent.type(name, 'view');
-    await expect(dialog.getByRole('alert')).toHaveTextContent('Name taken');
+    await expect(dialog.getByRole('textbox', { name: 'Name' })).toHaveAccessibleDescription('Name taken');
     await userEvent.type(name, 'er');
     await userEvent.click(dialog.getByRole('button', { name: 'Create' }));
     await waitFor(() => expect(args.onClose).toHaveBeenCalled());

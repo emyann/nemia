@@ -6,7 +6,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type RefObject, useRef, useState } from 'react';
 import { type BindWay, holdEndOf, holdStands, type RoleSubject } from 'objects';
-import { CutComboBox, Form, TextLink, ReadTrouble } from '@/components/look';
+import { SuggestField, Form, TextLink, ReadTrouble } from '@/components/look';
 import { Glyph, Moving, MovingGroup, Refusal, useNow } from 'ui/parts';
 import { EndsField } from '@/components/role/EndsField';
 import { HoldEnd } from '@/components/role/HoldEnd';
@@ -148,7 +148,7 @@ function HandOnForm({
             ))}
           </MovingGroup>
         </ul>
-        <CutComboBox
+        <SuggestField
           label="User"
           text={user}
           onText={setUser}

@@ -153,7 +153,14 @@ export const AnotherKind: Story = {
     const dialog = await filled('edit', 'kim');
     await expect(dialog.queryByRole('status')).toBeNull();
     await userEvent.click(dialog.getByRole('button', { name: 'Bind' }));
-    await expect(await dialog.findByRole('alert')).toHaveTextContent('ClusterRole edit');
+    await waitFor(() =>
+      expect(
+        dialog
+          .getAllByRole('alert')
+          .map((one) => one.textContent)
+          .join(''),
+      ).toMatch(/ClusterRole edit/),
+    );
     await expect(written).toEqual([]);
     await expect(args.onClose).not.toHaveBeenCalled();
     await settled(document.body);

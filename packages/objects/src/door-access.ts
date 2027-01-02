@@ -1,5 +1,5 @@
 /** Who may do what: proposals, roles, request attributes, pairings and tokens. */
-export { Decided, decidedRefusal, type DecidedRefusal, decidedWords, lineDecidedWords } from './decided.ts';
+export { Decided, decidedRefusal, decidedWords, lineDecidedWords } from './decided.ts';
 export {
   ApprovedByOf,
   DECLINE_WORDS_MOST,

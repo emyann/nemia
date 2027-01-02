@@ -8,8 +8,6 @@ import type { Decided as DecidedSaid, DecidedRefusalOf } from '../contracts/deci
 import { USER_NAME } from './token.ts';
 import { DECIDED_HOW, type EventReason } from './words.ts';
 
-export type { DecidedRefusal } from '../contracts/decided.contract.ts';
-
 const [OWN, RELAYED] = DECIDED_HOW;
 
 /** Whose decision an answer was, as the one who answered says: their own, or the word of the user `of`, passed on. */

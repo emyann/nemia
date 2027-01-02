@@ -8,7 +8,7 @@ import { StoreRoot } from '../config/root.store.ts';
 import { Effect, Schema } from 'effect';
 import { type Actor, APPROVE_WORDS, approveRefusal, type Decided, RunApprove, type CauseCode } from 'objects';
 import { CallerGiven } from '../caller/caller.model.ts';
-import { decidedInvalid, actorOf } from '../caller/index.ts';
+import { decidedInvalid, actorOf, givenBy } from '../caller/index.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { acceptWordsRefusal } from '../round/round.ts';
 import { acceptRun } from '../round/round.verb.ts';
@@ -50,12 +50,6 @@ export type ApproveInput = typeof ApproveInput.Type;
 
 /** Who a caller is on the record it leaves, none where no caller was handed. */
 const whoActs = (caller: ApproveInput['caller']) => caller && actorOf(caller);
-
-/** Who gave an answer, and whose decision it was where they said, as an approval's record holds both: each key where it has a value. */
-const givenBy = ({ actor, decided }: { readonly actor?: Actor | undefined; readonly decided?: Decided | undefined }) => ({
-  ...(actor === undefined ? {} : { actor }),
-  ...(decided === undefined ? {} : { decided }),
-});
 
 /** The caps an approval gives, as `<step>=<amount>`: the `--budget`s typed, then the `budgets` sent by step and dollars (`budgetArgs`). */
 const budgetsTyped = ({ budget, budgets }: ApproveInput) => [...(budget ?? []), ...budgetArgs(budgets ?? [])];

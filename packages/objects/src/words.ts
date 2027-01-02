@@ -1021,9 +1021,6 @@ export type EventReason = (typeof EVENT_REASONS)[number];
  */
 export const DECIDED_HOW = ['own', 'relayed'] as const;
 
-/** One of `DECIDED_HOW`. */
-export type DecidedHow = (typeof DECIDED_HOW)[number];
-
 /** What an Event is about: a run, one of its steps, a daemon that took the store, the store itself, a factory, or a proposal. */
 export const INVOLVED_KINDS = ['Run', 'Step', 'Daemon', 'Store', 'Factory', 'Proposal'] as const;
 

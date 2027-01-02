@@ -2,7 +2,7 @@
  * Whose decision an answer was, as its caller says it, judged before anything is written (`decidedInvalid`): objects' `decidedRefusal` is
  * the rule, and this its one wiring, for a run's approve and retry and a proposal's approve and decline alike.
  */
-import { type Decided, decidedRefusal, OWNER_USER } from 'objects';
+import { type Actor, type Decided, decidedRefusal, OWNER_USER } from 'objects';
 import { Invalid } from '../refusal/refusal.ts';
 import type { ProposalCaller } from './caller.ts';
 
@@ -31,3 +31,12 @@ export const decidedInvalid = (
     details: { ...object, causes: [{ reason: 'FieldValueInvalid', field: 'payload.decided' }] },
   });
 };
+
+/**
+ * Who gave an answer, and whose decision it was where they said, as an answer's record holds both: each key only where it has a value.
+ * @param said The caller as the record names them, and their statement; either undefined where it is not known.
+ */
+export const givenBy = ({ actor, decided }: { readonly actor?: Actor | undefined; readonly decided?: Decided | undefined }) => ({
+  ...(actor === undefined ? {} : { actor }),
+  ...(decided === undefined ? {} : { decided }),
+});

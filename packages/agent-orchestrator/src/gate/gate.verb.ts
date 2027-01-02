@@ -4,10 +4,10 @@
  * service (`approveRun`, over `EngineService`), run by a caller with `runWith`.
  */
 import { Cause, Effect } from 'effect';
-import type { Actor, CauseCode, Decided } from 'objects';
+import type { CauseCode, Decided } from 'objects';
 import { tried } from '../runtime-client.ts';
 import type { StepSpec } from '../step/step.ts';
-import { actorOf, type ProposalCaller } from '../caller/index.ts';
+import { actorOf, givenBy, type ProposalCaller } from '../caller/index.ts';
 import { filesAnsweredAt, type FileSaid } from '../gate-files/answers.verb.ts';
 import { fileSaysOf, filesGranted } from '../gate-files/gate-files.ts';
 import { measuredCosts } from '../gate-budgets/gate-budgets.ts';
@@ -260,12 +260,6 @@ const runToApprove = Effect.fnUntraced(function* (id: string) {
   return yield* (yield* RunDoor).runs.read(RunId.read(id));
 });
 
-/** Who gave an answer and whose decision they say it was, as its record keeps them: each absent where it is not known. */
-const givenBy = (actor: Actor | undefined, decided: Decided | undefined) => ({
-  ...(actor ? { actor } : {}),
-  ...(decided === undefined ? {} : { decided }),
-});
-
 /**
  * Approve a step waiting at its gate — `nemia approve` — by writing the approval, and nothing else: the run's ask
  * record `approve-<step>-<try>`, created and never written over, beside the retry asks, with the time and the words given (`message`).
@@ -372,7 +366,7 @@ export const approveRun = Effect.fn('approve')(function* (
       actor,
       says: fileSaysOf(steps, stepName, closeoutReader(views, run, steps)),
     }),
-    ...givenBy(actor, decided),
+    ...givenBy({ actor, decided }),
   };
   const approval: Approval = { step: wait.step, try: wait.try, ...granted };
   const hold = yield* holdFor(run, steps, approval, closeoutReader(views, run, steps)(stepName));

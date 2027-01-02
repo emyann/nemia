@@ -8,7 +8,7 @@ import { sentOf } from '@/lib/sent';
 import { ANY_WAIT, OPENS } from '@/lib/words';
 import { WaitAction } from './ApproveModal';
 import { previewBar } from '../step/StepPreview';
-import { CopyId, CutTag } from 'ui/parts';
+import { CopyText, CutTag } from 'ui/parts';
 import { CutButton, CutFrame, Run, TextLink, SentWord } from '../look';
 
 /**
@@ -69,7 +69,7 @@ function UnjudgedCard({ run }: { run: UnjudgedRun }) {
               {run.id}
             </TextLink>
           </Title>
-          <CopyId id={run.id} />
+          <CopyText text={run.id} />
         </div>
         <Body size="medium" data-sentence className="m-0">
           {run.unjudged}

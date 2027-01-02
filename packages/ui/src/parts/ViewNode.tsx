@@ -28,7 +28,7 @@ import { Asked } from './Asked.tsx';
 import { Asks } from './Asks.tsx';
 import { Budgets } from './Budgets.tsx';
 import { Changes } from './Changes.tsx';
-import { CopyId } from './CopyId.tsx';
+import { CopyText } from './CopyText.tsx';
 import { Count, First } from './Counted.tsx';
 import { CUT_AT, Cut } from './Cut.tsx';
 import { Files } from './Files.tsx';
@@ -135,7 +135,7 @@ const PARTS: { [K in ViewPart]: (drawn: Drawn<K>) => ReactNode } = {
   Table: ({ props }) => <Table rows={props.rows} />,
   Rows: ({ props }) => <Rows value={props.value} />,
   Link: ({ props }) => <Link {...props} />,
-  CopyId: ({ props }) => <CopyId id={props.id} />,
+  CopyId: ({ props }) => <CopyText text={props.id} />,
   Parts: ({ props }) => <Parts {...props} />,
   Changes: ({ props, value, context }) => <Changes context={context} items={props.items} value={value} />,
   Questions: QuestionsPart,

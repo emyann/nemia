@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Ellipsis, X } from 'lucide-react';
-import { Body, Button, Checkbox, IconButton, Menu, SideSheet, snackbar } from 'ui/ds';
+import { Body, Button, Checkbox, IconButton, Menu, SideSheet } from 'ui/ds';
 import { CutComboBox, CutPress, Form, travelFrom, ReadTrouble } from '@/components/look';
 import { Reading, ReadingLines } from 'ui/parts';
 import { factoriesQuery } from '@/lib/api/factories';
@@ -10,8 +10,7 @@ import { cardBodyQuery, dropCard, queueCard, setCardAfter, setCardFrom, startCar
 import { type Started } from '@/lib/api/workflows';
 import { chainOffered, queueable, startedCard, unassigned, type CardRefusal } from '@/lib/inbox';
 import { type Picked, pickOf, refusalOf } from '@/lib/refusal';
-import { sayWritten } from '@/lib/written';
-import { copyAndSay, type CopySaid } from 'ui/parts';
+import { copyAndTell, sayWritten } from '@/lib/written';
 import { FactoryCardStart, UnassignedStart } from '../factory/FactoryCardStart';
 import { ContextPicker } from '../agent/ContextPicker';
 import { Refused as RefusedBox } from './InboxParts';
@@ -158,17 +157,6 @@ function CardPrimary({
 }
 
 /**
- * Say in the kit's snackbar what came of copying a card's name: that it copied, or that it could not, so a person selects it instead.
- * The rest after it says nothing.
- * @param said What the copy says.
- * @param name The card's name.
- */
-const sayCopied = (said: CopySaid, name: string) => {
-  if (said === 'copied') snackbar(`Copied ${name}`);
-  if (said === 'failed') snackbar(`Could not copy ${name}: select it and copy it`);
-};
-
-/**
  * A card's menu, behind one button: Start now, ahead of its chain; Cancel start; Start chain…; Edit; Run it after…; Runs it reads…; Copy
  * its name, which says in the snackbar that it copied or could not, since the menu closes as it copies; Send on; Remove: each where it
  * applies to the card. While a Remove or a Cancel start is out the button waits for it and opens nothing. `chain` is the cards of its
@@ -213,7 +201,7 @@ function CardMenu({
       : []),
     ...(open ? [{ id: 'after', label: 'Run it after…', onAction: () => onSheet('after') }] : []),
     ...(open ? [{ id: 'reads', label: 'Runs it reads…', onAction: () => onSheet('reads') }] : []),
-    { id: 'copy', label: 'Copy its name', onAction: () => copyAndSay(entry.name, (said) => sayCopied(said, entry.name)) },
+    { id: 'copy', label: 'Copy its name', onAction: () => copyAndTell(entry.name) },
     ...(startedCard(entry) && entry.error === null ? [{ id: 'send', label: 'Send on', onAction: () => onSheet('send') }] : []),
     ...(entry.file.endsWith('.md') ? [{ id: 'remove', label: 'Remove', onAction: () => remove.mutate() }] : []),
   ];

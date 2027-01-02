@@ -146,7 +146,8 @@ promise with `pending`: `PendingSwitch` (the kit's `Switch`, a plate that says O
 status line, `at="late"` for a read, held back, and `at="now"` for what a press asked; `Picture` for an image, whose place is held until it
 loads or fails, said with a `label` and silent without; `CutComboBox` and `CutSearch` take `reading` while what they suggest is for an
 earlier text;
-`ScanLines` for the ground of a page (`CutFrame`'s `lines` draws them on a plate); `Pager`, `TextLink` and `CopyId`; `HeldTooltip` in place of the kit's `Tooltip` inside a
+`ScanLines` for the ground of a page (`CutFrame`'s `lines` draws them on a plate); `Pager` and `TextLink`; `CopyPress` of `ui/parts`, the one control that copies, and
+`CopyText` beside it for a text drawn with that control, an id, a command or a code; `HeldTooltip` in place of the kit's `Tooltip` inside a
 `TooltipTrigger` whose trigger is no kit control, drawn only where its trigger stands, once it has stood still two frames (a scroll that
 follows the focus would close it) and, with `repeats`, only while the text it says again is cut;
 `ChoiceGroup` and `Choice` for a quick choice of one among a few peers, a filter, a view, a sort or a range (the kit's connected
@@ -256,7 +257,7 @@ files an upgrade's plan is no `Form`, since its refusal is a `RefusalBox`: its f
 field, a line or a growing `area`, with its hint. React Aria hands a form's props to any form under it, through a dialog too, so a
 dialog with a form of its own is opened from outside a `Form`, and its `refusal` never holds a `RefusalBox` (below);
 `AmountField` for an amount typed (dollars, a count, a number), `ListFilter` for the filter over a whole list, with `NothingMatches` for
-what it says when it keeps none, `CopyButton` for the press that copies a line, and `OpenWide` for the one that opens a file in the
+what it says when it keeps none, and `OpenWide` for the press that opens a file in the
 viewer. Each is shown in its stories beside it
 (`<Part>.stories.tsx`): `npm run storybook`, from `apps/web`, serves them to a person on port 6007, and a step looks at them
 through `storybook dev` on a port of its own (*Build and e2e*). A new part of the look gets its stories in the same change, and its name
@@ -344,9 +345,10 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   address that carries the time, so a clock left stopped leaves every file from a page's third on uncompared, and passing. A run in which
   a story passed uncompared fails, naming its file, and each run ends on how many story files were compared (`.storybook/everyCompared.ts`);
   `test/e2e/redraw.test.ts` holds both. A story whose dialog is open puts the focus down by `atRest` or `settled`
-  (`packages/ui/stories/play.ts`), not by a blur, which races what the dialog does with the focus; one that closes a dialog waits first
-  for the button that opened it to have the focus again, and one that presses in a dialog what then goes away (an option, a button
-  its answer removes) waits first for the dialog to have taken the focus for good (`takenForGood`, there too). A story axe fails today says `a11y: { test: 'todo' }` itself, and the
+  (`packages/ui/stories/play.ts`), not by a blur, which races what the dialog does with the focus. What a closing menu, list
+  or dialog gives back a frame later the preview puts down after every play that ended at rest (`keptAtRest`, there too); a play waits
+  itself for a focus that comes only with the api's answer. One that presses in a dialog what then goes away (an option, a button its
+  answer removes) waits first for the dialog to have taken the focus for good (`takenForGood`, there too). A story axe fails today says `a11y: { test: 'todo' }` itself, and the
   count only shrinks.
 - A page body's stories (`Pages/`, the runs page's `components/run/RunsPage.stories.tsx` the pattern) answer its reads through MSW
   (`parameters.msw`), with handlers over fixtures typed by `objects`' own types (`.storybook/fixtures/`), so a key the api renames
@@ -400,7 +402,7 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   wrote there are removed; a target of the light theme, `-light`, is refused.
 - What a person does to a part — a press, the keyboard, the focus, where a link leads, what a press opens — is its story's play
   function (`play`, its helpers `packages/ui/stories/play.ts`), run by `npm run stories`. What needs the browser's own input or reads pixels
-  stays a browser test under `test/e2e/` (`cuts.test.ts`, `bars.test.ts`, `motion.test.ts`, `secondary.test.ts`, `menu-key.test.ts`, `no-script.test.ts`, `plain-view.test.ts`; `shelf.test.ts` reads the build's index alone), each story opened
+  stays a browser test under `test/e2e/` (`at-rest.test.ts`, `cuts.test.ts`, `bars.test.ts`, `motion.test.ts`, `secondary.test.ts`, `menu-key.test.ts`, `no-script.test.ts`, `plain-view.test.ts`; `shelf.test.ts` reads the build's index alone), each story opened
   alone in Storybook's static build at `iframe.html?id=<id>` (`openStory`, `e2e/stories/built.ts`), which `--look` builds once and names
   in `LOOK_STORYBOOK`, and a test run alone builds itself: the pixels (`e2e/pixels.ts`), Enter on a link, which the browser turns into a
   click and a play function's keys never do (`e2e/keys.ts`), CSS's `:hover`, reduced motion and the dark theme. `node
@@ -538,7 +540,7 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   for none; a budget as its author writes it is `budgetWord` (`$16`, `$2.50`). How a run ended, its word, sentence and hue, is `ENDED`.
 - What this browser keeps (the open runs, the chat's unsent message) goes through `lib/stored.ts`
   (`readStored`, `store`, `forgetStored`), never `localStorage` by hand. A copy control's copied or failed moment, 1500 ms, is `useCopy`
-  (`packages/ui/src/parts/useCopy.ts`); a media query is `useMedia` (`lib/useMedia.ts`), which `useIsMobile` and `useReducedMotion`
+  (`packages/ui/src/parts/useCopy.ts`), and a menu's item copies by `copyAndTell` (`lib/written.ts`), which says it in the snackbar; a media query is `useMedia` (`lib/useMedia.ts`), which `useIsMobile` and `useReducedMotion`
   read; a frame's size is `useFrameSize`, never a ResizeObserver by hand.
 - A page lays out by its column, never by the window: the frame's `<main data-frame-page>` is the named container `@container/page`
   (`routes/__root.tsx`), narrower than the window beside her docked sheet. A page's or a part's layout variant is `@<size>/page:` by the
@@ -586,7 +588,7 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   geometry (`cutShape`, `cutRing`, `cutPoints`, `cutEdge` and `cutHold`) is taken from `./cut` by a part of the look alone, and no
   file outside the look writes a cut, a clip path or a polygon (`test/look.test.ts`): it takes the part that draws one. A part that
   draws an edge draws it as a shape along the whole cut, and one that holds a control at its corner keeps it inside its diagonals.
-  The copy control is `packages/ui/src/parts/CopyId.tsx`.
+  The copy control is `packages/ui/src/parts/CopyPress.tsx`.
 - The look's own parts are `src/components/look`, taken through its door (`index.ts`) by every file outside it; each has its stories
   beside it (`<Part>.stories.tsx`), one a state. A breakdown is drawn once, by `look/Breakdown.tsx`: `BreakdownRows` for its rows and
   its foot, `BreakdownPreview` for the kit's rich tooltip over a focusable trigger the caller gives — the look's `StatTile` hangs its
@@ -908,8 +910,8 @@ e2e page*.
   own room (`expectRoom` in `apps/web/test/e2e/pages/052-runs-pages.ts`).
 - The kit's `xsmall` icon button answers 8 pixels beyond its box, and of two targets that overlap the later in the document wins: in a
   40-pixel row a copy control answers from 24 above its centre to 16 below (`finger` in `apps/web/test/e2e/pages/050-runs.ts`).
-- The copy control's glyph is the look's own, 12 pixels whatever size the kit hands it, and its button is pulled in around it
-  (`packages/ui/src/parts/CopyId.tsx`): its target reaches what stands 4 pixels over it, so a card's title is raised (`relative z-10`) to keep its box,
+- Beside an id, the copy control's glyph is the look's own, 12 pixels whatever size the kit hands it, and its button is pulled in around it
+  (`packages/ui/src/parts/CopyPress.tsx`): its target reaches what stands 4 pixels over it, so a card's title is raised (`relative z-10`) to keep its box,
   and a row in flight keeps 16 pixels between its title and its id.
 - The window never scrolls: an e2e scrolls and measures `main[data-frame-page]` (`scrollFrame`, `frameScrolled`, `widthPast` of
   `test/e2e/board.ts`), never `window.scrollY` or `documentElement.scrollWidth`; `widthPast` reads two frames on,

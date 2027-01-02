@@ -1,8 +1,8 @@
 import type { DecideCommand } from '../../lib/api/decision.ts';
-import { CopyButton } from '@/components/look';
 import { Body } from 'ui/ds';
+import { CopyText } from 'ui/parts';
 
-/** A command's words, then its label, the command and the button that copies it. */
+/** A command's words, then its label, the command and the control that copies it. */
 export function CommandLine({ command: c }: { command: DecideCommand }) {
   return (
     <>
@@ -15,12 +15,7 @@ export function CommandLine({ command: c }: { command: DecideCommand }) {
         <Body size="small" component="span" colorRole="on-surface-variant" className="w-16 shrink-0">
           {c.label}
         </Body>
-        <Body size="small" component="span" className="contents">
-          <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap bg-surface-container-highest px-2 py-1 font-mono">
-            {c.command}
-          </code>
-        </Body>
-        <CopyButton text={c.command} />
+        <CopyText text={c.command} of="command" boxed="line" />
       </div>
     </>
   );

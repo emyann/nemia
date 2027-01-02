@@ -16,8 +16,9 @@
  * `data-broken`. A view of a story, the page or what opens over it, that holds more than one filled action fails after it is drawn,
  * its play function's dialogs open (`overFilled`, `filled.ts`). Once Storybook has finished a story, its play function and `afterEach`
  * run, the document's body says which (`data-story-finished`), so a browser test that opens it alone (`test/e2e/stories/built.ts`)
- * presses nothing while the play still moves the focus. The stage a story is drawn on is `stage.tsx`, which the design system's
- * producer (`tools/design-system`) bundles too, so its cards draw under the same one.
+ * presses nothing while the play still moves the focus. A story whose play put the focus down is kept so first (`keptAtRest`, `ui`'s
+ * `stories/play.ts`): what a closing menu, list or dialog gives back a frame later is put down too. The stage a story is drawn on is
+ * `stage.tsx`, which the design system's producer (`tools/design-system`) bundles too, so its cards draw under the same one.
  */
 import type { Preview, ReactRenderer } from '@storybook/react-vite';
 import { withThemeByClassName } from '@storybook/addon-themes';
@@ -32,6 +33,7 @@ import { filledViews, overFilled } from './filled';
 import { strayHandler, straysSaid } from './network';
 import { SCHEME_CLASSES } from './scheme';
 import { Routed } from './stage';
+import { keptAtRest, roused } from 'ui/stories/play';
 
 /** The attribute of the document's body that names the story Storybook last finished. */
 const FINISHED = 'data-story-finished';
@@ -76,9 +78,11 @@ const preview: Preview = {
   loaders: [mswLoader(strayWorker)],
   beforeEach: () => {
     strays.length = 0;
+    roused();
     leftBehind();
   },
-  afterEach: ({ canvasElement, id }) => {
+  afterEach: async ({ canvasElement, id }) => {
+    await keptAtRest();
     const broken = canvasElement.querySelector('[data-broken]');
     const drawn = canvasElement.querySelector('[data-story-ground] > *')?.getBoundingClientRect().height ?? 0;
     const faults = undrawn([{ id, broken: broken ? (broken.textContent ?? '') : null, height: drawn }]);

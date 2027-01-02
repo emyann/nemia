@@ -8,7 +8,7 @@ import { useId, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Check, X } from 'lucide-react';
 import { ACT_WORDS, actAsked, type Blocker, type RefusalRemedy } from 'objects';
-import { CopyId, Moving, MovingGroup } from 'ui/parts';
+import { CopyText, Moving, MovingGroup } from 'ui/parts';
 import { CutDialog, CutPress, CutSelect, CutTextField, WhoseDecision } from '@/components/look';
 import { Body, Tag, Title } from 'ui/ds';
 import { mayKey, mayQuery, type CallMay } from '@/lib/api/roles';
@@ -104,7 +104,7 @@ function Lines({
           <div className="flex min-w-0 items-start gap-2">
             {at < sent && <Check role="img" aria-label={FIXES.sent} size={16} className="mt-0.5 shrink-0" />}
             {refused?.at === at && <X aria-hidden size={16} className="mt-0.5 shrink-0 text-failure" />}
-            <CopyId id={line} of="command" wrap />
+            <CopyText text={line} of="command" wrap />
           </div>
           <MovingGroup>
             {refused?.at === at && (

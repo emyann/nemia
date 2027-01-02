@@ -18,7 +18,7 @@ import { factoryProgramsQuery } from '@/lib/api/programs';
 import { nemiaQuery } from '@/lib/api/nemia';
 import { settingsTabs, type SettingsTab } from '@/lib/factorySettings';
 import { itemsOf, outlineOf } from '@/lib/outline';
-import { useCopy } from 'ui/parts';
+import { copyAndTell } from '@/lib/written';
 import { AccessCard } from './AccessCard';
 import { AutomationTab } from './AutomationTab';
 import { DeleteFactory, GoneFactory } from './DeleteFactory';
@@ -32,14 +32,13 @@ import { SettingsGlance } from './SettingsGlance';
 import { SettingsWaits } from './SettingsWaits';
 import { TemplateTab } from './template/TemplateTab';
 
-/** The ⋯ beside the name: the session command, copied. */
+/** The ⋯ beside the name: the session command, copied. The menu closes as it copies, so the snackbar says what came of it. */
 function HeadMenu({ line }: { line: string }) {
-  const { copy } = useCopy(line);
   return (
     <Menu
       placement="bottom end"
       triggerButton={<IconButton variant="standard" size="small" icon={Ellipsis} aria-label="More about this factory" data-settings-menu />}
-      items={[{ id: 'session', label: 'Copy session command', onAction: copy }]}
+      items={[{ id: 'session', label: 'Copy session command', onAction: () => copyAndTell(line) }]}
     />
   );
 }

@@ -75,7 +75,6 @@ export {
 } from './Trace';
 export { AgentFace } from './AgentFace';
 export { BuiltinTag } from './BuiltinTag';
-export { CopyButton } from './CopyButton';
 export { Facts } from './Facts';
 export { FactoryTag, FactoryTags } from './FactoryTags';
 export { Fold } from './Fold';

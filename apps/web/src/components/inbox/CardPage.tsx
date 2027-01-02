@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { Body, Button, Tab, TabPanel, Tabs, Title } from 'ui/ds';
-import { CopyId, FailureBox, Glyph, RollingCount, Instant } from 'ui/parts';
+import { CopyText, FailureBox, Glyph, RollingCount, Instant } from 'ui/parts';
 import { StripTabList } from '@/components/look';
 import { Labels, LabelTags } from '../field/Labels';
 import { cardQuery, type InboxCardPage } from '@/lib/api/inbox';
@@ -86,7 +86,7 @@ function CardHeader({ card, onRefused }: { card: InboxCardPage; onRefused: (refu
             Created <Instant at={card.filedAt} about="When the card was created" />
           </span>
         )}
-        <CopyId id={card.name} of="card" wrap />
+        <CopyText text={card.name} of="card" wrap />
       </Body>
       <CardAsks asks={card.asks} />
       {card.error === null && <CardLabels card={card} />}

@@ -770,7 +770,7 @@ export function childEnvOf(root: string, sessionVariables: readonly string[]) {
  */
 export async function daemonRun(root: string, asked: DaemonAsked, within: number) {
   const orch = await import('agent-orchestrator');
-  const env = childEnvOf(root, [...orch.SESSION_VARIABLES, ...orch.SERVING_VARIABLES]);
+  const env = childEnvOf(root, orch.SESSION_VARIABLES);
   const child = spawn(process.execPath, [...process.execArgv, import.meta.filename, '--child', root, JSON.stringify(asked)], {
     stdio: ['ignore', 'ignore', 'pipe'],
     env,

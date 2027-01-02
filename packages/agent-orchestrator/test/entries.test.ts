@@ -911,7 +911,6 @@ const PINNED: Record<string, string[]> = {
     'DIFF_LINES',
     'runDecision',
     'SESSION_VARIABLES',
-    'SERVING_VARIABLES',
     'servedNamesOf',
     'StoreConfig',
     'doorAt',

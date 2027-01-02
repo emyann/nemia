@@ -20,7 +20,7 @@ afterAll(() => {
 function regatedStore(name: string) {
   const root = scratch(`e2e-regated-${name}-`);
   setStore(root);
-  setApiEnv({ ...process.env, WF_ROOT: root, OTEL_EXPORTER_OTLP_ENDPOINT: '', NEMIA_BIND: '', WF_EXPOSED: '', WF_SERVED_NAMES: '' });
+  setApiEnv({ ...process.env, WF_ROOT: root, OTEL_EXPORTER_OTLP_ENDPOINT: '' });
   writeRegated(root, Date.now());
   return root;
 }

@@ -131,7 +131,6 @@
           "apps/api/src/steps/following.test.ts": 2,
           "apps/api/src/steps/transcript.test.ts": 1,
           "apps/api/vitest.config.ts": 2,
-          "apps/cli/test/ambient.test.ts": 1,
           "apps/cli/test/channel.test.ts": 1,
           "apps/cli/test/watch.test.ts": 1,
           "apps/cli/vitest.config.ts": 2,

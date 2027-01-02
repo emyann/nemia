@@ -34,11 +34,12 @@ import type { ViewBudgets, ViewChanges, ViewPart } from 'ui/facts/viewParts';
 import { ASKED_PARTS } from '../../lib/gateView';
 import { VIEW_LENDS } from '../closeout/viewLends';
 import type { AskView } from 'ui/facts/askStands';
+import { useGiven } from '@/components/look';
 import { GateAnswer } from './GateAnswer';
 import { GateSays, GateTaken, GateWaits } from './GateAside';
 import { GateContent } from './GateContent';
 import { GateHead } from './GateHead';
-import { asksOf, GateHeld, useHeldGate } from './GateHeld';
+import { type AnswersSoFar, asksOf, type FileAnswers, GateHeld, useHeldGate } from './GateHeld';
 import { GateReads } from './GateReads';
 import { GateRole } from './GateRole';
 import { Body, Label } from 'ui/ds';
@@ -102,9 +103,14 @@ function GateTop({ run, step, place, head }: Omit<GateProps, 'now'> & { head: Pa
   return step.gate?.role ? <GateRole run={run} role={step.gate.role} className="pb-5" /> : null;
 }
 
+/** Whether the person has answered what only the gate holds: a file, whose answer frames the next one, a change or a cap. */
+const hasAnswered = (so: AnswersSoFar, { answers: { drafts, writing } }: FileAnswers) =>
+  drafts.length + writing.length + so.changed.declined.length + so.changed.accepted.length + Object.keys(so.amounts).length > 0;
+
 /** The gate held around this (`GateHeld`), in one column: what `place` draws of it, or what the api has taken of it. */
 function GateOfTry({ place, now }: Omit<GateProps, 'run' | 'step'>) {
   const { run, step, so, owed, sending } = useHeldGate();
+  useGiven(hasAnswered(so, owed));
   const context = useViewContext(run, step, null);
   const ticking = useNow(30_000);
   const part = stepPartOf(run, step.name, now ?? new Date(ticking), undefined, useUnchecked());

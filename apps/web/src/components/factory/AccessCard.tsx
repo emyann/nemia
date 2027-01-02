@@ -79,7 +79,7 @@ function EnforceDialog({
       title="Enforce access?"
       isOpen={asking}
       onClose={close}
-      action={{ label: 'Enforce', cancel: 'Not now', pending: switched.isPending, onPress: () => switched.mutate('refuse') }}
+      action={{ label: 'Enforce', cancel: 'Not now', leaves: true, pending: switched.isPending, onPress: () => switched.mutate('refuse') }}
     >
       <div className="flex min-w-0 flex-col gap-4">
         {preview.isError ? (

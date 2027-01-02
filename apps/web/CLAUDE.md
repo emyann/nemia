@@ -236,7 +236,8 @@ line, `Facts` for labels and their values, a row each, and `Fold` for a line tha
 `CutDialog` for every dialog of the board (`packages/ui/DESIGN.md`, *The dialog*; no other file imports the kit's `Dialog`, `Modal` or
 `ModalDialog`, `test/look.test.ts`): its `kind` is `final`, `yours` or `plain`, a form's always `yours`; a question gives its
 `action`, and what sends itself from inside, an answer or a gate, draws its presses with `InDeck`, which puts them in the deck by a
-portal, and in place anywhere else; each names its form by `form`, since it stands outside it;
+portal, and in place anywhere else; each names its form by `form`, since it stands outside it,
+and an answer no field shows for good is told to the dialog by `useGiven`, so that a press outside does not lose it;
 `Form` for a form of labelled fields, on React Aria's: its fields, what the last send was refused for, then its one action, in that order
 (`packages/ui/DESIGN.md`, *How a form is laid out*); with no `action` it draws no press and sends nothing, for fields that write as they are typed. Its action's `onCancel` draws Cancel, for a
 form in what closes. Where the buttons stand is the surface's: at the left in a page, the press first; in a `CutDialog`, its deck; at the right in any
@@ -547,7 +548,8 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   `waiting-on-condition`; never read it from a check's name. `working` (`lib/atWork.ts`) says whether a step is at work.
 - The steps at work by an agent in the runs not finished have one writer, `stepsAtWorkOf` (`lib/atWork.ts`), which a
   factory agent's page reads; what that page says an agent is doing is `activityOf`, proved by `contracts/agent-activity.contract.ts`, which
-  assumes the sort (`lib/longestFirst.ts`) that tsverify does not read, held on real rows by `test/agent-page.test.ts`.- A class string two features share is `lib/classes.ts`'s, never a feature component's export. Its control strings (the buttons,
+  assumes the sort (`lib/longestFirst.ts`) that tsverify does not read, held on real rows by `test/agent-page.test.ts`.
+- A class string two features share is `lib/classes.ts`'s, never a feature component's export. Its control strings (the buttons,
   `TEXTAREA`, `POPOVER`) are retiring for the kit's parts and no file gains an import of one; a canvas's frame (`FLOOR_BOX`) stays.
 - A followed stream's event is decoded by `streamDataOf` (`lib/api/stream.ts`); one that does not decode is an `UnreadAnswer`, which
   `follow` says as its could-not-be-read line while the stream goes on.

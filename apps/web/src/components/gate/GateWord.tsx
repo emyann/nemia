@@ -182,7 +182,7 @@ function Presses({
   onSendBack: (inDeck: boolean) => void;
 }) {
   return (
-    <InDeck busy={busy} aside={declined.length > 0 && <Declined titles={declined} />}>
+    <InDeck aside={declined.length > 0 && <Declined titles={declined} />}>
       {(inDeck) => {
         const answer = (
           <CutPress data-gate-press wraps form={`approve-${step}`} pending={pending} type="submit" isDisabled={busy || held}>

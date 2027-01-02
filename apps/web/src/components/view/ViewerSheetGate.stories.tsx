@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, waitFor, within } from 'storybook/test';
 import { compared, lineOf } from 'ui/stories/filesFrame';
+import { pressOutside } from '../../../.storybook/dialog';
 import { gateHandlers } from '../../../.storybook/fixtures/gate';
-import { OWED } from 'ui/stories/asked';
+import { OWED, owed } from 'ui/stories/asked';
 import { atRest, grown, standing } from 'ui/stories/play';
 import { AnsweredPage, GatePage, gateOn, gateSheetOpen, GateWindow, ON_GATE } from '../../../.storybook/viewer';
 import { ViewerSheet } from './ViewerSheet';
@@ -106,6 +107,22 @@ export const OverTheWindow: Story = {
     await opensAndCloses(shown, canvasElement, userEvent);
     within(shown).getByRole('textbox', { name: 'What is wrong' }).focus();
     await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());
+  },
+};
+
+/** In that window, one of two files alike accepted and the other framed, unanswered: a press outside leaves the window and the answer. */
+export const AnswerInTheWindow: Story = {
+  parameters: { at: ON_GATE },
+  render: () => <GateWindow files={owed(OWED.removed, OWED.added)} />,
+  play: async ({ canvasElement, userEvent }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Approve design' }));
+    const shown = await grown('Approve design');
+    await waitFor(() => expect(lineOf(shown)).toHaveTextContent(OWED.removed.path));
+    await userEvent.click(within(shown).getByRole('radio', { name: 'Accept' }));
+    await waitFor(() => expect(lineOf(shown)).toHaveTextContent(OWED.added.path));
+    await pressOutside();
+    await expect(shown).toBeVisible();
+    await expect(within(shown).getByRole('button', { name: `${OWED.removed.path}, accepted` })).toBeVisible();
   },
 };
 

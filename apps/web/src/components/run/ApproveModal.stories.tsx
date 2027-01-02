@@ -2,6 +2,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { Run } from 'objects';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { pressOutside } from '../../../.storybook/dialog';
 import { mayAll, SEVERAL } from '../../../.storybook/fixtures/remedies';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import { onceDrawn, settled } from 'ui/stories/play';
@@ -166,6 +167,25 @@ export const SendBackOpen: StoryObj<{ step: string }> = {
     await settled(document.body);
     const screen = dialog.querySelector('[data-slot="dialog-body"]')!.getBoundingClientRect();
     await expect(form.getBoundingClientRect().bottom).toBeLessThanOrEqual(screen.bottom + 1);
+  },
+};
+
+/** What to change written, then folded away by Send back: a press outside leaves the dialog and the words, and Escape closes it. */
+export const SendBackFolded: StoryObj<{ step: string }> = {
+  play: async (context) => {
+    await SendBackOpen.play!(context);
+    const named = { name: `Approve ${context.args.step}` };
+    const dialog = within(document.body).getByRole('dialog', named);
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'What to change' }), 'Keep the flag');
+    const fold = within(dialog).getByRole('button', { name: 'Send back' });
+    await userEvent.click(fold);
+    await waitFor(() => expect(within(dialog).queryByRole('textbox', { name: 'What to change' })).toBeNull());
+    await pressOutside();
+    await expect(dialog).toBeVisible();
+    await userEvent.click(fold);
+    await waitFor(() => expect(within(dialog).getByRole('textbox', { name: 'What to change' })).toHaveValue('Keep the flag'));
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(within(document.body).queryByRole('dialog', named)).toBeNull());
   },
 };
 

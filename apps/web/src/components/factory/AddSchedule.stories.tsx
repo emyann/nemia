@@ -90,7 +90,7 @@ export const Sent: StoryObj<typeof AddSchedule> = {
     const [client] = useState(() => seeded([]));
     return (
       <QueryClientProvider client={client}>
-        <div style={{ minHeight: 'calc(100dvh - 3rem)' }}>
+        <div style={{ minHeight: 720 }}>
           <AddSchedule factory={FACTORY} workflows={WORKFLOWS} scheduled={['janitor']} isOpen onClose={closed} />
         </div>
       </QueryClientProvider>

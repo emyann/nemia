@@ -53,10 +53,15 @@ export const untold = (door: string, facts: string) => partsOf(door).filter((par
 
 /** The kit's dialogs that `source` imports, which `CutDialog` alone draws. */
 export const kitDialogs = (source: string) =>
-  [...source.matchAll(/import\s*\{([^}]*)\}\s*from\s*['"]ui\/ds(?:\/components\/\w+)?['"]/g)]
-    .flatMap(([, names]) => (names ?? '').split(','))
-    .map((name) => name.trim().split(/\s+as\s+/)[0] ?? '')
-    .filter((name) => ['Dialog', 'Modal', 'ModalDialog'].includes(name)) satisfies string[];
+  [...source.matchAll(/\b(?:import|export)\s*(?!type\b)([^;'"]*?)\s*from\s*['"]ui\/ds(?:\/components\/(\w+))?['"]/g)].flatMap(
+    ([, names = '', file]) => {
+      const isOne = (name: string) => ['Dialog', 'Modal', 'ModalDialog'].includes(name);
+      const named = (/\{([^}]*)\}/.exec(names)?.[1] ?? '').split(',').map((name) => name.trim().split(/\s+as\s+/)[0] ?? '');
+      const whole = names.replace(/\{[^}]*\}/, '');
+      const takesAll = file === undefined ? whole.includes('*') : isOne(file) && (/[\w*]/.test(whole) || named.includes('default'));
+      return [...named.filter(isOne), ...(takesAll ? [file ?? '*'] : [])];
+    },
+  ) satisfies string[];
 
 /** Every file under `dir`, by its path from `dir`. */
 // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
@@ -226,6 +231,10 @@ describe("the cut and the grain in the board's source: no ring a clip breaks, th
   test("REFUSED: a dialog drawn without the look's CutDialog, the board's one dialog", () => {
     assert.deepEqual(kitDialogs("import { Body, ModalDialog } from 'ui/ds';"), ['ModalDialog']);
     assert.deepEqual(kitDialogs("import {\n  Dialog as Box,\n  Modal,\n} from 'ui/ds/components/Dialog';"), ['Dialog', 'Modal']);
+    assert.deepEqual(kitDialogs("import Modal from 'ui/ds/components/Modal';"), ['Modal'], 'its default export');
+    assert.deepEqual(kitDialogs("import { default as Box } from 'ui/ds/components/Dialog';"), ['Dialog'], 'the same, by its name');
+    assert.deepEqual(kitDialogs("import * as ds from 'ui/ds';"), ['*'], 'the whole kit');
+    assert.deepEqual(kitDialogs("import './a.css';\nimport Button from 'ui/ds/components/Button';"), []);
     assert.deepEqual(kitDialogs("import { GrowSurface, SideSheet } from 'ui/ds';\nimport { CutDialog } from '@/components/look';"), []);
     const drawing = filesUnder(SRC)
       .filter((file) => /\.tsx?$/.test(file) && ours(`src/${file}`))

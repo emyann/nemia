@@ -48,13 +48,17 @@ const [BEFORE_TITLE, IN_TAB] = [
 /** The farthest the mark drops from the title, in pixels: past it, it would be seen as a streak, and it drops from just above the tab. */
 const FARTHEST = 200;
 
-/** A question's one action: its words, what it does, and whether it is out or off. `cancel` is the way out's word, Cancel unless given. */
+/**
+ * A question's one action: its words, what it does, and whether it is out or off. `cancel` is the way out's word, Cancel unless given, and
+ * `leaves` whether it still closes the dialog while the action is out.
+ */
 interface DialogAction {
   readonly label: string;
   readonly onPress: () => void;
   readonly pending?: boolean;
   readonly isDisabled?: boolean;
   readonly cancel?: string;
+  readonly leaves?: boolean;
 }
 
 /** What a field of a dialog holds now: whether it is chosen, or what it says. */
@@ -71,18 +75,27 @@ const FIELDS = 'input, textarea, select, [role="radio"], [role="checkbox"], [rol
 const fieldsOf = (dialog: HTMLElement) => JSON.stringify([...dialog.querySelectorAll(FIELDS)].map(heldBy));
 
 /**
- * Whether the person has changed a field of the dialog since they first touched it: `touch`, called before what they do takes effect, keeps
- * what the fields held, and what a read brought in before it is no change of theirs.
+ * Whether the person has given the dialog something a stray press would lose: a field that says other than when they first touched it
+ * (`touch`, called before what they do takes effect, so that what a read brought in before is no change of theirs), or, from then on
+ * (`give`), one they typed in or chose from, wherever it has gone since, and what the dialog holds says it was given.
  * @param dialog The dialog's own box.
  */
 function useChanged(dialog: RefObject<HTMLElement | null>) {
   const before = useRef<{ box: HTMLElement; held: string } | null>(null);
+  const given = useRef<HTMLElement | null>(null);
   return {
+    give: () => {
+      given.current = dialog.current;
+    },
     touch: () => {
       const box = dialog.current;
       if (box && before.current?.box !== box) before.current = { box, held: fieldsOf(box) };
     },
-    changed: () => before.current !== null && before.current.box === dialog.current && fieldsOf(before.current.box) !== before.current.held,
+    changed: () => {
+      const box = dialog.current;
+      if (box === null) return false;
+      return given.current === box || (before.current?.box === box && fieldsOf(box) !== before.current.held);
+    },
   };
 }
 
@@ -167,14 +180,17 @@ type OpenedProps = Pick<CutDialogProps, 'kind' | 'title' | 'question' | 'mark' |
   isEntering: boolean;
   box: RefObject<HTMLDivElement | null>;
   onTouch: () => void;
+  onGiven: () => void;
 };
 
 /** The dialog inside its panel: the kit's `Dialog` in the look's recipe, its deck filled. */
-function Opened({ kind, title, question, mark, onClose, action, children, isEntering, box, onTouch }: OpenedProps) {
+function Opened({ kind, title, question, mark, onClose, action, children, isEntering, box, onTouch, onGiven }: OpenedProps) {
   const [place, setPlace] = useState<HTMLElement | null>(null);
   const [held, count] = useState(0);
   useSecondBeat(box, isEntering);
-  const inside = children !== undefined && children !== null && <DeckGiven deck={{ place, close: onClose, count }}>{children}</DeckGiven>;
+  const inside = children !== undefined && children !== null && (
+    <DeckGiven deck={{ place, close: onClose, count, given: onGiven }}>{children}</DeckGiven>
+  );
   const deck = (
     <>
       <Ticks />
@@ -183,7 +199,7 @@ function Opened({ kind, title, question, mark, onClose, action, children, isEnte
           <Tab kind={kind} mark={mark} />
           {action && (
             <DeckRow>
-              <Button variant="outlined" onPress={onClose} isDisabled={action.pending ?? false}>
+              <Button variant="outlined" onPress={onClose} isDisabled={(action.pending ?? false) && !action.leaves}>
                 {action.cancel ?? 'Cancel'}
               </Button>
               <CutPress pending={action.pending ?? false} isDisabled={action.isDisabled ?? false} onPress={action.onPress}>
@@ -211,6 +227,9 @@ function Opened({ kind, title, question, mark, onClose, action, children, isEnte
       onPointerDownCapture={onTouch}
       onKeyDownCapture={onTouch}
       onClickCapture={onTouch}
+      onChangeCapture={(event) => {
+        if (event.currentTarget.contains(event.target)) onGiven();
+      }}
     >
       <DialogContentRecipeContext value={cutDialogRecipe}>
         <Dialog
@@ -251,14 +270,14 @@ interface CutDialogProps {
  * over a deck, with a tab at the deck's left in the colour of its `kind` and the buttons at its right, Cancel first and the action last.
  * With no action in the deck, Close stands there. The screen scrolls where the window is short; the title and the deck stay.
  *
- * Escape closes it, and a press outside does, but not a `final` one, nor one with a field the person has changed, whose words a stray press
- * would lose. While `pending`, nothing does. It grows out of its press and shrinks back into it, as every kit dialog does; then its mark
- * drops into the tab, the tab draws its outline and the ticks step out, and under reduced motion it is drawn settled. What it holds is
- * drawn anew for each opening.
+ * Escape closes it, and a press outside does, but not a `final` one, nor one the person has written or answered in, which a stray press
+ * would lose, though its field is folded away since. While `pending`, nothing does. It grows out of its press and shrinks back into it, as
+ * every kit dialog does; then its mark drops into the tab, the tab draws its outline and the ticks step out, and under reduced motion it is
+ * drawn settled. What it holds is drawn anew for each opening.
  */
 export function CutDialog({ kind = 'plain', isOpen, onClose, pending = false, width = 520, fromYours = false, ...drawn }: CutDialogProps) {
   const box = useRef<HTMLDivElement>(null);
-  const { touch, changed } = useChanged(box);
+  const { touch, give, changed } = useChanged(box);
   return (
     <Modal
       isOpen={isOpen}
@@ -270,7 +289,9 @@ export function CutDialog({ kind = 'plain', isOpen, onClose, pending = false, wi
       shouldCloseOnInteractOutside={() => !changed()}
       className={cn(WIDTHS[width], fromYours && 'from-yours')}
     >
-      {({ isEntering }) => <Opened {...drawn} kind={kind} onClose={onClose} isEntering={isEntering} box={box} onTouch={touch} />}
+      {({ isEntering }) => (
+        <Opened {...drawn} kind={kind} onClose={onClose} isEntering={isEntering} box={box} onTouch={touch} onGiven={give} />
+      )}
     </Modal>
   );
 }

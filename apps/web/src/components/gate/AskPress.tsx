@@ -27,7 +27,7 @@ export function AskPress({
 }) {
   const words = pending ? 'Asking…' : children;
   return (
-    <InDeck busy={pending}>
+    <InDeck>
       {(inDeck) => (
         <span title={why} className="inline-flex">
           {inDeck && !quiet ? (

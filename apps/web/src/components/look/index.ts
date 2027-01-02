@@ -9,7 +9,7 @@ export { CutButton, CutPress } from './CutButton';
 export { CutCover } from './CutCover';
 export { CutCue } from './CutCue';
 export { CutDialog, type DialogKind } from './CutDialog';
-export { InDeck } from './InDeck';
+export { InDeck, useGiven } from './InDeck';
 export { CutField } from './CutField';
 export { CutComboBox, type CutSuggestion } from './CutComboBox';
 export { CutSearch, type CutChip } from './CutSearch';

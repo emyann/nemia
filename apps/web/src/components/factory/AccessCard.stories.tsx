@@ -1,7 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { http, HttpResponse } from 'msw';
-import { expect, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import { AccessCard } from './AccessCard';
 import { holding } from 'ui/stories/held';
 import { buttonsRight } from '../../../.storybook/buttonsRight';
@@ -91,5 +91,34 @@ export const ReadingCalls: Story = {
     await context.userEvent.click(within(context.canvasElement).getByRole('radio', { name: /Enforce/ }));
     await saysPending('Reading calls…')(context);
     await dryRun.reached();
+  },
+};
+
+/** The switch held in `Switching`. */
+const switched = holding();
+
+/** Enforce pressed and its answer still out: Not now closes the dialog all the same, as Escape does. */
+export const Switching: Story = {
+  tags: ['network', 'overlay'],
+  beforeEach: switched.beforeEach,
+  parameters: {
+    msw: {
+      handlers: [
+        http.put('/api/factories/:name/access', async ({ request }) => {
+          const isDry = new URL(request.url).searchParams.has('dryRun');
+          if (!isDry) await switched.wait();
+          return HttpResponse.json({ factory: FACTORY, mode: 'refuse', dryRun: isDry, refused: [] });
+        }),
+        http.get('/api/*', () => HttpResponse.json({ items: [] })),
+      ],
+    },
+  },
+  play: async ({ canvasElement, userEvent }) => {
+    await userEvent.click(within(canvasElement).getByRole('radio', { name: /Enforce/ }));
+    const dialog = within(await within(document.body).findByRole('dialog', { name: 'Enforce access?' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Enforce' }));
+    await switched.reached();
+    await userEvent.click(dialog.getByRole('button', { name: 'Not now' }));
+    await waitFor(() => expect(within(document.body).queryByRole('dialog')).toBeNull());
   },
 };

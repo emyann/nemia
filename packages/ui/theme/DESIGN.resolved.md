@@ -974,9 +974,9 @@ window's sides. Narrow, the lines beside the tab go first, then the buttons
 wrap in their order, the action last; no button is ever cut.
 
 Escape, `Cancel` and a press outside close it, with two exceptions: a press
-outside never closes a final one, nor one with a field the person has changed,
-so what was typed is not lost to a stray press. While a send that must not be
-left is out, nothing closes it.
+outside never closes a final one, nor one the person has written or answered
+in, even where that field is folded away since, so nothing is lost to a stray
+press. While a send that must not be left is out, nothing closes it.
 
 **How a form is laid out.** The look's `Form` draws every form of labelled
 fields in one order: the fields, what the last send was refused for, then the

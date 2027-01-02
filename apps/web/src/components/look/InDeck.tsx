@@ -3,7 +3,7 @@
  * its draft say, so it draws the press itself, in the deck, by a portal (`InDeck`). A press that sends a form there is tied to it by the
  * `form` attribute, so Enter in a field still sends it.
  */
-import { createContext, useContext, useLayoutEffect, type Dispatch, type ReactNode, type SetStateAction } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { createPortal } from 'react-dom';
 import { HeadingContext } from 'react-aria-components';
 import { Button } from 'ui/ds';
@@ -16,6 +16,8 @@ interface Deck {
   readonly close: () => void;
   /** Sets how many things stand in the deck: with none, the dialog draws Close there. */
   readonly count: Dispatch<SetStateAction<number>>;
+  /** Says the person has given an answer no field holds, so that a press outside leaves the dialog from then on. */
+  readonly given: () => void;
 }
 
 /** The deck, and the title's slot the dialog hands down, which another dialog opened from inside it hands down anew. */
@@ -46,6 +48,18 @@ export function useDeck() {
   const deck = useContext(DeckContext);
   const heading = useContext(HeadingContext);
   return deck !== null && deck.heading === heading ? deck : null;
+}
+
+/**
+ * Tells the dialog this stands in, where it stands in one, that the person has answered in a way no field of it shows for good, so that a
+ * press outside no longer closes it.
+ * @param isGiven Whether they have.
+ */
+export function useGiven(isGiven: boolean) {
+  const given = useDeck()?.given;
+  useEffect(() => {
+    if (isGiven) given?.();
+  }, [isGiven, given]);
 }
 
 /**

@@ -13,8 +13,8 @@ npm run design-system -- --out <dir> --since <last>    # and say what changed ag
 
 It needs nothing but the repository's own dependencies (`npm ci`), Playwright's Chromium (`npx playwright install chromium`), and,
 on the first build of a kit release, the network: the kit's stories are fetched once per release and kept under
-`node_modules/.cache/design-system/`. A build takes about four and a half minutes, more than half of it drawing every card in both themes; run
-it alone, beside no other heavy command.
+`node_modules/.cache/design-system/`. A build takes about four and a half minutes, more than half of it drawing every
+card in both themes; run it alone, beside no other heavy command.
 
 ## Which story files make a card
 
@@ -28,8 +28,8 @@ all the same: `window.Nemia` exports the component each is named for, and a canv
 Under `<dir>`:
 
 - `project/` — the artifact's files, what a person publishes:
-  - `components/bundle.js`, the script: the kit's door, the look's door, a component per story file of the board, with a card or none, whose folder holds one of the
-    file's name, `NemiaRoot`, the board's icons as `Icons`, the namespaces `Aria`, `Router`, `Query`, `Dates`, `Flow`, `CodeMirror`, `Objects`, each
+  - `components/bundle.js`, the script: the kit's door, the look's door, a component per story file of the board, with a card
+    or none, whose folder holds one of the file's name, `NemiaRoot`, the board's icons as `Icons`, the namespaces `Aria`, `Router`, `Query`, `Dates`, `Flow`, `CodeMirror`, `Objects`, each
     holding the names the stories import from its package, and `__m` (every module of the board a story reaches). React Aria's and
     React Stately's own words are in English alone: every locale reads the `en-US` strings. The shapes of `objects` carry no
     description, which only the api's document reads; each module of Effect is taken from its own file, since esbuild keeps the whole
@@ -91,7 +91,8 @@ meta's tag back off:
 - `overlay` — it opens a layer over the whole window at rest (a sheet, a dialog), which would cover the card.
 
 The producer reads the tags and `parameters.msw` from the module of each card before it draws anything, and never draws a tagged
-story. It draws no story of a feature or a page, and reads no tag of theirs. A story of a card that names MSW handlers and carries neither tag is refused, so the network is said in one place.
+story. It draws no story of a feature or a page, and reads no tag of theirs. A story of a card that names MSW handlers and carries
+neither tag is refused, so the network is said in one place.
 
 ## When it fails
 

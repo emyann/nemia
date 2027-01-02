@@ -59,8 +59,9 @@ Apply that file with `nemia apply -f volume.yaml -n pipao`, and take the volume 
 - **A read-only volume** is a folder that every local step of a run in the factory can read, alongside its repositories. It never
   makes the factory work on that folder: it doesn't change which factory a start, card, or schedule lands in. Rejected: a path that
   isn't a directory, one of the factory's repositories, and a folder at or inside Nemia's store (except this volume's own clone, when you add it by URL).
-- **A factory can have no volume.** It is created, but every start in it is rejected, with a pointer to
-  `nemia apply -f volume.yaml -n <factory>` (a Volume with `readOnly: false`), until it has a repository to work on.
+- **A factory can have no volume.** It runs workflows whose steps [work in folders](/docs/workflow-files/#steps-that-work-in-folders).
+  Only a workflow whose steps work on a repository is rejected, with a pointer to `nemia apply -f volume.yaml -n <factory>` (a Volume
+  with `readOnly: false`).
 
 The first time you add a writable volume, Nemia trusts it for the harness its steps run on, and says what that grants
 ([the trust](/docs/factory-file/#the-trust-of-a-volume)).

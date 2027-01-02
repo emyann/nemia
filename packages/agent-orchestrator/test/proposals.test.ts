@@ -40,6 +40,7 @@ import {
   roleGet,
   rolePut,
 } from '../src/role/role.verb.ts';
+import type { KeptRole } from '../src/role/index.ts';
 import { keepSteps, plantFactory, writeStatus } from '../testing.ts';
 import { confirmedFile, writeProposed } from '../src/auto/auto.store.ts';
 import { POLICY_CONFIRM, policyListOf } from '../src/auto/auto.verb.ts';
@@ -1347,7 +1348,36 @@ test("REFUSED at propose: another factory's session (Forbidden), the person's se
   );
 });
 
-test('a Role and a RoleBinding are proposed, and approved by a caller that holds every rule they grant: an agent bound to write them but not to read runs is refused escalates, a user bound to admin applies both and each is then read', async () => {
+/** The built-in ClusterRole `role`, for an act admin does not give, handed by the owner to the user `user` in `factoryName`. */
+const keptHanded = (factoryName: string, role: KeptRole, user: string) =>
+  run(roleBindingPut(OWNER, factoryName, role, { roleRef: { kind: 'ClusterRole', name: role }, subjects: [{ kind: 'User', name: user }] }));
+
+test('a widening a user approved while holding wider-access applies while they hold it, and waits again once it is taken back', async () => {
+  factory('lapsing');
+  await plantRun('r-lapsing', 'lapsing');
+  const kim: Caller = { kind: 'user', name: 'lapsing-kim' };
+  const subjects = [{ kind: 'User' as const, name: 'lapsing-kim' }];
+  await run(clusterRoleBindingPut(OWNER, 'lapsing-kim', { roleRef: { kind: 'ClusterRole', name: 'admin' }, subjects }));
+  await keptHanded('lapsing', 'wider-access', 'lapsing-kim');
+  const approvedAtRunEnd = async (name: string) => {
+    const spec = { roleRef: { kind: 'ClusterRole' as const, name: 'view' }, subjects: [{ kind: 'User' as const, name: 'lapsing-lee' }] };
+    const objects: ProposedObject[] = [{ kind: 'RoleBinding', metadata: { name }, spec }];
+    const caller = agentOf('implementer', 'lapsing', 'r-lapsing');
+    const made = await run(proposeProgram(caller, 'lapsing', { title: 'Access', objects, applyAt: 'run-end' }, PLACE));
+    assert.equal((await run(approveProgram(kim, 'lapsing', made.metadata.name, PLACE))).status.phase, 'approved');
+    return made.metadata.name;
+  };
+  const phaseAfterPass = async (name: string) => {
+    await run(proposalsPass(PLACE, () => Effect.succeed('succeeded')));
+    return (await run(proposalGet(OWNER, 'lapsing', name, PLACE))).status.phase;
+  };
+  assert.equal(await phaseAfterPass(await approvedAtRunEnd('held')), 'applied');
+  const name = await approvedAtRunEnd('taken-back');
+  await run(roleBindingRemove(OWNER, 'lapsing', 'wider-access'));
+  assert.equal(await phaseAfterPass(name), 'waiting');
+});
+
+test('a Role and a RoleBinding are proposed, and approved by a caller that holds every rule they grant: an agent bound to write them but not to read runs is refused escalates, a user bound to admin and wider-access applies both and each is then read', async () => {
   factory('access');
   const role: ProposedObject = {
     kind: 'Role',
@@ -1382,6 +1412,7 @@ test('a Role and a RoleBinding are proposed, and approved by a caller that holds
       subjects: [{ kind: 'User', name: 'ops' }],
     }),
   );
+  await keptHanded('access', 'wider-access', 'ops');
   const applied = await run(approveProgram({ kind: 'user', name: 'ops', token: null }, 'access', filed.metadata.name, PLACE));
   assert.deepEqual(applied.status.approvedBy?.by === 'person' ? applied.status.approvedBy.user : undefined, 'ops');
   assert.equal(applied.status.phase, 'applied', applied.status.message);
@@ -1524,6 +1555,7 @@ test('REFUSED: an admin user approves no proposal that hands a gate its role, no
   assert.equal((await run(approveProgram(OWNER, 'gated', take.metadata.name, PLACE))).status.phase, 'approved');
 
   const widened = await made({ kind: 'RoleBinding', metadata: { name: 'kim-plain' }, spec: to('plain', 'gated-kim') });
+  await keptHanded('gated', 'wider-access', 'gated-kim');
   assert.equal((await run(approveProgram(kim, 'gated', widened.metadata.name, PLACE))).status.phase, 'approved');
   await run(rolePut(OWNER, 'gated', 'plain', { rules: [plain, signs] }));
   await run(proposalsPass(PLACE, () => Effect.succeed('succeeded')));
@@ -1561,6 +1593,7 @@ test('REFUSED: an approver whose hold ends approves no binding that lasts longer
   for (const { metadata } of [endless, await made({ name: 'sam-signs' }, to('lent-sam'))])
     assert.equal((await refusalOf(approveProgram(kim, 'lent', metadata.name, PLACE))).reason, 'Escalates');
   const short = await made({ name: 'lee-signs' }, to('lent-lee', end));
+  await keptHanded('lent', 'wider-access', 'lent-kim');
   assert.equal((await run(approveProgram(kim, 'lent', short.metadata.name, PLACE))).status.phase, 'approved');
 });
 

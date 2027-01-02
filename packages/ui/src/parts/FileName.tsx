@@ -19,7 +19,7 @@ export function FileName({ name, className }: { name: string; className?: string
       {head !== '' && (
         <>
           <span className="sr-only select-none">{name}</span>
-          <span aria-hidden className="min-w-0 truncate">
+          <span aria-hidden className="min-w-0 truncate whitespace-pre">
             {head}
           </span>
         </>

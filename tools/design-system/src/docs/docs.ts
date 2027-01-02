@@ -6,14 +6,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { OWN, REPO, writeIn } from '../paths.ts';
-import type { BoardCard } from '../bundle/entry.ts';
+import type { BoardPart } from '../bundle/entry.ts';
 import type { KitCard } from '../kit/cards.ts';
 import { GROUPS } from '../stories/stories.ts';
 import { COVER } from './cover.ts';
 import { surfacesTable } from './surfaces.ts';
 
 /** A board card with the stories its card draws and the ones it leaves out, each with why. */
-export type Told = BoardCard & {
+export type Told = BoardPart & {
   readonly name: string;
   readonly kept: readonly string[];
   readonly left: readonly { story: string; fate: string }[];
@@ -63,7 +63,7 @@ const propsIn = (types: string, name: string) => {
 };
 
 /** The source a board card's component is declared in, if it has one. */
-const sourceOf = (card: BoardCard) => {
+const sourceOf = (card: BoardPart) => {
   if (!card.from) return null;
   if (!card.door) return path.join(REPO, card.from);
   return (
@@ -81,11 +81,7 @@ const supplyOf = (card: Told, types: string) => {
   const said = props.length
     ? `Its props: ${props.map((prop) => `\`${prop}\``).join(', ')} (\`components/index.d.ts\` says each).`
     : 'It takes no prop of its own.';
-  const part =
-    card.group === 'Look' || card.door
-      ? ''
-      : ` It is a part of the board (\`${card.from}\`), not a general component: it reads the board's own shapes.`;
-  return `${said} Take it as \`Nemia.${card.name}\`, inside \`Nemia.NemiaRoot\`, which gives it a router, a query client and the look's ground.${part}`;
+  return `${said} Take it as \`Nemia.${card.name}\`, inside \`Nemia.NemiaRoot\`, which gives it a router, a query client and the look's ground.`;
 };
 
 /**
@@ -138,13 +134,15 @@ const brandBook = (brand: Brand) => {
   for (const card of brand.kit) kitGroups.set(card.group, [...(kitGroups.get(card.group) ?? []), card.name]);
   const blanks: Record<string, string> = {
     surfaces: surfacesTable(brand.valueOf),
-    boardLines: GROUPS.map(
-      (group) =>
-        `- ${group}: ${drawn
-          .filter((card) => card.group === group)
-          .map((card) => `\`${card.name}\``)
-          .join(', ')}.`,
-    ).join('\n'),
+    boardLines: GROUPS.filter((group) => drawn.some((card) => card.group === group))
+      .map(
+        (group) =>
+          `- ${group}: ${drawn
+            .filter((card) => card.group === group)
+            .map((card) => `\`${card.name}\``)
+            .join(', ')}.`,
+      )
+      .join('\n'),
     kitVersion: brand.kitVersion,
     kitLines: [...kitGroups].map(([group, names]) => `- ${group}: ${names.map((name) => `\`${name}\``).join(', ')}.`).join('\n'),
     iconCount: String(brand.icons.length),

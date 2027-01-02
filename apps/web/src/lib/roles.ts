@@ -16,7 +16,14 @@ import type {
   RoleSubject,
   UngrantedRow,
 } from 'objects';
-import type { BindingOrigin, BindOffered, GateAsksOf, TakeBackOffered } from '../../contracts/role-binding-offer.contract.ts';
+import type {
+  BindingOrigin,
+  BindOffered,
+  GateAsksOf,
+  HeldRole,
+  RolesToBind,
+  TakeBackOffered,
+} from '../../contracts/role-binding-offer.contract.ts';
 import type { RoleDraftStandOf } from '../../contracts/role-draft.contract.ts';
 import type {
   BoundGrant,
@@ -29,6 +36,7 @@ import type {
 } from '../../contracts/grant-offer.contract.ts';
 
 export type { GrantOffer, Place, RoleAt, UngrantedCall } from '../../contracts/grant-offer.contract.ts';
+export type { HeldRole } from '../../contracts/role-binding-offer.contract.ts';
 
 /** Whether `subject`, a subject of a binding in `namespace`, is the caller of `call`: as the api's `isCaller` judges it. */
 const holdsCaller = (subject: BoundSubject, namespace: string | null, call: UngrantedCall) => {
@@ -106,15 +114,6 @@ export const grantOfferOf: GrantOfferOf = (call, grants, places) => {
     binding: name,
     subject: freshSubject(call),
   };
-};
-
-/** A role of the page: its kind, name, namespace (null: a ClusterRole), whether it is built in, and its rules. */
-export type HeldRole = {
-  readonly kind: 'Role' | 'ClusterRole';
-  readonly name: string;
-  readonly namespace: string | null;
-  readonly builtin: boolean;
-  readonly rules: BoundGrant['rules'];
 };
 
 /** A binding of the page: its kind, name, namespace (null: a ClusterRoleBinding), the role it names, its subjects and who wrote it. */
@@ -253,15 +252,16 @@ export const ruleCommandsOf = (resource: string, verb: ResourceVerb) => {
 export const roleKey = (at: RoleAt) => `${at.kind}/${at.namespace ?? ''}/${at.name}`;
 
 /**
- * The gates `rule` answers in `factory`, each as the api's access review is asked of it: one a name, or one with no name where the rule
- * answers every gate; none for a rule that answers no gate, or only those of its holder's own run.
+ * The gates `rule` answers in `factory`, or in every one, each as the api's access review is asked of it: one a name, or one with no name
+ * where the rule answers every gate; none for a rule that answers no gate, or only those of its holder's own run.
  * @public Exported for tsverify, which proves an export alone.
- * @param factory The factory the role is handed on in.
+ * @param factory The factory the role is handed on in, null for the whole store.
  * @param rule One rule of the role.
  */
 export const gateAsksOf: GateAsksOf = (factory, rule) => {
   if (!rule.resources.includes('gates/answer') || !rule.verbs.includes('create') || rule.ownRun === true) return [];
-  const answer = { verb: 'create', resource: 'gates', subresource: 'answer', namespace: factory } as const;
+  const where = factory === null ? {} : { namespace: factory };
+  const answer = { verb: 'create', resource: 'gates', subresource: 'answer', ...where } as const;
   return rule.resourceNames.length === 0 ? [answer] : rule.resourceNames.map((name) => ({ ...answer, name }));
 };
 
@@ -283,7 +283,7 @@ export const takeBackOffered: TakeBackOffered = (holder, origin, offered) =>
 /**
  * How a role being written stands: unnamed, its name taken, a rule missing or granting nothing, or ready.
  * @param draft The role as it is written.
- * @param taken The names the factory's roles have.
+ * @param taken The names the roles of the factory, or of the store, have.
  */
 export const roleDraftStand: RoleDraftStandOf = (draft, taken) => {
   if (draft.name === '') return 'unnamed';
@@ -292,26 +292,31 @@ export const roleDraftStand: RoleDraftStandOf = (draft, taken) => {
 };
 
 /**
- * The calls the api's access review is asked about before `role` is offered to be handed on by the binding `binding` of `factory`: the
- * write of that binding, then each gate a rule of the role answers.
- * @param factory The factory the binding is in.
+ * The calls the api's access review is asked about before `role` is offered to be handed on by the binding `binding` of `factory`, or of
+ * the whole store: the write of that binding, then each gate a rule of the role answers.
+ * @param factory The factory the binding is in, null for a ClusterRoleBinding.
  * @param binding The binding's name.
  * @param role The role it grants, undefined where it is not among those read.
  */
-export const handOnAsksOf = (factory: string, binding: string, role: HeldRole | undefined) =>
+export const handOnAsksOf = (factory: string | null, binding: string, role: HeldRole | undefined) =>
   [
-    { verb: 'update', resource: 'rolebindings', name: binding, namespace: factory },
+    factory === null
+      ? { verb: 'update', resource: 'clusterrolebindings', name: binding }
+      : { verb: 'update', resource: 'rolebindings', name: binding, namespace: factory },
     ...(role?.rules ?? []).flatMap((rule) => gateAsksOf(factory, rule)),
   ] satisfies ResourceAttributes[];
 
 /**
  * The roles a person may pick to bind in `factory`: its own, then the ClusterRoles, but those of Nemia's own callers (`system:…`) and
- * those a Role of the factory hides by its name.
- * @param factory The factory the role is bound in.
+ * those a Role of the factory hides by its name. For the whole store, the ClusterRoles alone.
+ * @public Exported for tsverify, which proves an export alone.
+ * @param factory The factory the role is bound in, null for the whole store.
  * @param roles Every role read.
  */
-export const rolesToBind = (factory: string, roles: readonly HeldRole[]) => {
-  const own = roles.filter((role) => role.namespace === factory);
-  const names = new Set(own.map((role) => role.name));
-  return [...own, ...roles.filter((role) => role.namespace === null && !names.has(role.name) && !role.name.startsWith('system:'))];
+export const rolesToBind: RolesToBind = (factory, roles) => {
+  const own = factory === null ? [] : roles.filter((role) => role.namespace === factory);
+  const store = roles.filter(
+    (role) => role.namespace === null && !role.name.startsWith('system:') && !own.some((one) => one.name === role.name),
+  );
+  return [...own, ...store];
 };

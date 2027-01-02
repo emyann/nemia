@@ -34,28 +34,6 @@ const boundOn = (page: HTMLElement) =>
     row.querySelector('[data-binding-where]')?.textContent,
   ]);
 
-/** The store's page: the ClusterRoles and their bindings, and every call, a call that reached a factory leading to that factory's page. */
-export const Store: Story = {
-  tags: ['network'],
-  parameters: { msw: reads([ROWS.storeWide, ROWS.other]) },
-  play: async ({ canvasElement }) => {
-    const page = await loaded(canvasElement);
-    await expect([...page.querySelectorAll('[data-section="roles"] tr[data-role]')].map((r) => r.getAttribute('data-role'))).toEqual([
-      'view',
-      'edit',
-      'admin',
-      'operator',
-    ]);
-    await expect(boundOn(page)).toEqual([
-      ['agent operator', 'store-wide'],
-      ['program land in nemia', 'store-wide'],
-    ]);
-    await expect(page.querySelector('[data-offer="create"]')).not.toBeNull();
-    await expect(page.querySelector('[data-offer="elsewhere"]')).not.toBeNull();
-    await expect(canvasElement.querySelector('[data-slot="fab-menu"]')).toBeNull();
-  },
-};
-
 /** The page in the frame's column of `width`, whose layer its action floats in. */
 const inColumn = (width: number) => (args: { factory?: string }) => (
   <div className="@container/page flex flex-col" style={{ width }}>
@@ -68,6 +46,35 @@ const inColumn = (width: number) => (args: { factory?: string }) => (
 /** Who has Take back on `page`, in the order drawn, by each button's name. */
 const takenBack = (page: HTMLElement) =>
   [...page.querySelectorAll('[data-section="bindings"] button')].map((one) => one.getAttribute('aria-label'));
+
+/**
+ * The store's page: the ClusterRoles and their bindings, and every call, a call that reached a factory leading to that factory's page.
+ * Its action floats as a factory's does, and Take back stands on the user of a binding a person wrote.
+ */
+export const Store: Story = {
+  tags: ['network'],
+  beforeEach: accessStands,
+  render: inColumn(1040),
+  parameters: { msw: [...acts(), ...reads([ROWS.storeWide, ROWS.other])] },
+  play: async ({ canvas, canvasElement }) => {
+    const page = await loaded(canvasElement);
+    await canvas.findByRole('button', { name: 'Add access' });
+    await expect(takenBack(page)).toEqual(['Take back operator from kim']);
+    await expect([...page.querySelectorAll('[data-section="roles"] tr[data-role]')].map((r) => r.getAttribute('data-role'))).toEqual([
+      'view',
+      'edit',
+      'admin',
+      'operator',
+    ]);
+    await expect(boundOn(page)).toEqual([
+      ['agent operator', 'store-wide'],
+      ['program land in nemia', 'store-wide'],
+      ['user owner, user kim', 'store-wide'],
+    ]);
+    await expect(page.querySelector('[data-offer="create"]')).not.toBeNull();
+    await expect(page.querySelector('[data-offer="elsewhere"]')).not.toBeNull();
+  },
+};
 
 /**
  * A factory's page: its Roles beside the ClusterRoles, its RoleBindings, and the calls that reached it, with the trail to its settings.
@@ -181,30 +188,22 @@ export const FactoryNotYours: Story = {
 
 /** A narrow column (360 px): the sections stack, each table scrolls inside its own box, and the page never scrolls sideways. */
 export const StoreNarrow: Story = {
-  tags: ['network'],
-  parameters: { msw: reads([ROWS.storeWide, ROWS.other]) },
-  render: (args) => (
-    <div className="@container/page" style={{ width: 360 }}>
-      <RolesPage {...args} />
-    </div>
-  ),
-  play: async ({ canvasElement }) => {
+  ...Store,
+  render: inColumn(360),
+  play: async ({ canvas, canvasElement }) => {
     const page = await loaded(canvasElement);
+    await canvas.findByRole('button', { name: 'Add access' });
     await expect(page.scrollWidth).toBeLessThanOrEqual(page.clientWidth);
   },
 };
 
 /** A wide window (1100 px, inside the 1200 px the pictures are drawn at): the tables fill the width, and the frame caps a wider one. */
 export const StoreWide: Story = {
-  tags: ['network'],
-  parameters: { msw: reads([ROWS.storeWide, ROWS.other]) },
-  render: (args) => (
-    <div className="@container/page" style={{ width: 1100 }}>
-      <RolesPage {...args} />
-    </div>
-  ),
-  play: async ({ canvasElement }) => {
+  ...Store,
+  render: inColumn(1100),
+  play: async ({ canvas, canvasElement }) => {
     const page = await loaded(canvasElement);
+    await canvas.findByRole('button', { name: 'Add access' });
     await expect(page.querySelectorAll('[data-ungranted]').length).toBeGreaterThan(0);
   },
 };

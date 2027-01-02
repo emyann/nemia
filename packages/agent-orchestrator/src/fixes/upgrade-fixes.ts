@@ -455,7 +455,7 @@ export const personFixes = () =>
 
 /**
  * An act `admin` does not give, asked by who does not hold the role that does: a holder does it, or the role is handed over, by `nemia
- * bind` for a user in a factory, else by a binding written, which words say.
+ * bind` for a user, in the factory or in every one, else by a binding written, which words say.
  * @param roles The built-in roles that are lacked.
  * @param user The user who asked; null for an agent, which `nemia bind` names none of.
  * @param factory The factory the act is in; null for the whole store, or a factory not made yet.
@@ -464,12 +464,16 @@ export const keptFixes = (roles: readonly string[], user: string | null, factory
   const all = roles.join(' and ');
   return served([
     { name: 'Ask who holds the role', hint: `Ask a user who holds ${all} to do it: the owner does, and whoever they handed it to.` },
-    user !== null && factory !== null
+    user !== null
       ? {
           name: roles.length === 1 ? 'Have the role handed over' : 'Have the roles handed over',
           acts: roles.map((role) => ({
             command: 'bind',
-            args: { role: { value: role }, user: { value: user }, factory: { value: factory } },
+            args: {
+              role: { value: role },
+              user: { value: user },
+              ...(factory === null ? { allFactories: { value: true } } : { factory: { value: factory } }),
+            },
           })),
         }
       : {

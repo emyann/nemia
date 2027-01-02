@@ -3,8 +3,7 @@
  * the session's five facts folded behind `Session`, the role its gate names and who holds it (`GateRole`), and the step's one line, its
  * summary. Every fact is the step part's own (`headOf`).
  */
-import { XIcon } from 'lucide-react';
-import { Body, Disclosure, DisclosurePanel, DisclosureTrigger, IconButton, Label, Title } from 'ui/ds';
+import { Body, Disclosure, DisclosurePanel, DisclosureTrigger, Label, Title } from 'ui/ds';
 import { Glyph } from 'ui/parts';
 import type { RunDetail, StepView } from '@/lib/runView';
 import type { PartHead } from '@/lib/stepPart';
@@ -46,39 +45,35 @@ function Session({ facts }: { facts: Exclude<PartHead['facts'], 'none'> }) {
  * @param props.step The gated step, as the run's view has it.
  * @param props.head The step's head, as its part's model says it.
  * @param props.title The run's title, or null where the page around the gate says it already.
- * @param props.onClose What closes the sheet the gate is in; none where it stands on a page.
+ * @param props.titled Whether the dialog it is in says what is asked as its title, so that the head says which try alone.
  */
 export function GateHead({
   run,
   step,
   head,
   title,
-  onClose,
+  titled = false,
 }: {
   run: Pick<RunDetail, 'id' | 'factory'>;
   step: StepView;
   head: PartHead;
   title: string | null;
-  onClose?: (() => void) | undefined;
+  titled?: boolean;
 }) {
   const facts = head.facts === 'none' ? null : head.facts;
   return (
     <header data-gate-head className="min-w-0 space-y-3 pb-5">
-      <div className="flex min-h-8 items-center justify-between gap-4">
-        <Label
-          size="medium"
-          component={title === null ? 'h2' : 'p'}
-          data-gate-eyebrow
-          data-wait-ring
-          className="min-w-0 break-words text-yours uppercase"
-        >
-          Approve {step.name}
-          {step.current && ` · try ${step.current.try}`}
-        </Label>
-        {onClose && <IconButton variant="standard" size="xsmall" icon={XIcon} aria-label="Close" onPress={onClose} className="shrink-0" />}
-      </div>
+      <Label
+        size="medium"
+        component={title === null ? 'h2' : 'p'}
+        data-gate-eyebrow
+        data-wait-ring
+        className="w-fit min-w-0 break-words text-yours uppercase"
+      >
+        {titled && step.current ? `Try ${step.current.try}` : `Approve ${step.name}${step.current ? ` · try ${step.current.try}` : ''}`}
+      </Label>
       {title !== null && (
-        <Title size="large" component="h2" className="break-words">
+        <Title size={titled ? 'medium' : 'large'} component={titled ? 'h3' : 'h2'} className="break-words">
           {title}
         </Title>
       )}

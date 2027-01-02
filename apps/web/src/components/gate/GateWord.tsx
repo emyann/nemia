@@ -1,11 +1,12 @@
 /**
  * A person's word at a gate, last in it: an optional word for the steps after, then the one press, worded by what it does
  * (`pressWords`), and Send back beside it, which opens in place: what to change, whether the step continues its session or starts a new
- * one, and the press that sends it. What the press waits on, and what it leaves declined, is said under it.
+ * one, and the press that sends it. What the press waits on, and what it leaves declined, is said under it. In the board's dialog the press
+ * and Send back stand in its deck.
  */
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Body, Button, Disclosure, DisclosurePanel, Radio, RadioGroup, TextField } from 'ui/ds';
-import { CutPress, PendingButton } from '@/components/look';
+import { CutPress, InDeck, PendingButton } from '@/components/look';
 import { RollingCount, Refusal } from 'ui/parts';
 import type { RetryMode } from '../../lib/api/asks.ts';
 import type { FilesPress } from 'ui/facts/gateOwed';
@@ -27,12 +28,50 @@ function PressWords({ press, files }: { press: GatePress; files: FilesPress }) {
   );
 }
 
+/** How the step tries again: its session continued, or a new one. */
+function TryHow({ step, mode, onMode }: { step: string; mode: RetryMode; onMode: (mode: RetryMode) => void }) {
+  const name = useId();
+  return (
+    <RadioGroup
+      aria-label={`How to send ${step} back`}
+      name={name}
+      orientation="horizontal"
+      value={mode}
+      onChange={(next) => onMode(next as RetryMode)}
+      className="gap-x-3 gap-y-1"
+    >
+      {ANSWER_MODES.map((m) => (
+        <Radio key={m} value={m}>
+          {MODES[m]}
+        </Radio>
+      ))}
+    </RadioGroup>
+  );
+}
+
+/**
+ * Gives the first field of `form` the focus as it is drawn, and keeps the form in sight while the fold around it opens.
+ * @param form The form.
+ * @param shows Whether it does: where the press that opened the form stands beside it, the form is in sight already.
+ */
+function useShown(form: RefObject<HTMLFormElement | null>, shows: boolean) {
+  useEffect(() => {
+    const fold = form.current?.closest('[data-fold]');
+    if (!shows || !fold) return undefined;
+    form.current?.querySelector('textarea')?.focus({ preventScroll: true });
+    const opens = new ResizeObserver(() => fold.scrollIntoView({ block: 'nearest' }));
+    opens.observe(fold);
+    return () => opens.disconnect();
+  }, [form, shows]);
+}
+
 /**
  * The send-back, opened in place: what to change, starting from the words already written, and how the step tries again. The gate's word
  * holds both, so closing it loses neither.
  * @param props.waits The questions still to answer, since a send-back carries the answers all or none.
  * @param props.bare Whether it sends with no words, its answers saying enough.
  * @param props.modes Whether it is asked how the step tries again: not where files are declined, which the api sends back its own way.
+ * @param props.away Whether the press that opened it stands away from it, in a dialog's deck.
  */
 function SendBack({
   step,
@@ -43,6 +82,7 @@ function SendBack({
   waits,
   bare,
   modes,
+  away,
   busy,
   sending,
   onSend,
@@ -55,13 +95,16 @@ function SendBack({
   waits: readonly string[];
   bare: boolean;
   modes: boolean;
+  away: boolean;
   busy: boolean;
   sending: Sending;
   onSend: () => void;
 }) {
-  const name = useId();
+  const form = useRef<HTMLFormElement>(null);
+  useShown(form, away);
   return (
     <form
+      ref={form}
       aria-label={`Send ${step} back`}
       className="space-y-3 pt-4"
       onSubmit={(event) => {
@@ -81,22 +124,7 @@ function SendBack({
           supportingText="Its next try is told it."
         />
       </div>
-      {modes && (
-        <RadioGroup
-          aria-label={`How to send ${step} back`}
-          name={name}
-          orientation="horizontal"
-          value={mode}
-          onChange={(next) => onMode(next as RetryMode)}
-          className="gap-x-3 gap-y-1"
-        >
-          {ANSWER_MODES.map((m) => (
-            <Radio key={m} value={m}>
-              {MODES[m]}
-            </Radio>
-          ))}
-        </RadioGroup>
-      )}
+      {modes && <TryHow step={step} mode={mode} onMode={onMode} />}
       <PendingButton
         pending={sending.isPending}
         type="submit"
@@ -122,6 +150,66 @@ function Declined({ titles }: { titles: readonly string[] }) {
     <Body size="small" component="span" data-gate-declined colorRole="on-surface-variant" className="min-w-0 break-words">
       Declined: {titles.join(' · ')}
     </Body>
+  );
+}
+
+/**
+ * The press and Send back, with what the approval leaves out beside them: under the word on a page, the press first; in a dialog's deck the
+ * press last.
+ * @param props.words What the press says.
+ * @param props.held Whether the press waits on something unanswered.
+ * @param props.busy Whether either answer is out.
+ * @param props.opened Whether the send-back is open; null where there is none to open.
+ * @param props.onSendBack Opens or closes it, told whether its press stands in a deck.
+ */
+function Presses({
+  step,
+  words,
+  pending,
+  held,
+  busy,
+  declined,
+  opened,
+  onSendBack,
+}: {
+  step: string;
+  words: ReactNode;
+  pending: boolean;
+  held: boolean;
+  busy: boolean;
+  declined: readonly string[];
+  opened: boolean | null;
+  onSendBack: (inDeck: boolean) => void;
+}) {
+  return (
+    <InDeck busy={busy} aside={declined.length > 0 && <Declined titles={declined} />}>
+      {(inDeck) => {
+        const answer = (
+          <CutPress data-gate-press wraps form={`approve-${step}`} pending={pending} type="submit" isDisabled={busy || held}>
+            {words}
+          </CutPress>
+        );
+        const sendBack = opened !== null && (
+          <Button variant="outlined" data-send-back aria-expanded={opened} onPress={() => onSendBack(inDeck)}>
+            Send back
+          </Button>
+        );
+        if (inDeck)
+          return (
+            <>
+              {sendBack}
+              {answer}
+            </>
+          );
+        return (
+          <div className="flex flex-wrap items-center gap-3">
+            {answer}
+            {sendBack}
+            <Declined titles={declined} />
+          </div>
+        );
+      }}
+    </InDeck>
   );
 }
 
@@ -195,7 +283,7 @@ export function GateWord({
   } | null;
 }) {
   const [words, setWords] = useState('');
-  const [opened, setOpened] = useState(false);
+  const [opened, setOpened] = useState<'beside' | 'away' | null>(null);
   const [objection, setObjection] = useState<string | null>(null);
   const [mode, setMode] = useState<RetryMode>('continue');
   const busy = sending.isPending || back?.sending.isPending === true;
@@ -212,21 +300,20 @@ export function GateWord({
         }}
       >
         <TextField aria-label={says.box} multiline value={words} onChange={setWords} />
-        <div className="flex flex-wrap items-center gap-3">
-          <CutPress data-gate-press wraps pending={sending.isPending} type="submit" isDisabled={busy || waits.length > 0}>
-            {sending.isPending ? says.busy : <PressWords press={press} files={files} />}
-          </CutPress>
-          {back && (
-            <Button variant="outlined" data-send-back aria-expanded={opened} onPress={() => setOpened(!opened)}>
-              Send back
-            </Button>
-          )}
-          <Declined titles={declined} />
-        </div>
+        <Presses
+          step={step}
+          words={sending.isPending ? says.busy : <PressWords press={press} files={files} />}
+          pending={sending.isPending}
+          held={waits.length > 0}
+          busy={busy}
+          declined={declined}
+          opened={back && opened !== null}
+          onSendBack={(inDeck) => setOpened(opened ? null : inDeck ? 'away' : 'beside')}
+        />
         <WhyWaits waits={waits} />
       </form>
       {sending.error && <Refusal error={sending.error} not={says.refused} />}
-      <Disclosure isExpanded={opened && back !== null} onExpandedChange={setOpened} data-fold="send-back">
+      <Disclosure isExpanded={opened !== null && back !== null} data-fold="send-back">
         <DisclosurePanel isUnstyled>
           {opened && back && (
             <SendBack
@@ -238,6 +325,7 @@ export function GateWord({
               waits={back.waits}
               bare={back.bare}
               modes={back.modes}
+              away={opened === 'away'}
               busy={busy}
               sending={back.sending}
               onSend={() => back.onSend(objection ?? words, mode)}

@@ -1,8 +1,8 @@
 /**
  * Which branches are a run's result (`resultBranchesOf`): its last steps' own, or, behind a node that runs no session and has none, those
- * of the nearest steps before it.
+ * of the nearest steps before it; and, past a command that waited on several lines of work, those of the lines its branch does not hold.
  */
-import { test } from 'vitest';
+import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { resultBranchesOf, resultSteps } from './branches.ts';
 import type { Run } from '../record/record.ts';
@@ -27,6 +27,26 @@ test('a landing behind two lines of work gives both, each once', () => {
   const steps = [step('one'), step('two'), step('land', ['one', 'two'], 'wait'), step('tell', ['two'], 'card')];
   assert.deepEqual(resultBranchesOf(ran({ one: 'a', two: 'b' }), steps), ['a', 'b']);
 });
+
+describe("a command after several lines of work, its record on the first one's branch", () => {
+  const command = (name: string, after: string[]) => ({ ...step(name, after, 'command'), run: 'true' });
+  const two = [step('one'), step('two'), command('tidy', ['one', 'two'])];
+  const on = { one: 'a', two: 'b', tidy: 'a' };
+  for (const [name, more, branches, result] of [
+    ['last, it gives the branch of each', [], {}, ['a', 'b']],
+    ['so does a wait after it, on its branch', [step('land', ['tidy'], 'wait')], { land: 'a' }, ['a', 'b']],
+    ['so does a command after it', [command('more', ['tidy'])], { more: 'a' }, ['a', 'b']],
+    ['a session after it holds the first line alone', [step('next', ['tidy'])], { next: 'a' }, ['a', 'b']],
+    ['a session that merges both lines after it gives its own', [step('all', ['tidy', 'two'])], { all: 'c' }, ['c']],
+  ] as const)
+    test(name, () => assert.deepEqual(resultBranchesOf(ran({ ...on, ...branches }), [...two, ...more]), result));
+});
+
+test('a wait after two sessions, on the branch of the first, gives that one as before', () =>
+  assert.deepEqual(
+    resultBranchesOf(ran({ one: 'a', two: 'b', land: 'a' }), [step('one'), step('two'), step('land', ['one', 'two'], 'wait')]),
+    ['a'],
+  ));
 
 test('REFUSED: a last session step with no branch yet does not pass for the work before it', () =>
   assert.deepEqual(resultBranchesOf(ran({ work: 'a' }), [step('work'), step('review', ['work'])]), []));

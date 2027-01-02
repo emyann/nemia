@@ -22,6 +22,7 @@ import { FactoryDoor, filedFactory } from '../src/factory/door/factories.store.t
 import { FactoryName } from '../src/factory/factory.model.ts';
 import { factoryObject } from '../src/factory/object/factory.verb.ts';
 import { FACTORY_PUT } from '../src/factory/put.verb.ts';
+import { keySettingsOf } from '../src/factory/settings/judged.verb.ts';
 import { currentOf } from '../src/propose/current.verb.ts';
 import { proposeProgram, undoProgram } from '../src/propose/propose.verb.ts';
 import { engineOf } from '../src/runtime-client.ts';
@@ -297,6 +298,16 @@ test("a template at another version than the factory: a setting the tree's pages
     PLACE,
   );
   assert.match((await run(Effect.flip(beside))).message, /--set guard=/, 'the command names the setting refused');
+});
+
+test('the setting that writes a key of the factory is read off its template, one that does not render included; none at another version', async () => {
+  const dir = await factory('keys');
+  const keys = () => run(keySettingsOf(ROOT, readFactoryAt(ROOT, 'keys')).pipe(Effect.provideService(StoreRoot, ROOT)));
+  assert.deepEqual(await keys(), {});
+  edit(dir, 'nemia.yaml', ({ spec }) => (spec.labelValues = '${{ settings.guard }}'));
+  assert.deepEqual(await keys(), { labelValues: ['guard'] });
+  edit(dir, 'nemia.yaml', ({ spec }) => (spec.version = '9.0.0'));
+  assert.deepEqual(await keys(), {});
 });
 
 test('a factory made from no template: a setting a workflow it offers declares is taken, and one none does is Invalid', async () => {

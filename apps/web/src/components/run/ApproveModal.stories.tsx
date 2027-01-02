@@ -106,7 +106,7 @@ const STOPPED: Run = {
  */
 const pressed = (run: Run, action: Action, tries: Record<string, readonly StepTry[]> = {}) => (
   <QueryClientProvider client={seeded(waitSeeds(run, action.step, tries))}>
-    <div style={{ height: 720 }}>
+    <div style={{ height: 'calc(100dvh - 3rem)' }}>
       <WaitAction run={{ id: run.metadata.name }} action={action} />
     </div>
   </QueryClientProvider>

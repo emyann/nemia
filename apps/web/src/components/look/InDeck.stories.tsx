@@ -44,7 +44,7 @@ export const InPlace: Story = {
 export const InADialog: Story = {
   tags: ['overlay'],
   render: ({ close }) => (
-    <div style={{ minHeight: 480 }}>
+    <div style={{ minHeight: 'calc(100dvh - 3rem)' }}>
       <CutDialog kind="yours" title="Approve draft" width={640} isOpen onClose={close}>
         <Answer />
       </CutDialog>

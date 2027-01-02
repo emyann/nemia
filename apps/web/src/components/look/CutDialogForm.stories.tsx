@@ -106,7 +106,7 @@ export const OpensTall: Story = {
     const [isOpen, setOpen] = useState(false);
     const close = () => setOpen(false);
     return (
-      <div style={{ minHeight: 640 }}>
+      <div style={{ minHeight: 'calc(100dvh - 3rem)' }}>
         <CutPress data-opens onPress={() => setOpen(true)}>
           Add a list
         </CutPress>

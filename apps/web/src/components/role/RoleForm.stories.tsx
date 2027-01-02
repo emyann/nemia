@@ -19,7 +19,7 @@ const meta: Meta<typeof RoleForm> = {
     children: <Body size="medium">Its fields</Body>,
   },
   render: (args) => (
-    <div style={{ minHeight: 480 }}>
+    <div style={{ minHeight: 'calc(100dvh - 3rem)' }}>
       <CutDialog kind="yours" title="A dialog" isOpen pending={args.write.pending} onClose={args.write.close}>
         <RoleForm {...args} />
       </CutDialog>

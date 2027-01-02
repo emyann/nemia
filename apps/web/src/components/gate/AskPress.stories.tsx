@@ -42,7 +42,7 @@ export const Held: Story = {
 export const InADialog: Story = {
   tags: ['overlay'],
   render: (args) => (
-    <div style={{ minHeight: 480 }}>
+    <div style={{ minHeight: 'calc(100dvh - 3rem)' }}>
       <CutDialog kind="yours" title="Answer design" isOpen onClose={fn()}>
         <Asking {...args} />
       </CutDialog>
@@ -59,7 +59,7 @@ export const BesideAFix: Story = {
   args: { quiet: true },
   tags: ['overlay'],
   render: (args) => (
-    <div style={{ minHeight: 480 }}>
+    <div style={{ minHeight: 'calc(100dvh - 3rem)' }}>
       <CutDialog kind="yours" title="Answer design" isOpen onClose={fn()}>
         <div className="flex flex-col items-start gap-3">
           <CutPress>Check again</CutPress>

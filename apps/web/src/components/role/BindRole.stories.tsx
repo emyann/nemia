@@ -29,7 +29,7 @@ const meta: Meta<typeof BindRole> = {
   parameters: { msw: acts() },
   beforeEach: accessStands,
   render: (args) => (
-    <div style={{ minHeight: 752 }}>
+    <div style={{ minHeight: 'calc(100dvh - 3rem)' }}>
       <BindRole {...args} />
     </div>
   ),

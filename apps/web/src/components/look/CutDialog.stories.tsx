@@ -17,7 +17,7 @@ const meta: Meta<Args> = {
   tags: ['overlay'],
   args: { isOpen: true, onClose: fn() },
   render: (args) => (
-    <div style={{ minHeight: 480 }}>
+    <div style={{ minHeight: 'calc(100dvh - 3rem)' }}>
       <CutDialog {...args} />
     </div>
   ),
@@ -111,7 +111,7 @@ export const Wide: Story = {
 function Pressed(args: Args) {
   const [isOpen, setOpen] = useState(false);
   return (
-    <div style={{ minHeight: 640 }}>
+    <div style={{ minHeight: 'calc(100dvh - 3rem)' }}>
       <CutPress data-opens onPress={() => setOpen(true)}>
         Open
       </CutPress>

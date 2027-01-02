@@ -105,7 +105,7 @@ export const Sent: StoryObj<typeof AddTrigger> = {
     const [client] = useState(() => seeded([]));
     return (
       <QueryClientProvider client={client}>
-        <div style={{ minHeight: 720 }}>
+        <div style={{ minHeight: 'calc(100dvh - 3rem)' }}>
           <AddTrigger factory={FACTORY} workflows={WORKFLOWS} triggers={[held('build-cards', 'x=y', 'build')]} isOpen onClose={closed} />
         </div>
       </QueryClientProvider>

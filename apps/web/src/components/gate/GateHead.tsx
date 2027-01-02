@@ -63,15 +63,17 @@ export function GateHead({
   const facts = head.facts === 'none' ? null : head.facts;
   return (
     <header data-gate-head className="min-w-0 space-y-3 pb-5">
-      <Label
-        size="medium"
-        component={title === null ? 'h2' : 'p'}
-        data-gate-eyebrow
-        data-wait-ring
-        className="w-fit min-w-0 break-words text-yours uppercase"
-      >
-        {titled && step.current ? `Try ${step.current.try}` : `Approve ${step.name}${step.current ? ` · try ${step.current.try}` : ''}`}
-      </Label>
+      <div className={`flex items-center ${titled ? '' : 'min-h-8'}`}>
+        <Label
+          size="medium"
+          component={title === null ? 'h2' : 'p'}
+          data-gate-eyebrow
+          data-wait-ring
+          className="min-w-0 break-words text-yours uppercase"
+        >
+          {titled && step.current ? `Try ${step.current.try}` : `Approve ${step.name}${step.current ? ` · try ${step.current.try}` : ''}`}
+        </Label>
+      </div>
       {title !== null && (
         <Title size={titled ? 'medium' : 'large'} component={titled ? 'h3' : 'h2'} className="break-words">
           {title}

@@ -15,7 +15,7 @@ const DAYS: Days = { succeeded: 3, failed: 7, transcripts: 30 };
 const row = (of: Pick<StorageRow, 'part' | 'kind' | 'fate'> & Partial<StorageRow>) => ({ bytes: 0, unread: 0, ...of }) satisfies StorageRow;
 
 /** What a factory's runs hold, `share` of the picture's figures, kept its days. */
-export const factoryRows = (factory: string, share = 1, { succeeded, failed, transcripts }: Days = DAYS) => {
+const factoryRows = (factory: string, share = 1, { succeeded, failed, transcripts }: Days = DAYS) => {
   const folders = { succeeded, failed };
   const leaves = { fate: 'Leaves', until: 'Days' } as const;
   return [
@@ -45,7 +45,7 @@ const SHARED: readonly StorageRow[] = [
 ];
 
 /** A reading of `parts`, its sums theirs. */
-export const reading = (parts: readonly StorageRow[]) => ({
+const reading = (parts: readonly StorageRow[]) => ({
   at: '2027-01-01T21:12:00.000Z',
   free: gb(84),
   size: gb(301),

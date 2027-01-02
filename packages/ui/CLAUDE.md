@@ -58,6 +58,7 @@ the documentation site import it, and the Design System artifact reads it; the a
   no `"use client"` calls no hook, makes no context and gives no handler of its own (`test/outside-vite.test.ts`). A new file that does
   says `"use client"` first. `test/server-page.boundary.test.ts` draws a page as a server framework bundles it; no framework's own build is run.
 - **It is reached by its entries alone** (`exports`), a part by its name: `agent-orchestrator/test/contract.test.ts` refuses any other path,
+  and reads `ui/ds/components/*` as a part's name with no hyphen, so a file of the kit named with one (`loading-button`) is an entry of its own;
   and the lint block for `packages/ui/src` in `.oxlintrc.json` keeps every layer's code out of it.
 - **Run one test** from this folder: `npx vitest run test/<file>.test.ts`; the whole package:
   `npx turbo run test --force --continue --filter=ui`. A change here reaches the board: its e2e and its stories are due. A

@@ -20,6 +20,7 @@ import { Button, Card, Title } from 'ui/ds';
 |---|---|
 | `ui/ds` | the kit whole |
 | `ui/ds/components/<Part>` | one part, for a file that loads little |
+| `ui/ds/components/loading-button` | the recipe of a loading button: its glyph and its words |
 | `ui/ds/utils`, `ui/ds/icons` | the kit's class merge and its icons |
 | `ui/parts` | Nemia's own parts: what a step's closeout is drawn with, each alone or a whole view |
 | `ui/facts/<name>` | what the parts are drawn from: pure functions and types |

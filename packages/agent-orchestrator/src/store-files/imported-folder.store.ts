@@ -122,10 +122,11 @@ const StateFilesLeft = Schema.fromJsonString(Schema.Array(Schema.Struct({ at: Sc
 
 /**
  * The feed's line of the old files of the daemon's state the upgrade left where they are, written once: in the transaction that drops the
- * mark naming them. Undefined where there is no mark, which a read alone says.
+ * mark naming them. Undefined where there is no mark, or no database yet, which a read alone says.
  * @param home The store's root folder.
  */
 export const stateLeftSaid = Effect.fn('stateLeftSaid')(function* (home: string) {
+  if (!fileReads.existsSync(keyspaceFile(home))) return undefined;
   const keyspace = yield* storeKeyspace(home);
   if ((yield* keyspace.docGet(STATE_LEFT_KEY)) === undefined) return undefined;
   const at = new Date(yield* Clock.currentTimeMillis).toISOString();

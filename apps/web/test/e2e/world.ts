@@ -601,7 +601,7 @@ export function numberedDefinitions() {
 /**
  * Where the store's result branches stand, read now and written to the store as the tick's pass writes it, in a process of the
  * api's package on the api's environment: the api ticks nothing in the e2e (`--no-tick`), and the board's list reads where a run's result
- * stands off that file alone. Throws, with what the process printed, where the pass failed.
+ * stands off those rows alone. Throws, with what the process printed, where the pass failed.
  */
 export function standingPass() {
   passOver(PASS, 'did not read where its branches stand');

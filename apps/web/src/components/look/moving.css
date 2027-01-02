@@ -1,20 +1,106 @@
 /*
  * The colours of a kit dialog that grows from the look's own yellow button, said on the layer the kit draws while it grows
- * (`ui/ds/motion.ts`): the kit reads the pressed button's ground, which is transparent since its shape is a part inside it, and the first
- * ground the panel holds, which in a cut frame is its yellow edge. `from-yours` names the first; `cut-panel` the second, and the frame's
- * cut, 24 pixels. A kit release that renames the layer or its variables is caught by `test/e2e/motion.test.ts`.
+ * (`ui/ds/motion.ts`): the kit reads the pressed button's ground, which is transparent since its shape is a part inside it. A kit release
+ * that renames the layer or its variables is caught by `test/e2e/motion.test.ts`.
  */
 .from-yours > [data-slot='morph-layer'],
 [data-slot='morph-layer']:has(+ .from-yours) {
   --motion-from-color: var(--meaning-yours);
 }
 
-.cut-panel > [data-slot='morph-layer'] {
-  --motion-surface-color: var(--md-sys-color-surface-container-low);
-  clip-path: polygon(0 0, calc(100% - 24px) 0, 100% 24px, 100% 100%, 24px 100%, 0 calc(100% - 24px));
+/* A fold that is closed takes no height from its first frame: React Aria writes its height a frame later, after the morph is measured. */
+[data-cut-dialog] [data-slot='disclosure']:not([data-expanded]) [data-slot='disclosure-panel'] {
+  --disclosure-panel-height: 0px;
 }
 
-/* A fold that is closed takes no height from its first frame: React Aria writes its height a frame later, after the morph is measured. */
-.cut-panel [data-slot='disclosure']:not([data-expanded]) [data-slot='disclosure-panel'] {
-  --disclosure-panel-height: 0px;
+/*
+ * A dialog's second beat (`DESIGN.md`, *Motion*), from when it has settled (`data-settled`, `CutDialog.tsx`): its mark drops from before the title
+ * into the tab, or, where the title is far, from just above it, and passes its place by 3 pixels; the tab's outline is drawn, then its
+ * ground; its lines slide in; and the ticks step out. Each ends within 350 ms of the landing. Under reduced motion none of this is read,
+ * and the dialog is drawn settled.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  [data-cut-dialog]:not([data-settled]) {
+    [data-tab-plate] {
+      fill-opacity: 0;
+      stroke-dashoffset: 1;
+    }
+    [data-tab-hatch] {
+      opacity: 0;
+      translate: -6px;
+    }
+    [data-tab-mark] {
+      translate: var(--mark-x) var(--mark-y);
+    }
+    &[data-mark-way='above'] [data-tab-mark],
+    [data-dialog-tick] {
+      opacity: 0;
+    }
+    [data-dialog-tick] {
+      translate: var(--tick-from);
+    }
+  }
+  [data-cut-dialog][data-settled] {
+    [data-tab-plate] {
+      transition:
+        stroke-dashoffset 300ms var(--md-sys-motion-easing-standard),
+        fill-opacity 200ms linear 100ms,
+        fill 150ms linear;
+    }
+    [data-tab-hatch] {
+      transition:
+        opacity 160ms var(--md-sys-motion-easing-standard-decelerate) 160ms,
+        translate 160ms var(--md-sys-motion-easing-standard-decelerate) 160ms;
+    }
+    [data-tab-mark] {
+      animation: dialog-mark-drops 320ms;
+      transition: color 150ms linear;
+    }
+    &[data-mark-way='above'] [data-tab-mark] {
+      animation-name: dialog-mark-falls;
+    }
+    [data-dialog-tick] {
+      transition:
+        opacity 120ms linear 80ms,
+        translate 240ms var(--md-sys-motion-easing-expressive-fast-spatial) 80ms;
+    }
+  }
+}
+
+[data-tab-plate] {
+  stroke-dasharray: 1;
+}
+
+@keyframes dialog-mark-drops {
+  from {
+    translate: var(--mark-x) var(--mark-y);
+    animation-timing-function: var(--md-sys-motion-easing-emphasized-decelerate);
+  }
+  75% {
+    translate: 0 3px;
+    animation-timing-function: var(--md-sys-motion-easing-standard);
+  }
+}
+
+@keyframes dialog-mark-falls {
+  from {
+    opacity: 0;
+    translate: 0 -120px;
+    animation-timing-function: var(--md-sys-motion-easing-emphasized-decelerate);
+  }
+  75% {
+    opacity: 1;
+    translate: 0 3px;
+    animation-timing-function: var(--md-sys-motion-easing-standard);
+  }
+}
+
+/* The tab fills with the dialog's colour while its action is under the pointer or has the keyboard's focus. */
+[data-dialog-deck]:has([data-cut-button]:not([aria-disabled='true']):is([data-hovered], [data-focus-visible])) {
+  [data-tab-plate] {
+    fill: var(--dialog-hue);
+  }
+  [data-tab-mark] {
+    color: var(--dialog-on);
+  }
 }

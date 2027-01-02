@@ -335,35 +335,35 @@ export function inboxAskedOf(view: InboxView) {
   } satisfies InboxAsked;
 }
 
-/** How a card is drawn: its one word, the meaning it takes, the form of the tag and what its hover says. */
+/** How a card is drawn: its one word, the meaning it takes, the variant of the tag and what its hover says. */
 type CardTag = {
   word: string;
   hue: Hue;
-  form: 'container' | 'filled';
+  variant: 'tonal' | 'filled';
   title: string;
   frame: 'yours' | 'alive' | 'failure' | 'none';
 };
 
 /** The look a card has by the word its state is drawn with (`cardWord`): the table of the artboard's script. */
 const TAGS: Readonly<Record<string, CardTag>> = {
-  blocked: { word: 'blocked', hue: 'grey', form: 'container', title: 'Started: it runs once the cards before it are done.', frame: 'none' },
+  blocked: { word: 'blocked', hue: 'grey', variant: 'tonal', title: 'Started: it runs once the cards before it are done.', frame: 'none' },
   refused: {
     word: 'refused',
     hue: 'failure',
-    form: 'container',
+    variant: 'tonal',
     title: 'Start refused. Edit the card or cancel the start.',
     frame: 'failure',
   },
-  pending: { word: 'pending', hue: 'grey', form: 'container', title: 'Started: it waits for room to run.', frame: 'none' },
-  working: { word: 'working', hue: 'alive', form: 'container', title: 'Its run is at work.', frame: 'alive' },
-  waiting: { word: 'waiting', hue: 'yours', form: 'filled', title: 'Its run waits on you.', frame: 'yours' },
-  done: { word: 'done', hue: 'sage', form: 'filled', title: 'Its run is done.', frame: 'none' },
-  failed: { word: 'failed', hue: 'failure', form: 'container', title: 'Its run failed.', frame: 'none' },
-  cancelled: { word: 'cancelled', hue: 'grey', form: 'container', title: 'Its run was called off.', frame: 'none' },
+  pending: { word: 'pending', hue: 'grey', variant: 'tonal', title: 'Started: it waits for room to run.', frame: 'none' },
+  working: { word: 'working', hue: 'alive', variant: 'tonal', title: 'Its run is at work.', frame: 'alive' },
+  waiting: { word: 'waiting', hue: 'yours', variant: 'filled', title: 'Its run waits on you.', frame: 'yours' },
+  done: { word: 'done', hue: 'sage', variant: 'filled', title: 'Its run is done.', frame: 'none' },
+  failed: { word: 'failed', hue: 'failure', variant: 'tonal', title: 'Its run failed.', frame: 'none' },
+  cancelled: { word: 'cancelled', hue: 'grey', variant: 'tonal', title: 'Its run was called off.', frame: 'none' },
   stuck: {
     word: 'stuck',
     hue: 'yours',
-    form: 'container',
+    variant: 'tonal',
     title: 'A card it follows failed. Only you can release it.',
     frame: 'yours',
   },

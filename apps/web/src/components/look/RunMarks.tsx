@@ -12,7 +12,6 @@ import { NOW_WORDS } from '@/lib/words';
 import { HeldTooltip } from 'ui/parts';
 import { CutTag } from 'ui/parts';
 import { PartNeeds } from './JoinMark';
-import { MeaningTag } from './MeaningTag';
 import { MarkDiamond } from './NodeShape';
 import { TextLink } from './TextLink';
 
@@ -88,15 +87,9 @@ export function Chip({ now, small = false, gives = false }: { now: Pick<Now, 'st
   );
   return (
     <CutTag edge={tag.variant === 'outlined'}>
-      {tag.color === 'alive' ? (
-        <MeaningTag data-now-word data-tone={now.tone} hue="alive" className={className}>
-          {step}
-        </MeaningTag>
-      ) : (
-        <Tag data-now-word data-tone={now.tone} variant={tag.variant} color={tag.color} className={className}>
-          {step}
-        </Tag>
-      )}
+      <Tag data-now-word data-tone={now.tone} variant={tag.variant} color={tag.color} className={className}>
+        {step}
+      </Tag>
     </CutTag>
   );
 }

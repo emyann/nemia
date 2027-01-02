@@ -1,9 +1,6 @@
 import { Package } from 'lucide-react';
-import { Body } from 'ui/ds';
-import { focusRing } from 'ui/ds/utils';
-import { cn } from '@/lib/utils';
 import { definitionLink, workflowLink } from '@/lib/factoryAddress';
-import { RouteLink } from './RouteLink';
+import { LinkedTag } from './LinkedTag';
 
 /** What a builtin tag links to: a kind of definition Nemia comes with, and its name. */
 type Builtin = { kind: 'workflow' | 'agent' | 'skill'; name: string };
@@ -21,27 +18,13 @@ export function BuiltinTag({ kind, name, className }: Builtin & { className?: st
     'data-builtin-tag': true,
     'aria-label': `Built in: ${name}, in the Library`,
     title: 'This comes with Nemia. Open it in the Library.',
-    className: cn(
-      'inline-flex items-center gap-1 border border-outline-variant px-2 py-0.5 leading-none font-medium whitespace-nowrap text-on-surface-variant hover:border-on-surface-variant',
-      focusRing(),
-      className,
-    ),
+    glyph: Package,
+    word: 'Built in',
+    className,
   };
-  const words = (
-    <>
-      <Package aria-hidden className="size-3 shrink-0" />
-      <Body size="small" component="span" className="leading-none font-medium">
-        Built in
-      </Body>
-    </>
-  );
   return kind === 'workflow' ? (
-    <RouteLink {...workflowLink({}, 'builtin', name)} {...props}>
-      {words}
-    </RouteLink>
+    <LinkedTag {...workflowLink({}, 'builtin', name)} {...props} />
   ) : (
-    <RouteLink {...definitionLink(kind, 'builtin', name, {})} {...props}>
-      {words}
-    </RouteLink>
+    <LinkedTag {...definitionLink(kind, 'builtin', name, {})} {...props} />
   );
 }

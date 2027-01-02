@@ -8,7 +8,7 @@ import { Body, Label, Tag } from 'ui/ds';
 import { leftOver } from 'ui/facts/diffWords';
 import { container } from 'ui/facts/meaning';
 import { CutTag, DiffItem } from 'ui/parts';
-import { CHIP } from '@/lib/classes';
+import { StateChip } from '@/components/look';
 import type { BuiltinServer, FactoryServer } from '@/lib/api/factories';
 import { envLines, lineOf } from '@/lib/serverDraft';
 import { installDrawn, stateDrawn } from '@/lib/serverState';
@@ -37,15 +37,9 @@ export function ServerStanding({ server: { state, install } }: { server: Pick<Fa
   const { word, hue, title } = install === undefined ? stateDrawn(state) : installDrawn(install.phase);
   return (
     <CutTag edge={hue === 'grey'}>
-      <Body
-        size="small"
-        component="span"
-        data-server-state={word}
-        title={title}
-        className={`${CHIP} ${hue === 'grey' ? 'text-on-surface-variant' : container[hue]}`}
-      >
+      <StateChip data-server-state={word} title={title} className={hue === 'grey' ? 'text-on-surface-variant' : container[hue]}>
         {word}
-      </Body>
+      </StateChip>
     </CutTag>
   );
 }

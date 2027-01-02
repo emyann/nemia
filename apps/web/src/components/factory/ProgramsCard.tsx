@@ -7,9 +7,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { listensWords, type Program } from 'objects';
-import { MeaningTag, ReadTrouble } from '@/components/look';
+import { ReadTrouble } from '@/components/look';
 import { Reading, ReadingLines, Refusal } from 'ui/parts';
-import { Body, Button, Card, CardContent, Title } from 'ui/ds';
+import { Body, Button, Card, CardContent, Tag, Title } from 'ui/ds';
 import { factoryProgramsQuery, restartAsked, restartProgram } from '@/lib/api/programs';
 import { mayKey, mayQuery } from '@/lib/api/roles';
 import { secretsGiven } from '@/lib/secretsGiven';
@@ -75,9 +75,9 @@ function ProgramLine({ factory, program: p, now, offered }: { factory: string; p
         {p.metadata.name}
       </Body>
       <span className="@md:row-span-2 @md:pl-3">
-        <MeaningTag hue={PROGRAM_HUE[phase]} data-program-phase={phase}>
+        <Tag color={PROGRAM_HUE[phase]} data-program-phase={phase}>
           {phase}
-        </MeaningTag>
+        </Tag>
       </span>
       <div className="col-span-2 flex min-w-0 flex-col @md:col-span-1 @md:col-start-1">
         {(p.spec.writes.length > 0 || heard.length === 0) && (

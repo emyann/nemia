@@ -2,10 +2,10 @@ import { createContext, use, useState, type JSX } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Paperclip } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
-import { Body, Cell, Column, Label, Link, Row, Table, TableBody, TableHeader } from 'ui/ds';
+import { Body, Cell, Column, Label, Link, Row, Table, TableBody, TableHeader, Tag } from 'ui/ds';
 import { cn } from 'ui/ds/utils';
 import { CopyId, CutTag, Moving, MovingGroup, Instant } from 'ui/parts';
-import { CutFrame, FRAMED_ROW, FRAMED_TABLE, MeaningTag, TableAtCut } from '@/components/look';
+import { CutFrame, FRAMED_ROW, FRAMED_TABLE, TableAtCut } from '@/components/look';
 import { factoriesQuery } from '@/lib/api/factories';
 import { workflowNameOf } from '@/lib/api/workflows';
 import type { InboxEntry } from '@/lib/api/inbox';
@@ -50,9 +50,9 @@ export function StateTag({ entry }: { entry: InboxEntry }) {
   return (
     <span title={tag.title} data-card-state={tag.word} className="inline-flex flex-none">
       <CutTag>
-        <MeaningTag hue={tag.hue} form={tag.form} className="uppercase">
+        <Tag color={tag.hue} variant={tag.variant} className="uppercase">
           {tag.word}
-        </MeaningTag>
+        </Tag>
       </CutTag>
     </span>
   );
@@ -111,7 +111,7 @@ export function LabelsMissingTag({ entry }: { entry: InboxEntry }) {
       className="inline-flex w-fit"
     >
       <CutTag>
-        <MeaningTag hue="yours">{said.tag}</MeaningTag>
+        <Tag color="yours">{said.tag}</Tag>
       </CutTag>
     </span>
   );

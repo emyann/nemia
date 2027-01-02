@@ -1,10 +1,10 @@
 /**
- * The board's own motion, beside what moves in a list (`Moving`), by its motion rule (`DESIGN.md`, *Motion*). `MotionRoot` loads Motion's
- * features once the first page is drawn, so they are not in Home's first load, and gives the kit the board's recipes, which hold a
- * table's and a grid list's rows still, draw a FAB and what grows in place (`grow.recipe.ts`), draw every switch as a plate
- * (`switch.recipe.ts`) and give a button whose press is still out the look's wait (`pending.recipe.ts`); `PageFade` brings a page's
- * content in when the person moves to another page, rising, or along its tabs the way they went; and `SlideAlong` brings in the view a
- * choice of a strip opens, the same way. Under reduced motion each is drawn at once.
+ * The board's own motion, beside what moves in a list (`Moving`), by its motion rule (`DESIGN.md`, *Motion*). `MotionRoot` loads
+ * Motion's features once the first page is drawn, so they are not in Home's first load, and gives the kit the board's recipes, which hold
+ * a table's and a grid list's rows still, draw a FAB and what grows in place (`grow.recipe.ts`), draw every switch as a plate
+ * (`switch.recipe.ts`), give a tag the meanings' colours (`tag.recipe.ts`), and give a button whose press is still out the look's wait
+ * (`pending.recipe.ts`); `PageFade` brings a page's content in when the person moves to another page, rising, or along its tabs the way
+ * they went; and `SlideAlong` brings in the view a choice of a strip opens, the same way. Under reduced motion each is drawn at once.
  */
 import { LazyMotion, m, useReducedMotion } from 'motion/react';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -17,6 +17,7 @@ import { pageWayOf } from '@/lib/pageWay';
 import { fabMenuCutRecipe, growButtonRecipe, growPlateRecipe } from './grow.recipe';
 import { pendingRecipe } from './pending.recipe';
 import { switchPlateRecipe } from './switch.recipe';
+import { meaningTagRecipe } from './tag.recipe';
 import { travelling } from './Travelled';
 
 /** Motion's features, loaded when the root first draws and kept: a dynamic import, so the first chunk does not carry them. */
@@ -38,8 +39,8 @@ const OWN_CHEVRON = {
 
 /**
  * The board's recipes over the kit's: a table's and a grid list's rows never travel, since a sort is a new page of results, and a FAB,
- * its menu and the surface a FAB or a button grows into wear the look's cut, as does a switch that is on; a button whose press is
- * still out draws the look's wait; and a fold's chevron says its own fold alone.
+ * its menu and the surface a FAB or a button grows into wear the look's cut, as does a switch that is on; a tag takes the
+ * meanings as colours; a button whose press is still out draws the look's wait; and a fold's chevron says its own fold alone.
  */
 const RECIPES = {
   disclosure: extendDisclosureRecipe(OWN_CHEVRON),
@@ -49,6 +50,7 @@ const RECIPES = {
   growSurface: growPlateRecipe,
   fabMenu: fabMenuCutRecipe,
   switch: switchPlateRecipe,
+  tag: meaningTagRecipe,
   loadingButton: pendingRecipe,
 };
 

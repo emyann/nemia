@@ -13,7 +13,7 @@ import {
   RotateCw,
   Send,
   Square,
-  Tag,
+  Tag as TagGlyph,
   Trash2,
   Undo2,
   UserRound,
@@ -21,10 +21,10 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { actorWords, auditAt, isOutsideEdit } from 'objects';
-import { Body, Button, Disclosure, DisclosurePanel, DisclosureTrigger, Label, Skeleton } from 'ui/ds';
+import { Body, Button, Disclosure, DisclosurePanel, DisclosureTrigger, Label, Skeleton, Tag } from 'ui/ds';
 import { cn } from 'ui/ds/utils';
 import { CopyId, DiffCount, DiffLines, Moving, MovingGroup, Reading } from 'ui/parts';
-import { CutFrame, MeaningTag, TextLink } from '@/components/look';
+import { CutFrame, TextLink } from '@/components/look';
 import type { AuditEntry, AuditEvent, OutsideEdit } from '@/lib/api/audit';
 import { writtenHref } from '@/lib/audit';
 import { auditBy, auditDays, auditSaid, outsideSaid, type AuditMark, type AuditSaid } from '@/lib/auditWords';
@@ -43,7 +43,7 @@ const GLYPHS: Record<AuditMark, LucideIcon> = {
   decline: X,
   hold: Hand,
   key: KeyRound,
-  label: Tag,
+  label: TagGlyph,
   pause: Pause,
   person: UserRound,
   play: Play,
@@ -127,9 +127,9 @@ function AuditRow({ event }: { event: AuditEvent }) {
           {[said.done, said.to].filter((part) => part !== '').join(' ')}{' '}
           {said.name !== null && <Written of={event.objectRef} verb={event.verb} name={said.name} />}
           {said.ended !== null && (
-            <MeaningTag hue="failure" data-audit-failure className="ml-2">
+            <Tag color="failure" data-audit-failure className="ml-2">
               {said.ended}
-            </MeaningTag>
+            </Tag>
           )}
         </Body>
         {event.words !== undefined && (

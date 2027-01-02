@@ -547,6 +547,7 @@ component's own file.
 | `iconButton` | `IconButton.tsx` | `stateLayer`, `icon` | `variant`, `size`, `shape`, `press`, `container` |
 | `link` | `Link.tsx` | none | `color`, `underline` |
 | `listItem` | `ListItem.tsx` | `stateLayer`, `leadingElement`, `content`, `headline`, `supportingText`, `trailingElement` | `selection` |
+| `loadingButton` | `loading-button.tsx` | none: it holds no class | `icon` and `label`, below |
 | `loadingIndicator` | `LoadingIndicator.tsx` | `svg`, `container`, `activeIndicator` | `variant` (no new name), and `shapes`, below |
 | `menu` | `Menu.tsx` | `header`, `divider` | none |
 | `menuItem` | `MenuItem.tsx` | `stateLayer`, `leadingIcon`, `content`, `label`, `supportingText`, `shortcut`, `trailingIcon` | `selection` |
@@ -662,6 +663,27 @@ colour, outline and shadow are what grows out of the trigger. A surface of
 another colour also says it to the fields it holds, on `base`:
 `[--md3-field-notch:var(--md-sys-color-surface-container)]`.
 
+### The wait of a loading button
+
+**What a `Button` and an `IconButton` show and say while `isLoading`** is chosen
+once. Ask whether the project waits with a mark of its own, and in which words
+and language. Write both under `## Shapes and variants` ("Waiting: our ring,
+\"Working…\"."), then add them to the recipe file:
+
+```tsx
+const loadingButton = extendLoadingButtonRecipe({ icon: OurRing, label: "Working…" });
+const recipes = { button, iconButton, loadingButton };
+```
+
+- `icon` is any icon component that takes a `size` and draws in
+  `currentColor`. It wins over the loading indicator's shapes. Left out, a
+  loading button draws those shapes where the project chose some, else a round
+  arc.
+- The kit lays no animation over it: the component turns or fades by itself, and
+  is still under reduced motion by itself (`motion-reduce:animate-none`).
+- `label` is what a screen reader hears by default, "Loading" where none is
+  given. One button's `loadingLabel` wins.
+
 ### The loading indicator's shapes
 
 **The loading indicator's shapes** are chosen the same way. Material's
@@ -675,19 +697,22 @@ const recipes = { button, iconButton, loadingIndicator };
 ```
 
 - The seven names, in Material's order: `soft-burst`, `9-sided-cookie`,
-  `pentagon`, `pill`, `sunny`, `4-sided-cookie`, `oval`. There is no eighth: a
-  shape of the project's own is asked of the kit.
+  `pentagon`, `pill`, `sunny`, `4-sided-cookie`, `oval`. There is no eighth
+  here. A glyph of the project's own is for its loading buttons alone
+  (`loadingButton`); in `LoadingIndicator` it is asked of the kit.
 - One shape turns without morphing. A shape with many equal sides (`sunny`,
   the cookies) hardly seems to turn at 24 px, nor at the 20 px it has in a
   small button: look at it at the size used.
 - Put first the shape that could stand alone: it is what reduced motion
   shows, still, and what Safari turns without morphing.
 - One indicator chooses for itself with `shapes={["pill", "oval"]}`.
-- The choice reaches every loading `Button` (`isLoading`) under the provider:
-  a link, a toggle, a FAB and a dialog's actions too. The shapes stand in the
+- The choice reaches every loading `Button` and `IconButton` (`isLoading`)
+  under the provider: a link, a toggled `Button`, a FAB and a dialog's actions
+  too. The shapes stand in the
   icon's place, at its size (20 px in the two smaller sizes) and in the
-  button's own colour. There is no second switch: a recipe that changes only
-  the indicator's colours gives the buttons Material's seven.
+  button's own colour. A recipe that changes only the indicator's
+  colours gives the buttons Material's seven. `loadingButton`'s `icon` wins over
+  them all.
 - With no `loadingIndicator` in the recipes, a loading button keeps its round
   arc, while `LoadingIndicator` draws Material's seven. To have the seven in
   the buttons too, give `loadingIndicatorRecipe` itself, from

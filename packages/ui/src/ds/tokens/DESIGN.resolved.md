@@ -218,8 +218,9 @@ itself.
 - **Still when asked.** Under `prefers-reduced-motion: reduce` everything is
   drawn at once, fades included.
 - **Four exceptions, by name.** LoadingIndicator, the indeterminate
-  ProgressIndicator, Skeleton and the loading Button's spinner repeat, because
-  the movement is what says that something is under way. All four are still
+  ProgressIndicator, Skeleton and the spinner of a loading Button or
+  IconButton repeat, because the movement is what says that something is under
+  way. All four are still
   under reduced motion.
 
 A dialog and a modal side sheet grow out of the control that opened them, over

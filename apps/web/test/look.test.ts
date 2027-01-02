@@ -51,6 +51,13 @@ export const partsOf = (door: string) =>
 /** Each part of `door` that `facts` does not name in backticks. */
 export const untold = (door: string, facts: string) => partsOf(door).filter((part) => !facts.includes(`\`${part}\``)) satisfies string[];
 
+/** The kit's dialogs that `source` imports, which `CutDialog` alone draws. */
+export const kitDialogs = (source: string) =>
+  [...source.matchAll(/import\s*\{([^}]*)\}\s*from\s*['"]ui\/ds(?:\/components\/\w+)?['"]/g)]
+    .flatMap(([, names]) => (names ?? '').split(','))
+    .map((name) => name.trim().split(/\s+as\s+/)[0] ?? '')
+    .filter((name) => ['Dialog', 'Modal', 'ModalDialog'].includes(name)) satisfies string[];
+
 /** Every file under `dir`, by its path from `dir`. */
 // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
 function filesUnder(dir: string, from = dir): string[] {
@@ -215,6 +222,15 @@ describe("the cut and the grain in the board's source: no ring a clip breaks, th
     assert.ok(sources.includes('components/conversation/Said.tsx'), `the files outside the look are read: ${sources.length}`);
     for (const file of sources)
       assert.deepEqual(handCuts(fs.readFileSync(path.join(SRC, file), 'utf8')), [], `${file} cuts by hand: take the look's part`);
+  });
+  test("REFUSED: a dialog drawn without the look's CutDialog, the board's one dialog", () => {
+    assert.deepEqual(kitDialogs("import { Body, ModalDialog } from 'ui/ds';"), ['ModalDialog']);
+    assert.deepEqual(kitDialogs("import {\n  Dialog as Box,\n  Modal,\n} from 'ui/ds/components/Dialog';"), ['Dialog', 'Modal']);
+    assert.deepEqual(kitDialogs("import { GrowSurface, SideSheet } from 'ui/ds';\nimport { CutDialog } from '@/components/look';"), []);
+    const drawing = filesUnder(SRC)
+      .filter((file) => /\.tsx?$/.test(file) && ours(`src/${file}`))
+      .filter((file) => kitDialogs(fs.readFileSync(path.join(SRC, file), 'utf8')).length > 0);
+    assert.deepEqual(drawing, ['components/look/CutDialog.tsx'], 'only the look draws the kit dialog');
   });
   test("a field drawn in a cut takes the look's cut field, and the send beside it the look's cut icon press", () => {
     const composer = fs.readFileSync(path.join(SRC, 'components', 'conversation', 'Composer.tsx'), 'utf8');

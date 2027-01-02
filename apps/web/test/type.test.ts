@@ -58,6 +58,7 @@ const NUMERAL = "the label face's numeral (Archivo, width 125, weight 800), whic
 const MARK = "a factory mark's letters in the brand face, sized to its tile, which no role sizes (the owner's drawing of 2026-12-02)";
 const CELL =
   "a switch's On or Off in its 34 pixel cell, drawn and never read out, in the mono face, whose roles start at 13 (the owner's pick of 2026-12-24)";
+const DIALOG = "a dialog's title, 20 over 26 in the plain face, which no title role gives (the owner's drawing of 2027-01-01)";
 const PROSE = 'rendered markdown takes the size of the surface it stands on: a role would fix it at one size everywhere';
 
 /** The sizes no role gives, each valid in its file alone. */
@@ -72,6 +73,8 @@ export const OUTSIDE: Outside[] = [
   { file: 'src/components/look/FactoryMark.tsx', size: 'text-[12px]', why: MARK },
   { file: 'src/components/look/FactoryMark.tsx', size: 'text-[22px]', why: MARK },
   { file: 'src/components/look/FactoryMark.tsx', size: 'text-[18px]', why: MARK },
+  { file: 'src/components/look/dialog.recipe.ts', size: 'text-[20px]', why: DIALOG },
+  { file: 'src/components/look/dialog.recipe.ts', size: 'leading-[26px]', why: DIALOG },
   { file: 'src/components/look/switch.recipe.ts', size: 'text-[11px]', why: CELL },
   { file: 'src/components/agent/FactoryAgentPage.tsx', size: 'text-[17px]', why: NUMERAL },
   { file: 'src/components/agent/FactoryAgentPage.tsx', size: 'leading-[22px]', why: NUMERAL },

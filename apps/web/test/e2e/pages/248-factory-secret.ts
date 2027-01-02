@@ -36,7 +36,7 @@ export default {
       const box = page.getByRole('dialog');
       await box.getByLabel('Value').fill(VALUE);
       await box.getByRole('button', { name: 'Set', exact: true }).click();
-      await expectCount(page.locator('[data-form-box]'), 0, 'the dialog closes once the key is set');
+      await expectCount(box, 0, 'the dialog closes once the key is set');
       await idle(page);
       await expectCount(row.locator('[data-secret-awaited]'), 0, 'and the row awaits nothing');
       await page.goto(new URL(`/factories/${FACTORY}/settings`, page.url()).href, { waitUntil: 'load' });
@@ -46,7 +46,7 @@ export default {
       await settled(page);
       await page.getByRole('button', { name: 'Remove github', exact: true }).click();
       await expectVisible(page.locator('[data-secret-users]', { hasText: 'notes as TOKEN' }), 'the removal names who will wait');
-      await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click();
+      await page.getByRole('alertdialog', { name: 'Remove github for good?' }).getByRole('button', { name: 'Remove', exact: true }).click();
       await expectVisible(key.locator('[data-secret-awaited]'), 'and the key is awaited again');
       if ((await Promise.all(answers)).some((text) => text.includes(VALUE)) || (await page.content()).includes(VALUE))
         throw new Refused('no answer and no page holds the value of a Secret: one of them does');

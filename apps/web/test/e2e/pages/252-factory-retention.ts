@@ -22,7 +22,7 @@ async function saved(page: Page, choice: 'Server' | 'Never', by: Retention['tran
   await box.locator('[data-retention-clock="transcripts"]').getByRole('radio', { name: choice }).click();
   await expectVisible(box.getByText('No run is past these days.'), 'what is past the new days is counted before Save');
   await box.getByRole('button', { name: 'Save', exact: true }).click({ timeout: WAIT_MS });
-  await expectCount(page.locator('[data-form-box]'), 0, 'the dialog closes once the days are set');
+  await expectCount(box, 0, 'the dialog closes once the days are set');
   await idle(page);
   const kept = await transcriptsKept(page);
   if (kept.by !== by) throw new Refused(`the api keeps transcripts by the ${by}'s days: it says ${JSON.stringify(kept)}`);

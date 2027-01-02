@@ -168,7 +168,8 @@ const MIGRATION = 'src/keyspace/headers-moved.store.ts';
  * migration that takes the headers out of a store of before (`headers-moved.store.ts`), on the stores of each record that held one, none of
  * which opens the keyspace, the one that ends the journals' import beside it (`journals-imported.store.ts`) and the one that
  * makes the daemon's own files rows (`daemon-state.store.ts`), the one that makes Nemia's chat rows (`chat-tables.store.ts`) and the one
- * that makes rows of what the last pass left (`last-pass.store.ts`), which take from it whose store is opened and share their steps (`state-files.store.ts`), and the headers it let go of
+ * that makes rows of what the last pass left (`last-pass.store.ts`), which take from it whose store is
+ * opened and share their steps (`state-files.store.ts`), and the headers it let go of
  * (`headers-dropped.store.ts`, on the library's files). No other
  * store file is imported by another but the layer's reader of what runs froze, now and in the layout of before
  * (`store-files/frozen-files.store.ts`, on the frozen folders' files, the skills a folder lists and the kept paths), so the tree has no

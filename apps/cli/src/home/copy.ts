@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { FactoryHome } from 'objects';
+import { clientCacheIn, type FactoryHome } from 'objects';
 import { Refused } from '../refused.ts';
 import { staleCopiesOf } from './own-session.ts';
 
@@ -19,9 +19,8 @@ import { staleCopiesOf } from './own-session.ts';
  * @param factory The factory, by its name.
  */
 export const homeCopiesDir = (env: NodeJS.ProcessEnv, context: string, factory: string) => {
-  const xdg = env.XDG_CACHE_HOME;
   const home = env.HOME !== undefined && env.HOME !== '' ? env.HOME : os.homedir();
-  return path.join(xdg !== undefined && xdg !== '' ? xdg : path.join(home, '.cache'), 'nemia', 'homes', context, factory);
+  return path.join(clientCacheIn(env, home), 'homes', context, factory);
 };
 
 /** A file's path from the home as the api sent it, refused where it would land outside the copy. */

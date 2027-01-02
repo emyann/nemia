@@ -27,6 +27,7 @@ import {
   type ScheduleRuns,
   PlaceService,
   type ProposalCaller,
+  type ScanFiber,
   EngineService,
   type LastSaid,
   lookClosed,
@@ -123,8 +124,9 @@ export const AnswerBound = Context.Reference<number>('api/AnswerBound', { defaul
 
 /**
  * Every service a handler may read: what an app's layer provides whole, the steps followed live among them (`Followings`), the one
- * permit an upgrade's start is filed under (`UpgradeStarts`), what makes the small pictures of files (`SmallPictures`), the tokens Forget
- * cleared from a browser (`Forgotten`), and the place the package's programs ask (`PlaceService`).
+ * permit an upgrade's start is filed under (`UpgradeStarts`), the one scan of what is beside the store (`ScanFiber`), what makes the small
+ * pictures of files (`SmallPictures`), the tokens Forget cleared from a browser (`Forgotten`), and the place the package's programs ask
+ * (`PlaceService`).
  */
 export type Services =
   | ApiConfig
@@ -134,6 +136,7 @@ export type Services =
   | QuotaAsker
   | ReadMemo
   | UpgradeStarts
+  | ScanFiber
   | SmallPictures
   | Followings
   | Forgotten

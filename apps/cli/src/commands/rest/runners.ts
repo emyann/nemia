@@ -15,7 +15,7 @@ import { status } from './nemia.ts';
 import { boardOpen, pairingsApprove, pairingsLs } from './pairing.ts';
 import { proposalsApprove, proposalsDecline } from './proposals.ts';
 import { logs, memory } from './reads.ts';
-import { server } from './server.ts';
+import { server, serverScan } from './server.ts';
 import { stats } from './stats.ts';
 import { tokenAdd, tokenLs, tokenRm } from './tokens.ts';
 
@@ -25,6 +25,7 @@ export const REST_RUNNERS: Readonly<Record<RestCommand, Runner>> = {
   stats,
   series,
   server,
+  'server scan': serverScan,
   status,
   memory,
   'pairings ls': pairingsLs,

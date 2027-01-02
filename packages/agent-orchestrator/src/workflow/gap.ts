@@ -91,7 +91,8 @@ export const handingRefusal: HandingRefusal = (h) => {
 const SCENARIOS = 4096;
 
 /** A step with its waits worked out. */
-type Ordered = Pick<StepSpec, 'name' | 'after' | 'routes' | 'produces' | 'consumes' | 'forEach' | 'route' | 'workflow' | 'loop'>;
+type Ordered = Pick<StepSpec, 'name' | 'after' | 'routes' | 'produces' | 'consumes' | 'forEach' | 'route' | 'workflow' | 'loop'> &
+  Partial<Pick<StepSpec, 'kind'>>;
 
 /**
  * Every way the routes can answer, as the set of nodes each leaves running: a node runs where it waits on nothing, or where its condition
@@ -201,7 +202,7 @@ export function handings(steps: readonly Ordered[], page: PageHanding, started: 
   const running = runnings(steps);
   const above = upstreams(steps);
   for (const s of steps) {
-    if (s.workflow === undefined) continue;
+    if (s.workflow === undefined || s.kind === 'card') continue;
     const takes = started(s.workflow);
     if (takes === undefined) continue;
     const before = above.get(s.name) ?? new Set<string>();

@@ -132,7 +132,8 @@ const changesJudged = (home: string, held: SettingsHeld, next: Factory) => {
  * write of its record, at the `resourceVersion` it was read at. The settings it adds, changes or leaves out are judged as a proposal's
  * are (`settingsJudged`), over the factory wired as it will be; one it leaves as it is never is. Refused before anything is written:
  * `NotFound` for a name no factory has (`factoryApplyRefusal`), `Invalid` for a change of its hires, volumes or template, of a key its
- * template writes (`TEMPLATE_KEYS`), which the write would not save, or a part the wiring or the settings refuse, `Conflict` for a record that moved since it was read.
+ * template writes (`TEMPLATE_KEYS`), which the write would not save, or a part the wiring or the settings refuse, `Conflict` for a record
+ * that moved since it was read.
  */
 export const FACTORY_PUT: Handled<{ file: string; was: RevisionsPolicy | null }, FactoryPutInput> = {
   input: FactoryPutInput,

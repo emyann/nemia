@@ -71,13 +71,14 @@ type Action = 'create' | 'patch' | 'delete';
 
 const item = (
   name: string,
-  over: Partial<{ resourceVersion: string | null; body: string | null; labels: string[]; files: string[] }> = {},
+  over: Partial<{ resourceVersion: string | null; body: string | null; labels: string[]; files: string[]; workflow: string | null }> = {},
 ) => ({
   name,
   resourceVersion: null,
   body: null,
   labels: [] as string[],
   files: [] as string[],
+  workflow: null as string | null,
   ...over,
 });
 
@@ -157,7 +158,7 @@ describe('a create node files each card of its list under a name the run, the no
     id = (
       await planned('create', filed('maker-a1'), async () => [
         item('a', { body: 'Do a.\n', labels: ['area=run-core'] }),
-        item('b', { body: 'Do b.\n' }),
+        item('b', { body: 'Do b.\n', workflow: 'build' }),
       ])
     ).id;
     return t.end;
@@ -167,8 +168,8 @@ describe('a create node files each card of its list under a name the run, the no
     await pass(id);
     const a = parseInboxCard(`${id}-act-a.md`, cardText(ROOT, `${id}-act-a`) ?? '');
     assert.equal(a.body.trim(), 'Do a.');
-    assert.deepEqual([a.labels, a.from], [{ area: 'run-core' }, [id]]);
-    assert.ok(cardNames(ROOT).includes(`${id}-act-b`));
+    assert.deepEqual([a.labels, a.from, a.workflow], [{ area: 'run-core' }, [id], undefined]);
+    assert.equal(parseInboxCard(`${id}-act-b.md`, cardText(ROOT, `${id}-act-b`) ?? '').workflow, 'build');
     assert.deepEqual(sentOf(id), [
       { card: `${id}-act-a`, act: 'create' },
       { card: `${id}-act-b`, act: 'create' },
@@ -240,7 +241,7 @@ describe('a patch node writes the cards as read, and leaves the run’s own card
             own: await versionOf('own-b2'),
           };
           return [
-            item(free, { resourceVersion: versions.free, body: 'New body.\n', labels: ['area=new', 'ready=yes'] }),
+            item(free, { resourceVersion: versions.free, body: 'New body.\n', labels: ['area=new', 'ready=yes'], workflow: 'build' }),
             item(moved, { resourceVersion: versions.moved, labels: ['area=new'] }),
             item(started, { resourceVersion: versions.started, labels: ['area=new'] }),
             item('own-b2', { resourceVersion: versions.own, labels: ['area=new'] }),
@@ -260,7 +261,7 @@ describe('a patch node writes the cards as read, and leaves the run’s own card
     await pass(id);
     const free = parseInboxCard('free-d4.md', cardText(ROOT, 'free-d4') ?? '');
     assert.equal(free.body.trim(), 'New body.');
-    assert.deepEqual(free.labels, { area: 'new', ready: 'yes' });
+    assert.deepEqual([free.labels, free.workflow], [{ area: 'new', ready: 'yes' }, 'build']);
     assert.deepEqual(parseInboxCard('moved-e5.md', cardText(ROOT, 'moved-e5') ?? '').labels, { area: 'old' });
     assert.deepEqual(
       sentOf(id).map((c) => c.act),
@@ -288,7 +289,8 @@ test('a list of one card to edit and one to file writes the one in place, files 
     { card: known, act: 'patch' },
     { card: `${id}-act-fresh`, act: 'create' },
   ]);
-  assert.equal(parseInboxCard(`${known}.md`, cardText(ROOT, known) ?? '').body.trim(), 'New body.');
+  const edited = parseInboxCard(`${known}.md`, cardText(ROOT, known) ?? '');
+  assert.deepEqual([edited.body.trim(), edited.workflow], ['New body.', 'act'], 'an edit that names no workflow keeps the card’s own');
   assert.deepEqual([...cardNames(ROOT)].sort(), [...inbox, `${id}-act-fresh`].sort());
 });
 

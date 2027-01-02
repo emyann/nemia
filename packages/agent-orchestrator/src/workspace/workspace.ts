@@ -30,7 +30,6 @@
  * (`handOffDue`).
  */
 import path from 'node:path';
-import { isCommandNode } from '../command-node/index.ts';
 import { isJoin } from '../joined/index.ts';
 import { conditionOf, routesTo, type StepSpec } from '../step/step.ts';
 import { placeOf, type Run, type TaskPhase } from '../record/record.ts';
@@ -493,6 +492,9 @@ export const routedApart: RoutedApart = (a, b) =>
  */
 const works = (s: StepSpec) => s.kind !== 'card' && s.kind !== 'workflow' && s.kind !== 'wait' && !isJoin(s) && s.workflow === undefined;
 
+/** Whether a node is a command (`isCommandNode`, whose module this one, loaded by every reader of a workflow, does not load). */
+const isCommand = (s: StepSpec | undefined): s is StepSpec & { run: string } => s?.run !== undefined;
+
 /** Whether a node is a join, or the split a join of `steps` waits for: a step after the join is cut from all the work before the split. */
 const ofAJoin = (steps: readonly StepSpec[], s: StepSpec) =>
   isJoin(s) || (s.workflow !== undefined && steps.some((j) => isJoin(j) && j.after.includes(s.name)));
@@ -548,7 +550,7 @@ const lineOf = (run: Pick<Run, 'steps' | 'place'>, steps: readonly StepSpec[], c
     const home = homeOf(run, steps, at);
     if (home === undefined) break;
     line.push(home.step);
-    at = steps.find((s) => s.name === home.step && (isCommandNode(s) || s.kind === 'wait'));
+    at = steps.find((s) => s.name === home.step && (isCommand(s) || s.kind === 'wait'));
   }
   return line;
 };
@@ -627,12 +629,10 @@ export function ranShape(run: Pick<Run, 'steps' | 'place'>, steps: readonly Step
   const mayRunBeside = (s: StepSpec, of: StepSpec) =>
     !downstreamOf(steps, s.name).has(step.name) && !downstreamOf(steps, step.name).has(s.name) && !routedApart(routedOf(s), routedOf(of));
   const shared =
-    isCommandNode(command) &&
+    isCommand(command) &&
     lineShared(
       lineOf(run, steps, command),
-      shaped
-        .filter((s) => isCommandNode(s) && mayRunBeside(s, command))
-        .map((s) => ({ name: s.name, after: standsAfter(s), command: true })),
+      shaped.filter((s) => isCommand(s) && mayRunBeside(s, command)).map((s) => ({ name: s.name, after: standsAfter(s), command: true })),
     );
   return { steps: shaped.map((s) => (s.name === step.name ? ran : s)), step: ran, shared };
 }

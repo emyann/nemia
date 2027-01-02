@@ -1087,7 +1087,7 @@ const readIn = (dir: string) => (file: string) => {
   }
 };
 
-/** Every workflow folder there is to read: the tests' team's `dev`, and the package's examples, whose agents are in `agents/` beside them. */
+/** Every workflow folder there is to read: the tests' team's `dev`, and the package's examples, less their `agents/`. */
 const everyFolder = () => {
   const examples = path.join(import.meta.dirname, '..', 'wf-examples');
   return [

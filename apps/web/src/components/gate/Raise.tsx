@@ -14,6 +14,7 @@ import type { Frozen } from 'ui/facts/frozen';
 import { Body, TextField } from 'ui/ds';
 import { Questions } from 'ui/parts';
 import { AskPress } from './AskPress';
+import { useWhose, WhoseDecision } from './WhoseDecision';
 import { Refusal, AmountField } from 'ui/parts';
 
 /** An answer whose try raises its step's cap. */
@@ -37,6 +38,8 @@ export function RaiseRow({ runId, offer }: { runId: string; offer: Raise }) {
   const [mode, setMode] = useState<AnswerMode>('continue');
   const field = useId();
   const ask = useAsk(runId, offer.step, () => setMessage(''));
+  const whose = useWhose();
+  const { decided } = whose;
   const { questions } = offer;
   const choosing = questions.length > 0;
   const left = unanswered(questions, draft);
@@ -59,7 +62,7 @@ export function RaiseRow({ runId, offer }: { runId: string; offer: Raise }) {
         className="space-y-2"
         onSubmit={(event) => {
           event.preventDefault();
-          ask.mutate(raiseBody({ mode, amount, message, questions, draft }));
+          if (decided) ask.mutate({ ...raiseBody({ mode, amount, message, questions, draft }), decided });
         }}
       >
         {choosing && <Questions questions={questions} context={formContextOf(runId, offer.step, draft, setDraft)} />}
@@ -83,9 +86,10 @@ export function RaiseRow({ runId, offer }: { runId: string; offer: Raise }) {
           <AskPress
             form={`${field}-form`}
             pending={ask.isPending}
-            held={left.length > 0 || (!choosing && !message.trim())}
+            held={left.length > 0 || (!choosing && !message.trim()) || decided === null}
             why={left.length > 0 ? `Not answered: ${left.join(' · ')}` : undefined}
             quiet={Boolean(offer.blocking)}
+            aside={<WhoseDecision whose={whose} isDisabled={ask.isPending} />}
           >
             {OFFERS.raise.button}
           </AskPress>

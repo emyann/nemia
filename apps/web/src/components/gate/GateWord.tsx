@@ -1,18 +1,21 @@
 /**
  * A person's word at a gate, last in it: an optional word for the steps after, then the one press, worded by what it does
  * (`pressWords`), and Send back beside it, which opens in place: what to change, whether the step continues its session or starts a new
- * one, and the press that sends it. What the press waits on, and what it leaves declined, is said under it. In the board's dialog the press
- * and Send back stand in its deck.
+ * one, and the press that sends it. What the press waits on, and what it leaves declined, is said under it. Either answer is the person's
+ * own decision unless they say beside the press whose it is (`WhoseDecision`). In the board's dialog the press and Send back stand in its
+ * deck, whose decision it is at their left.
  */
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Body, Button, Disclosure, DisclosurePanel, Radio, RadioGroup, TextField } from 'ui/ds';
 import { CutPress, InDeck, PendingButton } from '@/components/look';
 import { RollingCount, Refusal } from 'ui/parts';
 import type { RetryMode } from '../../lib/api/asks.ts';
+import type { Decided } from 'objects';
 import type { FilesPress } from 'ui/facts/gateOwed';
 import { pressWords, type GatePress } from '../../lib/gatePress.ts';
 import { ANSWER_MODES, MODES } from './Ask';
 import { GateSection } from './GateSection';
+import { useWhose, WhoseDecision, type WhoseHeld } from './WhoseDecision';
 
 /** An answer as the api takes it: whether it is on its way, and its refusal. */
 type Sending = { isPending: boolean; error: Error | null };
@@ -71,6 +74,7 @@ function useShown(form: RefObject<HTMLFormElement | null>, shows: boolean) {
  * @param props.waits The questions still to answer, since a send-back carries the answers all or none.
  * @param props.bare Whether it sends with no words, its answers saying enough.
  * @param props.modes Whether it is asked how the step tries again: not where files are declined, which the api sends back its own way.
+ * @param props.busy Whether an answer is out, or whose decision it is waits for a name.
  * @param props.away Whether the press that opened it stands away from it, in a dialog's deck.
  */
 function SendBack({
@@ -157,8 +161,9 @@ function Declined({ titles }: { titles: readonly string[] }) {
  * The press and Send back, with what the approval leaves out beside them: under the word on a page, the press first; in a dialog's deck the
  * press last.
  * @param props.words What the press says.
- * @param props.held Whether the press waits on something unanswered.
+ * @param props.waits Why the press waits, a line each, said under it.
  * @param props.busy Whether either answer is out.
+ * @param props.whose Whose decision the answer is.
  * @param props.opened Whether the send-back is open; null where there is none to open.
  * @param props.onSendBack Opens or closes it, told whether its press stands in a deck.
  */
@@ -166,8 +171,9 @@ function Presses({
   step,
   words,
   pending,
-  held,
+  waits,
   busy,
+  whose,
   declined,
   opened,
   onSendBack,
@@ -175,41 +181,58 @@ function Presses({
   step: string;
   words: ReactNode;
   pending: boolean;
-  held: boolean;
+  waits: readonly string[];
   busy: boolean;
+  whose: WhoseHeld;
   declined: readonly string[];
   opened: boolean | null;
   onSendBack: (inDeck: boolean) => void;
 }) {
+  const beside = (
+    <>
+      <WhoseDecision whose={whose} isDisabled={busy} />
+      <Declined titles={declined} />
+    </>
+  );
   return (
-    <InDeck aside={declined.length > 0 && <Declined titles={declined} />}>
-      {(inDeck) => {
-        const answer = (
-          <CutPress data-gate-press wraps form={`approve-${step}`} pending={pending} type="submit" isDisabled={busy || held}>
-            {words}
-          </CutPress>
-        );
-        const sendBack = opened !== null && (
-          <Button variant="outlined" data-send-back aria-expanded={opened} onPress={() => onSendBack(inDeck)}>
-            Send back
-          </Button>
-        );
-        if (inDeck)
-          return (
-            <>
-              {sendBack}
-              {answer}
-            </>
+    <>
+      <InDeck aside={beside}>
+        {(inDeck) => {
+          const answer = (
+            <CutPress
+              data-gate-press
+              wraps
+              form={`approve-${step}`}
+              pending={pending}
+              type="submit"
+              isDisabled={busy || waits.length > 0 || whose.decided === null}
+            >
+              {words}
+            </CutPress>
           );
-        return (
-          <div className="flex flex-wrap items-center gap-3">
-            {answer}
-            {sendBack}
-            <Declined titles={declined} />
-          </div>
-        );
-      }}
-    </InDeck>
+          const sendBack = opened !== null && (
+            <Button variant="outlined" data-send-back aria-expanded={opened} onPress={() => onSendBack(inDeck)}>
+              Send back
+            </Button>
+          );
+          if (inDeck)
+            return (
+              <>
+                {sendBack}
+                {answer}
+              </>
+            );
+          return (
+            <div className="flex flex-wrap items-center gap-3">
+              {answer}
+              {sendBack}
+              {beside}
+            </div>
+          );
+        }}
+      </InDeck>
+      <WhyWaits waits={waits} />
+    </>
   );
 }
 
@@ -253,7 +276,7 @@ const saysOf = (step: string, declines: boolean) =>
  * @param props.waits Why the press waits, a line each; none where it can be pressed.
  * @param props.declined The titles of the changes the approval leaves out.
  * @param props.sending What the press sent on its way, and its refusal.
- * @param props.onPress Approves, or sends declined files back, with the words written.
+ * @param props.onPress Approves, or sends declined files back, with the words written and whose decision it is.
  * @param props.back What the send-back waits on, whether it needs no words, whether it asks how the step tries again, its own way and
  *   refusal, and what sends it; null where the files are answered so that the press says all.
  */
@@ -273,19 +296,20 @@ export function GateWord({
   waits: readonly string[];
   declined: readonly string[];
   sending: Sending;
-  onPress: (words: string) => void;
+  onPress: (words: string, decided: Decided) => void;
   back: {
     waits: readonly string[];
     bare: boolean;
     modes: boolean;
     sending: Sending;
-    onSend: (objection: string, mode: RetryMode) => void;
+    onSend: (objection: string, mode: RetryMode, decided: Decided) => void;
   } | null;
 }) {
   const [words, setWords] = useState('');
   const [opened, setOpened] = useState<'beside' | 'away' | null>(null);
   const [objection, setObjection] = useState<string | null>(null);
   const [mode, setMode] = useState<RetryMode>('continue');
+  const whose = useWhose();
   const busy = sending.isPending || back?.sending.isPending === true;
   const says = saysOf(step, files === 'send-back');
   return (
@@ -296,7 +320,7 @@ export function GateWord({
         className="space-y-3"
         onSubmit={(event) => {
           event.preventDefault();
-          onPress(words);
+          if (whose.decided) onPress(words, whose.decided);
         }}
       >
         <TextField aria-label={says.box} multiline value={words} onChange={setWords} />
@@ -304,13 +328,13 @@ export function GateWord({
           step={step}
           words={sending.isPending ? says.busy : <PressWords press={press} files={files} />}
           pending={sending.isPending}
-          held={waits.length > 0}
+          waits={waits}
           busy={busy}
+          whose={whose}
           declined={declined}
           opened={back && opened !== null}
           onSendBack={(inDeck) => setOpened(opened ? null : inDeck ? 'away' : 'beside')}
         />
-        <WhyWaits waits={waits} />
       </form>
       {sending.error && <Refusal error={sending.error} not={says.refused} />}
       <Disclosure isExpanded={opened !== null && back !== null} data-fold="send-back">
@@ -326,9 +350,9 @@ export function GateWord({
               bare={back.bare}
               modes={back.modes}
               away={opened === 'away'}
-              busy={busy}
+              busy={busy || whose.decided === null}
               sending={back.sending}
-              onSend={() => back.onSend(objection ?? words, mode)}
+              onSend={() => whose.decided && back.onSend(objection ?? words, mode, whose.decided)}
             />
           )}
         </DisclosurePanel>

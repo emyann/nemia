@@ -37,7 +37,8 @@ async function filedOver(factory: string, name: string, seen: EditedValue | null
 
 /**
  * Saves one setting of a factory, and no other: read again first, so a value somebody else wrote meanwhile is answered and never written
- * over; then filed as a proposal at the version read, and approved where the caller's own save would be and it widens no access. Rejects
+ * over; then filed as a proposal at the version read, and approved, as the person's own decision, where the caller's own save would be and
+ * it widens no access. Rejects
  * in the api's words where the value is refused, with nothing filed.
  * @param factory The factory's name.
  * @param name The setting's name.
@@ -52,7 +53,7 @@ export async function saveSetting(factory: string, name: string, seen: EditedVal
   const proposal = stood.filed.metadata.name;
   if (!stood.savesApproved) return { kind: 'proposed', proposal } satisfies SettingSaved as SettingSaved;
   if (stood.filed.status.widens) return { kind: 'widens', proposal } satisfies SettingSaved as SettingSaved;
-  const message = await proposals.approve(factory, proposal).then(
+  const message = await proposals.approve(factory, proposal, { how: 'own' }).then(
     ({ status }) => (PROPOSAL_OFFERS[status.phase].undo ? null : (status.message ?? `it is ${status.phase}`)),
     (error: Error) => error.message,
   );

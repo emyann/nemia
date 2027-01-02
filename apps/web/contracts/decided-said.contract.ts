@@ -13,8 +13,10 @@ export type Whose = 'mine' | 'theirs';
 const decidedSaidSpec = spec<(whose: Whose, user: string | null) => Decided | null>({
   ensures: {
     mineIsTheirOwn: {
-      description: "A decision chosen as the person's own is sent as their own, whatever name was typed before they chose it",
-      condition: ({ input: [whose], output }) => (whose === 'mine' ? output !== null && output.how === 'own' : true),
+      description:
+        "A decision chosen as the person's own is sent as their own and names nobody, whatever name was typed before they chose it",
+      condition: ({ input: [whose], output }) =>
+        whose === 'mine' ? output !== null && output.how === 'own' && output.of === undefined : true,
     },
     theirsNamesWhoDecided: {
       description: "A decision chosen as someone else's is sent as the word of the user named, and of no other",

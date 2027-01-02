@@ -63,8 +63,8 @@ export function GateSays({ step, so, owed, sending }: { step: string; so: Answer
       waits={declines ? [] : approveWaits(owed, unanswered(questions, draft), unread, titles(open))}
       declined={declines ? [] : titles(changed.declined)}
       sending={declines ? sending.declining : sending.approval}
-      onPress={(words) => {
-        if (declines) return sending.declining.mutate({ ...owed.body, ...(words.trim() ? { message: words } : {}) });
+      onPress={(words, decided) => {
+        if (declines) return sending.declining.mutate({ ...owed.body, ...(words.trim() ? { message: words } : {}), decided });
         const body = approvalBody(
           questions,
           draft,
@@ -73,7 +73,7 @@ export function GateSays({ step, so, owed, sending }: { step: string; so: Answer
           declinedOf(changes, changed.declined),
           acceptedOf(changes, changed.accepted),
         );
-        return sending.approval.mutate({ ...body, ...owed.body });
+        return sending.approval.mutate({ ...body, ...owed.body, decided });
       }}
       back={backOf(step, so, owed, sending)}
     />

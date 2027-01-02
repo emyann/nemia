@@ -16,6 +16,7 @@ import type { Frozen } from 'ui/facts/frozen';
 import { Body, Button, Radio, RadioGroup, TextField } from 'ui/ds';
 import { Questions } from 'ui/parts';
 import { AskPress } from './AskPress';
+import { useWhose, WhoseDecision } from './WhoseDecision';
 import { Refusal } from 'ui/parts';
 
 /**
@@ -108,8 +109,10 @@ export function QuestionsForm({ runId, offer }: { runId: string; offer: Extract<
   const [note, setNote] = useState('');
   const [mode, setMode] = useState<AnswerMode>('continue');
   const field = useId();
+  const whose = useWhose();
   const ask = useAsk(runId, offer.step, () => setNote(''));
   if (ask.isSuccess) return <AskedRow step={offer.step} said={askedSaid(ask.data)} />;
+  const { decided } = whose;
   const left = unanswered(offer.questions, draft);
   return (
     <Body
@@ -130,7 +133,8 @@ export function QuestionsForm({ runId, offer }: { runId: string; offer: Extract<
         className="space-y-2"
         onSubmit={(event) => {
           event.preventDefault();
-          ask.mutate({ mode, answers: answersFrom(offer.questions, draft), ...(note.trim() ? { message: note } : {}) });
+          if (decided)
+            ask.mutate({ mode, answers: answersFrom(offer.questions, draft), ...(note.trim() ? { message: note } : {}), decided });
         }}
       >
         <Questions questions={offer.questions} context={formContextOf(runId, offer.step, draft, setDraft)} />
@@ -147,9 +151,10 @@ export function QuestionsForm({ runId, offer }: { runId: string; offer: Extract<
           <AskPress
             form={`${field}-form`}
             pending={ask.isPending}
-            held={left.length > 0}
+            held={left.length > 0 || decided === null}
             why={left.length > 0 ? `Not answered: ${left.join(' · ')}` : undefined}
             quiet={Boolean(offer.blocking)}
+            aside={<WhoseDecision whose={whose} isDisabled={ask.isPending} />}
           >
             {OFFERS.answer.button}
           </AskPress>

@@ -7,7 +7,8 @@
  * chat (`chat`) is that stack at its narrowest in a frame the Status box's hue edges: the title, each object folded, the views it
  * changes, the decision, and a link to the whole diff. The Status box says only what the record holds (`statusBoxOf`, `PROPOSAL_WORDS`,
  * and `proposalSaid`: the words of who declined it, else the machinery's message), with Approve and Decline wherever the api takes them
- * (`PROPOSAL_OFFERS`), Decline growing into a form that asks why (`DeclineProposal`), and Propose undo once it applied. The board sends
+ * (`PROPOSAL_OFFERS`), either the person's own decision unless they say beside them whose it is (`WhoseDecision`), Decline growing into a
+ * form that asks why (`DeclineProposal`), and Propose undo once it applied. The board sends
  * no session token, so a click is the person's: the answer is set as the proposal's own read, and the factory's list is read again; a
  * decline folds the form, is said in the frame's snackbar and gives the focus to the part's heading, and an undo opens the proposal it
  * made.
@@ -18,10 +19,10 @@ import { flushSync } from 'react-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { Undo2 } from 'lucide-react';
-import { OWNER_USER, PROPOSAL_OFFERS, countedAgainst, type Proposal, type ProposalOffers } from 'objects';
+import { OWNER_USER, PROPOSAL_OFFERS, countedAgainst, type Decided, type Proposal, type ProposalOffers } from 'objects';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { CutFrame, CutPress, OutcomeTag, TextLink, PendingButton, ReadTrouble } from '@/components/look';
-import { Glyph, Moving, MovingGroup, ObjectChip, Reading, ReadingLines, WidensMark, Instant } from 'ui/parts';
+import { Decision, Glyph, Moving, MovingGroup, ObjectChip, Reading, ReadingLines, WidensMark, Instant } from 'ui/parts';
 import { Markdown } from 'ui/parts';
 import { Body, focusRing, Label, Skeleton, Title } from 'ui/ds';
 import { approveProposal, declineProposal, proposalKey, proposalQuery, proposalsKey, undoProposal } from '@/lib/api/proposals';
@@ -35,14 +36,19 @@ import { ChangesContents, ChangesFolded } from './ProposalChanges';
 import { DeclineProposal } from './DeclineProposal';
 import { ProposalDiff } from './ProposalDiff';
 import { ProposalViews } from './ProposalViews';
+import { useWhose, WhoseDecision, type WhoseHeld } from './WhoseDecision';
 
 /** Which judgement a click asked for. */
 type Judgement = 'approve' | 'decline' | 'undo';
 
-/** The person's judgement as the part draws it: the one out, the last refusal, whether Decline's form is open, and how each is asked. */
+/**
+ * The person's judgement as the part draws it: the one out, the last refusal, whose decision it is, whether Decline's form is open, and how
+ * each is asked.
+ */
 type Judging = {
   out: Judgement | undefined;
   refused: { of: Judgement; error: Error } | null;
+  whose: WhoseHeld;
   isDeclining: boolean;
   onDeclining: (open: boolean) => void;
   onJudge: (asked: Judgement, message?: string) => void;
@@ -56,15 +62,17 @@ function useJudging(factory: string, name: string, head: RefObject<HTMLElement |
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [isDeclining, setDeclining] = useState(false);
+  const whose = useWhose();
   const judge = useMutation({
-    mutationFn: ({ asked, message }: { asked: Judgement; message?: string }) =>
+    mutationFn: ({ asked, message, decided }: { asked: Judgement; message?: string | undefined; decided: Decided }) =>
       asked === 'approve'
-        ? approveProposal(factory, name)
+        ? approveProposal(factory, name, decided)
         : asked === 'decline'
-          ? declineProposal(factory, name, message)
+          ? declineProposal(factory, name, decided, message)
           : undoProposal(factory, name),
     onSuccess: (now, { asked }) => {
       flushSync(() => setDeclining(false));
+      whose.onTyped(null);
       queryClient.setQueryData(proposalKey(factory, now.metadata.name), now);
       if (asked === 'decline') {
         sayWritten('declined', name);
@@ -77,6 +85,7 @@ function useJudging(factory: string, name: string, head: RefObject<HTMLElement |
   return {
     out: judge.isPending ? judge.variables.asked : undefined,
     refused: judge.error ? { of: judge.variables.asked, error: judge.error } : null,
+    whose,
     isDeclining,
     onDeclining: (open) => {
       if (open) judge.reset();
@@ -84,7 +93,7 @@ function useJudging(factory: string, name: string, head: RefObject<HTMLElement |
     },
     onJudge: (asked, message) => {
       judge.reset();
-      judge.mutate({ asked, message });
+      if (whose.decided) judge.mutate({ asked, message, decided: whose.decided });
     },
   } satisfies Judging;
 }
@@ -139,8 +148,18 @@ export function ProposalCard({ factory, name, form = 'page' }: { factory: string
   return <ProposalView factory={factory} proposal={proposal} form={form} judging={judging} head={head} />;
 }
 
-/** Who did something, and when: a label, a name and a date in three columns that every row of the block shares, a step under its agent. */
-type Actor = { label: string; who: string; at: string; step?: { run: string; name: string } };
+/**
+ * Who did something, and when: a label, a name and a date in three columns that every row of the block shares, an agent's step or whose
+ * decision an answer was under the name.
+ */
+type Actor = {
+  label: string;
+  who: string;
+  at: string;
+  step?: { run: string; name: string };
+  /** Of an answer, whose decision it was, as who gave it said. */
+  answer?: { decided: Decided | undefined };
+};
 
 /** The agent, user or owner that proposed `proposal`, with the step of the run that it was, where a run's. */
 const proposerOf = (proposal: Proposal) => {
@@ -149,19 +168,25 @@ const proposerOf = (proposal: Proposal) => {
   return { label: 'Proposed', who: by.agent ?? by.user ?? OWNER_USER, at: proposal.metadata.creationTimestamp, step };
 };
 
-/** Who approved or declined `proposal`, when it has been judged. */
+/** Who approved or declined `proposal`, and whose decision they said it was, when it has been judged. */
 const judgeOf = (proposal: Proposal) => {
   const { approvedBy, declinedBy } = proposal.status;
-  if (declinedBy) return { label: 'Declined', who: declinedBy.agent ?? declinedBy.user ?? OWNER_USER, at: declinedBy.at };
+  if (declinedBy)
+    return {
+      label: 'Declined',
+      who: declinedBy.agent ?? declinedBy.user ?? OWNER_USER,
+      at: declinedBy.at,
+      answer: { decided: declinedBy.decided },
+    };
   if (!approvedBy) return null;
   const who = approvedBy.by === 'person' ? (approvedBy.user ?? OWNER_USER) : (approvedBy.agent ?? approvedBy.user ?? 'an agent');
-  return { label: 'Approved', who, at: approvedBy.at };
+  return { label: 'Approved', who, at: approvedBy.at, answer: { decided: approvedBy.decided } };
 };
 
 /**
  * Who proposed and who approved or declined, in one block of three columns: the labels share one left edge, the names another and the
  * dates a third, and an agent's step
- * stands on a line of its own under the agent, a link to the step of its run.
+ * stands on a line of its own under the agent, a link to the step of its run, as whose decision an answer was does under who gave it.
  * @param props.factory The factory's name, for the step's link.
  * @param props.proposal The proposal.
  */
@@ -183,6 +208,7 @@ function Who({ factory, proposal }: { factory: string; proposal: Proposal }) {
             >
               {row.who}
             </span>
+            {row.answer && <Decision decided={row.answer.decided} />}
             {row.step && (
               <span className="flex items-center gap-1 text-on-surface-variant">
                 <Glyph name="step" size={12} />
@@ -261,19 +287,25 @@ function StatusBox({ factory, proposal, judging, head }: ViewProps) {
 
 /**
  * Approve (filled) and Decline as `offers` says, and Propose undo, which proposes `count` objects back; each off while a judgement is
- * out, the one pressed drawing its wait; and a refusal of the last click in the api's words, a decline's in its own form. A press the
- * phase takes no more fades where it stands, so Decline's form folds back into it.
+ * out, the one pressed drawing its wait, and both waiting while whose decision it is has no name; and a refusal of the last click in the
+ * api's words, a decline's in its own form. A press the phase takes no more fades where it stands, so Decline's form folds back into it.
  */
 function Judge({ offers, count, judging }: { offers: ProposalOffers; count: number; judging: Judging }) {
-  const { out, refused, isDeclining, onDeclining, onJudge } = judging;
+  const { out, refused, whose, isDeclining, onDeclining, onJudge } = judging;
   const pending = out !== undefined;
+  const unnamed = whose.decided === null;
   return (
     <>
       <div className="flex flex-wrap items-center gap-2 empty:hidden">
         <MovingGroup>
           {offers.approve && (
             <Moving key="approve" as="span" moved="card" className="inline-flex">
-              <CutPress data-proposal-approve isDisabled={pending} pending={out === 'approve'} onPress={() => onJudge('approve')}>
+              <CutPress
+                data-proposal-approve
+                isDisabled={pending || unnamed}
+                pending={out === 'approve'}
+                onPress={() => onJudge('approve')}
+              >
                 Approve
               </CutPress>
             </Moving>
@@ -284,7 +316,7 @@ function Judge({ offers, count, judging }: { offers: ProposalOffers; count: numb
                 isOpen={isDeclining}
                 onOpenChange={onDeclining}
                 declining={out === 'decline'}
-                isDisabled={pending && out !== 'decline'}
+                isDisabled={unnamed || (pending && out !== 'decline')}
                 refused={refused?.of === 'decline' ? refused.error : null}
                 onDecline={(message) => onJudge('decline', message)}
               />
@@ -305,6 +337,7 @@ function Judge({ offers, count, judging }: { offers: ProposalOffers; count: numb
             </Moving>
           )}
         </MovingGroup>
+        <WhoseDecision whose={whose} isOffered={offers.approve || offers.decline} isDisabled={pending} />
       </div>
       {offers.undo && (
         <Body size="small" colorRole="on-surface-variant" component="p">

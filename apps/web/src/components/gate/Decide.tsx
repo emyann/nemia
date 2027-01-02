@@ -1,5 +1,6 @@
 import { useId, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import type { Decided } from 'objects';
 import { decisionQuery, type Decidable, type DecideCommand, type Group, type Touched } from '../../lib/api/decision.ts';
 import type { RunDetail } from '../../lib/runView';
 import { askedSaid, type Answer } from '../../lib/asks';
@@ -13,6 +14,7 @@ import { AskPress } from './AskPress';
 import { AskedRow, Asks, ModeChoice, QuestionsForm } from './QuestionsForm';
 import { RaiseRow } from './Raise';
 import { StepFixes } from './StepFixes';
+import { useWhose, WhoseDecision } from './WhoseDecision';
 import { container } from 'ui/facts/meaning';
 import { OFFERS } from '../../lib/words';
 import { Body, TextField } from 'ui/ds';
@@ -203,6 +205,8 @@ function OfferRow({ runId, offer }: { runId: string; offer: Extract<Answer, { ca
   const field = useId();
   const ask = useAsk(runId, offer.step, () => setMessage(''));
   const words = OFFERS.answer;
+  const whose = useWhose();
+  const { decided } = whose;
 
   if (ask.isSuccess) return <AskedRow step={offer.step} said={askedSaid(ask.data)} />;
 
@@ -227,7 +231,7 @@ function OfferRow({ runId, offer }: { runId: string; offer: Extract<Answer, { ca
         className="space-y-2"
         onSubmit={(event) => {
           event.preventDefault();
-          ask.mutate({ mode, message });
+          if (decided) ask.mutate({ mode, message, decided });
         }}
       >
         <TextField
@@ -239,7 +243,13 @@ function OfferRow({ runId, offer }: { runId: string; offer: Extract<Answer, { ca
         />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <ModeChoice step={offer.step} name={`${field}-mode`} mode={mode} onMode={setMode} />
-          <AskPress form={`${field}-form`} pending={ask.isPending} held={!message.trim()} quiet={Boolean(offer.blocking)}>
+          <AskPress
+            form={`${field}-form`}
+            pending={ask.isPending}
+            held={!message.trim() || decided === null}
+            quiet={Boolean(offer.blocking)}
+            aside={<WhoseDecision whose={whose} isDisabled={ask.isPending} />}
+          >
             {words.button}
           </AskPress>
         </div>
@@ -248,6 +258,17 @@ function OfferRow({ runId, offer }: { runId: string; offer: Extract<Answer, { ca
     </Body>
   );
 }
+
+/**
+ * What a continue sends: the words, where any were written, with whose decision they are, which the api refuses beside none; null while
+ * that waits for a name.
+ * @param message The words as typed, empty where none.
+ * @param decided Whose decision they are, null while it waits for a name.
+ */
+export const continueBody = (message: string, decided: Decided | null) => {
+  if (!message.trim()) return { mode: 'continue' } as const;
+  return decided && ({ mode: 'continue', message, decided } as const);
+};
 
 /**
  * Continue a session the harness blocked, from the banner beside what it said last, as the CLI's `retry` continues it: a continue — with
@@ -259,6 +280,8 @@ function OfferRow({ runId, offer }: { runId: string; offer: Extract<Answer, { ca
 export function Continue({ runId, step, line }: { runId: string; step: string; line: string }) {
   const [message, setMessage] = useState('');
   const form = useId();
+  const whose = useWhose();
+  const body = continueBody(message, whose.decided);
   const ask = useAsk(runId, step, () => setMessage(''));
   if (ask.isSuccess) {
     return (
@@ -275,7 +298,7 @@ export function Continue({ runId, step, line }: { runId: string; step: string; l
         className="space-y-2"
         onSubmit={(event) => {
           event.preventDefault();
-          ask.mutate({ mode: 'continue', ...(message.trim() ? { message } : {}) });
+          if (body) ask.mutate(body);
         }}
       >
         <TextField
@@ -286,7 +309,12 @@ export function Continue({ runId, step, line }: { runId: string; step: string; l
           supportingText={OFFERS.continue.placeholder}
         />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <AskPress form={form} pending={ask.isPending} held={false}>
+          <AskPress
+            form={form}
+            pending={ask.isPending}
+            held={body === null}
+            aside={<WhoseDecision whose={whose} isOffered={message.trim() !== ''} isDisabled={ask.isPending} />}
+          >
             {OFFERS.continue.button}
           </AskPress>
           <Body size="small">

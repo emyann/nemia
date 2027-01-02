@@ -43,7 +43,7 @@ import { type AnswersSoFar, asksOf, type FileAnswers, GateHeld, useHeldGate } fr
 import { GateReads } from './GateReads';
 import { GateRole } from './GateRole';
 import { Body, Label } from 'ui/ds';
-import { Actor, Asks, Budgets, Changes } from 'ui/parts';
+import { Actor, Asks, Budgets, Changes, Decision } from 'ui/parts';
 
 /** A gated step's gate, as its object's status holds it. */
 type StepGate = NonNullable<StepView['gate']>;
@@ -153,8 +153,9 @@ function AskedAfter({ title, children }: { title: string; children: ReactNode })
 }
 
 /**
- * A gated step's approval, under the step: the try approved, when, and the words given with it, as the person wrote them — what every step
- * after the gate is handed under `## Approved` — then what the step asks around its gate as it stands now, a thing still to do ticked here
+ * A gated step's approval, under the step: the try approved, when, by whom and whose decision, and the words given with it, as the
+ * person wrote them — what every step after the gate is handed under `## Approved` — then what the step asks around its gate as it stands
+ * now, a thing still to do ticked here
  * as at the gate, then the caps the approval set and the changes it left. One slot of what holds it, with no box of its own.
  * @param props.run The run's id, where a thing to do is ticked.
  * @param props.step The step's name.
@@ -195,7 +196,10 @@ export function Approved({
               try {approval.try}, {when(approval.at)} · {approval.message === null ? 'handed the approval' : 'handed your words'}
             </span>
           </p>
-          <Actor actor={approval.actor} />
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <Actor actor={approval.actor} />
+            <Decision decided={approval.decided} />
+          </div>
           {approval.message === null ? (
             <p data-words="none" className="text-on-surface-variant">
               with no words

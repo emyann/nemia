@@ -8,7 +8,7 @@
  */
 import { queryOptions } from '@tanstack/react-query';
 import { Schema } from 'effect';
-import { PROPOSAL_PHASES, type ProposableKind, type ProposalPhase, type TableColumnDefinition } from 'objects';
+import { type Decided, PROPOSAL_PHASES, type ProposableKind, type ProposalPhase, type TableColumnDefinition } from 'objects';
 import { pace } from '../feed.ts';
 import { decoded } from './read.ts';
 import { readGone, retryUnlessGone } from './gone.ts';
@@ -122,17 +122,19 @@ export const proposalQuery = (factory: string, name: string) =>
  * Approve the proposal `name` of `factory`, the person's: the proposal as it then reads. Rejects with a `WriteRefusal`.
  * @param factory The factory's name.
  * @param name The proposal's name.
+ * @param decided Whose decision it is.
  */
-export const approveProposal = (factory: string, name: string) => proposals.approve(factory, name);
+export const approveProposal = (factory: string, name: string, decided: Decided) => proposals.approve(factory, name, decided);
 
 /**
  * Decline the proposal `name` of `factory`, the person's: the proposal as it then reads. Rejects with a `WriteRefusal`.
  * @param factory The factory's name.
  * @param name The proposal's name.
+ * @param decided Whose decision it is.
  * @param message Why, in the person's words; none where they gave none.
  */
-export const declineProposal = (factory: string, name: string, message?: string) =>
-  proposals.decline(factory, name, message === undefined ? {} : { message });
+export const declineProposal = (factory: string, name: string, decided: Decided, message?: string) =>
+  proposals.decline(factory, name, { decided, ...(message === undefined ? {} : { message }) });
 
 /**
  * Propose the undo of the applied proposal `name` of `factory`, the person's: the new proposal, waiting. Rejects with a `WriteRefusal`.

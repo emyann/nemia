@@ -4,6 +4,7 @@
  * (`closeoutNarrowed`). Cut from `run.ts`, whose step they are of. Plain JSON, as every object of this package is.
  */
 import { Schema } from 'effect';
+import { Decided } from './decided.ts';
 import { Actor } from './token.ts';
 import { describedOne } from './meta.ts';
 import { BODY_PAGE, SHORT_FIELD } from './reads.ts';
@@ -300,6 +301,7 @@ export type StepUnreadable = typeof StepUnreadable.Type;
 export const FilesAnswered = Schema.Struct({
   at: Schema.String.annotate({ description: 'When the answer was given.' }),
   actor: Schema.optionalKey(Actor),
+  decided: Schema.optionalKey(Decided),
   base: Schema.String.annotate({ description: 'The commit of the base branch the files were compared with.' }),
   head: Schema.String.annotate({ description: "The commit of the run's branch the answer is about." }),
   message: Schema.optionalKey(Schema.String.annotate({ description: 'The words given for the whole answer; absent where none were.' })),
@@ -399,6 +401,7 @@ export const StepTry = Schema.Struct({
       'What a person said to this try when they asked for it (nemia retry --message); null for a try nobody answered, and for every first try.',
   }),
   answeredBy: Schema.optionalKey(Actor),
+  decided: Schema.optionalKey(Decided),
   filesAnswered: Schema.optionalKey(
     Schema.Array(FilesAnswered).annotate({
       description:

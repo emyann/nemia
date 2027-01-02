@@ -841,7 +841,7 @@
     },
     {
       "term": "Decided",
-      "meaning": "whose decision an answer was, as the one who answers says: their own (`own`), or a user's word they pass on (`relayed`, and `of` whom). It is a statement beside the `actor`, which the token proves, and is no proof itself; absent, it reads `not said` and nothing fills it in (`Decided`, `packages/objects/src/decided.ts`). An approval, a retry with words and a proposal's approval or decline each take it, and the feed's line of the answer carries it.",
+      "meaning": "whose decision an answer was, as the one who answers says: their own (`own`), or a user's word they pass on (`relayed`, and `of` whom). It is a statement beside the `actor`, which the token proves, and is no proof itself; absent, it reads `not said` and nothing fills it in (`Decided`, `packages/objects/src/decided.ts`). An approval, a retry with words and a proposal's approval or decline each take it; the feed's line of the answer, a step's try and each answer of a gate of files carry it.",
       "type": "Decided"
     },
     {

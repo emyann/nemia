@@ -23,7 +23,7 @@ import type {
   GateFilesRead,
   GateNoOf,
 } from '../../contracts/gate-files.contract.ts';
-import type { Actor } from 'objects';
+import type { Actor, Decided } from 'objects';
 import { tryOf, type Approval, type Run, type StepRecord } from '../record/record.ts';
 import type { Closeout } from '../closeout/index.ts';
 import type { StepSpec } from '../step/step.ts';
@@ -331,12 +331,13 @@ export const fileSaysOf = (
   ) satisfies FileSays;
 
 /**
- * What an answer is given with: which try it is for, when, the words for the whole and who, each where there is one, and what was said of
- * its files before it.
+ * What an answer is given with: which try it is for, when, the words for the whole, who and whose decision it was, each where there is
+ * one, and what was said of its files before it.
  */
 type AnswerGiven = AnswerMark & {
   readonly message?: string | undefined;
   readonly actor?: Actor | undefined;
+  readonly decided?: Decided | undefined;
   readonly says?: FileSays;
 };
 
@@ -344,8 +345,8 @@ type AnswerGiven = AnswerMark & {
  * An answer of a gate of files whole, as it is kept: each file asked about, accepted unless it is declined, and each only shown that is
  * declined, at the commits the list was read at. Undefined where it answers no file.
  * @param read The list as the gate read it.
- * @param given Which try it is for, when, the files declined, the words for the whole and who, each where there is one, and what was said
- * of the files.
+ * @param given Which try it is for, when, the files declined, the words for the whole, who and whose decision it was, each where there is
+ * one, and what was said of the files.
  */
 export function filesAnswerOf(
   read: Pick<GateFilesRead, 'base' | 'head' | 'owed' | 'unasked'> | undefined,
@@ -375,6 +376,7 @@ export function filesAnswerOf(
     files,
     ...(given.message === undefined ? {} : { message: given.message }),
     ...(given.actor === undefined ? {} : { actor: given.actor }),
+    ...(given.decided === undefined ? {} : { decided: given.decided }),
   } satisfies FilesAnswer;
 }
 
@@ -382,7 +384,8 @@ export function filesAnswerOf(
  * What an approval holds of a gate of files: each file accepted, and the answer whole; nothing where it accepts none.
  * @param record The gated step's record.
  * @param accepted The files it accepts, each at its content.
- * @param given Which try it is for, when, the words and who, each where there is one, and what was said of the files.
+ * @param given Which try it is for, when, the words, who and whose decision it was, each where there is one, and what was said of the
+ * files.
  */
 export function filesGranted(record: StepRecord | undefined, accepted: readonly FileAt[], given: AnswerGiven) {
   if (accepted.length === 0) return {};
